@@ -1,0 +1,8 @@
+Water impact: Tiny Splash by freesound_community, file supplied by the user.
+Source file: freesound_community-tiny-splash-83778.mp3
+Embedded intact; playback skips 240 ms of leading silence. No pitch changes.
+
+Pond background calls: Frogs Croaking in Pond by JesseQuinnMedia.
+Source: https://pixabay.com/sound-effects/nature-frogs-croaking-in-pond-314080/
+License: Pixabay Content License, https://pixabay.com/service/license-summary/
+Three short excerpts starting at 55.0s, 51.5s and 34.2s; filtered, gently gated, amplified, and faded. Played intermittently rather than as a continuous chorus.

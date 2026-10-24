@@ -1,0 +1,84 @@
+{
+  "source": "User-provided Frogs and Flies Longplay (Atari 2600 Version) - RetroGamingLoft (1080p).mp4",
+  "crop": [
+    250,
+    42,
+    1408,
+    988
+  ],
+  "grid": [
+    160,
+    192
+  ],
+  "sceneCell": [
+    4,
+    1
+  ],
+  "sampleSeconds": [
+    5,
+    17
+  ],
+  "spriteMasks": {
+    "sit": [
+      "00000100",
+      "00001110",
+      "00111011",
+      "01111111",
+      "01111100",
+      "11111100",
+      "11111110",
+      "11111110",
+      "01111011",
+      "01111101"
+    ],
+    "land": [
+      "00001000",
+      "00011100",
+      "00110110",
+      "00111110",
+      "01111110",
+      "01111100",
+      "11110000",
+      "11111000",
+      "11001100",
+      "11000000",
+      "01000000",
+      "01000000",
+      "01000000",
+      "11000000",
+      "10000000",
+      "10000000"
+    ],
+    "jump": [
+      "00001000",
+      "00011100",
+      "00110110",
+      "00111110",
+      "01111110",
+      "01111100",
+      "11110000",
+      "11111000",
+      "11001100",
+      "11000000",
+      "01000000",
+      "01000000",
+      "01000000",
+      "11000000",
+      "10000000",
+      "10000000"
+    ]
+  },
+  "spriteRowHeight": 1,
+  "flies": [
+    [
+      4,
+      1
+    ],
+    [
+      2,
+      6
+    ]
+  ],
+  "note": "Playfield blocks are four color clocks wide; scanline height is preserved, including thin lily veins.",
+  "spriteExtraction": "Full 1408 \u00d7 988 playfield; integrate source pixels over each native cell to retain snout, eye and limbs."
+}
