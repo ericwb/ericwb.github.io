@@ -10,8 +10,8 @@
   for(const crater of craters){const u=Math.abs(x-crater.x)/crater.radius;if(u<1)depression+=crater.depth*(1-u*u)**2}
   return baseTerrain(x)+Math.min(85,depression);
  }
- function craterAt(x,speed){
-  craters.push({x,radius:clamp(36+speed*.07,40,65),depth:clamp(15+speed*.045,18,33)});
+ function craterAt(x,speed,scale=1){
+  craters.push({x,radius:clamp(36+speed*.07,40,65)*scale,depth:clamp(15+speed*.045,18,33)*scale});
   for(const target of targets)target.y=terrain(target.x);
  }
  function makePlane(x,enemy=false){return {x,y:enemy?rand(180,320):terrain(x)-12,vx:enemy?-145:0,vy:0,a:enemy?Math.PI:0,dir:enemy?-1:1,throttle:enemy?.8:0,speed:enemy?145:0,health:100,fuel:100,ammo:160,bombs:8,ground:!enemy,cool:0,bombCool:0,invulnerable:enemy?0:2,trail:0,enemy,roll:0,repair:0}}
@@ -148,7 +148,7 @@
   if(b.y>terrain(b.x)||b.x<0||b.x>WORLD)b.life=0;
  }
  bullets=bullets.filter(b=>b.life>0);
- for(const b of bombs){b.vy+=210*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.spin+=dt*2;if(b.y>=terrain(b.x)){b.dead=true;burst(b.x,terrain(b.x),.8);for(const t of targets)if(!t.dead&&Math.abs(t.x-b.x)<110)destroyTarget(t,150);for(const e of [...enemies])if(Math.hypot(e.x-b.x,e.y-b.y)<95)hurt(e,100,'explosion');if(respawn<=0&&Math.hypot(player.x-b.x,player.y-b.y)<65)hurt(player,65,'explosion')}}bombs=bombs.filter(b=>!b.dead&&b.x>-200&&b.x<WORLD+200);
+ for(const b of bombs){b.vy+=210*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.spin+=dt*2;if(b.y>=terrain(b.x)){b.y=terrain(b.x);b.dead=true;burst(b.x,b.y,.8);craterAt(b.x,Math.hypot(b.vx,b.vy),.75);for(const t of targets)if(!t.dead&&Math.abs(t.x-b.x)<110)destroyTarget(t,150);for(const e of [...enemies])if(Math.hypot(e.x-b.x,e.y-b.y)<95)hurt(e,100,'explosion');if(respawn<=0&&Math.hypot(player.x-b.x,player.y-b.y)<65)hurt(player,65,'explosion')}}bombs=bombs.filter(b=>!b.dead&&b.x>-200&&b.x<WORLD+200);
  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(!p.smoke)p.vy+=100*dt}particles=particles.filter(p=>p.life>0);
  camera+=(clamp(player.x-W*.38,0,WORLD-W)-camera)*Math.min(1,dt*4);hud();engineSound();
  }
