@@ -1,0 +1,6 @@
+COSMIC ARK — Little Arcade
+Independent fan remake inspired by Cosmic Ark, designed by Rob Fulop and published by Imagic for Atari 2600 in 1982. Not affiliated with the original creators or rights holders.
+Original manual consulted for the two gameplay phases, controls, energy, scoring, warning and cargo-loss rules:
+https://www.atariage.com/2600/manuals_old/cosmic_ark.html
+All game artwork is newly drawn in Canvas; all game sounds are synthesized with Web Audio. No original ROM, sprites, recordings or game code are included.
+DM Sans and Space Grotesk fonts are provided by Google Fonts under the SIL Open Font License; system fonts are used if unavailable.

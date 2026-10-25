@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+const events = {},
+  nodes = new Map(),
+  touch = [];
+let raf,
+  now = 0,
+  depth = 0;
+const gradient = { addColorStop() {} };
+const context = new Proxy(
+  {
+    save() {
+      depth++;
+    },
+    restore() {
+      depth--;
+    },
+    createLinearGradient: () => gradient,
+    createRadialGradient: () => gradient,
+  },
+  { get: (o, k) => o[k] ?? (() => {}) },
+);
+function node(id) {
+  if (nodes.has(id)) return nodes.get(id);
+  const handlers = {},
+    classes = new Set();
+  const n = {
+    id,
+    hidden: false,
+    textContent: "",
+    value: id === "difficulty" ? "normal" : "",
+    dataset: {},
+    clientWidth: 1200,
+    classList: {
+      toggle(v, on) {
+        on ? classes.add(v) : classes.delete(v);
+      },
+      contains: (v) => classes.has(v),
+    },
+    addEventListener: (t, f) => (handlers[t] = f),
+    emit(t, e = {}) {
+      handlers[t]?.({ target: n, preventDefault() {}, pointerId: 1, ...e });
+    },
+    getContext: () => context,
+    setAttribute() {},
+    setPointerCapture() {},
+    focus() {},
+    requestFullscreen: () => Promise.resolve(),
+  };
+  nodes.set(id, n);
+  return n;
+}
+for (const key of [
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Space",
+]) {
+  const n = node(key);
+  n.dataset.key = key;
+  touch.push(n);
+}
+globalThis.document = {
+  getElementById: node,
+  querySelectorAll: () => touch,
+  addEventListener: (t, f) => (events[t] = f),
+  hidden: false,
+};
+globalThis.window = {
+  devicePixelRatio: 1,
+  addEventListener: (t, f) => (events[t] = f),
+};
+globalThis.ResizeObserver = class {
+  observe() {}
+};
+globalThis.requestAnimationFrame = (f) => (raf = f);
+await import("../dist/cosmic-ark/game.mjs");
+const app = window.CosmicArk;
+const frames = (n) => {
+  for (let i = 0; i < n; i++) {
+    now += 1000 / 60;
+    raf(now);
+  }
+};
+function key(code, type = "keydown") {
+  events[type]({ code, target: { tagName: "CANVAS" }, preventDefault() {} });
+}
+assert(!node("overlay").hidden);
+node("start").emit("click");
+assert(node("overlay").hidden);
+key("ArrowRight");
+frames(10);
+assert.equal(app.snapshot.fuel, 39);
+key("ArrowRight", "keyup");
+key("KeyP");
+let time = app.snapshot.time;
+frames(30);
+assert.equal(app.snapshot.time, time);
+assert(!node("overlay").hidden);
+node("start").emit("click");
+assert(node("overlay").hidden);
+frames(10);
+assert.equal(app.snapshot.fuel, 39, "pause clears held keys");
+node("ArrowLeft").emit("pointerdown");
+frames(1);
+node("ArrowLeft").emit("pointerup");
+assert.equal(app.snapshot.fuel, 38);
+app.snapshot.phase = "rescue";
+app.snapshot.shuttle.docked = false;
+let x = app.snapshot.shuttle.x;
+key("KeyA");
+frames(10);
+key("KeyA", "keyup");
+assert(app.snapshot.shuttle.x < x);
+key("Space");
+frames(1);
+assert.equal(app.snapshot.shuttle.beam, true);
+key("Space", "keyup");
+events.blur();
+time = app.snapshot.time;
+frames(10);
+assert.equal(app.snapshot.time, time);
+node("restart").emit("click");
+assert.equal(app.snapshot.phase, "defense");
+assert.equal(app.snapshot.fuel, 40);
+app.snapshot.fuel = 1;
+key("ArrowDown");
+frames(1);
+key("ArrowDown", "keyup");
+assert.equal(app.snapshot.phase, "over");
+frames(120);
+assert(!node("overlay").hidden);
+assert(node("description").textContent.includes("creatures rescued"));
+node("start").emit("click");
+assert.equal(app.snapshot.fuel, 40);
+assert.equal(depth, 0);
+console.log(
+  "Cosmic Ark UI passed: keyboard/touch, beam, pause, blur, results, restart and Canvas state",
+);

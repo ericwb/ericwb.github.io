@@ -24,6 +24,8 @@ jobs:
           node tests/sopwith-manual.cjs
           node tests/fishing-derby.mjs
           node tests/fishing-derby-ui.mjs
+          node tests/cosmic-ark.mjs
+          node tests/cosmic-ark-ui.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

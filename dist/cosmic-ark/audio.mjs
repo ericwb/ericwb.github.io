@@ -1,0 +1,87 @@
+export class SpaceAudio {
+  constructor() {
+    this.enabled = true;
+    this.ctx = null;
+  }
+  unlock() {
+    if (!this.enabled) return;
+    const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AC) return;
+    this.ctx ??= new AC();
+    this.ctx.resume();
+  }
+  tone(freq, end, duration, type = "sine", volume = 0.1, delay = 0) {
+    if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+    const c = this.ctx,
+      t = c.currentTime + delay,
+      o = c.createOscillator(),
+      a = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, end), t + duration);
+    a.gain.setValueAtTime(0, t);
+    a.gain.linearRampToValueAtTime(volume, t + 0.012);
+    a.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    o.connect(a);
+    a.connect(c.destination);
+    o.start(t);
+    o.stop(t + duration + 0.02);
+  }
+  play(event) {
+    if (event === "shot") this.tone(700, 110, 0.16, "sawtooth", 0.055);
+    if (event === "break") this.tone(135, 30, 0.3, "triangle", 0.14);
+    if (event === "laser") this.tone(410, 140, 0.15, "square", 0.022);
+    if (event === "hit") {
+      this.tone(100, 25, 0.6, "sawtooth", 0.12);
+      this.tone(63, 22, 0.7, "triangle", 0.14);
+    }
+    if (event === "capture")
+      for (let i = 0; i < 3; i++)
+        this.tone(460 + i * 230, 600 + i * 230, 0.16, "sine", 0.1, i * 0.08);
+    if (event === "alarm")
+      for (let i = 0; i < 4; i++)
+        this.tone(
+          i % 2 ? 500 : 320,
+          i % 2 ? 320 : 500,
+          0.25,
+          "triangle",
+          0.12,
+          i * 0.3,
+        );
+    if (event === "launch" || event === "arrival")
+      this.tone(90, 380, 0.6, "sine", 0.08);
+    if (event === "complete")
+      for (let i = 0; i < 5; i++)
+        this.tone(
+          [261, 329, 392, 523, 659][i],
+          [261, 329, 392, 523, 659][i],
+          0.6,
+          "triangle",
+          0.09,
+          i * 0.13,
+        );
+    if (event === "over") this.tone(160, 30, 1.5, "triangle", 0.12);
+  }
+  beam(active) {
+    if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+    if (!this.beamGain && active) {
+      const oscillator = this.ctx.createOscillator();
+      this.beamGain = this.ctx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 115;
+      this.beamGain.gain.value = 0;
+      oscillator.connect(this.beamGain);
+      this.beamGain.connect(this.ctx.destination);
+      oscillator.start();
+    }
+    this.beamGain?.gain.setTargetAtTime(
+      active ? 0.055 : 0,
+      this.ctx.currentTime,
+      0.05,
+    );
+  }
+  pause() {
+    if (this.beamGain) this.beamGain.gain.value = 0;
+    this.ctx?.suspend();
+  }
+}

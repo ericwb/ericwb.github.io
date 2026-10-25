@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#080f22" />
+    <meta
+      name="description"
+      content="Defend the Cosmic Ark, rescue alien creatures, and race the meteor warning. A browser reimagining of the Atari classic."
+    />
+    <title>Cosmic Ark — Little Arcade</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <a href="../">← LITTLE ARCADE</a><span>COSMIC ARK</span>
+      <nav>
+        <button id="sound" aria-pressed="true">Sound on</button
+        ><button id="pause">Pause</button
+        ><button id="fullscreen">Full screen</button>
+      </nav>
+    </header>
+    <main>
+      <div class="stage" id="stage">
+        <canvas
+          id="game"
+          width="1200"
+          height="760"
+          tabindex="0"
+          aria-label="Cosmic Ark game. Arrow keys fire during defense and move the shuttle during rescue. Hold Space for tractor beam."
+        ></canvas>
+        <section class="overlay" id="overlay">
+          <div class="panel">
+            <p class="eyebrow" id="eyebrow">A MISSION OF MERCY</p>
+            <h1 id="title">Cosmic <em>Ark</em></h1>
+            <p id="description">
+              A dying star. Two creatures to save. One more world worth fighting
+              for.
+            </p>
+            <div id="setup">
+              <label
+                >Mission difficulty
+                <select id="difficulty">
+                  <option value="easy">Easy</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="hard">Hard</option>
+                </select></label
+              >
+              <div class="brief">
+                <p>
+                  <b>01 / DEFEND</b> Tap a direction to fire that way. Release
+                  between shots. Every missed shot costs energy.
+                </p>
+                <p>
+                  <b>02 / RESCUE</b> Fly down from the Ark. Hold Space above a
+                  creature to lift it aboard, then return to the docking bay.
+                </p>
+              </div>
+            </div>
+            <button id="start" class="primary">Launch mission ↗</button
+            ><button id="restart" hidden>New mission</button>
+            <p class="hint">
+              Arrows or WASD · Space: tractor beam · P / Esc: pause
+            </p>
+          </div>
+        </section>
+      </div>
+      <div class="touch" aria-label="Touch controls">
+        <div class="dpad">
+          <button data-key="ArrowUp" aria-label="Up">↑</button
+          ><button data-key="ArrowLeft" aria-label="Left">←</button
+          ><button data-key="ArrowDown" aria-label="Down">↓</button
+          ><button data-key="ArrowRight" aria-label="Right">→</button>
+        </div>
+        <button data-key="Space" class="beam">HOLD<br />TRACTOR BEAM</button>
+      </div>
+      <p id="status" class="status" aria-live="polite">
+        Save two creatures per planet. Return when the meteor alarm sounds.
+      </p>
+      <details>
+        <summary>Mission briefing & original rules</summary>
+        <p>
+          Directions fire instantly during meteor defense; the fire button is
+          reserved for the rescue beam. The Ark cannot shoot while its shuttle
+          is away. Surface defense towers move vertically and fire horizontally.
+          A shuttle hit returns it to the Ark and releases one passenger.
+        </p>
+        <p>
+          Start with 40 energy. A shot costs 1; destroying a meteor restores 1
+          and earns 10 points (30 for a wavering meteor). Capturing a creature
+          restores 10 energy. Deliver both for 1,000 points; return before the
+          warning for a full refill. Meteor impacts cost 10 energy. Survive
+          increasingly demanding sectors until energy runs out.
+        </p>
+        <p>
+          This independent remake uses new artwork and sound. Original game by
+          Rob Fulop / Imagic, 1982.
+          <a
+            href="https://www.atariage.com/2600/manuals_old/cosmic_ark.html"
+            target="_blank"
+            rel="noopener"
+            >Read the original manual ↗</a
+          >
+        </p>
+      </details>
+    </main>
+    <script type="module" src="game.mjs"></script>
+  </body>
+</html>

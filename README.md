@@ -41,3 +41,24 @@ You vs CPU offers Easy, Normal and Hard. Local two-player mode uses WASD + Space
 No runtime dependencies or ROM files. The artwork on the arcade chooser is a rendered capture from the same drawing code as the game. `dist/fishing-derby/credits.txt` records the manual reference and shared splash attribution.
 
 Checks: `node tests/fishing-derby.mjs` tests hook/catch/reel/shark/respawn/scoring/win rules and complete CPU derbies. `node tests/fishing-derby-ui.mjs` tests keyboard, touch, multiplayer input isolation, pause/resume, results and canvas-state balance with a mocked DOM. Artwork was rendered and inspected using native Canvas; browser interaction/audio still need a live playtest.
+
+## Cosmic Ark
+
+Play at **https://ericwb.github.io/cosmic-ark/**, or choose Cosmic Ark from the arcade. This independent browser remake follows the two-part loop from Imagic's 1982 Atari 2600 game: four-direction meteor defense, followed by shuttle rescue of two creatures. All graphics and synthesized sound are new.
+
+- **Arrows / WASD:** tap a direction to shoot during meteor defense; release between shots. During rescue, the same controls fly the shuttle. Down launches; fly up into the central docking bay to return.
+- **Hold Space:** tractor beam. Stay above a creature, within beam range, until it is aboard. Releasing early drops it.
+- **P / Escape:** pause. Touch directional and beam buttons are available on touch devices.
+- Choose Easy, Normal, or Hard. Meteor speed, attack frequency, and surface defenses increase through successive sectors. Missions continue until the Ark runs out of energy.
+
+The manual's energy and scoring rules are retained: 40 starting energy, 1 energy per shot, 1 regained per meteor destroyed, 10 regained per creature captured, 10 lost per meteor impact; 10/30 points for normal/wavering meteors and 1,000 for completing a planet. Return both creatures before the alarm to refill energy. After the warning, meteors threaten the Ark while the shuttle is away; weapons remain unavailable until it docks. A surviving Ark returns to unfinished planets. New graphics, movement timings and difficulty settings are adaptations, rather than cycle-accurate emulation.
+
+Serve the buildless arcade over HTTP (ES modules require a server):
+
+```sh
+python3 -m http.server 8000 --directory dist
+```
+
+Open `http://localhost:8000/cosmic-ark/`. No build step or dependencies are required.
+
+Validation: `node tests/cosmic-ark.mjs` covers directional firing, fuel, collisions, interrupted captures, docking, warnings, cargo loss, persistence, and complete sector runs on every difficulty. `node tests/cosmic-ark-ui.mjs` checks keyboard and touch controls, pause/resume, focus loss, results/restart, and Canvas state using a mock DOM. Native Canvas renders were visually inspected; these checks do not substitute for a browser/audio playtest.
