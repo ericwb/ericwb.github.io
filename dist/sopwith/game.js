@@ -2,17 +2,24 @@
 (()=>{
  const MAP=window.SOPWITH_ORIGINAL_MAP,SX=MAP.scaleX;
  const $=id=>document.getElementById(id),canvas=$('flight'),ctx=canvas.getContext('2d'),W=1200,H=620,WORLD=MAP.originalWidth*SX,held=new Set();
- const HOME={x:1270*SX,left:1255*SX,right:1370*SX,hangarX:1240*SX,takeoffDir:1,spawnX:1270*SX,name:'HOME AIRFIELD',friendly:true},ENEMY={x:1720*SX,left:1620*SX,right:1730*SX,hangarX:1750*SX,takeoffDir:-1,spawnX:1720*SX,name:'ENEMY AIRFIELD',friendly:false};
- // Each original hangar belongs to an airstrip, including the outposts.
- const outposts=MAP.objects.filter(o=>o.type==='TARGET'&&o.orient===0&&o.x!==1240&&o.x!==1750).map(o=>{
-  // Use nearby gentle stretches of the original profile; do not flatten hills.
-  const strips={807:[709,769],2549:[2445,2534],2678:[2565,2625]},[l,r]=strips[o.x];
-  const left=l*SX,right=r*SX,takeoffDir=o.x<1270?1:-1;
-  return {x:(left+right)/2,left,right,hangarX:o.x*SX,takeoffDir,spawnX:takeoffDir>0?left+15*SX:right-15*SX,name:'ENEMY OUTPOST',friendly:false};
+ // swinit.c selects the PLAYER1–PLAYER4 PLANE records as the four bases.
+ // TARGET_HANGAR is a ground-target type and does not create an aircraft base.
+ const originalSpawns=MAP.objects.filter(o=>o.type==='PLANE'&&/^PLAYER[1-4]$/.test(o.faction));
+ const airfields=originalSpawns.map(o=>{
+  const level=Math.max(...MAP.ground.slice(o.x,o.x+21));let left=o.x,right=o.x+20;
+  while(left>0&&Math.abs(MAP.ground[left-1]-level)<=1)left--;
+  while(right+1<MAP.ground.length&&Math.abs(MAP.ground[right+1]-level)<=1)right++;
+  left=Math.max(left,o.x-100);right=Math.min(right,o.x+100);
+  // Keep the visible strip clear of the source map's structures and oxen.
+  for(const obstacle of MAP.objects)if(obstacle.type==='TARGET'||obstacle.type==='OX'){
+   if(obstacle.x+16<=o.x)left=Math.max(left,obstacle.x+19);
+   else if(obstacle.x>=o.x+16)right=Math.min(right,obstacle.x-3);
+  }
+  const nearby=MAP.objects.find(t=>t.type==='TARGET'&&t.orient===0&&t.faction===o.faction&&Math.abs(t.x-o.x)<=48);
+  const friendly=o.faction==='PLAYER1',name=friendly?'HOME AIRFIELD':o.faction==='PLAYER3'?'WEST ENEMY AIRFIELD':o.faction==='PLAYER4'?'EAST ENEMY AIRFIELD':'ENEMY AIRFIELD';
+  return {x:(o.x+8)*SX,spawnX:(o.x+8)*SX,originalSpawnX:o.x,left:left*SX,right:right*SX,hangarX:nearby?(nearby.x+8)*SX:null,takeoffDir:o.orient?-1:1,name,friendly,faction:o.faction,territory:{left:Math.max(0,o.territory_l)*SX,right:Math.min(MAP.originalWidth,o.territory_r)*SX}};
  });
- const airfields=[HOME,ENEMY,...outposts];
- for(const f of airfields){const originalPlane=MAP.objects.filter(o=>o.type==='PLANE').sort((a,b)=>Math.abs(a.x-f.spawnX/SX)-Math.abs(b.x-f.spawnX/SX))[0];f.territory={left:Math.max(0,originalPlane.territory_l)*SX,right:Math.min(MAP.originalWidth,originalPlane.territory_r)*SX}}
-
+ const HOME=airfields.find(f=>f.friendly),ENEMY=airfields.find(f=>f.faction==='PLAYER2');
  const handling=p=>.4+.6*clamp(p.health/100,0,1);
  const levels={practice:{enemy:0,accuracy:.11,damage:8,aa:Infinity},easy:{enemy:1,accuracy:.11,damage:8,aa:4},normal:{enemy:2,accuracy:.07,damage:12,aa:2.9},hard:{enemy:3,accuracy:.035,damage:16,aa:2.1}};
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a),angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -28,7 +35,7 @@
   foundations=structures().map(t=>{
    const radius=foundationSize(t);let high=Infinity,low=-Infinity;
    for(let x=t.x-radius;x<=t.x+radius;x+=2){const y=originalTerrain(x);high=Math.min(high,y);low=Math.max(low,y)}
-   const headroom=t.kind==='radar'?92:t.kind==='factory'?87:t.kind==='hangar'?70:44;
+   const headroom=t.kind==='radar'?92:t.kind==='factory'?87:t.kind==='hangar'?70:t.kind==='depot'?50:44;
    return {x:t.x,radius,y:Math.max(headroom,(high+low)/2),structure:t};
   });
   for(const pad of foundations)pad.structure.y=pad.y;
@@ -86,13 +93,12 @@
   enemies=[];homeStructures=[];targets=[];foundations=[];bullets=[];bombs=[];particles=[];craters=[];blasts=[];birds=[];flocks=[];birdWait=rand(6,10);flockSerial=0;cows=[];held.clear();
   const structure=object=>{
    const friendly=object.faction==='PLAYER1';let kind=['hangar','factory','depot','tank'][object.orient];
-   // The two airfield defensive towers retain modern radar styling.
-   if(object.x===1440||object.x===1550)kind='radar';
-   const x=object.x*SX;return {x,y:terrain(x),originalX:object.x,kind,friendly,hp:100,maxHp:100,fire:rand(2,5),dead:false};
+   // Source positions are sprite left edges; render around the sprite center.
+   const x=(object.x+8)*SX;return {x,y:terrain(x),originalX:object.x,kind,friendly,hp:100,maxHp:100,fire:rand(2,5),dead:false};
   };
   const objects=MAP.objects.filter(o=>o.type==='TARGET');homeStructures=objects.filter(o=>o.faction==='PLAYER1').map(structure);targets=objects.filter(o=>o.faction!=='PLAYER1').map(structure);
   prepareFoundations();
-  cows=MAP.objects.filter(o=>o.type==='OX').map((o,i)=>({x:o.x*SX,homeX:o.x*SX,y:terrain(o.x*SX),phase:i*2.3,dir:i%2?-1:1,dead:false}));
+  cows=MAP.objects.filter(o=>o.type==='OX').map((o,i)=>({originalX:o.x,x:(o.x+8)*SX,homeX:(o.x+8)*SX,y:terrain((o.x+8)*SX),phase:i*2.3,dir:i%2?-1:1,dead:false}));
   player=makePlane(HOME.x);hud();
  }
  function start(){difficulty=$('difficulty').value;reset();state='playing';$('overlay').hidden=true;$('pause').textContent='Pause Ⅱ';canvas.focus();sound('ready');tell('Hold W to accelerate, then ↓ to lift off.',5)}
@@ -128,7 +134,7 @@
    t.dead=true;score+=(t.friendly?-1:1)*(t.kind==='depot'?200:100);
    if(t.kind==='depot')fuelExplosion(t);else burst(t.x,t.y-20,1.25);
    t.y=terrain(t.x);
-   if(t.friendly){tell(`Your ${t.kind==='depot'?'fuel depot':t.kind==='radar'?'radar tower':'hangar'} was destroyed.`,4);return}
+   if(t.friendly){tell(`Your ${t.kind==='depot'?'fuel depot':t.kind==='radar'?'radar tower':t.kind==='tank'?'defensive tank':'hangar'} was destroyed.`,4);return}
    const left=targets.filter(t=>!t.dead).length;
    tell(left?`${left} enemy ${left===1?'target':'targets'} remaining.`:'All targets destroyed. The skies are yours.',left?2:6);
    if(!left)returning=true;
@@ -162,7 +168,7 @@
  // Sweep the aircraft's collision radius through the visible structure.
  // Separate chimney bounds keep open sky above the factory's roof flyable.
  function structureImpact(p,oldX,oldY,t,radius=14){
-  const boxes=t.kind==='cow'?[[-27,-34,31,0]]:t.kind==='radar'?[[-20,-84,20,0]]:t.kind==='hangar'?[[-42,-62,42,0]]:t.kind==='factory'?[[-34,-58,34,0],[21,-79,31,-44]]:t.kind==='tank'?[[-31,-35,37,0]]:[[-29,-36,29,0]];
+  const boxes=t.kind==='cow'?[[-27,-34,31,0]]:t.kind==='radar'?[[-20,-84,20,0]]:t.kind==='hangar'?[[-34,-35,34,0]]:t.kind==='factory'?[[-34,-45,34,0],[13,-76,21,-43],[28,-76,36,-43]]:t.kind==='tank'?[[-31,-35,37,0]]:[[-30,-42,30,0]];
   let first=Infinity;
   for(const [left,top,right,bottom] of boxes){
    let enter=0,leave=1;
@@ -371,7 +377,7 @@
  function update(dt){if(state==='victory'){time+=dt;updateVictory(dt);return}if(state!=='playing'){engineSound();return}time+=dt;shake*=Math.exp(-dt*7);noticeAge-=dt;if(noticeAge<=0)$('notice').textContent='';
  if(respawn>0){respawn-=dt;if(respawn<=0){player=makePlane(HOME.x);camera=HOME.x-W/2;tell('Fresh aircraft. Throttle up when ready.',3)}}else{controls(dt);movePlane(player,dt);if(state!=='playing')return}
  enemyWait-=dt;const cfg=levels[difficulty];if(enemyWait<=0&&enemies.length<cfg.enemy&&targets.some(t=>!t.dead)){
-  const bases=airfields.filter(f=>!f.friendly&&targets.some(t=>t.kind==='hangar'&&!t.dead&&Math.abs(t.x-f.hangarX)<1)).sort((a,b)=>Math.abs(a.x-player.x)-Math.abs(b.x-player.x));
+  const bases=airfields.filter(f=>!f.friendly&&!enemies.some(e=>!e.destroyed&&e.airfield===f)).sort((a,b)=>Math.abs(a.x-player.x)-Math.abs(b.x-player.x));
   if(bases.length){const base=bases[0];enemies.push(makePlane(base.spawnX,true,base))}enemyWait=rand(12,19);
  }
  for(const e of [...enemies]){enemyAI(e,dt);movePlane(e,dt)}
@@ -448,10 +454,17 @@
   const color=t.friendly?'#9cb6a7':'#b3a683';line(-17,0,-7,-62,color,3);line(17,0,7,-62,color,3);for(let y=-12;y>=-54;y-=14){line(-14,y,14,y,color,1);line(-14,y,12,y-14,color,1)}
   ctx.save();ctx.translate(0,-68);ctx.rotate(Math.sin(time*.7)*.45);ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(0,0,20,7,0,0,Math.PI);ctx.fill();line(-18,0,18,0,'#455b53',2);line(0,0,0,-13,color,2);ellipse(0,-15,2,2,t.friendly?'#c3e7b7':'#e2a18b');ctx.restore();
  }else if(t.kind==='hangar'){
-  ctx.fillStyle=t.friendly?'#788e78':'#8d8068';ctx.beginPath();ctx.moveTo(-42,0);ctx.lineTo(-42,-34);ctx.quadraticCurveTo(0,-88,42,-34);ctx.lineTo(42,0);ctx.fill();ctx.fillStyle='#334d46';ctx.fillRect(-28,-32,56,32);for(let x=-18;x<=18;x+=12)line(x,-30,x,0,'#617264',1);
- }else if(factory){ctx.fillStyle='#777364';ctx.fillRect(-32,-44,64,44);ctx.fillStyle='#8f8772';ctx.beginPath();ctx.moveTo(-36,-44);ctx.lineTo(-18,-58);ctx.lineTo(0,-44);ctx.lineTo(18,-58);ctx.lineTo(36,-44);ctx.fill();ctx.fillStyle='#656a5c';ctx.fillRect(21,-79,10,35);for(let i=0;i<3;i++){const age=(time*.25+i/3)%1;ellipse(26-age*27,-83-age*35,5+age*9,5+age*7,`rgba(72,87,81,${(1-age)*.3})`)}ctx.fillStyle='#b0ad87';for(const x of [-22,-6,10])ctx.fillRect(x,-33,8,10);ctx.fillStyle='#414e46';ctx.fillRect(-7,-19,15,19)}
+  ctx.fillStyle=t.friendly?'#879a7c':'#a09376';ctx.fillRect(-32,-33,64,33);line(-34,-34,34,-34,'#b8b18e',3);
+  ctx.fillStyle='#3f5347';ctx.fillRect(-25,-25,50,25);ctx.strokeStyle='#b2ac89';ctx.lineWidth=2;ctx.strokeRect(-25,-25,50,25);
+  for(let x=-15;x<=15;x+=10)line(x,-24,x,0,'#6f7b60',1);
+  line(12,-34,12,-63,'#d1c9a1',1.6);ctx.fillStyle=t.friendly?'#a9d2bf':'#d1a17f';ctx.beginPath();ctx.moveTo(13,-62);ctx.lineTo(32,-61+Math.sin(time*3)*2);ctx.lineTo(31,-53+Math.sin(time*3)*2);ctx.lineTo(13,-54);ctx.fill();
+ }else if(factory){
+  ctx.fillStyle='#777364';ctx.fillRect(-32,-44,64,44);line(-34,-45,34,-45,'#a29a7e',2);
+  for(const chimney of [13,28]){ctx.fillStyle='#656a5c';ctx.fillRect(chimney,-76,8,36);for(let i=0;i<3;i++){const age=(time*.25+i/3)%1;ellipse(chimney+4-age*22,-80-age*30,4+age*8,4+age*6,`rgba(72,87,81,${(1-age)*.25})`)}}
+  ctx.fillStyle='#b0ad87';for(const y of [-33,-19])for(const x of [-23,-8,7])ctx.fillRect(x,y,7,7);ctx.fillStyle='#414e46';ctx.fillRect(-5,-12,12,12);
+ }
  else if(tank){ellipse(0,-8,31,10,'#394b3e');ctx.fillStyle='#727d52';ctx.fillRect(-24,-22,48,16);ellipse(2,-25,17,10,'#879062');line(5,-29,36,-35,'#6c7650',5);for(let i=0;i<5;i++)ellipse(-20+i*10,-7,4,4,'#6f7962')}
- else{ctx.fillStyle='#656e5b';ctx.fillRect(-29,-27,58,27);ellipse(0,-27,29,9,'#a3a184');ctx.fillStyle='#7e8468';ctx.fillRect(-29,-27,58,20);ellipse(0,-7,29,8,'#7e8468');line(-27,-19,27,-19,'#b0ac86',2)}
+ else{for(const x of [-20,-8,8,20])line(x,-17,x,0,'#616d58',3);ellipse(0,-28,30,14,'#92977b');ellipse(-6,-32,21,8,'#aab094');line(-7,-40,-7,-1,'#626e57',1);line(7,-40,7,-1,'#626e57',1);for(let y=-34;y<-3;y+=7)line(-7,y,7,y,'#626e57',1)}
  if(t.friendly){line(36,0,36,-30,'#b5c8ad',1);ctx.fillStyle='#a6d6c2';ctx.fillRect(36,-30,12,7);ctx.restore();return}
  const bob=Math.sin(time*2)*3;ctx.fillStyle='#df9c76';ctx.beginPath();ctx.moveTo(0,-96+bob);ctx.lineTo(5,-90+bob);ctx.lineTo(0,-84+bob);ctx.lineTo(-5,-90+bob);ctx.closePath();ctx.fill();if(t.hp<100){ctx.fillStyle='#203b35';ctx.fillRect(-23,-108,46,3);ctx.fillStyle='#e1b57c';ctx.fillRect(-23,-108,46*t.hp/100,3)}ctx.restore()}
  function drawMountains(){
@@ -465,7 +478,6 @@
  function drawAirfield(field){
   ctx.strokeStyle=field.friendly?'#b3b28b':'#ad9b80';ctx.lineWidth=6;ctx.beginPath();for(let x=field.left;x<=field.right;x+=4){if(x===field.left)ctx.moveTo(x,terrain(x));else ctx.lineTo(x,terrain(x))}ctx.stroke();
   for(let x=field.left+15;x<field.right;x+=42){ctx.strokeStyle='#e8debb';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,terrain(x));for(let dx=3;dx<=23;dx+=3)ctx.lineTo(x+dx,terrain(x+dx));ctx.stroke()}
-  const join=field.hangarX<field.left?field.left:field.right;ctx.strokeStyle='#9f9c7b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(field.hangarX,terrain(field.hangarX));for(let i=1;i<=20;i++){const x=field.hangarX+(join-field.hangarX)*i/20;ctx.lineTo(x,terrain(x))}ctx.stroke();
   const pole=field.right+15,ground=terrain(pole);line(pole,ground,pole,ground-47,'#d2c69d',2);ctx.fillStyle=field.friendly?'#b4d6bd':'#dca27e';ctx.beginPath();ctx.moveTo(pole,ground-46);ctx.lineTo(pole+31,ground-43+Math.sin(time*4)*2);ctx.lineTo(pole+30,ground-36+Math.sin(time*4)*2);ctx.lineTo(pole,ground-39);ctx.fill();ctx.font='10px sans-serif';ctx.fillStyle=field.friendly?'#cae5c8':'#f3c2a5';ctx.textAlign='center';ctx.fillText(field.name,field.x,terrain(field.x)+30);ctx.textAlign='left';
  }
  function map(){
