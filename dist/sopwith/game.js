@@ -165,7 +165,7 @@
   }
  }
  p.speed=Math.hypot(p.vx,p.vy);
- if(!p.ground&&p.trail<=0){p.trail=.08;if(p.onFire)particles.push({x:p.x+Math.cos(p.a)*24,y:p.y+Math.sin(p.a)*24-4,vx:-p.vx*.18+rand(-15,15),vy:rand(-30,-10),life:.4,max:.4,size:rand(4,9),color:'#ee9b43',smoke:false});particles.push({x:p.x-Math.cos(p.a)*49,y:p.y-Math.sin(p.a)*49,vx:-10,vy:-5,life:p.health<40?1.8:.55,max:p.health<40?1.8:.55,size:p.health<40?8:2,color:p.health<40?'#3b4746':'#e9e5cf',smoke:true})}
+ if(!p.ground&&p.trail<=0){p.trail=.08;if(p.onFire)particles.push({x:p.x+Math.cos(p.a)*24,y:p.y+Math.sin(p.a)*24-4,vx:-p.vx*.18+rand(-15,15),vy:rand(-30,-10),life:.4,max:.4,size:rand(4,9),color:'#ee9b43',smoke:false});particles.push({x:p.x-Math.cos(p.a)*38,y:p.y-Math.sin(p.a)*38,vx:-10,vy:-5,life:p.health<40?1.8:.55,max:p.health<40?1.8:.55,size:p.health<40?8:2,color:p.health<40?'#3b4746':'#e9e5cf',smoke:true})}
  }
  function enemyAI(e,dt){
   if(e.shotDown){e.throttle=0;return}
@@ -287,7 +287,7 @@
   const y=q*q*q*y0+3*q*q*u*y1+3*q*u*u*y2+u*u*u*y3;
   const dx=3*q*q*(x1-x0)+6*q*u*(x2-x1)+3*u*u*(x3-x2),dy=3*q*q*(y1-y0)+6*q*u*(y2-y1)+3*u*u*(y3-y2);
   player.x=v.camera+x;player.y=y;player.a=Math.atan2(dy,dx);player.dir=dx>=0?1:-1;player.vx=dx/5;player.vy=dy/5;player.speed=Math.hypot(player.vx,player.vy);player.throttle=.65-.4*u;
-  if(u<1){player.trail-=dt;if(player.trail<=0){player.trail=.06;particles.push({x:player.x-Math.cos(player.a)*49,y:player.y-Math.sin(player.a)*49,vx:-8,vy:-3,life:1.1,max:1.1,size:2,color:'#f3e5cf',smoke:true})}}
+  if(u<1){player.trail-=dt;if(player.trail<=0){player.trail=.06;particles.push({x:player.x-Math.cos(player.a)*38,y:player.y-Math.sin(player.a)*38,vx:-8,vy:-3,life:1.1,max:1.1,size:2,color:'#f3e5cf',smoke:true})}}
   for(const e of enemies){e.x+=e.vx*dt;e.y-=25*dt}
   advanceBirds(dt,true);
   for(const b of bombs){b.vy+=210*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.y>=terrain(b.x)){b.dead=true;burst(b.x,terrain(b.x),.8);craterAt(b.x,Math.hypot(b.vx,b.vy),.75)}}bombs=bombs.filter(b=>!b.dead);
@@ -346,18 +346,21 @@
   ctx.rotate(p.a);ctx.scale(1,Math.cos(p.a)<0?-1:1);
   const bank=p.roll>0?Math.cos(p.roll/.4*Math.PI*2):1;ctx.scale(1,.4+Math.abs(bank)*.6);
   const body=p.enemy?'#a75949':'#d8b675',light=p.enemy?'#d48268':'#f0d397';
-  // Long tapered rear fuselage, with the engine and wings gathered forward.
-  ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-48,-1);ctx.quadraticCurveTo(-20,-3,-5,-8);ctx.quadraticCurveTo(13,-10,34,-5);ctx.lineTo(38,2);ctx.quadraticCurveTo(12,8,-9,5);ctx.lineTo(-48,3);ctx.closePath();ctx.fill();
-  line(-39,1,-10,2,p.enemy?'#c4755f':'#e7c88b',1);
-  ellipse(-8,-7,6,3.5,'#263e44');ellipse(-9,-10,3,3,'#c9b08b');
-  // Closer-spaced wings and shorter landing gear reduce the tall, boxy profile.
-  ctx.fillStyle=light;ctx.fillRect(-10,-16,42,4);ctx.fillRect(-14,9,46,3);
-  line(-6,-12,-3,9,'#75664a',1.4);line(24,-12,25,9,'#75664a',1.4);line(-6,-12,25,9,'#6b664c',.7);line(24,-12,-3,9,'#6b664c',.7);
-  ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-46,1);ctx.lineTo(-52,-13);ctx.lineTo(-58,-13);ctx.lineTo(-55,2);ctx.fill();ctx.fillStyle=light;ctx.fillRect(-58,1,23,2);
-  line(-1,5,5,18,'#6d6955',1.8);line(15,5,5,18,'#6d6955',1.8);ellipse(5,18,4,4,'#293a3a');ellipse(5,18,1.5,1.5,'#8c9686');
+  // Shape guide: the original project's 16 × 9 side-view sprite.
+  // https://fragglet.github.io/sdl-sopwith/img/big-sopwith.png
+  // Preserve its tall rear fin, forward wing stack and approximately 1.78:1 outline.
+  ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-40,-10);ctx.lineTo(-11,-10);ctx.quadraticCurveTo(14,-12,34,-7);ctx.lineTo(38,-5);ctx.lineTo(38,6);ctx.quadraticCurveTo(18,8,-4,4);ctx.lineTo(-27,5);ctx.lineTo(-35,0);ctx.closePath();ctx.fill();
+  ellipse(-4,-10,5.5,3.5,'#263e44');ellipse(-5,-13,3,3,'#c9b08b');
+  // The tail fin reaches slightly above the top wing, as in the DOS silhouette.
+  ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-40,-10);ctx.lineTo(-40,-25);ctx.lineTo(-28,-25);ctx.quadraticCurveTo(-23,-22,-21,-17);ctx.lineTo(-15,-10);ctx.closePath();ctx.fill();
+  ctx.fillStyle=light;ctx.fillRect(-40,-10,25,3);
+  // Short, forward-set wings with a narrower interplane gap.
+  ctx.fillRect(0,-20,35,4);ctx.fillRect(0,1,31,4);
+  line(10,-16,10,1,'#75664a',1.4);line(22,-16,22,1,'#75664a',1.4);line(10,-16,22,1,'#6b664c',.7);line(22,-16,10,1,'#6b664c',.7);
+  line(8,5,15,16,'#6d6955',1.8);line(24,5,15,16,'#6d6955',1.8);ellipse(15,16,4.5,4.5,'#293a3a');ellipse(15,16,1.7,1.7,'#8c9686');
   const spin=Math.sin(time*(p.throttle*85+12));line(39,-13*spin,39,13*spin,'#f4e5b7',2);ellipse(39,0,2,14,'#f1ecd525');
-  ellipse(22,0,3.5,3.5,'#ecdfb8');ellipse(22,0,1.8,1.8,p.enemy?'#713e38':'#4d7885');
-  if(p.onFire){ellipse(23,-4,10+Math.sin(time*28)*3,5,'#e67c33');ellipse(26,-4,5,3,'#ffe29a')}
+  ellipse(27,-1,3.5,3.5,'#ecdfb8');ellipse(27,-1,1.8,1.8,p.enemy?'#713e38':'#4d7885');
+  if(p.onFire){ellipse(26,-5,10+Math.sin(time*28)*3,5,'#e67c33');ellipse(29,-5,5,3,'#ffe29a')}
   ctx.restore();
  }
  function building(t){ctx.save();ctx.translate(t.x,t.y);if(t.dead){ctx.fillStyle='#4c5344';for(let i=0;i<5;i++)ctx.fillRect(-26+i*11,-8-i%2*5,9,8+i%2*5);if(time%4<3)ellipse(0,-18,11,15,'#42555055');ctx.restore();return}const factory=t.kind==='factory',tank=t.kind==='tank';
