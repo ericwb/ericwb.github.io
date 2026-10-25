@@ -6,6 +6,7 @@ export const isModern=()=>globalThis.DOOM_MODERN===true;
 export function hasModernSprite(name){return isModern()&&(name==='PLAY'||Object.keys(manifest?.models??{}).some(n=>n.startsWith(name.toLowerCase()))||/^(BAL1|BAL2|BAL7|PLSS|PLSE|BFS1|BFE1|BFE2|IFOG|TFOG)$/.test(name))}
 const energyGeometry=new T.IcosahedronGeometry(1,2), energyMaterials=new Map();
 const modelMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,metalness:.08});
+const spectreMaterial=modelMaterial.clone();spectreMaterial.transparent=true;spectreMaterial.opacity=.22;spectreMaterial.depthWrite=false;spectreMaterial.color.set(0x8eabb3);
 export async function preloadModern(status=()=>{}){
  const base=new URL('./assets/modern/',import.meta.url);const r=await fetch(new URL('manifest.json',base));if(!r.ok)throw new Error('Modern graphics manifest could not load');manifest=await r.json();
  const pack=await fetch(new URL('models.bin.gz',base));if(!pack.ok)throw new Error('3D model pack could not load');modelBytes=new Uint8Array(await new Response(pack.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -39,7 +40,7 @@ export function updateModernActor(entry,mo,state,spriteName){
  if(!geometry){if(entry.modernMesh)entry.modernMesh.visible=false;return false}
  if(!entry.modernMesh){entry.modernMesh=new T.Mesh(geometry,modelMaterial);entry.modernMesh.castShadow=true;entry.modernMesh.receiveShadow=true;entry.modernMesh.userData.modernActor=true;entry.sprite.parent.add(entry.modernMesh)}
  entry.modernMesh.geometry=geometry;entry.modernMesh.visible=true;
- if(energyEffect){let material=energyMaterials.get(spriteName);if(!material){material=new T.MeshBasicMaterial({color:/PLS/.test(spriteName)?0x73d8ff:/BF|FOG/.test(spriteName)?0x7cfa61:0xff853e});energyMaterials.set(spriteName,material)}entry.modernMesh.material=material;entry.modernMesh.scale.setScalar(Math.max(3,(mo.radius??(6*65536))/65536)*(1+Math.sin(performance.now()*.025)*.12));entry.modernMesh.castShadow=false}else{entry.modernMesh.material=modelMaterial;entry.modernMesh.scale.setScalar(1);entry.modernMesh.castShadow=true}entry.modernMesh.position.set(mo.x/65536,mo.z/65536,-mo.y/65536);entry.modernMesh.rotation.y=(mo.angle>>>0)/0x100000000*Math.PI*2-Math.PI/2;
+ if(energyEffect){let material=energyMaterials.get(spriteName);if(!material){material=new T.MeshBasicMaterial({color:/PLS/.test(spriteName)?0x73d8ff:/BF|FOG/.test(spriteName)?0x7cfa61:0xff853e});energyMaterials.set(spriteName,material)}entry.modernMesh.material=material;entry.modernMesh.scale.setScalar(Math.max(3,(mo.radius??(6*65536))/65536)*(1+Math.sin(performance.now()*.025)*.12));entry.modernMesh.castShadow=false}else{entry.modernMesh.material=(mo.flags&0x40000)?spectreMaterial:modelMaterial;entry.modernMesh.scale.setScalar(1);entry.modernMesh.castShadow=!(mo.flags&0x40000)}entry.modernMesh.position.set(mo.x/65536,mo.z/65536,-mo.y/65536);entry.modernMesh.rotation.y=(mo.angle>>>0)/0x100000000*Math.PI*2-Math.PI/2;
  if(/^(CLIP|AMMO|BROK|STIM|MEDI|BAR1|BEXP)$/.test(spriteName))entry.modernMesh.rotation.y+=Math.PI*1.5;
  entry.sprite.visible=false;return true;
 }
