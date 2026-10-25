@@ -32,10 +32,16 @@
   if(Math.abs(p.vx)<22&&p.throttle<.12){p.repair+=dt;p.health=Math.min(100,p.health+dt*24);p.fuel=Math.min(100,p.fuel+dt*14);if(p.repair>=1){p.ammo=160;p.bombs=8}if(returning&&!p.enemy){end(true);return}}
   else p.repair=0;
  }else{
-  // Directional thrust, drag and speed-dependent lift permit loops and stalls.
+  // Thrust sets speed; aerodynamic grip turns momentum with the nose.
   const thrust=p.throttle*285,drag=.38+Math.hypot(p.vx,p.vy)*.0012;
   p.vx+=(Math.cos(p.a)*thrust-p.vx*drag)*dt;
   p.vy+=(Math.sin(p.a)*thrust-p.vy*drag+Math.max(0,62-Math.abs(p.vx)*.43))*dt;
+  // Rotate velocity without adding speed. At flying speed this removes the
+  // sideways sliding through pitch changes; at low speed the aircraft can stall.
+  const airspeed=Math.hypot(p.vx,p.vy),authority=clamp((airspeed-45)/100,0,1);
+  const heading=Math.atan2(p.vy,p.vx);
+  const flightPath=heading+angleDiff(p.a,heading)*(1-Math.exp(-8*authority*dt));
+  p.vx=Math.cos(flightPath)*airspeed;p.vy=Math.sin(flightPath)*airspeed;
   p.x+=p.vx*dt;p.y+=p.vy*dt;
   if(p.y<70){p.y=70;p.vy=Math.max(0,p.vy);if(!p.enemy)p.a=p.dir===1?.12:Math.PI-.12}
   if(p.x<30||p.x>WORLD-30){p.x=clamp(p.x,30,WORLD-30);p.dir=p.x<100?1:-1;p.a=p.dir===1?-.12:Math.PI+.12;p.vx*=.2}
