@@ -19,7 +19,7 @@
  function destroyPlane(p){burst(p.x,p.y,1);if(p.enemy){enemies=enemies.filter(e=>e!==p);score+=150;return}lives--;respawn=2.2;held.clear();tell(lives?`Aircraft lost. ${lives} ${lives===1?'aircraft':'aircraft'} remaining.`:'No aircraft remaining.',3);if(!lives)end(false)}
  function hurt(p,damage){if(p.invulnerable>0||p.health<=0)return;p.health-=damage;if(!p.enemy)shake=Math.max(shake,3);if(p.health<=0)destroyPlane(p)}
  function destroyTarget(t,damage){if(t.dead)return;t.hp-=damage;if(t.hp<=0){t.dead=true;score+=200;burst(t.x,t.y-20,1.25);const left=targets.filter(t=>!t.dead).length;tell(left?`${left} enemy ${left===1?'target':'targets'} remaining.`:'All targets destroyed. Return to the striped home runway!',left?2:6);if(!left)returning=true}}
- function fire(p){if(p.cool>0||p.ammo<=0)return;p.cool=p.enemy?.48:.095;p.ammo--;const spread=p.enemy?rand(-levels[difficulty].accuracy,levels[difficulty].accuracy):rand(-.012,.012),a=p.a+spread;bullets.push({x:p.x+Math.cos(a)*31,y:p.y+Math.sin(a)*31,vx:p.vx+Math.cos(a)*660,vy:p.vy+Math.sin(a)*660,life:1.35,enemy:p.enemy});if(!p.enemy)sound('fire')}
+ function fire(p){if(p.cool>0||p.ammo<=0)return;p.cool=p.enemy?.28:.095;p.ammo--;const spread=p.enemy?rand(-levels[difficulty].accuracy,levels[difficulty].accuracy):rand(-.012,.012),a=p.a+spread;bullets.push({x:p.x+Math.cos(a)*31,y:p.y+Math.sin(a)*31,vx:p.vx+Math.cos(a)*660,vy:p.vy+Math.sin(a)*660,life:1.35,enemy:p.enemy});if(!p.enemy)sound('fire')}
  function dropBomb(){if(player.ground||player.bombCool>0||player.bombs<=0)return;player.bombs--;player.bombCool=.5;bombs.push({x:player.x,y:player.y+13,vx:player.vx,vy:player.vy+28,spin:0});sound('bomb')}
  function reverse(){if(state!=='playing'||respawn>0||player.ground||player.roll>0)return;player.dir*=-1;player.a=Math.atan2(Math.sin(player.a),-Math.cos(player.a));player.vx=-player.vx;player.roll=.4;roll=.4;sound('ready')}
  function controls(dt){const p=player;if(held.has('KeyW')||held.has('KeyX'))p.throttle=clamp(p.throttle+dt*.8,0,1);if(held.has('KeyS')||held.has('KeyZ'))p.throttle=clamp(p.throttle-dt*.65,0,1);const pitch=Number(held.has('ArrowUp')||held.has('Slash'))-Number(held.has('ArrowDown')||held.has('Comma'));
@@ -54,13 +54,38 @@
  p.speed=Math.hypot(p.vx,p.vy);
  if(!p.ground&&p.trail<=0){p.trail=.08;particles.push({x:p.x-Math.cos(p.a)*22,y:p.y-Math.sin(p.a)*22,vx:-10,vy:-5,life:p.health<40?1.8:.55,max:p.health<40?1.8:.55,size:p.health<40?8:2,color:p.health<40?'#3b4746':'#e9e5cf',smoke:true})}
  }
- function enemyAI(e,dt){const distance=Math.hypot(e.x-player.x,e.y-player.y);let desired;
- if(e.y>terrain(e.x)-110)desired=e.dir===1?-.65:Math.PI+.65;
- else if(distance<1000&&respawn<=0){const lead=Math.min(.6,distance/650);desired=Math.atan2(player.y+player.vy*lead-e.y,player.x+player.vx*lead-e.x)}
- else{const goal=e.x>player.x+100?player.x+100:player.x+700;desired=Math.atan2(245-e.y,goal-e.x)}
- e.a+=clamp(angleDiff(desired,e.a),-1.05*dt,1.05*dt);e.dir=Math.cos(e.a)>=0?1:-1;
- if(distance<650&&distance>100&&Math.abs(angleDiff(desired,e.a))<.16&&respawn<=0)fire(e);e.throttle=.8;
- if(e.ammo<=0)e.ammo=160;
+ function enemyAI(e,dt){
+  const dx=player.x-e.x,dy=player.y-e.y,distance=Math.hypot(dx,dy);
+  const rvx=player.vx-e.vx,rvy=player.vy-e.vy,relativeSpeed2=rvx*rvx+rvy*rvy;
+  const closestIn=relativeSpeed2>1?-(dx*rvx+dy*rvy)/relativeSpeed2:Infinity;
+  const missDistance=Math.hypot(dx+rvx*closestIn,dy+rvy*closestIn);
+  // Bullets inherit our velocity: lead relative motion, not the player's
+  // absolute motion. The nose lines up with the shot instead of the aircraft.
+  const qa=relativeSpeed2-660*660,qb=2*(dx*rvx+dy*rvy),qc=distance*distance;
+  let intercept=distance/660;
+  const discriminant=qb*qb-4*qa*qc;
+  if(Math.abs(qa)>1&&discriminant>=0){const root=Math.sqrt(discriminant),times=[(-qb-root)/(2*qa),(-qb+root)/(2*qa)].filter(t=>t>0);if(times.length)intercept=Math.min(...times)}
+  intercept=clamp(intercept,0,1);
+  const aim=Math.atan2(dy+rvy*intercept,dx+rvx*intercept);
+  const low=e.y>terrain(e.x)-110;
+  const collisionRisk=distance<235||(distance<500&&closestIn>0&&closestIn<.85&&missDistance<115);
+  if(respawn<=0&&!low&&collisionRisk&&time>=(e.breakUntil||0)){
+   // Commit to a passing maneuver; do not immediately turn back at the player.
+   const choices=[e.a-1.05,e.a+1.05];
+   const safety=a=>{const x=e.x+Math.cos(a)*220,y=e.y+Math.sin(a)*220;return Math.hypot(x-(player.x+player.vx*.65),y-(player.y+player.vy*.65))-(y<110||y>terrain(x)-100?1500:0)};
+   e.breakHeading=safety(choices[0])>safety(choices[1])?choices[0]:choices[1];e.breakUntil=time+1.3;
+  }
+  const breaking=time<(e.breakUntil||0);let desired;
+  if(low)desired=e.dir===1?-.85:Math.PI+.85;
+  else if(breaking)desired=e.breakHeading;
+  else if(distance<1100&&respawn<=0)desired=aim;
+  else{const goal=e.x>player.x+100?player.x+100:player.x+700;desired=Math.atan2(245-e.y,goal-e.x)}
+  const turnRate=low||breaking?2.8:1.6;
+  e.a+=clamp(angleDiff(desired,e.a),-turnRate*dt,turnRate*dt);e.dir=Math.cos(e.a)>=0?1:-1;
+  if(!low&&distance<700&&distance>140&&Math.abs(angleDiff(aim,e.a))<.18&&respawn<=0)fire(e);
+  const following=Math.cos(e.a-player.a)>.7&&distance<430;
+  e.throttle=breaking?.62:following?.55:.8;
+  if(e.ammo<=0)e.ammo=160;
  }
  function update(dt){if(state!=='playing'){engineSound();return}time+=dt;shake*=Math.exp(-dt*7);noticeAge-=dt;if(noticeAge<=0)$('notice').textContent='';
  if(respawn>0){respawn-=dt;if(respawn<=0){player=makePlane(350);camera=0;tell('Fresh aircraft. Throttle up when ready.',3)}}else{controls(dt);movePlane(player,dt);if(state!=='playing')return}
