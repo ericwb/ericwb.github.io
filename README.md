@@ -4,7 +4,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 
 - `dist/index.html`: game-selection screen.
 - `dist/frogs-and-flies.html`: Frogs and Flies, with CPU difficulty, local multiplayer and a secret classic mode (Ctrl+Shift+C).
-- `dist/sopwith/index.html`: Sopwith, a modern biplane game with flight, dogfights, bombing runs, runway resupply and return-to-base missions.
+- `dist/sopwith/index.html`: Sopwith, a modern biplane game with flight, dogfights, bombing runs, runway resupply and a sunset victory flight.
 
 ## Play locally
 
