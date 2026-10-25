@@ -25,7 +25,22 @@
  function controls(dt){const p=player;if(held.has('KeyW')||held.has('KeyX'))p.throttle=clamp(p.throttle+dt*.8,0,1);if(held.has('KeyS')||held.has('KeyZ'))p.throttle=clamp(p.throttle-dt*.65,0,1);const pitch=Number(held.has('ArrowUp')||held.has('Slash'))-Number(held.has('ArrowDown')||held.has('Comma'));
  if(p.ground){p.a=p.dir===1?0:Math.PI;if(pitch<0&&Math.abs(p.vx)>90){p.ground=false;p.a-=p.dir*.2;p.y-=3;p.vy=-35;tell('Airborne. Follow the red target markers.',3)}}else p.a+=pitch*p.dir*3.2*dt;
  if(held.has('Space'))fire(p);if(held.has('KeyB'))dropBomb();}
- function movePlane(p,dt){p.cool-=dt;p.bombCool-=dt;p.invulnerable=Math.max(0,p.invulnerable-dt);p.roll=Math.max(0,p.roll-dt);p.trail-=dt;
+ // Sweep the aircraft's collision radius through the visible structure.
+ // Separate chimney bounds keep open sky above the factory's roof flyable.
+ function structureImpact(p,oldX,oldY,t){
+  const boxes=t.kind==='factory'?[[-34,-58,34,0],[21,-79,31,-44]]:t.kind==='tank'?[[-31,-35,37,0]]:[[-29,-36,29,0]];
+  let first=Infinity;
+  for(const [left,top,right,bottom] of boxes){
+   let enter=0,leave=1;const radius=14;
+   for(const [start,delta,min,max] of [[oldX,p.x-oldX,t.x+left-radius,t.x+right+radius],[oldY,p.y-oldY,t.y+top-radius,t.y+bottom+radius]]){
+    if(Math.abs(delta)<1e-8){if(start<min||start>max){enter=Infinity;break}}
+    else{const a=(min-start)/delta,b=(max-start)/delta;enter=Math.max(enter,Math.min(a,b));leave=Math.min(leave,Math.max(a,b));if(enter>leave)break}
+   }
+   if(enter<=leave&&enter<=1&&leave>=0)first=Math.min(first,enter);
+  }
+  return first;
+ }
+ function movePlane(p,dt){const oldX=p.x,oldY=p.y;p.cool-=dt;p.bombCool-=dt;p.invulnerable=Math.max(0,p.invulnerable-dt);p.roll=Math.max(0,p.roll-dt);p.trail-=dt;
  if(p.fuel<=0)p.throttle=0;else if(!p.ground)p.fuel=Math.max(0,p.fuel-dt*(.045+p.throttle*.075));
  if(p.ground){const desired=p.throttle*255*p.dir;p.vx+=(desired-p.vx)*Math.min(1,dt*1.8);p.vy=0;p.x+=p.vx*dt;p.y=terrain(p.x)-12;
   if(p.x<180||p.x>780){if(Math.abs(p.vx)>90){p.ground=false;p.a=p.dir===1?-.16:Math.PI+.16;p.vy=-25}else{p.x=clamp(p.x,185,775);p.vx=0}}
@@ -53,6 +68,11 @@
   p.x+=p.vx*dt;p.y+=p.vy*dt;
   if(p.highFlight&&p.highFlight.stalled&&p.y>35&&p.vy>0)p.highFlight=null;
   if(p.x<30||p.x>WORLD-30){p.x=clamp(p.x,30,WORLD-30);p.dir=p.x<100?1:-1;p.a=p.dir===1?-.12:Math.PI+.12;p.vx=p.dir*Math.abs(p.vx)}
+  if(!p.enemy){
+   let hit=null,impact=Infinity;
+   for(const t of targets)if(!t.dead){const u=structureImpact(p,oldX,oldY,t);if(u<impact){impact=u;hit=t}}
+   if(hit){p.x=oldX+(p.x-oldX)*impact;p.y=oldY+(p.y-oldY)*impact;destroyTarget(hit,hit.hp);p.health=0;destroyPlane(p);return}
+  }
   const floor=terrain(p.x)-12;
   if(p.y>=floor){const level=Math.min(Math.abs(angleDiff(p.a,0)),Math.abs(angleDiff(p.a,Math.PI)))<.32;
    if(!p.enemy&&p.x>180&&p.x<780&&level&&p.vy<72&&Math.abs(p.vx)<150){p.y=floor;p.ground=true;p.vy=0;p.a=p.dir===1?0:Math.PI;tell(returning?'Safe landing. Reduce throttle to stop and complete the mission.':'Safe landing. Reduce throttle to stop and resupply.',4);sound('ready')}
