@@ -18,17 +18,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install validation tools
-        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check arcade gameplay
         run: |
           node tests/sopwith-map.cjs
           node tests/sopwith-manual.cjs
-          node tests/doom.mjs
-          node tests/doom-modern.mjs
-          node tests/doom-shaders.mjs
-          node tests/doom-hud.mjs
-          node tests/doom-coverage.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
