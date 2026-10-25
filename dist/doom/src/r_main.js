@@ -1,9 +1,12 @@
+// Modern presentation hooks by Little Arcade, 2026-10-25; see ../CREDITS.txt.
 // Ported from: linuxdoom-1.10/r_main.c
 // View setup + R_RenderPlayerView. In the 3D port the camera matrix and
 // scene are owned by i_video.js; R_RenderPlayerView only updates the camera
 // to match the player and asks Three.js to render.
 
 import * as THREE from 'three';
+import { configureModern, updateModernFrame, isModern } from '../modern.mjs';
+import { sectors } from './p_setup.js';
 import { camera, renderer, scene, I_RenderView } from './i_video.js';
 import { leveltime, players, viewangleoffset } from './doomstat.js';
 import { R_BuildWalls, R_ShutdownWalls } from './r_segs.js';
@@ -90,7 +93,7 @@ export function R_NewMap() {
   // visit. R_PrecacheLevel is idempotent after P_SetupLevel's native call.
   R_PrecacheLevel({ uploadTexture, switchTexturePair: P_SwitchTexturePair });
   R_PrecacheLevelSprites();
-  R_PrecachePlayerSprites(players);
+  if (!isModern()) R_PrecachePlayerSprites(players);
 
   _levelRoot = new THREE.Group();
   _levelRoot.name = 'level';
@@ -102,6 +105,7 @@ export function R_NewMap() {
   scene.userData.doomSpriteDepthPass = R_CreateSpriteDepthPass(
     things, spriteFloorPassUniform,
   );
+  configureModern(scene, camera, renderer, _levelRoot, sectors);
   // Bind each current billboard to an already-decoded texture, then upload
   // level-owned clones (notably the sky) and compile shader programs. Later
   // animation/rotation swaps therefore remain cache-only operations.
@@ -154,6 +158,7 @@ export function R_SetupFrame(player) {
   const ang = bamToRad(viewangle);
   camera.rotation.order = 'YXZ';
   camera.rotation.set(0, ang - Math.PI / 2, 0);
+  updateModernFrame(player, camera);
 
   // r_segs.c:R_StoreWallRange marks each linedef which survives the
   // front-to-back BSP solid-column clip. The retained renderer does not need

@@ -11,6 +11,7 @@
 // 2D layer at a configurable viewport.
 
 import * as THREE from 'three';
+import { isModern, renderModernView } from '../modern.mjs';
 import { SCREENWIDTH, SCREENHEIGHT, KEY_LEFTARROW, KEY_RIGHTARROW, KEY_UPARROW, KEY_DOWNARROW, KEY_ESCAPE, KEY_ENTER, KEY_TAB, KEY_BACKSPACE, KEY_PAUSE, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10, KEY_F11, KEY_F12, KEY_RSHIFT, KEY_RCTRL, KEY_RALT } from './doomdef.js';
 import { evtype_t, D_PostEvent } from './d_event.js';
 import { gammatable, screens, usegamma } from './v_video.js';
@@ -706,6 +707,7 @@ export function I_RenderView(targetScene = scene, targetCamera = camera) {
   renderer.setScissor(layout.viewX, layout.webglViewY, layout.viewWidth, layout.viewHeight);
   renderer.setScissorTest(true);
   try {
+    if (isModern()) { renderModernView(renderer, targetScene, targetCamera, layout.viewWidth / layout.viewHeight); return layout; }
     const spriteDepthPass = targetScene.userData.doomSpriteDepthPass;
     renderViewWithFuzz(
       targetScene,

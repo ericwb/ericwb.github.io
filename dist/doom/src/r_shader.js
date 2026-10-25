@@ -15,6 +15,7 @@
 // zlight) is rebuilt whenever the view-size slider changes.
 
 import * as THREE from 'three';
+import { isModern, makeModernMaterial } from '../modern.mjs';
 import { upscaleIndexed } from '../upscale.mjs';
 import {
   LIGHTLEVELS, MAXLIGHTSCALE, MAXLIGHTZ, NUMCOLORMAPS, DISTMAP,
@@ -369,6 +370,7 @@ void main() {
 // `fixedColormap=0` forces the fullbright row (sky path: r_plane.c:396-405
 // "Sky is allways drawn full bright, no colormaps needed").
 export function R_MakeDoomMaterial(map, { masked = false, plane = false, side = THREE.FrontSide, fixedColormap = -1, depthWrite = true } = {}) {
+  if (isModern()) { const material = makeModernMaterial(map, {masked, plane, side}, _playpalRGBA); material.depthWrite = depthWrite; return material; }
   if (_paletteTex === null || _colormapTex === null) {
     throw new Error('R_MakeDoomMaterial called before R_ShaderInit');
   }

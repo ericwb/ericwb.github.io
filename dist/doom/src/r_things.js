@@ -1,3 +1,4 @@
+// Modern presentation hooks by Little Arcade, 2026-10-25; see ../CREDITS.txt.
 // Ported from: linuxdoom-1.10/r_things.c
 // Sprite definitions + 3D billboards for in-world things.
 //
@@ -7,6 +8,7 @@
 // into THREE.Sprite billboards.
 
 import * as THREE from 'three';
+import { updateModernActor, hasModernSprite } from '../modern.mjs';
 import { spritedef_t, spriteframe_t } from './r_defs.js';
 import { sprnames, states } from './info.js';
 import { firstspritelump, lastspritelump } from './r_data.js';
@@ -215,6 +217,7 @@ function getFlippedTexture(info) {
 }
 
 function precacheSpriteDefinition(spriteIndex) {
+  if (hasModernSprite(sprnames[spriteIndex] ?? "")) return;
   if (_prewarmedSpriteDefinitions.has(spriteIndex)) return;
   const definition = sprites?.[spriteIndex];
   if (definition === undefined || definition === null || definition.numframes === 0 ||
@@ -330,6 +333,8 @@ const _liveSprites = []; // [{ sprite: THREE.Sprite, mobj: mobj_t }, ...]
 let _thingsGroup = null;
 
 function removeLiveSpriteAt(index) {
+  const model = _liveSprites[index].modernMesh;
+  if (model?.parent) model.parent.remove(model);
   const sp = _liveSprites[index].sprite;
   if (sp.parent !== null) sp.parent.remove(sp);
   if (sp.material !== null) sp.material.dispose();
@@ -436,6 +441,7 @@ export function R_UpdateSprites() {
     const isShadow = (mo.flags & SPRITE_MF_SHADOW) !== 0;
     const st = states[mo.state];
     if (st === undefined) continue;
+    if (updateModernActor(entry, mo, st, sprnames[st.sprite])) continue;
     const sd = sprites[st.sprite];
     if (sd === undefined || sd.numframes === 0) continue;
     const frame = st.frame & FF_FRAMEMASK;

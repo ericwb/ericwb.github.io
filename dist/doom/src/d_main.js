@@ -272,7 +272,7 @@ function D_Display() {
       // closed. R_DrawPlayerSprites lives inside that render path, so weapon
       // and muzzle-flash psprites must not be composited over the automap.
       if (doomstat.automapactive !== true) {
-        _drawPlayerSprites(o, p, dx, dy, dw, dh, view);
+        if (!globalThis.DOOM_MODERN) _drawPlayerSprites(o, p, dx, dy, dw, dh, view);
       }
       // Pickup / item messages + level title (drawn in the letterboxed 320x200 area
       // so positions match the C source's screen coords).

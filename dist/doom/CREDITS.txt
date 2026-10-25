@@ -40,3 +40,45 @@ Repository and downloadable modified source:
 https://github.com/ericwb/ericwb.github.io/tree/main/dist/doom
 https://github.com/ericwb/ericwb.github.io/archive/refs/heads/main.zip
 Doom's commercial artwork is not covered by the engine's GPL license.
+
+
+MODERN GRAPHICS MODE — 2026-10-25
+
+High-resolution wall and floor art: Doom High-resolution Texture Project.
+https://github.com/KuriKai/DHTP
+Pinned revision and per-file source paths: assets/modern/manifest.json.
+This package includes 96 replacements by authors whose DHTP permissions
+allow reuse with attribution: Chilvence, KuriKai, Reinchard, DaniJ,
+Tea Monster, Doomenator, Ron Goode (Mr.Rocket), and Jacob Østergaard
+(Freelanzer, freelanzer@gmail.com). Full author lists and reuse permissions
+are reproduced in assets/modern/DHTP-* files. Images are encoded as WebP
+for transfer size; their designs and dimensions are preserved. The assets
+retain their authors' permissions, separately from the engine's GPL.
+
+3D character, pickup and decoration designs: Cheello's Voxel Doom.
+Copyright 2021–2023 Daniel Peterson (Cheello). Used with the author's
+express permission to use the voxels in projects with Cheello credited.
+307 original Vanilla Doom KVX frames were obtained from:
+https://github.com/HDest-Community/HDest-Voxels
+Exact pinned revision and per-model paths: assets/modern/manifest.json.
+The unmodified frames are bundled losslessly in models.bin.gz; voxel.mjs
+converts them into smooth surface-net meshes at runtime, preserving their
+native dimensions, pivots, colors and animation state mapping. The included
+Voxel Doom readme credits and license are in assets/modern/VOXEL-DOOM-*.
+HDest-specific, Radtech, and Peppergrinder assets are not included.
+
+Additional Little Arcade presentation code, GPL-2.0:
+- modern.mjs: HD physical materials with image-derived bump and emissive
+  maps, continuous lighting, sector light pools, view-light shadows,
+  smooth model rendering, and procedural 3D weapons and muzzle flashes.
+- voxel.mjs: validated KVX slab decoder and smooth surface-net meshing.
+- r_data.js tags textures by original name; doors, switches and liquids
+  retain their authoritative source animation and update their HD maps.
+- r_main.js, r_shader.js, r_things.js, i_video.js and d_main.js select the
+  new presentation while retaining the original simulation and maps.
+- launcher.js selects Modern mode by default, loads its resources, and
+  starts the original first map at the selected original difficulty.
+The original Doom HUD, menus, sound effects, music and game data remain.
+Modern-mode visual assets cover original Doom. Doom II-specific actors
+and textures without a replacement fall back to the original artwork.
+This is a browser graphics upgrade, not a ray-traced or AAA asset remake.

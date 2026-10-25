@@ -1,9 +1,10 @@
+// Modern presentation hooks by Little Arcade, 2026-10-25; see ../CREDITS.txt.
 // Ported from: linuxdoom-1.10/r_data.c
 // Preparation of textures/flats/sprites for rendering.
 // In the 3D port we build one indexed THREE.DataTexture per resolved name at
 // level load time (R_PrecacheLevel) rather than caching paletted columns.
 
-import { W_CheckNumForName, W_GetNumForName, W_CacheLumpName, W_CacheLumpNum, W_LumpLength } from './w_wad.js';
+import { W_CheckNumForName, W_GetNumForName, W_CacheLumpName, W_CacheLumpNum, W_LumpLength, lumpinfo } from './w_wad.js';
 import { I_Error } from './i_system.js';
 import { FRACBITS } from './m_fixed.js';
 import { patch_t } from './v_video.js';
@@ -257,6 +258,7 @@ export function R_GetFlatTexture(flatnum) {
   let tex = _flatTextureCache.get(flatnum);
   if (tex === undefined) {
     tex = makeIndexedTexture(buildFlatIndexed(flatnum));
+    tex.userData.doomKey = "flat:" + lumpinfo[firstflat + flatnum].name;
     _flatTextureCache.set(flatnum, tex);
     _flatTextureBuilds++;
   }
@@ -271,6 +273,7 @@ export function R_GetWallTexture(texnum) {
   let tex = _textureTextureCache.get(texnum);
   if (tex === undefined) {
     tex = makeIndexedTexture(buildTextureIndexed(texnum));
+    tex.userData.doomKey = "wall:" + textures[texnum].name;
     _textureTextureCache.set(texnum, tex);
     _wallTextureBuilds++;
   }
