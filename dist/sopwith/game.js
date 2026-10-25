@@ -32,18 +32,26 @@
   if(Math.abs(p.vx)<22&&p.throttle<.12){p.repair+=dt;p.health=Math.min(100,p.health+dt*24);p.fuel=Math.min(100,p.fuel+dt*14);if(p.repair>=1){p.ammo=160;p.bombs=8}if(returning&&!p.enemy){end(true);return}}
   else p.repair=0;
  }else{
-  // Thrust sets speed; aerodynamic grip turns momentum with the nose.
-  const thrust=p.throttle*285,drag=.38+Math.hypot(p.vx,p.vy)*.0012;
-  p.vx+=(Math.cos(p.a)*thrust-p.vx*drag)*dt;
-  p.vy+=(Math.sin(p.a)*thrust-p.vy*drag+Math.max(0,62-Math.abs(p.vx)*.43))*dt;
-  // Rotate velocity without adding speed. At flying speed this removes the
-  // sideways sliding through pitch changes; at low speed the aircraft can stall.
-  const airspeed=Math.hypot(p.vx,p.vy),authority=clamp((airspeed-45)/100,0,1);
-  const heading=Math.atan2(p.vy,p.vx);
-  const flightPath=heading+angleDiff(p.a,heading)*(1-Math.exp(-12*authority*dt));
-  p.vx=Math.cos(flightPath)*airspeed;p.vy=Math.sin(flightPath)*airspeed;
+  // Above the visible playfield, coast on the existing velocity. Thrust
+  // cannot pin the plane above the screen; gravity carries it through a stall.
+  if(!p.highFlight&&p.y<-30){p.highFlight={stalled:false};if(!p.enemy)tell('Above the screen — coasting on momentum.',2)}
+  if(p.highFlight){
+   p.vx*=Math.exp(-.12*dt);p.vy+=190*dt;
+   if(!p.highFlight.stalled&&p.vy>=0){p.highFlight.stalled=true;if(!p.enemy)tell('STALL — falling back into view. Pull back (↓) to recover.',4)}
+   if(p.highFlight.stalled)p.a+=clamp(angleDiff(Math.PI/2,p.a),-2.4*dt,2.4*dt);
+  }else{
+   // Thrust sets speed; aerodynamic grip turns momentum with the nose.
+   const thrust=p.throttle*285,drag=.38+Math.hypot(p.vx,p.vy)*.0012;
+   p.vx+=(Math.cos(p.a)*thrust-p.vx*drag)*dt;
+   p.vy+=(Math.sin(p.a)*thrust-p.vy*drag+Math.max(0,62-Math.abs(p.vx)*.43))*dt;
+   // Rotate velocity without adding speed. Grip fades at low airspeed.
+   const airspeed=Math.hypot(p.vx,p.vy),authority=clamp((airspeed-45)/100,0,1);
+   const heading=Math.atan2(p.vy,p.vx);
+   const flightPath=heading+angleDiff(p.a,heading)*(1-Math.exp(-12*authority*dt));
+   p.vx=Math.cos(flightPath)*airspeed;p.vy=Math.sin(flightPath)*airspeed;
+  }
   p.x+=p.vx*dt;p.y+=p.vy*dt;
-  if(p.y<70){p.y=70;p.vy=Math.max(0,p.vy)}
+  if(p.highFlight&&p.highFlight.stalled&&p.y>35&&p.vy>0)p.highFlight=null;
   if(p.x<30||p.x>WORLD-30){p.x=clamp(p.x,30,WORLD-30);p.dir=p.x<100?1:-1;p.a=p.dir===1?-.12:Math.PI+.12;p.vx=p.dir*Math.abs(p.vx)}
   const floor=terrain(p.x)-12;
   if(p.y>=floor){const level=Math.min(Math.abs(angleDiff(p.a,0)),Math.abs(angleDiff(p.a,Math.PI)))<.32;
@@ -101,7 +109,7 @@
  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(!p.smoke)p.vy+=100*dt}particles=particles.filter(p=>p.life>0);
  camera+=(clamp(player.x-W*.38,0,WORLD-W)-camera)*Math.min(1,dt*4);hud();engineSound();
  }
- function hud(){if(!player)return;$('score').textContent=String(score).padStart(4,'0');$('targets').textContent=targets.filter(t=>t.dead).length+' / 8';$('lives').textContent=Array(lives).fill('✈').join(' ')||'—';$('fuel').value=player.fuel;$('health').value=Math.max(0,player.health);$('throttle').textContent=Math.round(player.throttle*100)+'%';$('ammo').textContent=player.ammo;$('bombs').textContent=player.bombs;$('speed').textContent=Math.round(player.speed);if(state==='playing')$('status').textContent=respawn>0?'● PREPARING ANOTHER AIRCRAFT':player.ground?(player.throttle<.12&&player.speed<22?'● HOME AIRFIELD · RESUPPLYING':'● ON THE RUNWAY'):returning?'● TARGETS CLEAR · RETURN HOME':player.fuel<18?'● LOW FUEL · RETURN HOME':player.speed<70?'● LOW AIRSPEED · LOWER YOUR NOSE':'● AIRBORNE · WATCH YOUR SIX'}
+ function hud(){if(!player)return;$('score').textContent=String(score).padStart(4,'0');$('targets').textContent=targets.filter(t=>t.dead).length+' / 8';$('lives').textContent=Array(lives).fill('✈').join(' ')||'—';$('fuel').value=player.fuel;$('health').value=Math.max(0,player.health);$('throttle').textContent=Math.round(player.throttle*100)+'%';$('ammo').textContent=player.ammo;$('bombs').textContent=player.bombs;$('speed').textContent=Math.round(player.speed);if(state==='playing')$('status').textContent=respawn>0?'● PREPARING ANOTHER AIRCRAFT':player.highFlight?(player.highFlight.stalled?'● ABOVE VIEW · STALLED':'● ABOVE VIEW · COASTING'):player.ground?(player.throttle<.12&&player.speed<22?'● HOME AIRFIELD · RESUPPLYING':'● ON THE RUNWAY'):returning?'● TARGETS CLEAR · RETURN HOME':player.fuel<18?'● LOW FUEL · RETURN HOME':player.speed<70?'● LOW AIRSPEED · LOWER YOUR NOSE':'● AIRBORNE · WATCH YOUR SIX'}
  function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.abs(rx),Math.abs(ry),0,0,Math.PI*2);ctx.fill()}
  function line(x1,y1,x2,y2,color,width=1){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
  function plane(p){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.scale(1,Math.cos(p.a)<0?-1:1);const bank=p.roll>0?Math.cos(p.roll/.4*Math.PI*2):1;ctx.scale(1,.4+Math.abs(bank)*.6);const body=p.enemy?'#a75949':'#d8b675',light=p.enemy?'#d48268':'#f0d397';ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-30,-3);ctx.quadraticCurveTo(3,-15,26,-6);ctx.lineTo(30,3);ctx.quadraticCurveTo(5,12,-28,5);ctx.closePath();ctx.fill();ellipse(-4,-7,7,5,'#263e44');ellipse(-5,-11,3.5,3.5,'#c9b08b');ctx.fillStyle=light;ctx.fillRect(-15,-20,38,5);ctx.fillRect(-18,13,42,4);line(-11,-15,-9,13,'#75664a',1.5);line(17,-15,18,13,'#75664a',1.5);line(-11,-15,18,13,'#6b664c',.7);line(17,-15,-9,13,'#6b664c',.7);ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-24,1);ctx.lineTo(-31,-14);ctx.lineTo(-39,-14);ctx.lineTo(-35,5);ctx.fill();line(-8,7,-4,22,'#6d6955',2);line(8,7,-4,22,'#6d6955',2);ellipse(-4,22,5,5,'#293a3a');ellipse(-4,22,2,2,'#8c9686');const spin=Math.sin(time*(p.throttle*85+12));line(29,-14*spin,29,14*spin,'#f4e5b7',2);ellipse(29,0,2,16,'#f1ecd525');ellipse(18,0,4,4,'#ecdfb8');ellipse(18,0,2,2,p.enemy?'#713e38':'#4d7885');ctx.restore()}
@@ -122,7 +130,9 @@
  for(const b of bullets){line(b.x-b.vx*.012,b.y-b.vy*.012,b.x,b.y,b.enemy?'#eebb91':'#fff0a3',2)}
  for(const e of enemies)plane(e);if(respawn<=0&&player.health>0){ctx.globalAlpha=player.invulnerable>0&&Math.floor(time*10)%2?.55:1;plane(player);ctx.globalAlpha=1}
  for(const p of particles){ctx.globalAlpha=clamp(p.life/p.max,0,1)*(p.smoke?.4:1);ellipse(p.x,p.y,p.size*(p.smoke?1+(1-p.life/p.max):1),p.size,p.color)}ctx.globalAlpha=1;ctx.restore();
- map();if(state==='playing'&&respawn<=0){const homeDirection=player.x>900;if(homeDirection){ctx.fillStyle='#f0dfaf';ctx.font='11px sans-serif';ctx.fillText(`← HOME  ${Math.round((player.x-450)/10)} m`,26,548)}if(player.speed<70&&!player.ground){ctx.fillStyle='#f0c596';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText('LOW AIRSPEED · LOWER YOUR NOSE',600,145);ctx.textAlign='left'}}
+ map();if(state==='playing'&&respawn<=0){
+ if(player.y<-25){const markerX=clamp(player.x-camera,40,W-40);ctx.fillStyle='#f3d7a0';ctx.beginPath();ctx.moveTo(markerX,109);ctx.lineTo(markerX-6,119);ctx.lineTo(markerX+6,119);ctx.fill();ctx.font='9px sans-serif';ctx.textAlign='center';ctx.fillText(player.highFlight?.stalled?'STALLED':'ABOVE VIEW',markerX,132);ctx.textAlign='left'}
+ const homeDirection=player.x>900;if(homeDirection){ctx.fillStyle='#f0dfaf';ctx.font='11px sans-serif';ctx.fillText(`← HOME  ${Math.round((player.x-450)/10)} m`,26,548)}if(player.speed<70&&!player.ground){ctx.fillStyle='#f0c596';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText('LOW AIRSPEED · LOWER YOUR NOSE',600,145);ctx.textAlign='left'}}
  }
  function pause(){if(state!=='playing'&&state!=='paused')return;state=state==='playing'?'paused':'playing';held.clear();$('pause').textContent=state==='paused'?'Resume ▶':'Pause Ⅱ';if(state==='paused')tell('Flight paused. Press Esc or Resume to continue.',1e6);else tell('Back in the air.',2);engineSound()}
  const keys=new Set(['ArrowUp','ArrowDown','Space','KeyW','KeyS','KeyX','KeyZ','KeyR','Period','Comma','Slash','KeyB']);
