@@ -45,10 +45,10 @@
     ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{});
     if(!p.fallAudio){
      const osc=ac.createOscillator(),gain=ac.createGain(),filter=ac.createBiquadFilter();
-     osc.type='sawtooth';filter.type='lowpass';filter.frequency.value=1250;osc.connect(filter);filter.connect(gain);gain.connect(ac.destination);gain.gain.setValueAtTime(0,ac.currentTime);
+     osc.type='triangle';filter.type='lowpass';filter.frequency.value=500;osc.connect(filter);filter.connect(gain);gain.connect(ac.destination);gain.gain.setValueAtTime(0,ac.currentTime);
      osc.onended=()=>{osc.disconnect();filter.disconnect();gain.disconnect()};osc.start();p.fallAudio={osc,gain};
     }
-    const age=p.fallAge||0,pitch=Math.max(95,780*Math.exp(-age*.7))+Math.sin(age*26)*5;
+    const age=p.fallAge||0,pitch=Math.max(48,240*Math.exp(-age*.65))+Math.sin(age*17)*2;
     const distance=clamp(1-Math.abs(p.x-camera-W/2)/(W*.9),.1,1);
     p.fallAudio.osc.frequency.setTargetAtTime(pitch,ac.currentTime,.07);
     p.fallAudio.gain.gain.setTargetAtTime(.035*distance,ac.currentTime,.06);
