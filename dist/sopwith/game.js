@@ -1,30 +1,28 @@
 'use strict';
 (()=>{
+ const MAP=window.SOPWITH_ORIGINAL_MAP,SX=MAP.scaleX;
  const $=id=>document.getElementById(id),canvas=$('flight'),ctx=canvas.getContext('2d'),W=1200,H=620,WORLD=7200,held=new Set();
- const HOME={x:2200,left:1900,right:2500,name:'HOME AIRFIELD',friendly:true},ENEMY={x:5900,left:5600,right:6200,name:'ENEMY AIRFIELD',friendly:false};
+ const HOME={x:1270*SX,left:1255*SX,right:1370*SX,name:'HOME AIRFIELD',friendly:true},ENEMY={x:1720*SX,left:1620*SX,right:1730*SX,name:'ENEMY AIRFIELD',friendly:false};
  const airfields=[HOME,ENEMY];
  const handling=p=>.4+.6*clamp(p.health/100,0,1);
  const levels={easy:{enemy:1,accuracy:.11,damage:8,aa:4},normal:{enemy:2,accuracy:.07,damage:12,aa:2.9},hard:{enemy:3,accuracy:.035,damage:16,aa:2.1}};
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a),angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
- let state='ready',difficulty='normal',player,enemies=[],targets=[],homeStructures=[],bullets=[],bombs=[],particles=[],craters=[],blasts=[],birds=[],flocks=[],birdWait=7,flockSerial=0,camera=0,time=0,score=0,lives=3,respawn=0,enemyWait=6,noticeAge=0,shake=0,muted=false,ac=null,engine=null,last=0,roll=0,returning=false,victory=null;
+ let state='ready',difficulty='normal',player,enemies=[],targets=[],homeStructures=[],bullets=[],bombs=[],particles=[],craters=[],blasts=[],birds=[],flocks=[],birdWait=7,flockSerial=0,cows=[],camera=0,time=0,score=0,lives=3,respawn=0,enemyWait=6,noticeAge=0,shake=0,muted=false,ac=null,engine=null,last=0,roll=0,returning=false,victory=null;
  function baseTerrain(x){
-  let y=497-(Math.sin(x*.0021)*28+Math.sin(x*.0067)*13+19);
-  for(const field of airfields){const left=field.left-360,right=field.right+360;if(x>left&&x<right){const blend=clamp(Math.min(x-left,right-x)/120,0,1);y=y*(1-blend)+(field.friendly?497:485)*blend}}
-  // Mountains rise above the view at both ends. These are solid terrain,
-  // not wrapping edges or automatic turnarounds.
-  if(x<420)y-=690*Math.pow(clamp((420-x)/420,0,1),1.6);
-  if(x>WORLD-420)y-=690*Math.pow(clamp((x-(WORLD-420))/420,0,1),1.6);
-  return y;
+  const u=clamp(x/SX,0,MAP.ground.length-1),i=Math.floor(u),next=Math.min(i+1,MAP.ground.length-1);
+  const height=MAP.ground[i]+(MAP.ground[next]-MAP.ground[i])*(u-i);
+  return MAP.baseline-height*MAP.scaleY;
  }
  function structures(){return [...homeStructures,...targets]}
  function terrain(x){
   let depression=0;
   for(const crater of craters){const u=Math.abs(x-crater.x)/crater.radius;if(u<1)depression+=crater.depth*(1-u*u)**2}
-  return baseTerrain(x)+Math.min(85,depression);
+  return Math.min(H-18,baseTerrain(x)+Math.min(85,depression));
  }
  function craterAt(x,speed,scale=1){
   craters.push({x,radius:clamp(36+speed*.07,40,65)*scale,depth:clamp(15+speed*.045,18,33)*scale});
   for(const target of structures())target.y=terrain(target.x);
+  for(const cow of cows)cow.y=terrain(cow.x);
  }
  function makePlane(x,enemy=false){return {x,y:terrain(x)-12,vx:0,vy:0,a:enemy?Math.PI:0,dir:enemy?-1:1,throttle:enemy?.9:0,speed:0,health:100,fuel:100,ammo:160,bombs:8,ground:true,cool:0,bombCool:0,invulnerable:enemy?0:2,trail:0,enemy,roll:0,repair:0}}
  function tell(text,duration=3){$('notice').textContent=text;noticeAge=duration}
@@ -59,14 +57,19 @@
  function reset(){
   for(const p of [player,...enemies])if(p)stopFallSound(p);
   time=0;score=0;lives=3;camera=HOME.x-W/2;respawn=0;enemyWait=7;roll=0;returning=false;victory=null;$('pause').disabled=false;shake=0;
-  enemies=[];bullets=[];bombs=[];particles=[];craters=[];blasts=[];birds=[];flocks=[];birdWait=rand(6,10);flockSerial=0;held.clear();
-  const structure=(x,kind,friendly=false)=>({x,y:terrain(x),kind,friendly,hp:100,maxHp:100,fire:rand(2,5),dead:false});
-  homeStructures=[structure(1660,'radar',true),structure(1810,'hangar',true),structure(2650,'depot',true)];
-  targets=[[650,'factory'],[1100,'tank'],[1450,'depot'],[3450,'factory'],[4250,'tank'],[5350,'radar'],[5480,'hangar'],[6400,'depot']].map(([x,kind])=>structure(x,kind));
+  enemies=[];bullets=[];bombs=[];particles=[];craters=[];blasts=[];birds=[];flocks=[];birdWait=rand(6,10);flockSerial=0;cows=[];held.clear();
+  const structure=object=>{
+   const friendly=object.faction==='PLAYER1';let kind=['hangar','factory','depot','tank'][object.orient];
+   // The two airfield defensive towers retain modern radar styling.
+   if(object.x===1440||object.x===1550)kind='radar';
+   const x=object.x*SX;return {x,y:terrain(x),originalX:object.x,kind,friendly,hp:100,maxHp:100,fire:rand(2,5),dead:false};
+  };
+  const objects=MAP.objects.filter(o=>o.type==='TARGET');homeStructures=objects.filter(o=>o.faction==='PLAYER1').map(structure);targets=objects.filter(o=>o.faction!=='PLAYER1').map(structure);
+  cows=MAP.objects.filter(o=>o.type==='OX').map((o,i)=>({x:o.x*SX,homeX:o.x*SX,y:terrain(o.x*SX),phase:i*2.3,dir:i%2?-1:1,dead:false}));
   player=makePlane(HOME.x);hud();
  }
  function start(){difficulty=$('difficulty').value;reset();state='playing';$('overlay').hidden=true;$('pause').textContent='Pause Ⅱ';canvas.focus();sound('ready');tell('Hold W to accelerate, then ↓ to lift off.',5)}
- function end(win){state=win?'won':'lost';held.clear();engineSound();$('overlay').hidden=false;$('panel-label').textContent=win?'MISSION ACCOMPLISHED':'THE SORTIE IS OVER';$('heading').textContent=win?'Into the sunset.':'A brave flight.';$('message').textContent=win?`All eight targets destroyed. Mission complete. Final score: ${score}.`:`${targets.filter(t=>t.dead).length} of 8 targets destroyed. Score: ${score}. Your next flight starts with a fresh aircraft.`;$('start').textContent='Fly another sortie ↗';$('status').textContent=win?'● MISSION COMPLETE':'● ALL AIRCRAFT LOST';sound('ready')}
+ function end(win){state=win?'won':'lost';held.clear();engineSound();$('overlay').hidden=false;$('panel-label').textContent=win?'MISSION ACCOMPLISHED':'THE SORTIE IS OVER';$('heading').textContent=win?'Into the sunset.':'A brave flight.';$('message').textContent=win?`All ${targets.length} targets destroyed. Mission complete. Final score: ${score}.`:`${targets.filter(t=>t.dead).length} of ${targets.length} targets destroyed. Score: ${score}. Your next flight starts with a fresh aircraft.`;$('start').textContent='Fly another sortie ↗';$('status').textContent=win?'● MISSION COMPLETE':'● ALL AIRCRAFT LOST';sound('ready')}
  function burst(x,y,size=1,kind='boom'){shake=Math.max(shake,5*size);sound(kind);for(let i=0;i<32*size;i++){const a=rand(0,Math.PI*2),v=rand(25,160)*size;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.35,1.2),max:1.2,size:rand(2,7)*size,color:Math.random()<.55?'#efaa57':'#d7c69c',smoke:false})}for(let i=0;i<9;i++)particles.push({x:x+rand(-12,12),y,vx:rand(-17,17),vy:rand(-40,-10),life:rand(1.3,2.5),max:2.5,size:rand(10,24)*size,color:'#435653',smoke:true})}
  function destroyPlane(p,groundImpact=false){if(p.destroyed)return;stopFallSound(p);p.destroyed=true;if(groundImpact)craterAt(p.x,Math.hypot(p.vx,p.vy));p.shotDown=false;burst(p.x,p.y,1);if(p.enemy){enemies=enemies.filter(e=>e!==p);score+=150;return}lives--;respawn=2.2;held.clear();tell(lives?`Aircraft lost. ${lives} ${lives===1?'aircraft':'aircraft'} remaining.`:'No aircraft remaining.',3);if(!lives)end(false)}
  function hurt(p,damage,cause='gunfire'){
@@ -107,7 +110,7 @@
  // Sweep the aircraft's collision radius through the visible structure.
  // Separate chimney bounds keep open sky above the factory's roof flyable.
  function structureImpact(p,oldX,oldY,t,radius=14){
-  const boxes=t.kind==='radar'?[[-20,-84,20,0]]:t.kind==='hangar'?[[-42,-62,42,0]]:t.kind==='factory'?[[-34,-58,34,0],[21,-79,31,-44]]:t.kind==='tank'?[[-31,-35,37,0]]:[[-29,-36,29,0]];
+  const boxes=t.kind==='cow'?[[-27,-34,31,0]]:t.kind==='radar'?[[-20,-84,20,0]]:t.kind==='hangar'?[[-42,-62,42,0]]:t.kind==='factory'?[[-34,-58,34,0],[21,-79,31,-44]]:t.kind==='tank'?[[-31,-35,37,0]]:[[-29,-36,29,0]];
   let first=Infinity;
   for(const [left,top,right,bottom] of boxes){
    let enter=0,leave=1;
@@ -153,6 +156,7 @@
   p.x+=p.vx*dt;p.y+=p.vy*dt;
   if(p.highFlight&&p.highFlight.stalled&&p.y>35&&p.vy>0)p.highFlight=null;
   if(p.x<35||p.x>WORLD-35){p.x=clamp(p.x,35,WORLD-35);p.health=0;destroyPlane(p,true);return}
+  for(const cow of cows)if(!cow.dead){const u=cowImpact(p,oldX,oldY,cow);if(Number.isFinite(u)){p.x=oldX+(p.x-oldX)*u;p.y=oldY+(p.y-oldY)*u;harmCow(cow,!p.enemy);p.health=0;destroyPlane(p,true);return}}
   if(!p.enemy){
    let hit=null,impact=Infinity;
    for(const t of structures())if(!t.dead){const u=structureImpact(p,oldX,oldY,t);if(u<impact){impact=u;hit=t}}
@@ -169,7 +173,7 @@
  }
  function enemyAI(e,dt){
   if(e.shotDown){e.throttle=0;return}
-  if(e.ground){e.dir=-1;e.a=Math.PI;e.throttle=1;return}
+  if(e.ground){e.dir=-1;e.a=Math.PI;e.throttle=1;if(Math.abs(e.vx)>100){e.ground=false;e.a=Math.PI+.35;e.vy=-45;e.y-=3}return}
   const dx=player.x-e.x,dy=player.y-e.y,distance=Math.hypot(dx,dy);
   const rvx=player.vx-e.vx,rvy=player.vy-e.vy,relativeSpeed2=rvx*rvx+rvy*rvy;
   const closestIn=relativeSpeed2>1?-(dx*rvx+dy*rvy)/relativeSpeed2:Infinity;
@@ -219,6 +223,19 @@
   if(victim){victim.health=0;destroyPlane(victim)}
   for(const p of [...(respawn<=0?[player]:[]),...enemies]){
    const distance=Math.hypot(p.x-x,p.y-y);if(distance<90)hurt(p,180*(1-distance/90),'explosion');
+  }
+ }
+ function updateCows(){for(const cow of cows)if(!cow.dead){cow.x=cow.homeX+Math.sin(time*.18+cow.phase)*8;cow.y=terrain(cow.x)}}
+ function harmCow(cow,playerCaused=false){
+  if(cow.dead)return;cow.dead=true;if(playerCaused){score-=200;tell('Cow hit · −200 points',3)}
+  for(let i=0;i<7;i++)particles.push({x:cow.x+rand(-14,14),y:cow.y-8,vx:rand(-20,20),vy:rand(-22,-4),life:.65,max:.65,size:rand(2,4),color:'#b8ad8c',smoke:true});
+ }
+ function cowImpact(p,oldX,oldY,cow,radius=14){return structureImpact(p,oldX,oldY,{x:cow.x,y:cow.y,kind:'cow'},radius)}
+ function drawCows(){
+  for(const cow of cows){if(cow.dead)continue;ctx.save();ctx.translate(cow.x,cow.y);ctx.scale(cow.dir,1);const graze=(Math.sin(time*.8+cow.phase)+1)/2,head=-25+graze*14;
+   for(const x of [-13,-5,10,16]){line(x,-13,x+Math.sin(time*.7+cow.phase+x)*1.5,-2,'#4d4b3e',3);line(x-2,-2,x+3,-2,'#333e35',2)}
+   ellipse(0,-20,21,10,'#d8d2b9');ellipse(-7,-23,7,5,'#72634c');ellipse(10,-18,5,6,'#78684e');line(-20,-24,-25,-17+Math.sin(time*2+cow.phase)*3,'#6d624b',1.5);
+   line(16,-25,22,head+2,'#bcb194',7);ellipse(24,head,7,6,'#cfc4a5');ellipse(29,head+2,4,3,'#9b8a6c');ellipse(25,head-2,1,1,'#303d33');line(20,head-4,17,head-9,'#e4dec6',2);line(25,head-5,28,head-10,'#e4dec6',2);ctx.restore();
   }
  }
  function spawnBirds(){
@@ -282,14 +299,14 @@
  }
  function updateVictory(dt){
   const v=victory;v.age+=dt;const u=clamp(v.age/5,0,1),q=1-u;
-  const x0=v.x,y0=v.y,x1=x0+Math.cos(v.a)*180,y1=clamp(y0+Math.sin(v.a)*180,65,460),x2=900,y2=150,x3=W+170,y3=130;
+  const x0=v.x,y0=v.y,x1=x0+Math.cos(v.a)*180,y1=clamp(y0+Math.sin(v.a)*180,65,460),x2=900,y2=75,x3=W+170,y3=80;
   const x=q*q*q*x0+3*q*q*u*x1+3*q*u*u*x2+u*u*u*x3;
   const y=q*q*q*y0+3*q*q*u*y1+3*q*u*u*y2+u*u*u*y3;
   const dx=3*q*q*(x1-x0)+6*q*u*(x2-x1)+3*u*u*(x3-x2),dy=3*q*q*(y1-y0)+6*q*u*(y2-y1)+3*u*u*(y3-y2);
   player.x=v.camera+x;player.y=y;player.a=Math.atan2(dy,dx);player.dir=dx>=0?1:-1;player.vx=dx/5;player.vy=dy/5;player.speed=Math.hypot(player.vx,player.vy);player.throttle=.65-.4*u;
   if(u<1){player.trail-=dt;if(player.trail<=0){player.trail=.06;particles.push({x:player.x-Math.cos(player.a)*38,y:player.y-Math.sin(player.a)*38,vx:-8,vy:-3,life:1.1,max:1.1,size:2,color:'#f3e5cf',smoke:true})}}
   for(const e of enemies){e.x+=e.vx*dt;e.y-=25*dt}
-  advanceBirds(dt,true);
+  advanceBirds(dt,true);updateCows();
   for(const b of bombs){b.vy+=210*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.y>=terrain(b.x)){b.dead=true;burst(b.x,terrain(b.x),.8);craterAt(b.x,Math.hypot(b.vx,b.vy),.75)}}bombs=bombs.filter(b=>!b.dead);
   shake*=Math.exp(-dt*7);updateEffects(dt);if(v.age>4.5)$('notice').textContent='';hud();engineSound();
   if(v.age>=5.6)end(true);
@@ -297,9 +314,9 @@
  function mixColor(a,b,u){const rgb=[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-u)+parseInt(b.slice(i,i+2),16)*u));return `rgb(${rgb.join(',')})`}
  function update(dt){if(state==='victory'){time+=dt;updateVictory(dt);return}if(state!=='playing'){engineSound();return}time+=dt;shake*=Math.exp(-dt*7);noticeAge-=dt;if(noticeAge<=0)$('notice').textContent='';
  if(respawn>0){respawn-=dt;if(respawn<=0){player=makePlane(HOME.x);camera=HOME.x-W/2;tell('Fresh aircraft. Throttle up when ready.',3)}}else{controls(dt);movePlane(player,dt);if(state!=='playing')return}
- enemyWait-=dt;const cfg=levels[difficulty];if(enemyWait<=0&&enemies.length<cfg.enemy&&targets.some(t=>!t.dead)&&targets.some(t=>t.kind==='hangar'&&!t.dead)){enemies.push(makePlane(ENEMY.right-100,true));enemyWait=rand(12,19)}
+ enemyWait-=dt;const cfg=levels[difficulty];if(enemyWait<=0&&enemies.length<cfg.enemy&&targets.some(t=>!t.dead)&&targets.some(t=>t.kind==='hangar'&&!t.dead)){enemies.push(makePlane(ENEMY.x,true));enemyWait=rand(12,19)}
  for(const e of [...enemies]){enemyAI(e,dt);movePlane(e,dt);if(e.health>0&&respawn<=0&&Math.hypot(e.x-player.x,e.y-player.y)<31){hurt(e,100,'collision');hurt(player,100,'collision')}}
- advanceBirds(dt);
+ advanceBirds(dt);updateCows();
  for(const t of targets){if(t.dead||t.kind!=='tank'||respawn>0)continue;t.fire-=dt;const distance=Math.hypot(player.x-t.x,player.y-(t.y-20));if(t.fire<=0&&distance<620){const a=Math.atan2(player.y-(t.y-20),player.x-t.x)+rand(-.16,.16);bullets.push({x:t.x,y:t.y-20,vx:Math.cos(a)*260,vy:Math.sin(a)*260,life:2.5,enemy:true});t.fire=cfg.aa}}
  for(const b of bullets){const oldX=b.x,oldY=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;const hit=(x,y,r)=>{const dx=b.x-oldX,dy=b.y-oldY,u=clamp(((x-oldX)*dx+(y-oldY)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(oldX+dx*u-x,oldY+dy*u-y)<r};
   let hitBomb=null,bombImpact=Infinity;
@@ -313,6 +330,7 @@
    for(const bird of birds)if(bird.life>0){const u=sweptImpact(oldX-bird.previousX,oldY-bird.previousY,b.x-bird.x,b.y-bird.y,8);if(u<birdImpact){birdImpact=u;hitBird=bird}}
    if(hitBird){b.life=0;scatterBird(hitBird)}
   }
+  if(b.life>0)for(const cow of cows)if(!cow.dead&&Number.isFinite(cowImpact(b,oldX,oldY,cow,2))){b.life=0;harmCow(cow,!b.enemy);break}
   if(b.life>0){if(b.enemy){if(respawn<=0&&hit(player.x,player.y,20)){b.life=0;hurt(player,cfg.damage)}for(const t of homeStructures)if(!t.dead&&b.life>0&&Number.isFinite(structureImpact(b,oldX,oldY,t,2))){b.life=0;destroyTarget(t,12)}}else{for(const e of [...enemies])if(b.life>0&&hit(e.x,e.y,20)){b.life=0;hurt(e,28)}for(const t of structures())if(!t.dead&&b.life>0&&Number.isFinite(structureImpact(b,oldX,oldY,t,2))){b.life=0;destroyTarget(t,12)}}}
   if(b.y>terrain(b.x)||b.x<0||b.x>WORLD)b.life=0;
  }
@@ -328,6 +346,7 @@
   }
   if(b.y>=terrain(b.x)){
    b.y=terrain(b.x);b.dead=true;burst(b.x,b.y,.8);craterAt(b.x,Math.hypot(b.vx,b.vy),.75);
+   for(const cow of cows)if(!cow.dead&&Math.abs(cow.x-b.x)<85)harmCow(cow,true);
    for(const t of structures())if(!t.dead&&Math.abs(t.x-b.x)<110)destroyTarget(t,150);
    for(const e of [...enemies])if(Math.hypot(e.x-b.x,e.y-b.y)<95)hurt(e,100,'explosion');
    if(respawn<=0&&Math.hypot(player.x-b.x,player.y-b.y)<65)hurt(player,65,'explosion');
@@ -337,7 +356,7 @@
  updateEffects(dt);
  camera+=(clamp(player.x-W*(player.vx< -20?.62:.38),0,WORLD-W)-camera)*Math.min(1,dt*4);if(returning&&state==='playing'&&respawn<=0&&player.health>0&&!player.destroyed&&!player.shotDown)beginVictory();hud();engineSound();
  }
- function hud(){if(!player)return;$('score').textContent=String(score).padStart(4,'0');$('targets').textContent=targets.filter(t=>t.dead).length+' / 8';$('lives').textContent=Array(lives).fill('✈').join(' ')||'—';$('fuel').value=player.fuel;$('health').value=Math.max(0,player.health);$('throttle').textContent=Math.round(player.throttle*100)+'%';$('ammo').textContent=player.ammo;$('bombs').textContent=player.bombs;$('speed').textContent=Math.round(player.speed);if(state==='playing')$('status').textContent=respawn>0?'● PREPARING ANOTHER AIRCRAFT':player.shotDown?(player.onFire?(player.failureCause==='bird'?'● BIRD STRIKE · ENGINE FIRE · CONTROLS LOST':'● SHOT DOWN · ENGINE FIRE · CONTROLS LOST'):'● SHOT DOWN · ENGINE OUT · CONTROLS LOST'):player.highFlight?(player.highFlight.stalled?'● ABOVE VIEW · STALLED':'● ABOVE VIEW · COASTING'):player.ground?(player.throttle<.12&&player.speed<22?'● HOME AIRFIELD · RESUPPLYING':'● ON THE RUNWAY'):returning?'● TARGETS CLEAR · VICTORY FLIGHT':player.health<40?'● DAMAGED AIRFRAME · SLUGGISH CONTROLS':player.fuel<18?'● LOW FUEL · RETURN HOME':player.speed<70?'● LOW AIRSPEED · LOWER YOUR NOSE':'● AIRBORNE · WATCH YOUR SIX'}
+ function hud(){if(!player)return;$('score').textContent=(score<0?'-':'')+String(Math.abs(score)).padStart(4,'0');$('targets').textContent=targets.filter(t=>t.dead).length+' / '+targets.length;$('lives').textContent=Array(lives).fill('✈').join(' ')||'—';$('fuel').value=player.fuel;$('health').value=Math.max(0,player.health);$('throttle').textContent=Math.round(player.throttle*100)+'%';$('ammo').textContent=player.ammo;$('bombs').textContent=player.bombs;$('speed').textContent=Math.round(player.speed);if(state==='playing')$('status').textContent=respawn>0?'● PREPARING ANOTHER AIRCRAFT':player.shotDown?(player.onFire?(player.failureCause==='bird'?'● BIRD STRIKE · ENGINE FIRE · CONTROLS LOST':'● SHOT DOWN · ENGINE FIRE · CONTROLS LOST'):'● SHOT DOWN · ENGINE OUT · CONTROLS LOST'):player.highFlight?(player.highFlight.stalled?'● ABOVE VIEW · STALLED':'● ABOVE VIEW · COASTING'):player.ground?(player.throttle<.12&&player.speed<22?'● HOME AIRFIELD · RESUPPLYING':'● ON THE RUNWAY'):returning?'● TARGETS CLEAR · VICTORY FLIGHT':player.health<40?'● DAMAGED AIRFRAME · SLUGGISH CONTROLS':player.fuel<18?'● LOW FUEL · RETURN HOME':player.speed<70?'● LOW AIRSPEED · LOWER YOUR NOSE':'● AIRBORNE · WATCH YOUR SIX'}
  function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.abs(rx),Math.abs(ry),0,0,Math.PI*2);ctx.fill()}
  function line(x1,y1,x2,y2,color,width=1){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
  function plane(p){
@@ -375,11 +394,11 @@
  if(t.friendly){line(36,0,36,-30,'#b5c8ad',1);ctx.fillStyle='#a6d6c2';ctx.fillRect(36,-30,12,7);ctx.restore();return}
  const bob=Math.sin(time*2)*3;ctx.fillStyle='#df9c76';ctx.beginPath();ctx.moveTo(0,-96+bob);ctx.lineTo(5,-90+bob);ctx.lineTo(0,-84+bob);ctx.lineTo(-5,-90+bob);ctx.closePath();ctx.fill();if(t.hp<100){ctx.fillStyle='#203b35';ctx.fillRect(-23,-108,46,3);ctx.fillStyle='#e1b57c';ctx.fillRect(-23,-108,46*t.hp/100,3)}ctx.restore()}
  function drawMountains(){
+  const leftFoot=MAP.ground.findIndex(h=>h<110)*SX,rightFoot=(MAP.ground.length-1-[...MAP.ground].reverse().findIndex(h=>h<110))*SX;
   for(const side of [-1,1]){
-   const edge=side<0?0:WORLD,foot=side<0?420:WORLD-420;
-   ctx.fillStyle='#697565';ctx.beginPath();ctx.moveTo(edge,H);for(let i=0;i<=28;i++){const x=edge+(foot-edge)*i/28;ctx.lineTo(x,terrain(x))}ctx.lineTo(foot,H);ctx.fill();
-   for(let i=1;i<7;i++){const x=edge+(foot-edge)*i/8;line(x,terrain(x)+10,x+(foot-edge)*.12,terrain(x)+95,'#92947b',2)}
-   ctx.fillStyle='#dddcc3';ctx.beginPath();ctx.moveTo(edge,terrain(edge));for(let i=0;i<=12;i++){const x=edge+(foot-edge)*.38*i/12;ctx.lineTo(x,terrain(x))}for(let i=12;i>=0;i--){const x=edge+(foot-edge)*.38*i/12;ctx.lineTo(x,terrain(x)+18+(i%3)*5)}ctx.fill();
+   const edge=side<0?0:WORLD,foot=side<0?leftFoot:rightFoot;
+   ctx.fillStyle='#697565';ctx.beginPath();ctx.moveTo(edge,H);for(let i=0;i<=45;i++){const x=edge+(foot-edge)*i/45;ctx.lineTo(x,terrain(x))}ctx.lineTo(foot,H);ctx.fill();
+   for(let i=1;i<9;i++){const x=edge+(foot-edge)*i/10;line(x,terrain(x)+10,x+(foot-edge)*.1,terrain(x)+70,'#92947b',2)}
   }
  }
  function drawAirfield(field){
@@ -403,6 +422,7 @@
  for(const crater of craters){ctx.strokeStyle='#454d3a';ctx.lineWidth=5;ctx.beginPath();for(let i=0;i<=24;i++){const x=crater.x-crater.radius+crater.radius*2*i/24,y=terrain(x)+3;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke()}
  for(const field of airfields)drawAirfield(field);
  for(const t of structures())if(Math.abs(t.x-camera-W/2)<W)building(t);
+ drawCows();
  for(const b of bombs){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx)-Math.PI/2);ellipse(0,0,5.5,12,'#35433e');ctx.fillStyle='#c0bd8c';ctx.fillRect(-7,-12,14,5);ctx.fillStyle='#d2ad69';ctx.fillRect(-4,3,8,3);ctx.restore()}
  for(const b of bullets){line(b.x-b.vx*.012,b.y-b.vy*.012,b.x,b.y,b.enemy?'#eebb91':'#fff0a3',2)}
  drawBirds();
@@ -427,5 +447,5 @@
  document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(state!=='playing')return;held.add(b.dataset.key);if(b.dataset.key==='KeyR')reverse()};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>held.delete(b.dataset.key)});
  function frame(now){const dt=Math.min(.033,(now-last)/1000||.016);last=now;update(dt);draw();requestAnimationFrame(frame)}reset();draw();requestAnimationFrame(frame);
  // Small read-only surface for deterministic flight and mission checks.
- window.Sopwith={get snapshot(){return {state,player,enemies,targets,homeStructures,airfields,bullets,bombs,craters,blasts,birds,flocks,score,lives,respawn,victory}},start,pause,groundHeight:terrain};
+ window.Sopwith={get snapshot(){return {state,player,enemies,targets,homeStructures,airfields,bullets,bombs,craters,blasts,birds,flocks,cows,score,lives,respawn,victory}},start,pause,groundHeight:terrain};
 })();

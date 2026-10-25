@@ -10,6 +10,10 @@ A collection of browser remakes hosted together on GitHub Pages.
 
 Open `dist/index.html`, or serve the folder with `python3 -m http.server 8000 --directory dist` and visit http://localhost:8000.
 
+## Checks
+
+Run `node tests/sopwith-map.cjs` to verify the original terrain profile, 7-left/10-right target layout, airfield takeoffs, cows and collision penalties.
+
 ## Publishing
 
 The intended library address is `https://ericwb.github.io/`, using the repository `ericwb/ericwb.github.io`. Individual game routes are `/frogs-and-flies.html` and `/sopwith/`. Relative links work at this root address as well as under a project subdirectory.
@@ -22,4 +26,4 @@ The arcade uses relative links so both games work under the same repository URL.
 
 Frogs and Flies audio attribution: `dist/audio-credits.txt`.
 
-Sopwith is an independent browser reimagining of David L. Clark’s game. Its code and art are new; it does not include the original source or ROM. Learn about the original and SDL port at https://fragglet.github.io/sdl-sopwith/.
+Sopwith is an independent browser reimagining of David L. Clark’s game. The game engine and illustrations are new. Original mission terrain heights and object positions are provided separately in `dist/sopwith/original-map.js` under GPL-2.0-or-later; attribution and the license are alongside that data file. Learn about the original and SDL port at https://fragglet.github.io/sdl-sopwith/.

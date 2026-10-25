@@ -1,0 +1,5 @@
+Original mission terrain and object placement data
+Copyright David L. Clark and SDL Sopwith contributors.
+Source: https://github.com/fragglet/sdl-sopwith/blob/trunk/maps/original.sop
+License: GNU GPL version 2 or later (original-map.LICENSE.txt).
+The terrain data is scaled for this browser remake; radar styling is a modern interpretation.
