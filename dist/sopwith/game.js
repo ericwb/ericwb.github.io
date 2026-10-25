@@ -55,7 +55,7 @@
   }
  }
  function fire(p){if(p.cool>0||p.ammo<=0)return;p.cool=p.enemy?.28:.095;p.ammo--;const spread=p.enemy?rand(-levels[difficulty].accuracy,levels[difficulty].accuracy):rand(-.012,.012),a=p.a+spread;bullets.push({x:p.x+Math.cos(a)*31,y:p.y+Math.sin(a)*31,vx:p.vx+Math.cos(a)*660,vy:p.vy+Math.sin(a)*660,life:1.35,enemy:p.enemy});if(!p.enemy)sound('fire')}
- function dropBomb(){if(player.ground||player.bombCool>0||player.bombs<=0)return;player.bombs--;player.bombCool=.5;bombs.push({x:player.x,y:player.y+13,vx:player.vx,vy:player.vy+28,spin:0});sound('bomb')}
+ function dropBomb(){if(player.ground||player.bombCool>0||player.bombs<=0)return;player.bombs--;player.bombCool=.5;bombs.push({x:player.x,y:player.y+13,vx:player.vx,vy:player.vy+28,spin:0,owner:player,age:0});sound('bomb')}
  function reverse(){if(state!=='playing'||respawn>0||player.ground||player.shotDown||player.roll>0)return;player.dir*=-1;player.a=Math.atan2(Math.sin(player.a),-Math.cos(player.a));player.vx=-player.vx;player.roll=.4;roll=.4;sound('ready')}
  function controls(dt){const p=player;if(p.shotDown)return;if(held.has('KeyW')||held.has('KeyX'))p.throttle=clamp(p.throttle+dt*.8,0,1);if(held.has('KeyS')||held.has('KeyZ'))p.throttle=clamp(p.throttle-dt*.65,0,1);const pitch=Number(held.has('ArrowUp')||held.has('Slash'))-Number(held.has('ArrowDown')||held.has('Comma'));
  if(p.ground){p.a=p.dir===1?0:Math.PI;if(pitch<0&&Math.abs(p.vx)>90){p.ground=false;p.a-=p.dir*.2;p.y-=3;p.vy=-35;tell('Airborne. Follow the red target markers.',3)}}else p.a+=pitch*p.dir*3.2*dt;
@@ -75,7 +75,7 @@
   }
   return first;
  }
- function movePlane(p,dt){const oldX=p.x,oldY=p.y;p.cool-=dt;p.bombCool-=dt;p.invulnerable=Math.max(0,p.invulnerable-dt);p.roll=Math.max(0,p.roll-dt);p.trail-=dt;
+ function movePlane(p,dt){const oldX=p.x,oldY=p.y;p.previousX=oldX;p.previousY=oldY;p.cool-=dt;p.bombCool-=dt;p.invulnerable=Math.max(0,p.invulnerable-dt);p.roll=Math.max(0,p.roll-dt);p.trail-=dt;
  if(p.fuel<=0)p.throttle=0;else if(!p.ground)p.fuel=Math.max(0,p.fuel-dt*(.045+p.throttle*.075));
  if(p.ground){const desired=p.throttle*255*p.dir;p.vx+=(desired-p.vx)*Math.min(1,dt*1.8);p.vy=0;p.x+=p.vx*dt;p.y=terrain(p.x)-12;
   if(p.x<180||p.x>780){if(Math.abs(p.vx)>90){p.ground=false;p.a=p.dir===1?-.16:Math.PI+.16;p.vy=-25}else{p.x=clamp(p.x,185,775);p.vx=0}}
@@ -155,17 +155,57 @@
   e.throttle=breaking?.62:following?.55:.8;
   if(e.ammo<=0)e.ammo=160;
  }
+ function sweptImpact(x,y,endX,endY,radius){
+  const dx=endX-x,dy=endY-y,c=x*x+y*y-radius*radius;if(c<=0)return 0;
+  const a=dx*dx+dy*dy;if(a<1e-8)return Infinity;
+  const q=2*(x*dx+y*dy),discriminant=q*q-4*a*c;
+  if(discriminant<0)return Infinity;
+  const u=(-q-Math.sqrt(discriminant))/(2*a);return u>=0&&u<=1?u:Infinity;
+ }
+ function bombPlaneImpact(b,oldX,oldY,p){
+  // A short release clearance keeps a newly dropped bomb out of its owner.
+  if(p.destroyed||(p.health<=0&&!p.shotDown)||(b.owner===p&&b.age<.4))return Infinity;
+  return sweptImpact(oldX-(p.previousX??p.x),oldY-(p.previousY??p.y),b.x-p.x,b.y-p.y,24);
+ }
+ function detonateBombInAir(b,x,y,victim=null){
+  if(b.dead)return;b.dead=true;b.x=x;b.y=y;burst(x,y,.8);
+  if(victim){victim.health=0;destroyPlane(victim)}
+  for(const p of [...(respawn<=0?[player]:[]),...enemies]){
+   const distance=Math.hypot(p.x-x,p.y-y);if(distance<90)hurt(p,180*(1-distance/90),'explosion');
+  }
+ }
  function update(dt){if(state!=='playing'){engineSound();return}time+=dt;shake*=Math.exp(-dt*7);noticeAge-=dt;if(noticeAge<=0)$('notice').textContent='';
  if(respawn>0){respawn-=dt;if(respawn<=0){player=makePlane(350);camera=0;tell('Fresh aircraft. Throttle up when ready.',3)}}else{controls(dt);movePlane(player,dt);if(state!=='playing')return}
  enemyWait-=dt;const cfg=levels[difficulty];if(enemyWait<=0&&enemies.length<cfg.enemy&&targets.some(t=>!t.dead)){const x=clamp(player.x+rand(800,1200),1500,WORLD-150);enemies.push(makePlane(x,true));enemyWait=rand(12,19)}
  for(const e of [...enemies]){enemyAI(e,dt);movePlane(e,dt);if(e.health>0&&respawn<=0&&Math.hypot(e.x-player.x,e.y-player.y)<31){hurt(e,100,'collision');hurt(player,100,'collision')}}
  for(const t of targets){if(t.dead||t.kind!=='tank'||respawn>0)continue;t.fire-=dt;const distance=Math.hypot(player.x-t.x,player.y-(t.y-20));if(t.fire<=0&&distance<620){const a=Math.atan2(player.y-(t.y-20),player.x-t.x)+rand(-.16,.16);bullets.push({x:t.x,y:t.y-20,vx:Math.cos(a)*260,vy:Math.sin(a)*260,life:2.5,enemy:true});t.fire=cfg.aa}}
  for(const b of bullets){const oldX=b.x,oldY=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;const hit=(x,y,r)=>{const dx=b.x-oldX,dy=b.y-oldY,u=clamp(((x-oldX)*dx+(y-oldY)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(oldX+dx*u-x,oldY+dy*u-y)<r};
-  if(b.enemy){if(respawn<=0&&hit(player.x,player.y,20)){b.life=0;hurt(player,cfg.damage)}}else{for(const e of [...enemies])if(b.life>0&&hit(e.x,e.y,20)){b.life=0;hurt(e,28)}for(const t of targets)if(!t.dead&&b.life>0&&hit(t.x,t.y-20,29)){b.life=0;destroyTarget(t,12)}}
+  let hitBomb=null,bombImpact=Infinity;
+  for(const bomb of bombs)if(!bomb.dead){
+   const u=sweptImpact(oldX-bomb.x,oldY-bomb.y,b.x-(bomb.x+bomb.vx*dt),b.y-(bomb.y+(bomb.vy+210*dt)*dt),10);
+   if(u<bombImpact){bombImpact=u;hitBomb=bomb}
+  }
+  if(hitBomb){b.life=0;detonateBombInAir(hitBomb,hitBomb.x+hitBomb.vx*dt*bombImpact,hitBomb.y+(hitBomb.vy+210*dt)*dt*bombImpact)}
+  if(b.life>0){if(b.enemy){if(respawn<=0&&hit(player.x,player.y,20)){b.life=0;hurt(player,cfg.damage)}}else{for(const e of [...enemies])if(b.life>0&&hit(e.x,e.y,20)){b.life=0;hurt(e,28)}for(const t of targets)if(!t.dead&&b.life>0&&hit(t.x,t.y-20,29)){b.life=0;destroyTarget(t,12)}}}
   if(b.y>terrain(b.x)||b.x<0||b.x>WORLD)b.life=0;
  }
  bullets=bullets.filter(b=>b.life>0);
- for(const b of bombs){b.vy+=210*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.spin+=dt*2;if(b.y>=terrain(b.x)){b.y=terrain(b.x);b.dead=true;burst(b.x,b.y,.8);craterAt(b.x,Math.hypot(b.vx,b.vy),.75);for(const t of targets)if(!t.dead&&Math.abs(t.x-b.x)<110)destroyTarget(t,150);for(const e of [...enemies])if(Math.hypot(e.x-b.x,e.y-b.y)<95)hurt(e,100,'explosion');if(respawn<=0&&Math.hypot(player.x-b.x,player.y-b.y)<65)hurt(player,65,'explosion')}}bombs=bombs.filter(b=>!b.dead&&b.x>-200&&b.x<WORLD+200);
+ for(const b of bombs){
+  if(b.dead)continue;
+  const oldX=b.x,oldY=b.y;b.age=(b.age||0)+dt;b.vy+=210*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.spin+=dt*2;
+  let victim=null,impact=Infinity;
+  for(const p of [...(respawn<=0?[player]:[]),...enemies]){const u=bombPlaneImpact(b,oldX,oldY,p);if(u<impact){impact=u;victim=p}}
+  if(victim){
+   detonateBombInAir(b,oldX+(b.x-oldX)*impact,oldY+(b.y-oldY)*impact,victim);continue;
+  }
+  if(b.y>=terrain(b.x)){
+   b.y=terrain(b.x);b.dead=true;burst(b.x,b.y,.8);craterAt(b.x,Math.hypot(b.vx,b.vy),.75);
+   for(const t of targets)if(!t.dead&&Math.abs(t.x-b.x)<110)destroyTarget(t,150);
+   for(const e of [...enemies])if(Math.hypot(e.x-b.x,e.y-b.y)<95)hurt(e,100,'explosion');
+   if(respawn<=0&&Math.hypot(player.x-b.x,player.y-b.y)<65)hurt(player,65,'explosion');
+  }
+ }
+ bombs=bombs.filter(b=>!b.dead&&b.x>-200&&b.x<WORLD+200);
  for(const blast of blasts)blast.age+=dt;blasts=blasts.filter(b=>b.age<b.duration);
  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(!p.smoke)p.vy+=100*dt}particles=particles.filter(p=>p.life>0);
  camera+=(clamp(player.x-W*.38,0,WORLD-W)-camera)*Math.min(1,dt*4);hud();engineSound();
