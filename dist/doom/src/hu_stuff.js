@@ -120,3 +120,6 @@ export function HU_Drawer(overlayCtx, dstX, dstY, dstW, dstH) {
     drawText(overlayCtx, _titleText, HU_TITLEX, HU_TITLEY, dstX, dstY, sx, sy);
   }
 }
+
+// Read-only text for the native-resolution Modern HUD.
+export function HU_GetDisplayText(){return {message:_msgState.counter>0?_msgState.text:'',title:_titleText}}

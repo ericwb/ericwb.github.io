@@ -11,7 +11,7 @@ try{
  let wad=selected;if(!wad){$('status').textContent='Loading the original Doom shareware episode…';const r=await fetch('assets/doom19s.zip');if(!r.ok)throw new Error(`Shareware download failed (${r.status}).`);const bytes=await extractShareware(new Uint8Array(await r.arrayBuffer()));validateIwad(bytes);wad={name:'doom1.wad',buffer:bytes.buffer}}
  globalThis.DOOM_IWAD=wad;
  if(globalThis.DOOM_MODERN){const {preloadModern}=await import('./modern.mjs');await preloadModern(text=>$('status').textContent=text);}$('status').textContent='Starting Doom — building textures and loading the original sound…';
- const {set_myargv}=await import('./src/m_argv.js');const args=['','-config','little-arcade.cfg'];if(globalThis.DOOM_MODERN){const names=validateIwad(new Uint8Array(wad.buffer));args.push('-skill',$('skill').value,'-warp',...(names.has('MAP01')?['1']:['1','1']))}set_myargv(args);
+ const {set_myargv}=await import('./src/m_argv.js');const args=['','-config',globalThis.DOOM_MODERN?'little-arcade-modern.cfg':'little-arcade.cfg'];if(globalThis.DOOM_MODERN){const names=validateIwad(new Uint8Array(wad.buffer));args.push('-skill',$('skill').value,'-warp',...(names.has('MAP01')?['1']:['1','1']))}set_myargv(args);
  const {D_DoomMain}=await import('./src/d_main.js');await D_DoomMain();$('launcher').hidden=true;$('play').blur();
 }catch(e){console.error('Doom startup failed',e);$('status').textContent=`Could not start: ${e.message} Reload this page to retry.`;$('play').textContent='RELOAD TO RETRY';$('play').disabled=false;$('play').onclick=()=>location.reload();starting=true;audio?.close().catch(()=>{});}
 });

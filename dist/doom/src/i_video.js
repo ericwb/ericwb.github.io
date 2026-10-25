@@ -699,8 +699,10 @@ export function I_RenderView(targetScene = scene, targetCamera = camera) {
   }
   const view = R_GetViewSize();
   const layout = R_CalculateCanvasView(overlayCanvas.width, overlayCanvas.height, view);
+  if (isModern()) Object.assign(layout, {viewX:0,webglViewY:0,viewWidth:overlayCanvas.width,viewHeight:overlayCanvas.height});
   const fuzzPhase = R_BeginFuzzFrame();
   configureViewCamera(targetCamera, view);
+  if (isModern()) {targetCamera.aspect=layout.viewWidth/layout.viewHeight;targetCamera.fov=R_DoomVerticalFov(targetCamera.aspect);targetCamera.updateProjectionMatrix();}
 
   I_ClearFrame();
   renderer.setViewport(layout.viewX, layout.webglViewY, layout.viewWidth, layout.viewHeight);

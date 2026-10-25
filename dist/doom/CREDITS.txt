@@ -82,3 +82,18 @@ The original Doom HUD, menus, sound effects, music and game data remain.
 Modern-mode visual assets cover original Doom. Doom II-specific actors
 and textures without a replacement fall back to the original artwork.
 This is a browser graphics upgrade, not a ray-traced or AAA asset remake.
+
+
+MODERN RENDERING CORRECTIONS — 2026-10-25
+- Corrected the material's vertex-color shader to assign RGB components
+  within Three.js r184's RGBA varying. A GLSL compile test now reproduces
+  and rejects the previously shipped invalid assignment.
+- modern-hud.mjs replaces the pixel status bar and messages with native-
+  resolution vector panels, health/armor bars, ammo, keycards and reticle.
+- d_main.js and i_video.js use a full-window modern view, with an isolated
+  settings profile. Classic modes retain the original status bar.
+- Added original procedural 3D medical supply cases for MEDI and STIM,
+  replacing the remaining four visible flat pickups in the starting map.
+The original menus remain. Modern HUD/model code is GPL-2.0, alongside
+its complete source. Development-only GLSL and Canvas validators are
+listed in the repository package.json and are not shipped to players.

@@ -2,6 +2,8 @@
 // Ported from: linuxdoom-1.10/d_main.c
 // DOOM main program (D_DoomMain) and game loop (D_DoomLoop).
 
+import { HU_GetDisplayText } from './hu_stuff.js';
+import { drawModernHud } from '../modern-hud.mjs';
 import { I_Init, I_GetTime, I_Error } from './i_system.js';
 import {
   I_InitGraphics, I_SetPalette, I_SetPaletteIndex, I_FinishUpdate,
@@ -59,7 +61,7 @@ import {
 } from './d_timing.js';
 import { D_DoomRafLoop } from './d_loop.js';
 import { D_PausePatchPosition, D_ShouldStartWipe } from './d_display_logic.js';
-import { R_CalculateCanvasView, R_GetViewSize } from './r_view.js';
+import { R_CalculateCanvasView, R_GetViewSize, R_SetViewSize } from './r_view.js';
 import { R_DrawViewBorder } from './r_border.js';
 import { P_FindMapThingType } from './p_mapthing_logic.js';
 import { D_FileArgumentPlan } from './d_file_logic.js';
@@ -263,7 +265,7 @@ function D_Display() {
       const layout = R_CalculateCanvasView(cw, ch, view);
       const { screenX: dx, screenY: dy, screenWidth: dw, screenHeight: dh } = layout;
       if (doomstat.automapactive !== true) {
-        R_DrawViewBorder(o, layout, view, doomstat.gamemode);
+        if (!globalThis.DOOM_MODERN) R_DrawViewBorder(o, layout, view, doomstat.gamemode);
       }
       // am_map.c uses the top 320x168 framebuffer; the status bar owns the
       // bottom 32 pixels of the centered/scaled logical 320x200 screen.
@@ -276,10 +278,12 @@ function D_Display() {
       }
       // Pickup / item messages + level title (drawn in the letterboxed 320x200 area
       // so positions match the C source's screen coords).
-      if (_huDrawer !== null) _huDrawer(o, dx, dy, dw, dh);
+      if (_huDrawer !== null && !globalThis.DOOM_MODERN) _huDrawer(o, dx, dy, dw, dh);
       // The fullscreen first-person size hides STBAR, but vanilla forces it
       // back on whenever automapactive is true.
-      if (_stDrawer !== null && (_isStatusBarVisible === null || _isStatusBarVisible() === true)) {
+      if (globalThis.DOOM_MODERN) {
+        drawModernHud(o, players[consoleplayer], overlay.width, overlay.height, {...HU_GetDisplayText(),mapActive:doomstat.automapactive});
+      } else if (_stDrawer !== null && (_isStatusBarVisible === null || _isStatusBarVisible() === true)) {
         _stDrawer(o, dx, dy, dw, dh);
       }
     }
@@ -738,6 +742,7 @@ export async function D_DoomMain() {
   // the settings are consumed by graphics or input initialization.
   M_RegisterDoomDefaults();
   M_LoadDefaults();
+  if (globalThis.DOOM_MODERN) R_SetViewSize(11);
 
   // System init.
   I_Init();
