@@ -1,11 +1,25 @@
-# Frogs and Flies
+# Little Arcade
 
-A browser pond arcade game with local multiplayer, CPU difficulty levels, animated wildlife, and a secret classic mode.
+A collection of browser remakes hosted together on GitHub Pages.
 
-Open `dist/index.html` to play locally. Arrow keys move and jump; Space catches bugs. Player two uses A/D, W, and F. Ctrl+Shift+C toggles classic mode.
+- `dist/index.html`: game-selection screen.
+- `dist/frogs-and-flies.html`: Frogs and Flies, with CPU difficulty, local multiplayer and a secret classic mode (Ctrl+Shift+C).
+- `dist/sopwith/index.html`: Sopwith, a modern biplane game with flight, dogfights, bombing runs, runway resupply and return-to-base missions.
+
+## Play locally
+
+Open `dist/index.html`, or serve the folder with `python3 -m http.server 8000 --directory dist` and visit http://localhost:8000.
 
 ## Publishing
 
-GitHub Pages deploys the `dist/` directory automatically on pushes to `main`. In repository Settings → Pages, set Source to **GitHub Actions**. A private repository can publish with GitHub Pro; the deployed game is public.
+The intended library address is `https://ericwb.github.io/`, using the repository `ericwb/ericwb.github.io`. Individual game routes are `/frogs-and-flies.html` and `/sopwith/`. Relative links work at this root address as well as under a project subdirectory.
 
-Audio attribution is in `dist/audio-credits.txt`.
+GitHub Pages deploys `dist/` automatically on pushes to `main`. Repository Settings → Pages must use **GitHub Actions**. The repo can remain private with GitHub Pro; the published games are public.
+
+The arcade uses relative links so both games work under the same repository URL. Add future games in their own directories and link them from the selection screen.
+
+## Credits
+
+Frogs and Flies audio attribution: `dist/audio-credits.txt`.
+
+Sopwith is an independent browser reimagining of David L. Clark’s game. Its code and art are new; it does not include the original source or ROM. Learn about the original and SDL port at https://fragglet.github.io/sdl-sopwith/.
