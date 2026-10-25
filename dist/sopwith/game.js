@@ -13,7 +13,7 @@
  source.start();source.stop(now+duration)}catch{}}
  function engineSound(){if(muted||state!=='playing'||!player||respawn>0){if(engine)engine.gain.gain.setTargetAtTime(0,ac.currentTime,.08);return}try{if(!ac)return;if(!engine){const osc=ac.createOscillator(),gain=ac.createGain(),filter=ac.createBiquadFilter();osc.type='sawtooth';filter.type='lowpass';filter.frequency.value=180;osc.connect(filter);filter.connect(gain);gain.connect(ac.destination);osc.start();engine={osc,gain}}engine.osc.frequency.setTargetAtTime(28+player.throttle*32,ac.currentTime,.12);engine.gain.gain.setTargetAtTime(.008+player.throttle*.014,ac.currentTime,.15)}catch{}}
  function reset(){time=0;score=0;lives=3;camera=0;respawn=0;enemyWait=7;roll=0;returning=false;shake=0;enemies=[];bullets=[];bombs=[];particles=[];held.clear();player=makePlane(350);targets=[1450,2080,2820,3530,4210,4950,5650,6200].map((x,i)=>({x,y:terrain(x),kind:i%3===0?'factory':i%3===1?'tank':'depot',hp:100,maxHp:100,fire:rand(2,5),dead:false}));hud()}
- function start(){difficulty=$('difficulty').value;reset();state='playing';$('overlay').hidden=true;$('pause').textContent='Pause Ⅱ';canvas.focus();sound('ready');tell('Hold W to accelerate, then ↑ to lift off.',5)}
+ function start(){difficulty=$('difficulty').value;reset();state='playing';$('overlay').hidden=true;$('pause').textContent='Pause Ⅱ';canvas.focus();sound('ready');tell('Hold W to accelerate, then ↓ to lift off.',5)}
  function end(win){state=win?'won':'lost';held.clear();engineSound();$('overlay').hidden=false;$('panel-label').textContent=win?'MISSION ACCOMPLISHED':'THE SORTIE IS OVER';$('heading').textContent=win?'Welcome home, pilot.':'A brave flight.';$('message').textContent=win?`All eight targets destroyed. Aircraft safely home. Final score: ${score}.`:`${targets.filter(t=>t.dead).length} of 8 targets destroyed. Score: ${score}. Your next flight starts with a fresh aircraft.`;$('start').textContent='Fly another sortie ↗';$('status').textContent=win?'● MISSION COMPLETE':'● ALL AIRCRAFT LOST';sound('ready')}
  function burst(x,y,size=1){shake=Math.max(shake,5*size);sound('boom');for(let i=0;i<32*size;i++){const a=rand(0,Math.PI*2),v=rand(25,160)*size;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.35,1.2),max:1.2,size:rand(2,7)*size,color:Math.random()<.55?'#efaa57':'#d7c69c',smoke:false})}for(let i=0;i<9;i++)particles.push({x:x+rand(-12,12),y,vx:rand(-17,17),vy:rand(-40,-10),life:rand(1.3,2.5),max:2.5,size:rand(10,24)*size,color:'#435653',smoke:true})}
  function destroyPlane(p){burst(p.x,p.y,1);if(p.enemy){enemies=enemies.filter(e=>e!==p);score+=150;return}lives--;respawn=2.2;held.clear();tell(lives?`Aircraft lost. ${lives} ${lives===1?'aircraft':'aircraft'} remaining.`:'No aircraft remaining.',3);if(!lives)end(false)}
@@ -22,18 +22,18 @@
  function fire(p){if(p.cool>0||p.ammo<=0)return;p.cool=p.enemy?.48:.095;p.ammo--;const spread=p.enemy?rand(-levels[difficulty].accuracy,levels[difficulty].accuracy):rand(-.012,.012),a=p.a+spread;bullets.push({x:p.x+Math.cos(a)*31,y:p.y+Math.sin(a)*31,vx:p.vx+Math.cos(a)*660,vy:p.vy+Math.sin(a)*660,life:1.35,enemy:p.enemy});if(!p.enemy)sound('fire')}
  function dropBomb(){if(player.ground||player.bombCool>0||player.bombs<=0)return;player.bombs--;player.bombCool=.5;bombs.push({x:player.x,y:player.y+13,vx:player.vx,vy:player.vy+28,spin:0});sound('bomb')}
  function reverse(){if(state!=='playing'||respawn>0||player.ground||player.roll>0)return;player.dir*=-1;player.a=Math.atan2(Math.sin(player.a),-Math.cos(player.a));player.roll=.65;roll=.65;sound('ready')}
- function controls(dt){const p=player;if(held.has('KeyW')||held.has('KeyX'))p.throttle=clamp(p.throttle+dt*.6,0,1);if(held.has('KeyS')||held.has('KeyZ'))p.throttle=clamp(p.throttle-dt*.65,0,1);const pitch=Number(held.has('ArrowDown')||held.has('Slash'))-Number(held.has('ArrowUp')||held.has('Comma'));
+ function controls(dt){const p=player;if(held.has('KeyW')||held.has('KeyX'))p.throttle=clamp(p.throttle+dt*.8,0,1);if(held.has('KeyS')||held.has('KeyZ'))p.throttle=clamp(p.throttle-dt*.65,0,1);const pitch=Number(held.has('ArrowUp')||held.has('Slash'))-Number(held.has('ArrowDown')||held.has('Comma'));
  if(p.ground){p.a=p.dir===1?0:Math.PI;if(pitch<0&&Math.abs(p.vx)>90){p.ground=false;p.a-=p.dir*.2;p.y-=3;p.vy=-35;tell('Airborne. Follow the red target markers.',3)}}else p.a+=pitch*p.dir*1.55*dt;
  if(held.has('Space'))fire(p);if(held.has('KeyB'))dropBomb();}
  function movePlane(p,dt){p.cool-=dt;p.bombCool-=dt;p.invulnerable=Math.max(0,p.invulnerable-dt);p.roll=Math.max(0,p.roll-dt);p.trail-=dt;
  if(p.fuel<=0)p.throttle=0;else if(!p.ground)p.fuel=Math.max(0,p.fuel-dt*(.045+p.throttle*.075));
- if(p.ground){const desired=p.throttle*195*p.dir;p.vx+=(desired-p.vx)*Math.min(1,dt*1.3);p.vy=0;p.x+=p.vx*dt;p.y=terrain(p.x)-12;
+ if(p.ground){const desired=p.throttle*255*p.dir;p.vx+=(desired-p.vx)*Math.min(1,dt*1.8);p.vy=0;p.x+=p.vx*dt;p.y=terrain(p.x)-12;
   if(p.x<180||p.x>780){if(Math.abs(p.vx)>90){p.ground=false;p.a=p.dir===1?-.16:Math.PI+.16;p.vy=-25}else{p.x=clamp(p.x,185,775);p.vx=0}}
   if(Math.abs(p.vx)<22&&p.throttle<.12){p.repair+=dt;p.health=Math.min(100,p.health+dt*24);p.fuel=Math.min(100,p.fuel+dt*14);if(p.repair>=1){p.ammo=160;p.bombs=8}if(returning&&!p.enemy){end(true);return}}
   else p.repair=0;
  }else{
   // Directional thrust, drag and speed-dependent lift permit loops and stalls.
-  const thrust=p.throttle*170,drag=.48+Math.hypot(p.vx,p.vy)*.0015;
+  const thrust=p.throttle*285,drag=.38+Math.hypot(p.vx,p.vy)*.0012;
   p.vx+=(Math.cos(p.a)*thrust-p.vx*drag)*dt;
   p.vy+=(Math.sin(p.a)*thrust-p.vy*drag+Math.max(0,62-Math.abs(p.vx)*.43))*dt;
   p.x+=p.vx*dt;p.y+=p.vy*dt;
