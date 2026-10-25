@@ -1,0 +1,28 @@
+Fishing Derby — Little Arcade
+
+Independent browser reimagining of Fishing Derby, designed by David Crane
+and published by Activision in 1980. The gameplay reference is the original
+Activision instruction manual, preserved by AtariAge:
+https://www.atariage.com/manual_html_page.php?SoftwareLabelID=182
+
+New game code, illustrations, animation, interface and synthesized effects.
+No original ROM, sprites or recorded game sounds are included.
+
+Preserved rules: opposite piers, six fish rows, 2/4/6-pound depth tiers,
+mouth-based bites, expert-style precise bites, automatic slow ascent,
+first-hook fast-reel priority, a near-surface shark that steals hooked fish,
+replacement fish entering from their original side, and a race to 99 lb.
+
+Modern presentation: animated anglers, flexible poles, visible hook/line
+attachment, fish swimming and struggling, shark jaws and catch consumption,
+fish tossed into baskets, water light shafts, plants, bubbles, score effects,
+a winner animation, CPU difficulty, pause/mute, touch and gamepad controls.
+
+Water impact: Tiny Splash by freesound_community, file supplied by the user.
+Shared intact asset: ../assets/tiny-splash.mp3
+Original filename: freesound_community-tiny-splash-83778.mp3
+Playback skips 240 ms of leading silence. No pitch changes.
+See ../audio-credits.txt for the existing arcade audio attribution.
+
+Fonts: DM Sans and Outfit via Google Fonts, with system fallbacks.
+The arcade card image is rendered using this game's art.mjs and model.mjs.
