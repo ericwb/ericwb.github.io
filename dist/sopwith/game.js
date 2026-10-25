@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id),canvas=$('flight'),ctx=canvas.getContext('2d'),W=1200,H=620,WORLD=7200,held=new Set();
  const levels={easy:{enemy:1,accuracy:.11,damage:8,aa:4},normal:{enemy:2,accuracy:.07,damage:12,aa:2.9},hard:{enemy:3,accuracy:.035,damage:16,aa:2.1}};
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a),angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
- let state='ready',difficulty='normal',player,enemies=[],targets=[],bullets=[],bombs=[],particles=[],craters=[],camera=0,time=0,score=0,lives=3,respawn=0,enemyWait=6,noticeAge=0,shake=0,muted=false,ac=null,engine=null,last=0,roll=0,returning=false;
+ let state='ready',difficulty='normal',player,enemies=[],targets=[],bullets=[],bombs=[],particles=[],craters=[],blasts=[],camera=0,time=0,score=0,lives=3,respawn=0,enemyWait=6,noticeAge=0,shake=0,muted=false,ac=null,engine=null,last=0,roll=0,returning=false;
  function baseTerrain(x){if(x<820)return 497;if(x>6400)return 485;const blend=Math.min(1,(x-820)/300,(6400-x)/300);return 497-(Math.sin(x*.0021)*28+Math.sin(x*.0067)*13+19)*blend}
  function terrain(x){
   let depression=0;
@@ -16,16 +16,16 @@
  }
  function makePlane(x,enemy=false){return {x,y:enemy?rand(180,320):terrain(x)-12,vx:enemy?-145:0,vy:0,a:enemy?Math.PI:0,dir:enemy?-1:1,throttle:enemy?.8:0,speed:enemy?145:0,health:100,fuel:100,ammo:160,bombs:8,ground:!enemy,cool:0,bombCool:0,invulnerable:enemy?0:2,trail:0,enemy,roll:0,repair:0}}
  function tell(text,duration=3){$('notice').textContent=text;noticeAge=duration}
- function sound(kind){if(muted)return;try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{});const gain=ac.createGain(),now=ac.currentTime;gain.connect(ac.destination);let source,duration=kind==='boom'?.7:kind==='fire'?.06:.22;gain.gain.setValueAtTime(kind==='boom'?.15:.04,now);gain.gain.exponentialRampToValueAtTime(.001,now+duration);
- if(kind==='boom'||kind==='fire'){source=ac.createBufferSource();const buffer=ac.createBuffer(1,Math.ceil(ac.sampleRate*duration),ac.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.exp(-i/data.length*4);source.buffer=buffer;const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=kind==='boom'?700:1900;source.connect(filter);filter.connect(gain);source.onended=()=>{filter.disconnect();gain.disconnect()}}
+ function sound(kind){if(muted)return;try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{});const gain=ac.createGain(),now=ac.currentTime;gain.connect(ac.destination);let source,duration=kind==='fuel'?1.2:kind==='boom'?.7:kind==='fire'?.06:.22;gain.gain.setValueAtTime(kind==='fuel'?.2:kind==='boom'?.15:.04,now);gain.gain.exponentialRampToValueAtTime(.001,now+duration);
+ if(kind==='boom'||kind==='fuel'||kind==='fire'){source=ac.createBufferSource();const buffer=ac.createBuffer(1,Math.ceil(ac.sampleRate*duration),ac.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.exp(-i/data.length*4);source.buffer=buffer;const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=kind==='fuel'?350:kind==='boom'?700:1900;source.connect(filter);filter.connect(gain);source.onended=()=>{filter.disconnect();gain.disconnect()}}
  else{source=ac.createOscillator();source.type='triangle';source.frequency.setValueAtTime(kind==='bomb'?260:500,now);source.frequency.exponentialRampToValueAtTime(kind==='bomb'?70:760,now+duration);source.connect(gain);source.onended=()=>gain.disconnect()}
  source.start();source.stop(now+duration)}catch{}}
  function engineSound(){if(muted||state!=='playing'||!player||respawn>0||player.shotDown){if(engine)engine.gain.gain.setTargetAtTime(0,ac.currentTime,.08);return}try{if(!ac)return;if(!engine){const osc=ac.createOscillator(),gain=ac.createGain(),filter=ac.createBiquadFilter();osc.type='sawtooth';filter.type='lowpass';filter.frequency.value=180;osc.connect(filter);filter.connect(gain);gain.connect(ac.destination);osc.start();engine={osc,gain}}engine.osc.frequency.setTargetAtTime(28+player.throttle*32,ac.currentTime,.12);engine.gain.gain.setTargetAtTime(.008+player.throttle*.014,ac.currentTime,.15)}catch{}}
- function reset(){time=0;score=0;lives=3;camera=0;respawn=0;enemyWait=7;roll=0;returning=false;shake=0;enemies=[];bullets=[];bombs=[];particles=[];craters=[];held.clear();player=makePlane(350);targets=[1450,2080,2820,3530,4210,4950,5650,6200].map((x,i)=>({x,y:terrain(x),kind:i%3===0?'factory':i%3===1?'tank':'depot',hp:100,maxHp:100,fire:rand(2,5),dead:false}));hud()}
+ function reset(){time=0;score=0;lives=3;camera=0;respawn=0;enemyWait=7;roll=0;returning=false;shake=0;enemies=[];bullets=[];bombs=[];particles=[];craters=[];blasts=[];held.clear();player=makePlane(350);targets=[1450,2080,2820,3530,4210,4950,5650,6200].map((x,i)=>({x,y:terrain(x),kind:i%3===0?'factory':i%3===1?'tank':'depot',hp:100,maxHp:100,fire:rand(2,5),dead:false}));hud()}
  function start(){difficulty=$('difficulty').value;reset();state='playing';$('overlay').hidden=true;$('pause').textContent='Pause Ⅱ';canvas.focus();sound('ready');tell('Hold W to accelerate, then ↓ to lift off.',5)}
  function end(win){state=win?'won':'lost';held.clear();engineSound();$('overlay').hidden=false;$('panel-label').textContent=win?'MISSION ACCOMPLISHED':'THE SORTIE IS OVER';$('heading').textContent=win?'Welcome home, pilot.':'A brave flight.';$('message').textContent=win?`All eight targets destroyed. Aircraft safely home. Final score: ${score}.`:`${targets.filter(t=>t.dead).length} of 8 targets destroyed. Score: ${score}. Your next flight starts with a fresh aircraft.`;$('start').textContent='Fly another sortie ↗';$('status').textContent=win?'● MISSION COMPLETE':'● ALL AIRCRAFT LOST';sound('ready')}
- function burst(x,y,size=1){shake=Math.max(shake,5*size);sound('boom');for(let i=0;i<32*size;i++){const a=rand(0,Math.PI*2),v=rand(25,160)*size;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.35,1.2),max:1.2,size:rand(2,7)*size,color:Math.random()<.55?'#efaa57':'#d7c69c',smoke:false})}for(let i=0;i<9;i++)particles.push({x:x+rand(-12,12),y,vx:rand(-17,17),vy:rand(-40,-10),life:rand(1.3,2.5),max:2.5,size:rand(10,24)*size,color:'#435653',smoke:true})}
- function destroyPlane(p,groundImpact=false){if(groundImpact)craterAt(p.x,Math.hypot(p.vx,p.vy));p.shotDown=false;burst(p.x,p.y,1);if(p.enemy){enemies=enemies.filter(e=>e!==p);score+=150;return}lives--;respawn=2.2;held.clear();tell(lives?`Aircraft lost. ${lives} ${lives===1?'aircraft':'aircraft'} remaining.`:'No aircraft remaining.',3);if(!lives)end(false)}
+ function burst(x,y,size=1,kind='boom'){shake=Math.max(shake,5*size);sound(kind);for(let i=0;i<32*size;i++){const a=rand(0,Math.PI*2),v=rand(25,160)*size;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.35,1.2),max:1.2,size:rand(2,7)*size,color:Math.random()<.55?'#efaa57':'#d7c69c',smoke:false})}for(let i=0;i<9;i++)particles.push({x:x+rand(-12,12),y,vx:rand(-17,17),vy:rand(-40,-10),life:rand(1.3,2.5),max:2.5,size:rand(10,24)*size,color:'#435653',smoke:true})}
+ function destroyPlane(p,groundImpact=false){if(p.destroyed)return;p.destroyed=true;if(groundImpact)craterAt(p.x,Math.hypot(p.vx,p.vy));p.shotDown=false;burst(p.x,p.y,1);if(p.enemy){enemies=enemies.filter(e=>e!==p);score+=150;return}lives--;respawn=2.2;held.clear();tell(lives?`Aircraft lost. ${lives} ${lives===1?'aircraft':'aircraft'} remaining.`:'No aircraft remaining.',3);if(!lives)end(false)}
  function hurt(p,damage,cause='gunfire'){
   if(p.invulnerable>0||p.health<=0)return;
   p.health-=damage;if(!p.enemy)shake=Math.max(shake,3);
@@ -36,7 +36,24 @@
    }else destroyPlane(p);
   }
  }
- function destroyTarget(t,damage){if(t.dead)return;t.hp-=damage;if(t.hp<=0){t.dead=true;score+=200;burst(t.x,t.y-20,1.25);const left=targets.filter(t=>!t.dead).length;tell(left?`${left} enemy ${left===1?'target':'targets'} remaining.`:'All targets destroyed. Return to the striped home runway!',left?2:6);if(!left)returning=true}}
+ function fuelExplosion(t){
+  const x=t.x,y=t.y-20,radius=210;
+  burst(x,y,3.2,'fuel');blasts.push({x,y,age:0,duration:1.6});craterAt(x,250,1.8);
+  // The fuel fireball is dangerous, not just a larger particle effect.
+  for(const other of targets)if(!other.dead){const distance=Math.hypot(other.x-x,other.y-20-y);if(distance<radius)destroyTarget(other,180*(1-distance/radius))}
+  for(const e of [...enemies]){const distance=Math.hypot(e.x-x,e.y-y);if(distance<radius)hurt(e,180*(1-distance/radius),'explosion')}
+  if(respawn<=0&&player.health>0){const distance=Math.hypot(player.x-x,player.y-y);if(distance<radius)hurt(player,180*(1-distance/radius),'explosion')}
+ }
+ function destroyTarget(t,damage){
+  if(t.dead)return;t.hp-=damage;
+  if(t.hp<=0){
+   t.dead=true;score+=200;
+   if(t.kind==='depot')fuelExplosion(t);else burst(t.x,t.y-20,1.25);
+   const left=targets.filter(t=>!t.dead).length;
+   tell(left?`${left} enemy ${left===1?'target':'targets'} remaining.`:'All targets destroyed. Return to the striped home runway!',left?2:6);
+   if(!left)returning=true;
+  }
+ }
  function fire(p){if(p.cool>0||p.ammo<=0)return;p.cool=p.enemy?.28:.095;p.ammo--;const spread=p.enemy?rand(-levels[difficulty].accuracy,levels[difficulty].accuracy):rand(-.012,.012),a=p.a+spread;bullets.push({x:p.x+Math.cos(a)*31,y:p.y+Math.sin(a)*31,vx:p.vx+Math.cos(a)*660,vy:p.vy+Math.sin(a)*660,life:1.35,enemy:p.enemy});if(!p.enemy)sound('fire')}
  function dropBomb(){if(player.ground||player.bombCool>0||player.bombs<=0)return;player.bombs--;player.bombCool=.5;bombs.push({x:player.x,y:player.y+13,vx:player.vx,vy:player.vy+28,spin:0});sound('bomb')}
  function reverse(){if(state!=='playing'||respawn>0||player.ground||player.shotDown||player.roll>0)return;player.dir*=-1;player.a=Math.atan2(Math.sin(player.a),-Math.cos(player.a));player.vx=-player.vx;player.roll=.4;roll=.4;sound('ready')}
@@ -149,6 +166,7 @@
  }
  bullets=bullets.filter(b=>b.life>0);
  for(const b of bombs){b.vy+=210*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.spin+=dt*2;if(b.y>=terrain(b.x)){b.y=terrain(b.x);b.dead=true;burst(b.x,b.y,.8);craterAt(b.x,Math.hypot(b.vx,b.vy),.75);for(const t of targets)if(!t.dead&&Math.abs(t.x-b.x)<110)destroyTarget(t,150);for(const e of [...enemies])if(Math.hypot(e.x-b.x,e.y-b.y)<95)hurt(e,100,'explosion');if(respawn<=0&&Math.hypot(player.x-b.x,player.y-b.y)<65)hurt(player,65,'explosion')}}bombs=bombs.filter(b=>!b.dead&&b.x>-200&&b.x<WORLD+200);
+ for(const blast of blasts)blast.age+=dt;blasts=blasts.filter(b=>b.age<b.duration);
  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(!p.smoke)p.vy+=100*dt}particles=particles.filter(p=>p.life>0);
  camera+=(clamp(player.x-W*.38,0,WORLD-W)-camera)*Math.min(1,dt*4);hud();engineSound();
  }
@@ -170,9 +188,17 @@
  // Grassy airfield, hangar and a wind sock make home recognizable at speed.
  ctx.strokeStyle='#a7a582';ctx.lineWidth=6;ctx.beginPath();for(let x=180;x<=780;x+=4){if(x===180)ctx.moveTo(x,terrain(x));else ctx.lineTo(x,terrain(x))}ctx.stroke();for(let x=195;x<780;x+=42){ctx.strokeStyle='#ece3bc';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,terrain(x));for(let dx=3;dx<=23;dx+=3)ctx.lineTo(x+dx,terrain(x+dx));ctx.stroke()}ctx.fillStyle='#526a57';ctx.fillRect(72,459,74,38);ctx.fillStyle='#88987a';ctx.beginPath();ctx.moveTo(64,459);ctx.quadraticCurveTo(108,414,154,459);ctx.fill();ctx.fillStyle='#314d46';ctx.fillRect(92,463,38,34);line(795,497,795,450,'#d2c69d',2);ctx.fillStyle='#dca27e';ctx.beginPath();ctx.moveTo(795,451);ctx.lineTo(826,454+Math.sin(time*4)*2);ctx.lineTo(825,461+Math.sin(time*4)*2);ctx.lineTo(795,458);ctx.fill();ctx.font='10px sans-serif';ctx.fillStyle='#f3dfac';ctx.fillText('HOME AIRFIELD',365,527);
  for(const t of targets)if(Math.abs(t.x-camera-W/2)<W)building(t);
- for(const b of bombs){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx)-Math.PI/2);ellipse(0,0,4,9,'#3b4540');ctx.fillStyle='#a9ac80';ctx.fillRect(-5,-9,10,4);ctx.restore()}
+ for(const b of bombs){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx)-Math.PI/2);ellipse(0,0,5.5,12,'#35433e');ctx.fillStyle='#c0bd8c';ctx.fillRect(-7,-12,14,5);ctx.fillStyle='#d2ad69';ctx.fillRect(-4,3,8,3);ctx.restore()}
  for(const b of bullets){line(b.x-b.vx*.012,b.y-b.vy*.012,b.x,b.y,b.enemy?'#eebb91':'#fff0a3',2)}
  for(const e of enemies)plane(e);if(respawn<=0&&(player.health>0||player.shotDown)){ctx.globalAlpha=player.invulnerable>0&&Math.floor(time*10)%2?.55:1;plane(player);ctx.globalAlpha=1}
+ for(const blast of blasts){
+  const grow=1-Math.exp(-blast.age*14),fade=1-blast.age/blast.duration,r=110*grow,y=blast.y-35-blast.age*55;
+  ctx.save();ctx.globalAlpha=fade*.75;
+  for(let i=0;i<5;i++){const angle=i*Math.PI*2/5;ellipse(blast.x+Math.cos(angle)*r*.32,y+Math.sin(angle)*r*.26,r*.72,r*.66,'#d86b34')}
+  ellipse(blast.x,y,r*.73,r*.7,'#f4ad4c');ellipse(blast.x,y+10,r*.45,r*.44,'#ffe4a0');
+  if(blast.age<.45){ctx.globalAlpha=(1-blast.age/.45)*.65;ctx.strokeStyle='#ffe5ae';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(blast.x,blast.y+20,blast.age*430,blast.age*155,0,0,Math.PI*2);ctx.stroke()}
+  ctx.restore();
+ }
  for(const p of particles){ctx.globalAlpha=clamp(p.life/p.max,0,1)*(p.smoke?.4:1);ellipse(p.x,p.y,p.size*(p.smoke?1+(1-p.life/p.max):1),p.size,p.color)}ctx.globalAlpha=1;ctx.restore();
  map();if(state==='playing'&&respawn<=0){
  if(player.y<-25){const markerX=clamp(player.x-camera,40,W-40);ctx.fillStyle='#f3d7a0';ctx.beginPath();ctx.moveTo(markerX,109);ctx.lineTo(markerX-6,119);ctx.lineTo(markerX+6,119);ctx.fill();ctx.font='9px sans-serif';ctx.textAlign='center';ctx.fillText(player.highFlight?.stalled?'STALLED':'ABOVE VIEW',markerX,132);ctx.textAlign='left'}
@@ -185,5 +211,5 @@
  document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(state!=='playing')return;held.add(b.dataset.key);if(b.dataset.key==='KeyR')reverse()};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>held.delete(b.dataset.key)});
  function frame(now){const dt=Math.min(.033,(now-last)/1000||.016);last=now;update(dt);draw();requestAnimationFrame(frame)}reset();draw();requestAnimationFrame(frame);
  // Small read-only surface for deterministic flight and mission checks.
- window.Sopwith={get snapshot(){return {state,player,enemies,targets,bullets,bombs,craters,score,lives,respawn}},start,pause,groundHeight:terrain};
+ window.Sopwith={get snapshot(){return {state,player,enemies,targets,bullets,bombs,craters,blasts,score,lives,respawn}},start,pause,groundHeight:terrain};
 })();
