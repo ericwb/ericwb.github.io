@@ -31,10 +31,14 @@ Sopwith uses five aircraft, five bombs per load, manual-based scoring, practice 
 Sopwith is an independent browser reimagining of David L. Clark’s game. The game engine and illustrations are new. Original mission terrain heights and object positions are provided separately in `dist/sopwith/original-map.js` under GPL-2.0-or-later; attribution and the license are alongside that data file. Learn about the original and SDL port at https://fragglet.github.io/sdl-sopwith/.
 
 
-## Hellgate
+## Classic Doom
 
-Play at https://ericwb.github.io/hellgate/ . A Doom-inspired single-player shooter with a new 3D foundry level, original procedural models and synthesized audio. Built with locally vendored Three.js 0.170.0 (MIT; license in `dist/hellgate/vendor/`). No Doom assets or game data are included.
+Play at https://ericwb.github.io/doom/ . Replaces Hellgate with a browser port of classic Doom using the original game data. Includes the original shareware episode (nine levels). Full Doom / Doom II IWADs can be selected locally, without uploading them. The old `/hellgate/` URL redirects to `/doom/`.
 
-WASD moves and strafes; mouse aims. Classic controls: arrows move/turn, Alt + arrows or comma/period strafe, Ctrl fires, Shift runs, Space uses, Tab shows the map. Keys 1–3 select sidearm, shotgun, and plasma. E also uses, P/Esc pauses. Collect two gold reactor keys and use the extraction gate in the northeast. Recruit, Marine, and Nightmare adjust enemy speed, fire rate, projectile speed, and damage. Keyboard-only play is supported when pointer lock is unavailable.
+Uses mrdoob's GPL-2.0 `three-doom` port, pinned at `445dbf41f2fcf032c6dfce2a630851e00b9c6634`, with locally vendored Three.js 0.184.0. Changes add a shareware archive loader, local IWAD selection, 4× palette-preserving Scale2x texture/sprite upscaling, weapon upscaling, preserved sky mapping, anti-aliasing, and shared gesture-unlocked audio. Graphics can be switched to original pixels before starting. Game rules, maps, monster definitions, weapons, HUD, menus, sound and music use the original data and upstream port.
 
-Requires a desktop browser with WebGL 2. Serve the repository's `dist` folder over HTTP for local play; ES modules do not run directly from file URLs. Run `node tests/hellgate.mjs` for map reachability, movement collision, pathfinding, actual Three.js hitscan/occlusion, armor, keys, extraction, explosive barrels, death, and reset checks. These checks do not render WebGL or verify audio output.
+The unchanged `doom19s.zip` distribution is hosted intact; its WAD is unpacked in browser memory. No registered Doom data is committed. See `dist/doom/CREDITS.txt` and included licenses for provenance, source access, and modifications. All runtime scripts are served locally. Requires WebGL 2 and a browser supporting `DecompressionStream('deflate-raw')` for shareware extraction. Serve `dist/` over HTTP for local play.
+
+Controls: arrows move/turn, Ctrl fires, Shift runs, Alt + arrows strafes, Space uses, 1–7 selects weapons, Tab opens the automap, Esc opens menus, F2/F3 saves/loads. Click the level to capture the mouse. Progress and settings use browser storage.
+
+Run `node tests/doom.mjs` for distribution integrity, original episode content, WAD validation, engine texture uploads, upscaling dimensions/colors/alpha, sprite projection, sky mapping, and the selected upstream regression suite. Checks do not render WebGL or verify audible sound.

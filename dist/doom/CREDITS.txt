@@ -1,0 +1,42 @@
+CLASSIC DOOM — LITTLE ARCADE
+
+Game data and original game: Copyright id Software.
+The original Doom v1.9 shareware distribution (doom19s.zip) is retained
+unchanged in assets/doom19s.zip. It contains the original Episode 1 data.
+Source: https://www.gamers.org/pub/idgames/idstuff/doom/doom19s.zip
+The installer volumes are unpacked in browser memory. Registered commercial
+IWADs are not hosted. Locally selected WAD files are never uploaded.
+
+Browser engine: three-doom by Ricardo Cabello (mrdoob) and contributors.
+Source and upstream history: https://github.com/mrdoob/three-doom
+Pinned revision: 445dbf41f2fcf032c6dfce2a630851e00b9c6634
+Upstream source archive:
+https://github.com/mrdoob/three-doom/archive/445dbf41f2fcf032c6dfce2a630851e00b9c6634.tar.gz
+License: GNU GPL version 2, included in LICENSE-GPL-2.0.txt.
+Original engine source: https://github.com/id-Software/DOOM
+DBOPL music emulation is ported from DOSBox / Chocolate Doom (GPL).
+Earcut triangulation derives from Mapbox earcut (MIT; vendor/EARCUT-LICENSE.txt).
+Three.js 0.184.0: Copyright Three.js Authors (MIT; vendor/THREE-LICENSE.txt).
+The Three.js renderer files are unmodified.
+
+Little Arcade modifications, 2026-10-25, licensed GPL-2.0:
+- Launcher and original distribution extraction with integrity validation.
+- Local IWAD selection; d_main.js accepts the selected in-memory IWAD.
+- upscale.mjs: palette-preserving Scale2x applied twice for 4x dimensions.
+- r_shader.js: upscaled RG8 textures, retaining original dimensions as metadata.
+- r_sky.js: retain the original sky mapping despite larger texture uploads.
+- r_psprite.js and r_psprite_projection.js: upscale weapon images without
+  changing their original screen-space dimensions, positions, or timing.
+- i_video.js: anti-aliasing in enhanced mode and bounded device pixel ratio.
+- m_menu.js / m_menu_quit_logic.js: Quit returns to the arcade.
+- i_sound.js: reuse the audio context unlocked by the Play button gesture.
+The original 320x200 menus/status bar remain faithful to their original artwork.
+Upscaling preserves the original palette. It does not invent HD art or models.
+No maps, monster states, weapon rules, sound effects, or music were replaced.
+
+Complete modified source is served directly alongside the game:
+src/*.js, launcher.js, shareware.mjs, upscale.mjs, index.html, style.css.
+Repository and downloadable modified source:
+https://github.com/ericwb/ericwb.github.io/tree/main/dist/doom
+https://github.com/ericwb/ericwb.github.io/archive/refs/heads/main.zip
+Doom's commercial artwork is not covered by the engine's GPL license.

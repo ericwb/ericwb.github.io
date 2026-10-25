@@ -22,7 +22,7 @@ jobs:
         run: |
           node tests/sopwith-map.cjs
           node tests/sopwith-manual.cjs
-          node tests/hellgate.mjs
+          node tests/doom.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
