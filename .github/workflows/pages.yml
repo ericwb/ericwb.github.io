@@ -18,8 +18,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check map and animal interactions
-        run: node tests/sopwith-map.cjs
+      - name: Check Sopwith gameplay
+        run: |
+          node tests/sopwith-map.cjs
+          node tests/sopwith-manual.cjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

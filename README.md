@@ -12,7 +12,7 @@ Open `dist/index.html`, or serve the folder with `python3 -m http.server 8000 --
 
 ## Checks
 
-Run `node tests/sopwith-map.cjs` to verify the original terrain profile, 7-left/10-right target layout, airfield takeoffs, cows and collision penalties.
+Run `node tests/sopwith-map.cjs` and `node tests/sopwith-manual.cjs` to verify map proportions, structure foundations, airstrips, animal interactions, scoring, collision behavior, autopilot and patrol territories.
 
 ## Publishing
 
@@ -25,5 +25,7 @@ The arcade uses relative links so both games work under the same repository URL.
 ## Credits
 
 Frogs and Flies audio attribution: `dist/audio-credits.txt`.
+
+Sopwith uses five aircraft, five bombs per load, manual-based scoring, practice mode and an H-key home autopilot. The in-game field guide links to the original manual: https://fragglet.github.io/sdl-sopwith-builds/tags/sdl-sopwith-2.9.0/doc/sopwith-emscripten.html.
 
 Sopwith is an independent browser reimagining of David L. Clark’s game. The game engine and illustrations are new. Original mission terrain heights and object positions are provided separately in `dist/sopwith/original-map.js` under GPL-2.0-or-later; attribution and the license are alongside that data file. Learn about the original and SDL port at https://fragglet.github.io/sdl-sopwith/.
