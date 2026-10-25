@@ -32,8 +32,32 @@
  if(kind==='boom'||kind==='fuel'||kind==='fire'){source=ac.createBufferSource();const buffer=ac.createBuffer(1,Math.ceil(ac.sampleRate*duration),ac.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.exp(-i/data.length*4);source.buffer=buffer;const filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=kind==='fuel'?350:kind==='boom'?700:1900;source.connect(filter);filter.connect(gain);source.onended=()=>{filter.disconnect();gain.disconnect()}}
  else{source=ac.createOscillator();source.type=kind==='bomb'?'square':'triangle';if(kind==='bomb'){for(let i=0;i<=24;i++)source.frequency.setValueAtTime(900*Math.pow(110/900,i/24),now+duration*i/24)}else{source.frequency.setValueAtTime(500,now);source.frequency.exponentialRampToValueAtTime(760,now+duration)}source.connect(gain);source.onended=()=>gain.disconnect()}
  source.start();source.stop(now+duration)}catch{}}
- function engineSound(){if(muted||!['playing','victory'].includes(state)||!player||respawn>0||player.shotDown){if(engine)engine.gain.gain.setTargetAtTime(0,ac.currentTime,.08);return}try{if(!ac)return;if(!engine){const osc=ac.createOscillator(),gain=ac.createGain(),filter=ac.createBiquadFilter();osc.type='sawtooth';filter.type='lowpass';filter.frequency.value=180;osc.connect(filter);filter.connect(gain);gain.connect(ac.destination);osc.start();engine={osc,gain}}engine.osc.frequency.setTargetAtTime(28+player.throttle*32,ac.currentTime,.12);engine.gain.gain.setTargetAtTime(.008+player.throttle*.014,ac.currentTime,.15)}catch{}}
+ function stopFallSound(p){
+  const voice=p?.fallAudio;if(!voice)return;p.fallAudio=null;
+  try{voice.gain.gain.setTargetAtTime(0,ac.currentTime,.025);voice.osc.stop(ac.currentTime+.12)}catch{}
+ }
+ function syncFallSounds(){
+  for(const p of [player,...enemies]){
+   if(!p)continue;
+   const audible=state==='playing'&&!muted&&p.shotDown&&!p.destroyed&&p.x>camera-250&&p.x<camera+W+250;
+   if(!audible){stopFallSound(p);continue}
+   try{
+    ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{});
+    if(!p.fallAudio){
+     const osc=ac.createOscillator(),gain=ac.createGain(),filter=ac.createBiquadFilter();
+     osc.type='sawtooth';filter.type='lowpass';filter.frequency.value=1250;osc.connect(filter);filter.connect(gain);gain.connect(ac.destination);gain.gain.setValueAtTime(0,ac.currentTime);
+     osc.onended=()=>{osc.disconnect();filter.disconnect();gain.disconnect()};osc.start();p.fallAudio={osc,gain};
+    }
+    const age=p.fallAge||0,pitch=Math.max(95,780*Math.exp(-age*.7))+Math.sin(age*26)*5;
+    const distance=clamp(1-Math.abs(p.x-camera-W/2)/(W*.9),.1,1);
+    p.fallAudio.osc.frequency.setTargetAtTime(pitch,ac.currentTime,.07);
+    p.fallAudio.gain.gain.setTargetAtTime(.035*distance,ac.currentTime,.06);
+   }catch{}
+  }
+ }
+ function engineSound(){syncFallSounds();if(muted||!['playing','victory'].includes(state)||!player||respawn>0||player.shotDown){if(engine)engine.gain.gain.setTargetAtTime(0,ac.currentTime,.08);return}try{if(!ac)return;if(!engine){const osc=ac.createOscillator(),gain=ac.createGain(),filter=ac.createBiquadFilter();osc.type='sawtooth';filter.type='lowpass';filter.frequency.value=180;osc.connect(filter);filter.connect(gain);gain.connect(ac.destination);osc.start();engine={osc,gain}}engine.osc.frequency.setTargetAtTime(28+player.throttle*32,ac.currentTime,.12);engine.gain.gain.setTargetAtTime(.008+player.throttle*.014,ac.currentTime,.15)}catch{}}
  function reset(){
+  for(const p of [player,...enemies])if(p)stopFallSound(p);
   time=0;score=0;lives=3;camera=HOME.x-W/2;respawn=0;enemyWait=7;roll=0;returning=false;victory=null;$('pause').disabled=false;shake=0;
   enemies=[];bullets=[];bombs=[];particles=[];craters=[];blasts=[];birds=[];flocks=[];birdWait=rand(6,10);flockSerial=0;held.clear();
   const structure=(x,kind,friendly=false)=>({x,y:terrain(x),kind,friendly,hp:100,maxHp:100,fire:rand(2,5),dead:false});
@@ -44,14 +68,14 @@
  function start(){difficulty=$('difficulty').value;reset();state='playing';$('overlay').hidden=true;$('pause').textContent='Pause Ⅱ';canvas.focus();sound('ready');tell('Hold W to accelerate, then ↓ to lift off.',5)}
  function end(win){state=win?'won':'lost';held.clear();engineSound();$('overlay').hidden=false;$('panel-label').textContent=win?'MISSION ACCOMPLISHED':'THE SORTIE IS OVER';$('heading').textContent=win?'Into the sunset.':'A brave flight.';$('message').textContent=win?`All eight targets destroyed. Mission complete. Final score: ${score}.`:`${targets.filter(t=>t.dead).length} of 8 targets destroyed. Score: ${score}. Your next flight starts with a fresh aircraft.`;$('start').textContent='Fly another sortie ↗';$('status').textContent=win?'● MISSION COMPLETE':'● ALL AIRCRAFT LOST';sound('ready')}
  function burst(x,y,size=1,kind='boom'){shake=Math.max(shake,5*size);sound(kind);for(let i=0;i<32*size;i++){const a=rand(0,Math.PI*2),v=rand(25,160)*size;particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rand(.35,1.2),max:1.2,size:rand(2,7)*size,color:Math.random()<.55?'#efaa57':'#d7c69c',smoke:false})}for(let i=0;i<9;i++)particles.push({x:x+rand(-12,12),y,vx:rand(-17,17),vy:rand(-40,-10),life:rand(1.3,2.5),max:2.5,size:rand(10,24)*size,color:'#435653',smoke:true})}
- function destroyPlane(p,groundImpact=false){if(p.destroyed)return;p.destroyed=true;if(groundImpact)craterAt(p.x,Math.hypot(p.vx,p.vy));p.shotDown=false;burst(p.x,p.y,1);if(p.enemy){enemies=enemies.filter(e=>e!==p);score+=150;return}lives--;respawn=2.2;held.clear();tell(lives?`Aircraft lost. ${lives} ${lives===1?'aircraft':'aircraft'} remaining.`:'No aircraft remaining.',3);if(!lives)end(false)}
+ function destroyPlane(p,groundImpact=false){if(p.destroyed)return;stopFallSound(p);p.destroyed=true;if(groundImpact)craterAt(p.x,Math.hypot(p.vx,p.vy));p.shotDown=false;burst(p.x,p.y,1);if(p.enemy){enemies=enemies.filter(e=>e!==p);score+=150;return}lives--;respawn=2.2;held.clear();tell(lives?`Aircraft lost. ${lives} ${lives===1?'aircraft':'aircraft'} remaining.`:'No aircraft remaining.',3);if(!lives)end(false)}
  function hurt(p,damage,cause='gunfire'){
   if(p.invulnerable>0||p.health<=0)return;
   p.health-=damage;if(!p.enemy)shake=Math.max(shake,3);
   if(p.health<=0){
-   if(!p.enemy&&!p.ground&&cause==='gunfire'){
-    p.health=0;p.shotDown=true;p.throttle=0;p.highFlight=null;p.roll=0;held.clear();
-    tell('Shot down — engine out. Controls lost.',5);engineSound();
+   if(!p.ground&&cause==='gunfire'){
+    p.health=0;p.shotDown=true;p.onFire=true;p.failureCause='gunfire';p.fallAge=0;p.throttle=0;p.highFlight=null;p.roll=0;
+    if(!p.enemy){held.clear();tell('Shot down — engine fire! Controls lost.',5)}engineSound();
    }else destroyPlane(p);
   }
  }
@@ -74,7 +98,7 @@
    if(!left)returning=true;
   }
  }
- function fire(p){if(p.cool>0||p.ammo<=0)return;p.cool=p.enemy?.28:.095;p.ammo--;const spread=p.enemy?rand(-levels[difficulty].accuracy,levels[difficulty].accuracy):rand(-.012,.012),a=p.a+spread;bullets.push({x:p.x+Math.cos(a)*31,y:p.y+Math.sin(a)*31,vx:p.vx+Math.cos(a)*660,vy:p.vy+Math.sin(a)*660,life:1.35,enemy:p.enemy});if(!p.enemy)sound('fire')}
+ function fire(p){if(p.shotDown||p.destroyed||p.cool>0||p.ammo<=0)return;p.cool=p.enemy?.28:.095;p.ammo--;const spread=p.enemy?rand(-levels[difficulty].accuracy,levels[difficulty].accuracy):rand(-.012,.012),a=p.a+spread;bullets.push({x:p.x+Math.cos(a)*31,y:p.y+Math.sin(a)*31,vx:p.vx+Math.cos(a)*660,vy:p.vy+Math.sin(a)*660,life:1.35,enemy:p.enemy});if(!p.enemy)sound('fire')}
  function dropBomb(){if(player.ground||player.bombCool>0||player.bombs<=0)return;player.bombs--;player.bombCool=.5;bombs.push({x:player.x,y:player.y+13,vx:player.vx,vy:player.vy+28,spin:0,owner:player,age:0});sound('bomb')}
  function reverse(){if(state!=='playing'||respawn>0||player.ground||player.shotDown||player.roll>0)return;player.dir*=-1;player.a=Math.atan2(Math.sin(player.a),-Math.cos(player.a));player.vx=-player.vx;player.roll=.4;roll=.4;sound('ready')}
  function controls(dt){const p=player;if(p.shotDown)return;if(held.has('KeyW')||held.has('KeyX'))p.throttle=clamp(p.throttle+dt*.8,0,1);if(held.has('KeyS')||held.has('KeyZ'))p.throttle=clamp(p.throttle-dt*.65,0,1);const pitch=Number(held.has('ArrowUp')||held.has('Slash'))-Number(held.has('ArrowDown')||held.has('Comma'));
@@ -106,6 +130,7 @@
   // cannot pin the plane above the screen; gravity carries it through a stall.
   if(!p.shotDown&&!p.highFlight&&p.y<-30){p.highFlight={stalled:false};if(!p.enemy)tell('Above the screen — coasting on momentum.',2)}
   if(p.shotDown){
+   p.fallAge=(p.fallAge||0)+dt;
    // An unpowered wreck retains forward momentum and cannot be steered.
    p.vx*=Math.exp(-.12*dt);p.vy=Math.min(260,p.vy+110*dt);
    const glideAngle=Math.atan2(p.vy,p.vx);
@@ -227,7 +252,7 @@
  }
  function birdStrike(p){
   if(p.destroyed||p.shotDown||p.ground)return;
-  p.health=0;p.shotDown=true;p.onFire=true;p.throttle=0;p.highFlight=null;p.roll=0;
+  p.health=0;p.shotDown=true;p.onFire=true;p.failureCause='bird';p.fallAge=0;p.throttle=0;p.highFlight=null;p.roll=0;
   if(!p.enemy){held.clear();tell('BIRD STRIKE — engine fire! Controls lost.',5);engineSound()}
   sound('fire');
  }
@@ -312,7 +337,7 @@
  updateEffects(dt);
  camera+=(clamp(player.x-W*(player.vx< -20?.62:.38),0,WORLD-W)-camera)*Math.min(1,dt*4);if(returning&&state==='playing'&&respawn<=0&&player.health>0&&!player.destroyed&&!player.shotDown)beginVictory();hud();engineSound();
  }
- function hud(){if(!player)return;$('score').textContent=String(score).padStart(4,'0');$('targets').textContent=targets.filter(t=>t.dead).length+' / 8';$('lives').textContent=Array(lives).fill('✈').join(' ')||'—';$('fuel').value=player.fuel;$('health').value=Math.max(0,player.health);$('throttle').textContent=Math.round(player.throttle*100)+'%';$('ammo').textContent=player.ammo;$('bombs').textContent=player.bombs;$('speed').textContent=Math.round(player.speed);if(state==='playing')$('status').textContent=respawn>0?'● PREPARING ANOTHER AIRCRAFT':player.shotDown?(player.onFire?'● BIRD STRIKE · ENGINE FIRE · CONTROLS LOST':'● SHOT DOWN · ENGINE OUT · CONTROLS LOST'):player.highFlight?(player.highFlight.stalled?'● ABOVE VIEW · STALLED':'● ABOVE VIEW · COASTING'):player.ground?(player.throttle<.12&&player.speed<22?'● HOME AIRFIELD · RESUPPLYING':'● ON THE RUNWAY'):returning?'● TARGETS CLEAR · VICTORY FLIGHT':player.health<40?'● DAMAGED AIRFRAME · SLUGGISH CONTROLS':player.fuel<18?'● LOW FUEL · RETURN HOME':player.speed<70?'● LOW AIRSPEED · LOWER YOUR NOSE':'● AIRBORNE · WATCH YOUR SIX'}
+ function hud(){if(!player)return;$('score').textContent=String(score).padStart(4,'0');$('targets').textContent=targets.filter(t=>t.dead).length+' / 8';$('lives').textContent=Array(lives).fill('✈').join(' ')||'—';$('fuel').value=player.fuel;$('health').value=Math.max(0,player.health);$('throttle').textContent=Math.round(player.throttle*100)+'%';$('ammo').textContent=player.ammo;$('bombs').textContent=player.bombs;$('speed').textContent=Math.round(player.speed);if(state==='playing')$('status').textContent=respawn>0?'● PREPARING ANOTHER AIRCRAFT':player.shotDown?(player.onFire?(player.failureCause==='bird'?'● BIRD STRIKE · ENGINE FIRE · CONTROLS LOST':'● SHOT DOWN · ENGINE FIRE · CONTROLS LOST'):'● SHOT DOWN · ENGINE OUT · CONTROLS LOST'):player.highFlight?(player.highFlight.stalled?'● ABOVE VIEW · STALLED':'● ABOVE VIEW · COASTING'):player.ground?(player.throttle<.12&&player.speed<22?'● HOME AIRFIELD · RESUPPLYING':'● ON THE RUNWAY'):returning?'● TARGETS CLEAR · VICTORY FLIGHT':player.health<40?'● DAMAGED AIRFRAME · SLUGGISH CONTROLS':player.fuel<18?'● LOW FUEL · RETURN HOME':player.speed<70?'● LOW AIRSPEED · LOWER YOUR NOSE':'● AIRBORNE · WATCH YOUR SIX'}
  function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,Math.abs(rx),Math.abs(ry),0,0,Math.PI*2);ctx.fill()}
  function line(x1,y1,x2,y2,color,width=1){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
  function plane(p){ctx.save();ctx.translate(p.x,p.y);if(p===player&&victory){const scale=1-.5*clamp(victory.age/5,0,1);ctx.scale(scale,scale)}ctx.rotate(p.a);ctx.scale(1,Math.cos(p.a)<0?-1:1);const bank=p.roll>0?Math.cos(p.roll/.4*Math.PI*2):1;ctx.scale(1,.4+Math.abs(bank)*.6);const body=p.enemy?'#a75949':'#d8b675',light=p.enemy?'#d48268':'#f0d397';ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-30,-3);ctx.quadraticCurveTo(3,-15,26,-6);ctx.lineTo(30,3);ctx.quadraticCurveTo(5,12,-28,5);ctx.closePath();ctx.fill();ellipse(-4,-7,7,5,'#263e44');ellipse(-5,-11,3.5,3.5,'#c9b08b');ctx.fillStyle=light;ctx.fillRect(-15,-20,38,5);ctx.fillRect(-18,13,42,4);line(-11,-15,-9,13,'#75664a',1.5);line(17,-15,18,13,'#75664a',1.5);line(-11,-15,18,13,'#6b664c',.7);line(17,-15,-9,13,'#6b664c',.7);ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(-24,1);ctx.lineTo(-31,-14);ctx.lineTo(-39,-14);ctx.lineTo(-35,5);ctx.fill();line(-8,7,-4,22,'#6d6955',2);line(8,7,-4,22,'#6d6955',2);ellipse(-4,22,5,5,'#293a3a');ellipse(-4,22,2,2,'#8c9686');const spin=Math.sin(time*(p.throttle*85+12));line(29,-14*spin,29,14*spin,'#f4e5b7',2);ellipse(29,0,2,16,'#f1ecd525');ellipse(18,0,4,4,'#ecdfb8');ellipse(18,0,2,2,p.enemy?'#713e38':'#4d7885');if(p.onFire){ellipse(15,-5,10+Math.sin(time*28)*3,6,'#e67c33');ellipse(18,-5,5,3,'#ffe29a')}ctx.restore()}
