@@ -4,7 +4,7 @@ import {
   GROUND,
   speciesForPlanet,
   rescueRules,
-} from "./model.mjs?v=planet-zap";
+} from "./model.mjs?v=zap-endpoints";
 const palettes = [
   ["#112b48", "#b880a5", "#504f92", "#52d9c5"],
   ["#301c49", "#e5a88b", "#685083", "#cfda7c"],
@@ -651,8 +651,8 @@ export function render(c, g, { hud = true } = {}) {
       line(
         c,
         [
-          [0, l.y],
-          [W, l.y],
+          [84, l.y],
+          [1116, l.y],
         ],
         "#ff9d80",
         8,
@@ -660,8 +660,8 @@ export function render(c, g, { hud = true } = {}) {
       line(
         c,
         [
-          [0, l.y],
-          [W, l.y],
+          [84, l.y],
+          [1116, l.y],
         ],
         "#fff6d5",
         2.5,

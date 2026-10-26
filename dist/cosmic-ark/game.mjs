@@ -1,6 +1,6 @@
-import { createGame, step, W, H } from "./model.mjs?v=planet-zap";
-import { render, loadArtAssets } from "./art.mjs?v=planet-zap";
-import { SpaceAudio } from "./audio.mjs?v=planet-zap";
+import { createGame, step, W, H } from "./model.mjs?v=zap-endpoints";
+import { render, loadArtAssets } from "./art.mjs?v=zap-endpoints";
+import { SpaceAudio } from "./audio.mjs?v=zap-endpoints";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),
