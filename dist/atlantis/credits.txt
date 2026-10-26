@@ -1,0 +1,10 @@
+ATLANTIS — Little Arcade
+Independent fan remake inspired by Atlantis, created by Dennis Koble and published by Imagic for Atari 2600 in 1982. Not affiliated with the original creators or rights holders.
+
+Original Atari 2600 manual consulted for defenses, shield priority, enemy formations, scoring, Bandit effects, rebuilding, game variants, audio cues and the escape ending:
+https://atariage.com/manual_html_page.php?SoftwareID=835
+Original gameplay screenshot consulted for the raised center battery, diagonal side sentries, terraced seabed and city layout:
+https://atariage.com/2600/screenshots/s_Atlantis_1.png
+
+All game code, Canvas artwork and synthesized Web Audio effects are newly created. No original ROM, sprites, recordings, or game code are distributed. Hard difficulty, held-fire conveniences, controls and gameplay timings are adaptations. The escape craft recalls the connection to Cosmic Ark described in the original manual.
+DM Sans and Space Grotesk are provided via Google Fonts under the SIL Open Font License; system fonts are used if unavailable.

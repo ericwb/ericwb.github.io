@@ -7,9 +7,13 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/fishing-derby/index.html`: Fishing Derby, with a race to 99 pounds, six fish depths, first-hook reel priority, shark steals, CPU difficulty and local two-player play.
 - `dist/sopwith/index.html`: Sopwith, a modern biplane game with flight, dogfights, bombing runs, runway resupply and a sunset victory flight.
 
+- `dist/cosmic-ark/index.html`: meteor defense and planetary creature rescue.
+- `dist/flightmare/index.html`: tactical interception and linked side/overhead combat.
+- `dist/atlantis/index.html`: three-cannon city defense against the Gorgon fleet.
+
 ## Play locally
 
-Open `dist/index.html`, or serve the folder with `python3 -m http.server 8000 --directory dist` and visit http://localhost:8000.
+Serve the buildless arcade over HTTP (the module-based games require a server) with `python3 -m http.server 8000 --directory dist` and visit http://localhost:8000.
 
 ## Checks
 
@@ -17,7 +21,7 @@ Run `node tests/sopwith-map.cjs` and `node tests/sopwith-manual.cjs` to verify m
 
 ## Publishing
 
-The intended library address is `https://ericwb.github.io/`, using the repository `ericwb/ericwb.github.io`. Individual game routes are `/frogs-and-flies.html`, `/sopwith/` and `/fishing-derby/`. Relative links work at this root address as well as under a project subdirectory.
+The intended library address is `https://ericwb.github.io/`, using the repository `ericwb/ericwb.github.io`. Individual game routes are `/frogs-and-flies.html`, `/sopwith/`, `/fishing-derby/`, `/cosmic-ark/`, `/flightmare/` and `/atlantis/`. Relative links work at this root address as well as under a project subdirectory.
 
 GitHub Pages deploys `dist/` automatically on pushes to `main`. Repository Settings → Pages must use **GitHub Actions**. The repo can remain private with GitHub Pro; the published games are public.
 
@@ -85,3 +89,23 @@ This is a new implementation with original Canvas artwork and synthesized sound,
 Serve the buildless arcade with `python3 -m http.server 8000 --directory dist`, then open `http://localhost:8000/flightmare/`.
 
 Validation: `node tests/flightmare.mjs` checks three-dimensional shot hits/misses, truck tires, ammunition, docking, crashes, factories, reserve production, all 24 wave transitions and the victory ending, plus physically flown first-wave attacks at each difficulty. `node tests/flightmare-ui.mjs` checks keyboard/touch axes, map clicks, engagement without accidentally firing, pause/blur, and results/restart with a mock DOM. Native Canvas map, combat and blimp frames were inspected. A live browser/audio playtest was unavailable.
+
+
+## Atlantis
+
+Play **https://ericwb.github.io/atlantis/** or choose Atlantis from the arcade. This independent remake follows Dennis Koble / Imagic's 1982 Atari 2600 game with three fixed firing posts, seven city installations, four descending enemy lanes and a city-loss escape sequence.
+
+- **A / S / D:** fire the left, central or right cannon. The original joystick pattern also works: **left/right + Space** selects a side sentry, and **Space alone** fires the center. Each battery supports one projectile in flight, so lead the moving ships and time each shot.
+- **Local co-op:** **A / Space** controls the left sentry; **L / Enter** controls the right. The center cannot fire. Players share the city and score. Both posts support held fire as a modern convenience.
+- Click or hold the battery buttons for mouse/touch play. Standard gamepads use the horizontal stick and primary button; two pads can share co-op.
+- **P / Escape:** pause the entire simulation. Full defense, side-batteries mode, local co-op and Practice reflect the original game variations; Hard is an added speed setting.
+
+The Acropolis shields the other six installations. Once destroyed, those districts become vulnerable; the side sentries cannot be destroyed. The small, faster Bandit bomber gives an audible approach warning and clears other ships currently in the sky when destroyed. Only the Bandit receives points for that blast.
+
+Regular ships score 100 points from the center or 200 from a side; Bandits score 1,000 / 2,000. Each surviving installation adds 500 points at wave end. Every 10,000 points earns a rebuilding credit. Credits are banked until needed, and rebuilding prioritizes the Acropolis. When all seven installations are lost with no reserve credits, the city falls and an escape craft departs before results appear. Best scores are stored locally for each operation/difficulty combination.
+
+The original manual and screenshot guided the rules, city layout and fixed-cannon silhouettes. This is a new implementation with original Canvas artwork and synthesized Web Audio, not a ROM or emulator. Modern timings, automatic-fire conveniences, Hard difficulty and input bindings are adaptations. Source references are in `dist/atlantis/credits.txt`.
+
+Run locally with `python3 -m http.server 8000 --directory dist`, then open `http://localhost:8000/atlantis/`. No build step or runtime dependencies are required.
+
+Checks: `node tests/atlantis.mjs` verifies shield priority, all cannon scores, one-shot limits, Bandit collateral, enemy descent and deathrays, last-chance interception, rebuilding and saved credits, co-op, evacuation, and physically fired first-wave wins at every difficulty. `node tests/atlantis-ui.mjs` verifies keyboard/touch/gamepad controls, pause/blur, co-op separation, center-disabled mode, results/restart and best-score storage with a mock DOM. Native Canvas gameplay, damaged-city and escape frames were visually inspected. A live browser/audio playtest remains unavailable.

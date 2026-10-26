@@ -28,6 +28,8 @@ jobs:
           node tests/cosmic-ark-ui.mjs
           node tests/flightmare.mjs
           node tests/flightmare-ui.mjs
+          node tests/atlantis.mjs
+          node tests/atlantis-ui.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
