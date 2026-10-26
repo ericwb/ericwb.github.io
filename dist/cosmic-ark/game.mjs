@@ -1,6 +1,6 @@
-import { createGame, step, W, H } from "./model.mjs?v=beam-hold-center";
-import { render, loadArtAssets } from "./art.mjs?v=beam-hold-center";
-import { SpaceAudio } from "./audio.mjs?v=beam-hold-center";
+import { createGame, step, W, H } from "./model.mjs?v=clean-ark";
+import { render, loadArtAssets } from "./art.mjs?v=clean-ark";
+import { SpaceAudio } from "./audio.mjs?v=clean-ark";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),

@@ -5,7 +5,7 @@ import {
   DEFENSE_CENTER_Y,
   speciesForPlanet,
   rescueRules,
-} from "./model.mjs?v=beam-hold-center";
+} from "./model.mjs?v=clean-ark";
 const palettes = [
   ["#112b48", "#b880a5", "#504f92", "#52d9c5"],
   ["#301c49", "#e5a88b", "#685083", "#cfda7c"],
@@ -673,22 +673,6 @@ export function render(c, g, { hud = true } = {}) {
   } else {
     ark(c, 600, DEFENSE_CENTER_Y, t, 1.2);
     if (g.phase === "defense") {
-      for (const [dx, dy] of [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ]) {
-        line(
-          c,
-          [
-            [600 + dx * 180, DEFENSE_CENTER_Y + dy * 120],
-            [600 + dx * 195, DEFENSE_CENTER_Y + dy * 135],
-          ],
-          "#9ccfdc33",
-          2,
-        );
-      }
       for (const m of g.meteors) asteroid(c, m, t);
     }
   }
