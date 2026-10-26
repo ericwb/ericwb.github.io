@@ -1,15 +1,154 @@
 export const W = 1200,
   H = 760,
   GROUND = 650;
+export const ARK_HALF_WIDTH = 150,
+  ARK_HALF_HEIGHT = 27,
+  ARK_SCALE = 1.2;
 export const DEFENSE_CENTER_Y = (H + 84) / 2;
 export const PLANET_ARK_Y = H / 2,
   SHUTTLE_DOCK_Y = PLANET_ARK_Y + 45;
-export const SURFACE_LASER_MIN_Y = PLANET_ARK_Y + 35,
+export const SURFACE_LASER_MIN_Y =
+    PLANET_ARK_Y + ARK_HALF_HEIGHT * ARK_SCALE + 15,
   SURFACE_LASER_MAX_Y = GROUND - 65;
-export const ARK_HALF_WIDTH = 150,
-  ARK_HALF_HEIGHT = 27;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-// Species are procedural: each planet changes anatomy, proportions and markings.
+const WORLD_TYPES = [
+  {
+    name: "Amber Dunes",
+    terrain: "dunes",
+    feature: "rocks",
+    skyTop: "#0c1023",
+    skyBottom: "#5a3444",
+    far: "#6c536b",
+    mid: "#a06569",
+    near: "#684953",
+    ground: "#3b303a",
+    edge: "#e1a77f",
+    moonCount: 2,
+  },
+  {
+    name: "Verdant Basin",
+    terrain: "hills",
+    feature: "ferns",
+    skyTop: "#041d29",
+    skyBottom: "#25625b",
+    far: "#346f71",
+    mid: "#4b8d79",
+    near: "#275e58",
+    ground: "#163f3d",
+    edge: "#97d3a0",
+    moonCount: 0,
+  },
+  {
+    name: "Glacial Reach",
+    terrain: "spires",
+    feature: "crystals",
+    skyTop: "#07162d",
+    skyBottom: "#375f83",
+    far: "#365c8b",
+    mid: "#739dc0",
+    near: "#436d95",
+    ground: "#254968",
+    edge: "#b5f1e9",
+    moonCount: 1,
+  },
+  {
+    name: "Amethyst Peaks",
+    terrain: "peaks",
+    feature: "crystals",
+    skyTop: "#190f31",
+    skyBottom: "#604264",
+    far: "#604784",
+    mid: "#9c739e",
+    near: "#52466e",
+    ground: "#302c4a",
+    edge: "#d4b2e5",
+    moonCount: 3,
+  },
+  {
+    name: "Obsidian Rifts",
+    terrain: "volcanic",
+    feature: "lava",
+    skyTop: "#160e1c",
+    skyBottom: "#5f2d32",
+    far: "#40374b",
+    mid: "#65505b",
+    near: "#352e41",
+    ground: "#232331",
+    edge: "#ef9d68",
+    moonCount: 1,
+  },
+  {
+    name: "Coral Mesa",
+    terrain: "mesas",
+    feature: "pillars",
+    skyTop: "#1e2039",
+    skyBottom: "#a67878",
+    far: "#916779",
+    mid: "#bd8d80",
+    near: "#80646f",
+    ground: "#594553",
+    edge: "#e7c1a2",
+    moonCount: 0,
+  },
+  {
+    name: "Luminous Marsh",
+    terrain: "hills",
+    feature: "fungi",
+    skyTop: "#04151f",
+    skyBottom: "#234a5d",
+    far: "#28516b",
+    mid: "#39757d",
+    near: "#244959",
+    ground: "#14323f",
+    edge: "#83deca",
+    moonCount: 2,
+  },
+  {
+    name: "Golden Ridges",
+    terrain: "ridges",
+    feature: "arches",
+    skyTop: "#161b27",
+    skyBottom: "#70705c",
+    far: "#6c6e77",
+    mid: "#9b987b",
+    near: "#5c6b66",
+    ground: "#344c49",
+    edge: "#e0cf91",
+    moonCount: 1,
+  },
+];
+function worldNoise(n) {
+  let v = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  v = Math.imul(v ^ (v >>> 13), 0xc2b2ae35);
+  return ((v ^ (v >>> 16)) >>> 0) / 4294967296;
+}
+export function planetForLevel(level) {
+  const world = WORLD_TYPES[(level - 1) % WORLD_TYPES.length],
+    cycle = Math.floor((level - 1) / WORLD_TYPES.length),
+    count = (world.moonCount + cycle) % 4;
+  const colors = ["#d6cbbc", "#91b9dc", "#e4ac8b", "#b6a6d1", "#bad5b8"];
+  const moons = Array.from({ length: count }, (_, i) => {
+    const seed = level * 37 + i * 53,
+      slot = (level + i) % 3;
+    return {
+      x: [190, 1005, 800][slot] + (worldNoise(seed) - 0.5) * 65,
+      y: 155 + i * 12 + (worldNoise(seed + 1) - 0.5) * 24,
+      radius: 32 + worldNoise(seed + 2) * 31,
+      color: colors[(level + i) % colors.length],
+      phase: 0.12 + worldNoise(seed + 3) * 0.88,
+      direction: worldNoise(seed + 4) > 0.5 ? 1 : -1,
+      ringed: (level + i * 3) % 7 === 3,
+      seed,
+    };
+  });
+  return {
+    ...world,
+    moons,
+    seed: level * 197,
+    atmosphere: 0.04 + worldNoise(level) * 0.09,
+  };
+}
+// Anatomy varies independently: one, two or many eyes, arms and legs.
 export function speciesForPlanet(level) {
   const kinds = [
     "hopper",
@@ -21,14 +160,22 @@ export function speciesForPlanet(level) {
     "spikeback",
     "glider",
   ];
-  const hue = (150 + (level - 1) * 137.508) % 360;
+  const index = (level - 1) % 8,
+    cycle = Math.floor((level - 1) / 8),
+    hue = (150 + (level - 1) * 137.508) % 360;
+  const legs = [2, 4, 3, 8, 6, 1, 5, 0][(index + cycle * 3) % 8],
+    arms = [2, 1, 4, 6, 0, 3, 2, 8][(index + cycle * 5) % 8],
+    eyes = [2, 3, 1, 5, 4, 2, 6, 1][(index + cycle * 7) % 8];
   return {
-    kind: kinds[(level - 1) % kinds.length],
+    kind: kinds[index],
     color: `hsl(${hue} 58% 72%)`,
     accent: `hsl(${(hue + 38) % 360} 65% 44%)`,
-    width: 14 + ((level * 3) % 7),
-    height: 10 + ((level * 5) % 7),
-    eyes: 1 + (level % 3),
+    width: 14 + ((level * 3) % 7) + (eyes > 3 ? 3 : 0),
+    height: 10 + ((level * 5) % 7) + (eyes > 3 ? 2 : 0),
+    eyes,
+    arms,
+    legs,
+    eyeStalks: (index + cycle) % 3 === 2,
     markings: 2 + ((level * 3) % 5),
   };
 }
@@ -69,8 +216,8 @@ export function arkPose(g) {
   return ["rescue", "planetDefense"].includes(
     g.phase === "over" ? g.endPhase : g.phase,
   )
-    ? { x: 600, y: PLANET_ARK_Y, scale: 0.9 }
-    : { x: 600, y: DEFENSE_CENTER_Y, scale: 1.2 };
+    ? { x: 600, y: PLANET_ARK_Y, scale: ARK_SCALE }
+    : { x: 600, y: DEFENSE_CENTER_Y, scale: ARK_SCALE };
 }
 function armRescueTimer(g) {
   const windows = { easy: [18, 8], normal: [12, 10], hard: [11, 9] }[
@@ -397,7 +544,7 @@ export function step(g, input, dt) {
       for (const m of g.meteors) {
         m.age = (m.age || 0) + dt;
         m.x += m.vx * dt;
-        if (Math.abs(m.x - 600) < ARK_HALF_WIDTH * 0.9 + 16) {
+        if (Math.abs(m.x - 600) < ARK_HALF_WIDTH * ARK_SCALE + 16) {
           destroyArk(g);
           return;
         }

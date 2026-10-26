@@ -1,6 +1,6 @@
-import { createGame, step, W, H } from "./model.mjs?v=centered-orbit";
-import { render, loadArtAssets } from "./art.mjs?v=centered-orbit";
-import { SpaceAudio } from "./audio.mjs?v=centered-orbit";
+import { createGame, step, W, H } from "./model.mjs?v=diverse-worlds";
+import { render, loadArtAssets } from "./art.mjs?v=diverse-worlds";
+import { SpaceAudio } from "./audio.mjs?v=diverse-worlds";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),

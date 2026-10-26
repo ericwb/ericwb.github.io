@@ -6,6 +6,8 @@ import {
   GROUND,
   rescueRules,
   speciesForPlanet,
+  planetForLevel,
+  ARK_SCALE,
   arkPose,
   DEFENSE_CENTER_Y,
   PLANET_ARK_Y,
@@ -369,6 +371,31 @@ for (const x of [120, 600, 1080]) {
   assert.equal(g.phase, "over");
   tick(g, idle, 2);
   assert.equal(g.fuel, 0);
+}
+// World and anatomy diversity are stable for each level and do not change Ark size.
+{
+  const g = createGame();
+  const space = arkPose(g);
+  planet(g);
+  assert.equal(arkPose(g).scale, space.scale);
+  assert.equal(arkPose(g).scale, ARK_SCALE);
+  const worlds = Array.from({ length: 16 }, (_, i) => planetForLevel(i + 1));
+  const counts = new Set(worlds.map((w) => w.moons.length));
+  for (const count of [0, 1, 2, 3]) assert(counts.has(count));
+  assert(new Set(worlds.slice(0, 8).map((w) => w.terrain)).size >= 6);
+  assert(worlds.some((w) => w.moons.some((m) => m.ringed)));
+  assert.deepEqual(planetForLevel(3), planetForLevel(3));
+  assert.notDeepEqual(worlds[0], worlds[8]);
+  const natives = Array.from({ length: 16 }, (_, i) => speciesForPlanet(i + 1));
+  for (const feature of ["legs", "arms", "eyes"]) {
+    const values = natives.map((s) => s[feature]);
+    assert(values.includes(1), `${feature}: one`);
+    assert(values.includes(2), `${feature}: two`);
+    assert(
+      values.some((v) => v >= 5),
+      `${feature}: many`,
+    );
+  }
 }
 // Physically fly, capture, dodge flashing emitters, dock, and defend when required.
 for (const difficulty of ["easy", "normal", "hard"]) {
