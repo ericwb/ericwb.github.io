@@ -55,7 +55,7 @@ The mothership uses the original's broad red split-hull silhouette and luminous 
 
 Planetary defense emitters move vertically in unison. They pause on the firing row and flash together before an instantaneous horizontal zap connecting their inward-facing tips. Move up or down during the flash to avoid it. Difficulty changes the interval and warning duration.
 
-The manual's energy and scoring rules are retained: 40 starting energy, 1 energy per shot, 1 regained per meteor destroyed, 10 regained per creature captured, 10 lost per meteor impact; 10/30 points for normal/wavering meteors and 1,000 for completing a planet. Return both creatures before the alarm to refill energy. A repeating alarm announces a visible asteroid entering the current planet scene. Abort the pickup and dock, then tap toward that same incoming asteroid to fire from the Ark. The planet, emitters, natives and asteroid remain in place throughout docking and defense. When the threat is over, resume the rescue or depart with a full shuttle. Later space-travel encounters occur between planets. New graphics, timings and difficulty settings are adaptations rather than cycle-accurate emulation.
+Energy and scoring: 40 starting energy, 1 energy per shot, 1 regained per meteor destroyed, 10 regained per creature captured; a single meteor impact destroys the mothership and ends the mission; 10/30 points for normal/wavering meteors and 1,000 for completing a planet. Return both creatures before the alarm to refill energy. A repeating alarm announces a visible asteroid entering the current planet scene. Abort the pickup and dock, then tap toward that same incoming asteroid to fire from the Ark. The planet, emitters, natives and asteroid remain in place throughout docking and defense. When the threat is over, resume the rescue or depart with a full shuttle. Later space-travel encounters occur between planets. New graphics, timings and difficulty settings are adaptations rather than cycle-accurate emulation.
 
 Serve the buildless arcade over HTTP (ES modules require a server):
 
@@ -65,7 +65,7 @@ python3 -m http.server 8000 --directory dist
 
 Open `http://localhost:8000/cosmic-ark/`. No build step or dependencies are required.
 
-Validation: `node tests/cosmic-ark.mjs` covers directional firing, fuel, collisions, stationary beam pickups and immediate movement on release, release-to-drop behavior, synchronized flash-then-zap emitters, vertical dodging, visible same-planet asteroid defense, cargo persistence, and full-sector runs on every difficulty. `node tests/cosmic-ark-ui.mjs` checks keyboard and touch controls, pause/resume, focus loss, results/restart, and Canvas state using a mock DOM. Native Canvas renders were visually inspected; these checks do not substitute for a browser/audio playtest.
+Validation: `node tests/cosmic-ark.mjs` covers directional firing, fuel, collisions, stationary beam pickups and immediate movement on release, release-to-drop behavior, synchronized flash-then-zap emitters, vertical dodging, visible same-planet asteroid defense, cargo persistence, fatal meteor impacts in space and over planets, and full-sector runs on every difficulty. `node tests/cosmic-ark-ui.mjs` checks keyboard and touch controls, pause/resume, focus loss, results/restart, and Canvas state using a mock DOM. Native Canvas renders were visually inspected; these checks do not substitute for a browser/audio playtest.
 
 ## Flightmare
 

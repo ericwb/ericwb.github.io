@@ -72,7 +72,14 @@ for (const special of [false, true]) {
   const g = createGame();
   g.meteors = [{ x: 680, y: DEFENSE_CENTER_Y, vx: -100, vy: 0, age: 0 }];
   tick(g);
-  assert.equal(g.fuel, 30);
+  assert.equal(g.fuel, 0);
+  assert.equal(g.phase, "over");
+  assert(g.arkDestroyed);
+  assert(g.events.includes("over"));
+  assert(g.particles.some((p) => p.shard));
+  tick(g, { beam: true }, 2);
+  assert.equal(g.fuel, 0);
+  assert.equal(g.phase, "over");
 }
 {
   const g = createGame();
@@ -277,7 +284,7 @@ for (const x of [120, 600, 1080]) {
   tick(g, { y: 1 });
   assert(!g.shuttle.docked);
 }
-// Ignoring the audible alert costs energy without jumping to a space battlefield.
+// One planetary meteor impact destroys the Ark even while the shuttle is away.
 {
   const g = rescue();
   g.shuttle.x = 600;
@@ -292,9 +299,24 @@ for (const x of [120, 600, 1080]) {
     alarms += g.events.filter((e) => e === "alarm").length;
   }
   assert(alarms >= 2);
-  assert.equal(g.fuel, 30);
-  assert.equal(g.phase, "rescue");
+  assert.equal(g.fuel, 0);
+  assert.equal(g.phase, "over");
+  assert(g.arkDestroyed);
+  assert.equal(g.endPhase, "rescue");
   assert.equal(g.shots.length, 0);
+}
+// The same single-hit rule applies when already docked and defending over the planet.
+{
+  const g = rescue();
+  g.shuttle.docked = true;
+  g.phaseTime = g.rescueWindow + 0.01;
+  tick(g);
+  assert.equal(g.phase, "planetDefense");
+  g.meteors[0].x = 700;
+  tick(g);
+  assert.equal(g.phase, "over");
+  assert(g.arkDestroyed);
+  assert.equal(g.endPhase, "planetDefense");
 }
 // A partially delivered passenger remains saved after defending at the planet.
 {

@@ -163,6 +163,15 @@ assert(!node("overlay").hidden);
 assert(node("description").textContent.includes("creatures rescued"));
 node("start").emit("click");
 assert.equal(app.snapshot.fuel, 40);
+const { arkPose } = await import("../dist/cosmic-ark/model.mjs");
+app.snapshot.meteors = [
+  { x: 600, y: arkPose(app.snapshot).y, vx: 1, vy: 0, age: 0 },
+];
+frames(1);
+assert(app.snapshot.arkDestroyed);
+frames(120);
+assert(node("title").textContent.includes("Ark is lost"));
+assert(node("description").textContent.includes("meteor destroyed"));
 assert.equal(depth, 0);
 console.log(
   "Cosmic Ark UI passed: keyboard/touch, beam, pause, blur, results, restart and Canvas state",

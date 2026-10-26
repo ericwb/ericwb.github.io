@@ -124,6 +124,7 @@ export function createGame(difficulty = "normal", seed = 42) {
     fuel: 40,
     rescued: 0,
     rockId: 0,
+    arkDestroyed: false,
     meteors: [],
     shots: [],
     lasers: [],
@@ -194,6 +195,37 @@ function damage(g) {
   emit(g, "hit");
   const pose = arkPose(g);
   burst(g, pose.x, pose.y, "#ff9c5d");
+}
+function destroyArk(g) {
+  const pose = arkPose(g);
+  g.arkDestroyed = true;
+  g.lasers = [];
+  g.laserCharging = false;
+  g.fuel = 0;
+  g.endPhase = g.phase;
+  g.phase = "over";
+  g.phaseTime = 0;
+  g.warning = false;
+  g.shuttle.beam = false;
+  g.shots = [];
+  g.meteors = [];
+  g.flash = 0.8;
+  emit(g, "hit");
+  emit(g, "over");
+  burst(g, pose.x, pose.y, "#ffd19b", 100);
+  for (let i = 0; i < 22; i++)
+    g.particles.push({
+      x: pose.x + (g.random() - 0.5) * ARK_HALF_WIDTH * pose.scale * 1.6,
+      y: pose.y + (g.random() - 0.5) * 30 * pose.scale,
+      vx: (g.random() - 0.5) * 290,
+      vy: (g.random() - 0.5) * 210,
+      life: 1.2 + g.random() * 0.7,
+      color: i % 4 ? "#ec7782" : "#fff0d7",
+      shard: true,
+      width: 4 + g.random() * 13,
+      height: 2 + g.random() * 3,
+      spin: (g.random() - 0.5) * 10,
+    });
 }
 function beginPlanetDefense(g) {
   g.phase = "planetDefense";
@@ -332,8 +364,8 @@ export function step(g, input, dt) {
         Math.abs(mx - pose.x) < ARK_HALF_WIDTH * pose.scale + 20 &&
         Math.abs(my - pose.y) < ARK_HALF_HEIGHT * pose.scale + 20
       ) {
-        m.dead = true;
-        damage(g);
+        destroyArk(g);
+        return;
       }
     }
     g.shots = g.shots.filter((s) => s.life > 0);
@@ -362,8 +394,8 @@ export function step(g, input, dt) {
         m.age = (m.age || 0) + dt;
         m.x += m.vx * dt;
         if (Math.abs(m.x - 600) < ARK_HALF_WIDTH * 0.9 + 16) {
-          m.dead = true;
-          damage(g);
+          destroyArk(g);
+          return;
         }
       }
       g.meteors = g.meteors.filter((m) => !m.dead);

@@ -1,6 +1,6 @@
-import { createGame, step, W, H } from "./model.mjs?v=clean-ark";
-import { render, loadArtAssets } from "./art.mjs?v=clean-ark";
-import { SpaceAudio } from "./audio.mjs?v=clean-ark";
+import { createGame, step, W, H } from "./model.mjs?v=fatal-meteor";
+import { render, loadArtAssets } from "./art.mjs?v=fatal-meteor";
+import { SpaceAudio } from "./audio.mjs?v=fatal-meteor";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),
@@ -149,9 +149,11 @@ function result() {
   overShown = true;
   clear();
   $("eyebrow").textContent = "SIGNAL LOST · MISSION COMPLETE";
-  $("title").textContent = "A little life, saved.";
+  $("title").textContent = g.arkDestroyed
+    ? "The Ark is lost."
+    : "A little life, saved.";
   $("description").textContent =
-    `${g.rescued} creatures rescued · ${g.level} sectors reached · ${g.score.toLocaleString()} points`;
+    `${g.arkDestroyed ? "A meteor destroyed the mothership. " : ""}${g.rescued} creatures rescued · ${g.level} sectors reached · ${g.score.toLocaleString()} points`;
   $("setup").hidden = false;
   $("start").textContent = "Launch another mission ↗";
   $("restart").hidden = true;
@@ -176,7 +178,9 @@ function frame(now) {
                 ? "Docked: tap toward the visible asteroid to fire. The Ark stays over the planet."
                 : g.phase === "defense"
                   ? "Meteor defense: tap a direction to fire. Release between shots."
-                  : "Energy depleted. Your rescued creatures live on.";
+                  : g.arkDestroyed
+                    ? "A meteor destroyed the mothership. Mission over."
+                    : "Energy depleted. Your rescued creatures live on.";
       if (g.events.includes("allClear"))
         $("status").textContent = g.shuttle.docked
           ? "Asteroid threat over. Launch downwards to continue rescuing."

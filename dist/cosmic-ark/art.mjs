@@ -5,7 +5,7 @@ import {
   DEFENSE_CENTER_Y,
   speciesForPlanet,
   rescueRules,
-} from "./model.mjs?v=clean-ark";
+} from "./model.mjs?v=fatal-meteor";
 const palettes = [
   ["#112b48", "#b880a5", "#504f92", "#52d9c5"],
   ["#301c49", "#e5a88b", "#685083", "#cfda7c"],
@@ -599,16 +599,17 @@ export function render(c, g, { hud = true } = {}) {
       );
     }
     for (const m of g.meteors) asteroid(c, m, t);
-    ark(c, 600, 140, t, 0.9);
-    line(
-      c,
-      [
-        [570, 186],
-        [630, 186],
-      ],
-      g.warning ? "#ffbd80" : "#8af6df",
-      3,
-    );
+    if (!g.arkDestroyed) ark(c, 600, 140, t, 0.9);
+    if (!g.arkDestroyed)
+      line(
+        c,
+        [
+          [570, 186],
+          [630, 186],
+        ],
+        g.warning ? "#ffbd80" : "#8af6df",
+        3,
+      );
     if (!g.shuttle.docked) {
       const s = g.shuttle;
       if (s.beam) {
@@ -671,7 +672,7 @@ export function render(c, g, { hud = true } = {}) {
       c.globalAlpha = 1;
     }
   } else {
-    ark(c, 600, DEFENSE_CENTER_Y, t, 1.2);
+    if (!g.arkDestroyed) ark(c, 600, DEFENSE_CENTER_Y, t, 1.2);
     if (g.phase === "defense") {
       for (const m of g.meteors) asteroid(c, m, t);
     }
@@ -712,7 +713,14 @@ export function render(c, g, { hud = true } = {}) {
   }
   for (const p of g.particles) {
     c.globalAlpha = Math.min(1, p.life * 2);
-    ellipse(c, p.x, p.y, 3, 3, p.color);
+    if (p.shard) {
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(t * p.spin);
+      c.fillStyle = p.color;
+      c.fillRect(-p.width / 2, -p.height / 2, p.width, p.height);
+      c.restore();
+    } else ellipse(c, p.x, p.y, 3, 3, p.color);
   }
   c.globalAlpha = 1;
   if (g.flash) {
@@ -750,7 +758,9 @@ export function render(c, g, { hud = true } = {}) {
           : g.phase === "warp"
             ? "SPECIES SECURED • NEXT PLANET"
             : g.phase === "over"
-              ? "THE ARK HAS GONE SILENT"
+              ? g.arkDestroyed
+                ? "THE ARK WAS DESTROYED"
+                : "THE ARK HAS GONE SILENT"
               : g.warning
                 ? "ASTEROID INBOUND — ABORT PICKUP & RETURN"
                 : "SURFACE RESCUE",
@@ -765,15 +775,17 @@ export function render(c, g, { hud = true } = {}) {
       c.font = "16px sans-serif";
       c.fillStyle = "#d5e9e7";
       c.fillText(
-        g.phase === "planetDefense"
-          ? "Tap toward the incoming asteroid to fire · Release between shots"
-          : g.shuttle.docked
-            ? "↓ Launch shuttle · Hold Space to beam creatures aboard"
-            : g.warning
-              ? "DROP THE BEAM · ↑ Return to the top-center docking bay NOW"
-              : g.laserCharging
-                ? "EMITTERS FLASHING — MOVE UP OR DOWN BEFORE THE ZAP"
-                : `Hold Space to lift · Release to move · Cargo ${g.shuttle.cargo.length}/2 · ↑ Dock at Ark`,
+        g.phase === "over"
+          ? "MOTHERSHIP LOST · MISSION OVER"
+          : g.phase === "planetDefense"
+            ? "Tap toward the incoming asteroid to fire · Release between shots"
+            : g.shuttle.docked
+              ? "↓ Launch shuttle · Hold Space to beam creatures aboard"
+              : g.warning
+                ? "DROP THE BEAM · ↑ Return to the top-center docking bay NOW"
+                : g.laserCharging
+                  ? "EMITTERS FLASHING — MOVE UP OR DOWN BEFORE THE ZAP"
+                  : `Hold Space to lift · Release to move · Cargo ${g.shuttle.cargo.length}/2 · ↑ Dock at Ark`,
         600,
         730,
       );
