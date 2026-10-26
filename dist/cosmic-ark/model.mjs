@@ -2,8 +2,10 @@ export const W = 1200,
   H = 760,
   GROUND = 650;
 export const DEFENSE_CENTER_Y = (H + 84) / 2;
-export const PLANET_ARK_Y = 200,
+export const PLANET_ARK_Y = H / 2,
   SHUTTLE_DOCK_Y = PLANET_ARK_Y + 45;
+export const SURFACE_LASER_MIN_Y = PLANET_ARK_Y + 35,
+  SURFACE_LASER_MAX_Y = GROUND - 65;
 export const ARK_HALF_WIDTH = 150,
   ARK_HALF_HEIGHT = 27;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -184,8 +186,8 @@ export function planet(g) {
   g.laserClock = 0;
   g.turretMotion = 0;
   g.laserCharging = false;
-  g.turretY = 235;
-  g.turretYRight = 235;
+  g.turretY = SURFACE_LASER_MIN_Y;
+  g.turretYRight = SURFACE_LASER_MIN_Y;
   g.shuttle.docked = true;
   g.shuttle.x = 600;
   g.shuttle.y = SHUTTLE_DOCK_Y;
@@ -524,7 +526,10 @@ function stepSurfaceDefense(g, dt) {
   if (!g.laserCharging) {
     g.turretMotion = (g.turretMotion || 0) + dt;
     const cycle = (g.turretMotion / 5) % 1;
-    g.turretY = 235 + 350 * (cycle < 0.5 ? cycle * 2 : 2 - cycle * 2);
+    g.turretY =
+      SURFACE_LASER_MIN_Y +
+      (SURFACE_LASER_MAX_Y - SURFACE_LASER_MIN_Y) *
+        (cycle < 0.5 ? cycle * 2 : 2 - cycle * 2);
     if (g.laserClock >= interval - rules.flashTime) {
       g.laserCharging = true;
       g.laserAimY = g.turretY;

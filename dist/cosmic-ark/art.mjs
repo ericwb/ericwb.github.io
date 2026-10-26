@@ -7,7 +7,7 @@ import {
   SHUTTLE_DOCK_Y,
   speciesForPlanet,
   rescueRules,
-} from "./model.mjs?v=lower-orbit";
+} from "./model.mjs?v=centered-orbit";
 const palettes = [
   ["#112b48", "#b880a5", "#504f92", "#52d9c5"],
   ["#301c49", "#e5a88b", "#685083", "#cfda7c"],

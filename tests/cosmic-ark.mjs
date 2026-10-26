@@ -10,6 +10,8 @@ import {
   DEFENSE_CENTER_Y,
   PLANET_ARK_Y,
   SHUTTLE_DOCK_Y,
+  SURFACE_LASER_MIN_Y,
+  SURFACE_LASER_MAX_Y,
 } from "../dist/cosmic-ark/model.mjs";
 const idle = { x: 0, y: 0, beam: false },
   dt = 1 / 120;
@@ -189,7 +191,10 @@ for (const setup of [
 // Emitter motion is synchronized. A visible warning precedes a screen-wide instantaneous hit.
 function charge(g) {
   g.laserClock = rescueRules(g).fireInterval - rescueRules(g).flashTime - 0.02;
-  g.turretMotion = (500 - 235) / 140;
+  g.turretMotion =
+    ((500 - SURFACE_LASER_MIN_Y) /
+      (SURFACE_LASER_MAX_Y - SURFACE_LASER_MIN_Y)) *
+    2.5;
   for (let t = 0; t < 0.1 && !g.laserCharging; t += dt) step(g, idle, dt);
   assert(g.laserCharging);
   assert.equal(g.lasers.length, 0);
@@ -245,7 +250,7 @@ for (const x of [120, 600, 1080]) {
     min = Math.min(min, g.turretY);
     max = Math.max(max, g.turretY);
   }
-  assert(min < 250 && max > 570);
+  assert(min < SURFACE_LASER_MIN_Y + 15 && max > SURFACE_LASER_MAX_Y - 15);
 }
 // Warning immediately creates the visible incoming asteroid over the same planet.
 {
