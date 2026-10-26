@@ -2,9 +2,10 @@ import {
   W,
   H,
   GROUND,
+  DEFENSE_CENTER_Y,
   speciesForPlanet,
   rescueRules,
-} from "./model.mjs?v=zap-endpoints";
+} from "./model.mjs?v=beam-hold-center";
 const palettes = [
   ["#112b48", "#b880a5", "#504f92", "#52d9c5"],
   ["#301c49", "#e5a88b", "#685083", "#cfda7c"],
@@ -491,7 +492,7 @@ function starfield(c, g, rescue) {
           [x, y],
           [
             x + (x - 600) * Math.min(1, g.phaseTime) * 0.45,
-            y + (y - 360) * Math.min(1, g.phaseTime) * 0.45,
+            y + (y - DEFENSE_CENTER_Y) * Math.min(1, g.phaseTime) * 0.45,
           ],
         ],
         "#c5e5ff99",
@@ -670,7 +671,7 @@ export function render(c, g, { hud = true } = {}) {
       c.globalAlpha = 1;
     }
   } else {
-    ark(c, 600, 360, t, 1.2);
+    ark(c, 600, DEFENSE_CENTER_Y, t, 1.2);
     if (g.phase === "defense") {
       for (const [dx, dy] of [
         [1, 0],
@@ -681,8 +682,8 @@ export function render(c, g, { hud = true } = {}) {
         line(
           c,
           [
-            [600 + dx * 180, 360 + dy * 120],
-            [600 + dx * 195, 360 + dy * 135],
+            [600 + dx * 180, DEFENSE_CENTER_Y + dy * 120],
+            [600 + dx * 195, DEFENSE_CENTER_Y + dy * 135],
           ],
           "#9ccfdc33",
           2,
@@ -788,7 +789,7 @@ export function render(c, g, { hud = true } = {}) {
               ? "DROP THE BEAM · ↑ Return to the top-center docking bay NOW"
               : g.laserCharging
                 ? "EMITTERS FLASHING — MOVE UP OR DOWN BEFORE THE ZAP"
-                : `Hold Space to lift & carry · Cargo ${g.shuttle.cargo.length}/2 · ↑ Dock at Ark`,
+                : `Hold Space to lift · Release to move · Cargo ${g.shuttle.cargo.length}/2 · ↑ Dock at Ark`,
         600,
         730,
       );

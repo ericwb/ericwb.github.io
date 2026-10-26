@@ -51,7 +51,7 @@ Play at **https://ericwb.github.io/cosmic-ark/**, or choose Cosmic Ark from the 
 - **P / Escape:** pause. Touch directional and beam buttons are available on touch devices.
 - Choose Easy, Normal, or Hard. Meteor speed, attack frequency, and surface defenses increase through successive sectors. Missions continue until the Ark runs out of energy.
 
-The mothership uses the original's broad red split-hull silhouette and luminous horizontal core. Space travel uses a scattered starfield and textured, tumbling asteroid sprites. Each planet has distinct alien anatomy, colors and markings. The tractor beam establishes a quick, forgiving lock and carries the alien with the shuttle while Space stays held; releasing Space drops it. Beam half-width/reach are 35/280 pixels on Easy, 30/260 on Normal, and 25/240 on Hard.
+The mothership uses the original's broad red split-hull silhouette and luminous horizontal core. Space travel uses a scattered starfield and textured, tumbling asteroid sprites. During meteor defense, the Ark and its incoming trajectories are centered in the playable area beneath the HUD. Each planet has distinct alien anatomy, colors and markings. The tractor beam establishes a quick, forgiving lock and holds the shuttle stationary whenever Space is held, including when the beam is empty. Release Space to move again; releasing it before boarding drops the alien. Beam half-width/reach are 35/280 pixels on Easy, 30/260 on Normal, and 25/240 on Hard.
 
 Planetary defense emitters move vertically in unison. They pause on the firing row and flash together before an instantaneous horizontal zap connecting their inward-facing tips. Move up or down during the flash to avoid it. Difficulty changes the interval and warning duration.
 
@@ -65,7 +65,7 @@ python3 -m http.server 8000 --directory dist
 
 Open `http://localhost:8000/cosmic-ark/`. No build step or dependencies are required.
 
-Validation: `node tests/cosmic-ark.mjs` covers directional firing, fuel, collisions, reliable moving pickups, release-to-drop behavior, synchronized flash-then-zap emitters, vertical dodging, visible same-planet asteroid defense, cargo persistence, and full-sector runs on every difficulty. `node tests/cosmic-ark-ui.mjs` checks keyboard and touch controls, pause/resume, focus loss, results/restart, and Canvas state using a mock DOM. Native Canvas renders were visually inspected; these checks do not substitute for a browser/audio playtest.
+Validation: `node tests/cosmic-ark.mjs` covers directional firing, fuel, collisions, stationary beam pickups and immediate movement on release, release-to-drop behavior, synchronized flash-then-zap emitters, vertical dodging, visible same-planet asteroid defense, cargo persistence, and full-sector runs on every difficulty. `node tests/cosmic-ark-ui.mjs` checks keyboard and touch controls, pause/resume, focus loss, results/restart, and Canvas state using a mock DOM. Native Canvas renders were visually inspected; these checks do not substitute for a browser/audio playtest.
 
 ## Flightmare
 

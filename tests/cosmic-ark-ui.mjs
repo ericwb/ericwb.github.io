@@ -134,7 +134,18 @@ assert(app.snapshot.shuttle.x < x);
 key("Space");
 frames(1);
 assert.equal(app.snapshot.shuttle.beam, true);
+const beamX = app.snapshot.shuttle.x,
+  beamY = app.snapshot.shuttle.y;
+key("ArrowRight");
+key("ArrowDown");
+frames(10);
+assert.equal(app.snapshot.shuttle.x, beamX);
+assert.equal(app.snapshot.shuttle.y, beamY);
 key("Space", "keyup");
+frames(5);
+assert(app.snapshot.shuttle.x > beamX && app.snapshot.shuttle.y > beamY);
+key("ArrowRight", "keyup");
+key("ArrowDown", "keyup");
 events.blur();
 time = app.snapshot.time;
 frames(10);

@@ -7,6 +7,7 @@ import {
   rescueRules,
   speciesForPlanet,
   arkPose,
+  DEFENSE_CENTER_Y,
 } from "../dist/cosmic-ark/model.mjs";
 const idle = { x: 0, y: 0, beam: false },
   dt = 1 / 120;
@@ -59,7 +60,9 @@ function fireAtIncoming(g) {
 }
 for (const special of [false, true]) {
   const g = createGame();
-  g.meteors = [{ x: 800, y: 360, vx: -100, vy: 0, age: 0, special }];
+  g.meteors = [
+    { x: 800, y: DEFENSE_CENTER_Y, vx: -100, vy: 0, age: 0, special },
+  ];
   tick(g, { x: 1 }, 0.2);
   assert.equal(g.meteors.length, 0);
   assert.equal(g.score, special ? 30 : 10);
@@ -67,7 +70,7 @@ for (const special of [false, true]) {
 }
 {
   const g = createGame();
-  g.meteors = [{ x: 680, y: 360, vx: -100, vy: 0, age: 0 }];
+  g.meteors = [{ x: 680, y: DEFENSE_CENTER_Y, vx: -100, vy: 0, age: 0 }];
   tick(g);
   assert.equal(g.fuel, 30);
 }
@@ -80,6 +83,18 @@ for (const special of [false, true]) {
   assert(g.shuttle.docked);
   tick(g, { y: 1 });
   assert(!g.shuttle.docked);
+}
+// Meteor defense is centered in the playable area beneath the 84-pixel HUD.
+{
+  const g = createGame();
+  const pose = arkPose(g);
+  assert.equal(pose.x, 600);
+  assert.equal(pose.y - 84, 760 - pose.y);
+  g.spawn = 0;
+  tick(g);
+  for (const m of g.meteors) if (m.vx) assert.equal(m.y, pose.y);
+  step(g, { x: 1 }, dt);
+  assert.equal(g.shots[0].y, pose.y);
 }
 // A responsive lock, followed by holding Space, lifts and delivers both natives.
 {
@@ -101,7 +116,7 @@ for (const special of [false, true]) {
   assert.equal(g.level, 2);
   assert.equal(g.phase, "defense");
 }
-// Once caught, the alien follows the beam as the ship moves horizontally and vertically.
+// Both axes stay locked while beaming, including after the alien is aboard.
 {
   const g = rescue(),
     c = g.creatures[0];
@@ -109,13 +124,33 @@ for (const special of [false, true]) {
   c.decision = 999;
   tick(g, { beam: true }, 0.22);
   assert.equal(c.state, "lifting");
-  const startX = g.shuttle.x;
+  const startX = g.shuttle.x,
+    startY = g.shuttle.y;
   tick(g, { x: 1, y: -1, beam: true }, 0.55);
-  assert(g.shuttle.x > startX + 90);
+  assert.equal(g.shuttle.x, startX);
+  assert.equal(g.shuttle.y, startY);
   assert.equal(c.state, "lifting");
   assert(Math.abs(c.x - g.shuttle.x) < rescueRules(g).width);
   tick(g, { beam: true }, 0.45);
   assert.equal(c.state, "cargo");
+  tick(g, { x: 1, y: -1, beam: true }, 0.1);
+  assert.equal(g.shuttle.x, startX);
+  assert.equal(g.shuttle.y, startY);
+  tick(g, { x: 1, y: -1 }, 0.1);
+  assert(g.shuttle.x > startX);
+  assert(g.shuttle.y < startY);
+}
+// An empty beam also holds position; release enables movement on the very next step.
+{
+  const g = rescue();
+  g.shuttle.x = 600;
+  g.shuttle.y = 350;
+  tick(g, { x: 1, y: 1, beam: true }, 0.2);
+  assert.equal(g.shuttle.x, 600);
+  assert.equal(g.shuttle.y, 350);
+  assert.equal(g.shuttle.cargo.length, 0);
+  step(g, { x: 1, y: 1 }, dt);
+  assert(g.shuttle.x > 600 && g.shuttle.y > 350);
 }
 // Releasing Space still aborts the pickup and drops the alien naturally.
 {
@@ -332,15 +367,20 @@ for (const difficulty of ["easy", "normal", "hard"]) {
           input = {
             x: Math.abs(target.x - s.x) > 6 ? Math.sign(target.x - s.x) : 0,
             y: s.y < 505 ? 1 : 0,
-            beam: true,
+            beam:
+              target.state === "lifting" ||
+              (Math.abs(target.x - s.x) < rescueRules(g).width * 0.7 &&
+                s.y >= 505),
           };
         else
           input = {
             x: Math.abs(s.x - 600) > 6 ? Math.sign(600 - s.x) : 0,
             y: -1,
           };
-        if (!g.warning && g.laserCharging && Math.abs(s.y - g.laserAimY) < 45)
+        if (!g.warning && g.laserCharging && Math.abs(s.y - g.laserAimY) < 45) {
+          input.beam = false;
           input.y = s.y >= g.laserAimY && s.y < 540 ? 1 : -1;
+        }
       }
     }
     step(g, input, dt);

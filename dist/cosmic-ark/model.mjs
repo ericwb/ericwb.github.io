@@ -1,6 +1,7 @@
 export const W = 1200,
   H = 760,
   GROUND = 650;
+export const DEFENSE_CENTER_Y = (H + 84) / 2;
 export const ARK_HALF_WIDTH = 150,
   ARK_HALF_HEIGHT = 27;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -61,9 +62,11 @@ export function rescueRules(g) {
   return { ...base, speed: Math.min(105, base.speed + (g.level - 1) * 2) };
 }
 export function arkPose(g) {
-  return ["rescue", "planetDefense"].includes(g.phase)
+  return ["rescue", "planetDefense"].includes(
+    g.phase === "over" ? g.endPhase : g.phase,
+  )
     ? { x: 600, y: 140, scale: 0.9 }
-    : { x: 600, y: 360, scale: 1.2 };
+    : { x: 600, y: DEFENSE_CENTER_Y, scale: 1.2 };
 }
 function armRescueTimer(g) {
   const windows = { easy: [18, 8], normal: [12, 10], hard: [11, 9] }[
@@ -189,7 +192,8 @@ function damage(g) {
   g.fuel -= 10;
   g.flash = 0.5;
   emit(g, "hit");
-  burst(g, 600, g.phase === "defense" ? 360 : 140, "#ff9c5d");
+  const pose = arkPose(g);
+  burst(g, pose.x, pose.y, "#ff9c5d");
 }
 function beginPlanetDefense(g) {
   g.phase = "planetDefense";
@@ -287,7 +291,7 @@ export function step(g, input, dt) {
         v = (165 + g.level * 15) * pace,
         special = g.random() < 0.18;
       let x = side === 0 ? -40 : side === 1 ? 1240 : 600,
-        y = side === 2 ? -40 : side === 3 ? 800 : 360;
+        y = side === 2 ? -40 : side === 3 ? 800 : DEFENSE_CENTER_Y;
       g.meteors.push({
         x,
         y,
@@ -368,12 +372,12 @@ export function step(g, input, dt) {
     if (s.docked) {
       if (g.warning) {
         beginPlanetDefense(g);
-      } else if (input.y > 0) {
+      } else if (input.y > 0 && !input.beam) {
         s.docked = false;
         s.y = 222;
         emit(g, "launch");
       }
-    } else {
+    } else if (!input.beam) {
       let len = Math.hypot(input.x || 0, input.y || 0) || 1;
       s.x = clamp(s.x + ((input.x || 0) / len) * 270 * dt, 85, 1115);
       s.y = clamp(s.y + ((input.y || 0) / len) * 270 * dt, 180, GROUND - 78);
@@ -389,7 +393,8 @@ export function step(g, input, dt) {
     g.phase = "over";
     g.phaseTime = 0;
     emit(g, "over");
-    burst(g, 600, 360, "#ffb070", 80);
+    const pose = arkPose(g);
+    burst(g, pose.x, pose.y, "#ffb070", 80);
   }
 }
 
