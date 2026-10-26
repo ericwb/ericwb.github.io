@@ -4,7 +4,7 @@ import {
   GROUND,
   speciesForPlanet,
   rescueRules,
-} from "./model.mjs?v=red-ark";
+} from "./model.mjs?v=asteroid-alarm";
 const palettes = [
   ["#112b48", "#b880a5", "#504f92", "#52d9c5"],
   ["#301c49", "#e5a88b", "#685083", "#cfda7c"],
@@ -95,126 +95,80 @@ function rockHash(seed) {
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
+let asteroidAtlas = null;
+const asteroidFrames = [
+  [24, 81, 610, 524],
+  [691, 81, 538, 535],
+  [28, 674, 635, 473],
+  [741, 667, 489, 539],
+];
+export async function loadArtAssets(loader) {
+  const url = new URL("./assets/asteroids.png", import.meta.url);
+  if (loader) asteroidAtlas = await loader(url);
+  else if (typeof Image !== "undefined")
+    asteroidAtlas = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error("Asteroid artwork could not load"));
+      im.src = url.href;
+    });
+  return !!asteroidAtlas;
+}
 export function asteroid(c, m, t = 0) {
   const seed = (m.seed ?? (m.side ?? 0) * 13) + 1,
-    r = 21 + rockHash(seed * 11) * 5;
-  const x = m.drawX ?? m.x,
-    y = m.drawY ?? m.y;
-  const angle =
-    (m.age ?? t) * (0.35 + rockHash(seed * 9) * 0.55) * (seed % 2 ? 1 : -1);
+    angle =
+      (m.age ?? t) * (0.25 + rockHash(seed * 9) * 0.4) * (seed % 2 ? 1 : -1);
+  const frame = asteroidFrames[seed % asteroidFrames.length],
+    size = 60 + rockHash(seed * 11) * 7;
+  const scale = size / Math.max(frame[2], frame[3]),
+    w = frame[2] * scale,
+    h = frame[3] * scale;
   c.save();
-  c.translate(x, y);
-  // Only sparse loose fragments trail the rock; no solid rectangular exhaust.
-  const speed = Math.hypot(m.vx || 0, m.vy || 0) || 1,
-    dx = (m.vx || 0) / speed,
-    dy = (m.vy || 0) / speed;
-  for (let i = 0; i < 4; i++) {
-    let d = r + 10 + i * 10;
-    c.globalAlpha = 0.18 - i * 0.035;
-    ellipse(
-      c,
-      -dx * d + dy * Math.sin(seed + i) * 5,
-      -dy * d - dx * Math.sin(seed + i) * 5,
-      1.5 - i * 0.2,
-      1.2,
-      "#b5ada2",
-    );
-  }
-  c.globalAlpha = 1;
+  c.translate(m.drawX ?? m.x, m.drawY ?? m.y);
   c.rotate(angle);
-  c.beginPath();
-  const points = [];
-  for (let i = 0; i < 13; i++) {
-    let a = (i / 13) * Math.PI * 2,
-      rr = r * (0.72 + rockHash(seed * 53 + i * 7) * 0.35);
-    points.push([Math.cos(a) * rr, Math.sin(a) * rr]);
-  }
-  points.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
-  c.closePath();
-  // Keep the illumination in the upper-left as the rocky body tumbles.
-  const lx = -Math.cos(angle) * 11 - Math.sin(angle) * 15,
-    ly = Math.sin(angle) * 11 - Math.cos(angle) * 15;
-  let stone = c.createRadialGradient(lx, ly, 1, 0, 0, r * 1.25);
-  stone.addColorStop(0, "#c5bca7");
-  stone.addColorStop(0.48, "#8f8c7f");
-  stone.addColorStop(0.8, "#585b57");
-  stone.addColorStop(1, "#242d30");
-  c.fillStyle = stone;
-  c.fill();
-  c.strokeStyle = "#a9a79488";
-  c.lineWidth = 0.8;
-  c.stroke();
-  c.save();
-  c.clip();
-  for (let i = 0; i < 7; i++) {
-    const a = rockHash(seed * 17 + i * 3) * Math.PI * 2,
-      dist = rockHash(seed * 31 + i) * r * 0.72,
-      px = Math.cos(a) * dist,
-      py = Math.sin(a) * dist,
-      cr = 1.7 + rockHash(seed * 23 + i) * 4;
-    const pit = c.createRadialGradient(
-      px - cr * 0.3,
-      py - cr * 0.4,
-      0.2,
-      px,
-      py,
-      cr,
-    );
-    pit.addColorStop(0, "#242e30");
-    pit.addColorStop(0.65, "#4b514b");
-    pit.addColorStop(0.9, "#7b7e70");
-    pit.addColorStop(1, "#c1b69b");
-    ellipse(c, px, py, cr, cr * 0.7, pit);
-  }
-  line(
-    c,
-    [
-      [-r * 0.8, -r * 0.15],
-      [-r * 0.25, -r * 0.38],
-      [r * 0.05, -r * 0.12],
-      [r * 0.55, -r * 0.5],
-    ],
-    "#d0c5a644",
-    0.9,
-  );
-  line(
-    c,
-    [
-      [r * 0.7, r * 0.05],
-      [r * 0.25, r * 0.28],
-      [r * 0.05, r * 0.7],
-    ],
-    "#273231aa",
-    1.1,
-  );
-  if (m.special) {
+  if (asteroidAtlas) {
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = "high";
+    if (m.special) {
+      c.shadowColor = "#d6b27b";
+      c.shadowBlur = 4;
+    }
+    c.drawImage(asteroidAtlas, ...frame, -w / 2, -h / 2, w, h);
+    c.shadowBlur = 0;
+  } else {
+    // A compact stone silhouette is available if the local image cannot load.
+    const points = [
+      [-29, -8],
+      [-19, -22],
+      [1, -28],
+      [16, -18],
+      [28, -5],
+      [20, 16],
+      [3, 24],
+      [-17, 16],
+      [-22, 3],
+    ];
+    c.beginPath();
+    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    const shade = c.createLinearGradient(-20, -20, 20, 20);
+    shade.addColorStop(0, "#a29f96");
+    shade.addColorStop(0.5, "#686a64");
+    shade.addColorStop(1, "#202a2c");
+    c.fillStyle = shade;
+    c.fill();
     line(
       c,
       [
-        [-r * 0.5, r * 0.6],
-        [-r * 0.15, r * 0.15],
-        [r * 0.25, r * 0.25],
-        [r * 0.55, -r * 0.35],
+        [-19, -9],
+        [-3, -17],
+        [8, -2],
+        [-4, 12],
       ],
-      "#e1b5ee",
-      1.5,
-    );
-    line(
-      c,
-      [
-        [-r * 0.15, r * 0.15],
-        [-r * 0.25, -r * 0.3],
-      ],
-      "#bd9cd9",
-      1,
+      "#252f30",
+      3,
     );
   }
-  for (let i = 0; i < 17; i++) {
-    const px = (rockHash(seed * 67 + i * 5) - 0.5) * r * 1.7,
-      py = (rockHash(seed * 43 + i * 7) - 0.5) * r * 1.7;
-    ellipse(c, px, py, 0.45, 0.45, i % 2 ? "#dacdbb77" : "#202b2b88");
-  }
-  c.restore();
   c.restore();
 }
 export function shuttle(c, x, y, t) {
@@ -607,7 +561,7 @@ export function render(c, g, { hud = true } = {}) {
     }
     for (let side = 0; side < 2; side++) {
       const x = side ? 1135 : 65,
-        y = side ? 780 - (g.turretY || 390) : g.turretY || 390;
+        y = side ? (g.turretYRight ?? 410) : (g.turretY ?? 410);
       line(
         c,
         [
@@ -619,7 +573,21 @@ export function render(c, g, { hud = true } = {}) {
       );
       c.fillStyle = "#45647b";
       c.fillRect(x - 20, y - 19, 40, 38);
-      ellipse(c, x + (side ? -19 : 19), y, 8, 8, "#ffb19c");
+      const charged =
+        (g.laserClock || 0) >
+        Math.max(0.95, rescueRules(g).fireInterval - (g.level - 1) * 0.045) -
+          0.28;
+      c.shadowBlur = charged ? 14 : 0;
+      c.shadowColor = "#ffb28b";
+      ellipse(
+        c,
+        x + (side ? -19 : 19),
+        y,
+        charged ? 10 : 8,
+        charged ? 10 : 8,
+        charged ? "#fff3c6" : "#ffb19c",
+      );
+      c.shadowBlur = 0;
       line(
         c,
         [
@@ -638,7 +606,7 @@ export function render(c, g, { hud = true } = {}) {
         [570, 186],
         [630, 186],
       ],
-      "#8af6df",
+      g.warning ? "#ffbd80" : "#8af6df",
       3,
     );
     if (!g.shuttle.docked) {
@@ -647,7 +615,7 @@ export function render(c, g, { hud = true } = {}) {
         const rules = rescueRules(g);
         let end = Math.min(GROUND, s.y + rules.reach),
           grad = c.createLinearGradient(0, s.y, 0, end);
-        grad.addColorStop(0, "#9affdf70");
+        grad.addColorStop(0, g.warning ? "#ffbe8170" : "#9affdf70");
         grad.addColorStop(1, "#9affdf08");
         c.fillStyle = grad;
         c.beginPath();
@@ -727,6 +695,22 @@ export function render(c, g, { hud = true } = {}) {
       }
     }
   }
+  if (g.warning && g.phase === "rescue") {
+    c.strokeStyle = `rgba(255,172,109,${0.35 + Math.sin(g.time * 5) * 0.15})`;
+    c.lineWidth = 5;
+    c.strokeRect(2, 85, W - 4, H - 88);
+    const incoming = g.meteors
+      .map((m) => Math.max(0, (Math.abs(m.x - 600) - 151) / Math.abs(m.vx)))
+      .sort((a, b) => a - b)[0];
+    const eta = incoming ?? Math.max(0, 2 - g.transition) + 1.5;
+    c.fillStyle = "#321c17dd";
+    c.fillRect(414, 87, 372, 26);
+    c.textAlign = "center";
+    c.fillStyle = "#ffdbac";
+    c.font = "600 15px sans-serif";
+    c.fillText(`WEAPONS LOCKED · IMPACT IN ${eta.toFixed(1)}s`, 600, 109);
+    c.textAlign = "left";
+  }
   for (const p of g.particles) {
     c.globalAlpha = Math.min(1, p.life * 2);
     ellipse(c, p.x, p.y, 3, 3, p.color);
@@ -767,7 +751,7 @@ export function render(c, g, { hud = true } = {}) {
           : g.phase === "over"
             ? "THE ARK HAS GONE SILENT"
             : g.warning
-              ? "METEOR WARNING — RETURN TO ARK"
+              ? "ASTEROID INBOUND — ABORT PICKUP & RETURN"
               : "SURFACE RESCUE",
       600,
       57,
@@ -783,7 +767,7 @@ export function render(c, g, { hud = true } = {}) {
         g.shuttle.docked
           ? "↓ Launch shuttle · Hold Space to beam creatures aboard"
           : g.warning
-            ? "↑ Return to the docking bay at the top center"
+            ? "DROP THE BEAM · ↑ Return to the top-center docking bay NOW"
             : `Track the creature · Hold Space to lock & lift · Cargo ${g.shuttle.cargo.length}/2 · ↑ Dock at Ark`,
         600,
         730,

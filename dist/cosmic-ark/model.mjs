@@ -29,10 +29,42 @@ export function speciesForPlanet(level) {
 }
 export function rescueRules(g) {
   const base = {
-    easy: { width: 30, reach: 245, lock: 0.18, lift: 100, speed: 49 },
-    normal: { width: 23, reach: 215, lock: 0.28, lift: 86, speed: 67 },
-    hard: { width: 18, reach: 195, lock: 0.36, lift: 76, speed: 84 },
-  }[g.difficulty] || { width: 23, reach: 215, lock: 0.28, lift: 86, speed: 67 };
+    easy: {
+      width: 26,
+      reach: 225,
+      lock: 0.25,
+      hoist: 1.4,
+      speed: 60,
+      laserSpeed: 480,
+      fireInterval: 2.8,
+    },
+    normal: {
+      width: 18,
+      reach: 190,
+      lock: 0.42,
+      hoist: 2.25,
+      speed: 85,
+      laserSpeed: 620,
+      fireInterval: 2.05,
+    },
+    hard: {
+      width: 14,
+      reach: 175,
+      lock: 0.55,
+      hoist: 2.75,
+      speed: 105,
+      laserSpeed: 780,
+      fireInterval: 1.55,
+    },
+  }[g.difficulty] || {
+    width: 18,
+    reach: 190,
+    lock: 0.42,
+    hoist: 2.25,
+    speed: 85,
+    laserSpeed: 620,
+    fireInterval: 2.05,
+  };
   return { ...base, speed: Math.min(122, base.speed + (g.level - 1) * 3) };
 }
 export function createGame(difficulty = "normal", seed = 42) {
@@ -98,6 +130,12 @@ export function planet(g) {
   g.phaseTime = 0;
   g.warning = false;
   g.transition = 0;
+  g.alarmClock = 0;
+  const windows = { easy: [18, 8], normal: [12, 10], hard: [11, 9] }[
+    g.difficulty
+  ] || [12, 10];
+  g.rescueWindow =
+    windows[0] + g.random() * windows[1] - Math.min(3, (g.level - 1) * 0.16);
   g.meteors = [];
   g.lasers = [];
   g.shuttle.docked = true;
@@ -111,6 +149,21 @@ function damage(g) {
   emit(g, "hit");
   burst(g, 600, g.phase === "defense" ? 360 : 140, "#ff9c5d");
 }
+function beginDefense(g, spawn = 0.8) {
+  g.phase = "defense";
+  g.phaseTime = 0;
+  g.meteors = [];
+  g.spawn = spawn;
+  g.shuttle.beam = false;
+  for (const c of g.creatures)
+    if (!["saved", "cargo"].includes(c.state)) {
+      c.state = "ground";
+      c.y = GROUND - 17;
+      c.vy = 0;
+      c.lock = 0;
+      c.liftProgress = 0;
+    }
+}
 function dock(g) {
   const s = g.shuttle;
   s.docked = true;
@@ -123,15 +176,18 @@ function dock(g) {
   s.cargo = [];
   if (g.creatures.every((c) => c.state === "saved")) {
     g.score += 1000;
-    if (!g.warning) g.fuel = 40;
-    g.phase = "warp";
-    g.phaseTime = 0;
-    emit(g, "complete");
+    if (!g.warning) {
+      g.fuel = 40;
+      g.phase = "warp";
+      g.phaseTime = 0;
+      emit(g, "complete");
+    } else {
+      g.pendingDeparture = true;
+      beginDefense(g);
+      emit(g, "defend");
+    }
   } else if (g.warning) {
-    g.phase = "defense";
-    g.phaseTime = 0;
-    g.meteors = [];
-    g.spawn = 0.8;
+    beginDefense(g);
   }
 }
 export function step(g, input, dt) {
@@ -243,14 +299,28 @@ export function step(g, input, dt) {
     }
     g.shots = g.shots.filter((s) => s.life > 0);
     g.meteors = g.meteors.filter((m) => !m.dead);
-    if (g.phaseTime > 12 && !g.meteors.length) planet(g);
+    if (g.phaseTime > 12 && !g.meteors.length) {
+      if (g.pendingDeparture) {
+        g.pendingDeparture = false;
+        g.phase = "warp";
+        g.phaseTime = 0;
+        emit(g, "complete");
+      } else planet(g);
+    }
   } else if (g.phase === "rescue") {
     const s = g.shuttle;
-    if (g.phaseTime > 22 && !g.warning) {
+    if (g.phaseTime > (g.rescueWindow ?? 22) && !g.warning) {
       g.warning = true;
+      g.alarmClock = 0;
+      g.transition = 0.5;
       emit(g, "alarm");
     }
     if (g.warning) {
+      g.alarmClock = (g.alarmClock || 0) + dt;
+      if (g.alarmClock > 1.5) {
+        g.alarmClock = 0;
+        emit(g, "alarm");
+      }
       g.transition += dt;
       if (g.transition > 2) {
         g.transition = 0;
@@ -273,10 +343,7 @@ export function step(g, input, dt) {
     }
     if (s.docked) {
       if (g.warning) {
-        g.phase = "defense";
-        g.phaseTime = 0;
-        g.meteors = [];
-        g.spawn = 1;
+        beginDefense(g, 1);
       } else if (input.y > 0) {
         s.docked = false;
         s.y = 222;
@@ -303,12 +370,17 @@ export function step(g, input, dt) {
         c.y - s.y < rules.reach;
       c.lock = held ? c.lock + dt : 0;
       if (held && (c.state === "lifting" || c.lock >= rules.lock)) {
+        if (c.state !== "lifting") {
+          c.liftOrigin = c.y;
+          c.liftProgress = 0;
+        }
         c.state = "lifting";
         c.vy = 0;
-        c.y -= rules.lift * dt;
+        c.liftProgress = Math.min(1, (c.liftProgress || 0) + dt / rules.hoist);
+        c.y = c.liftOrigin + (s.y + 22 - c.liftOrigin) * c.liftProgress;
         c.x +=
           (s.x - c.x) * dt * 2.3 + Math.sin(g.time * 11 + c.id * 2) * 7 * dt;
-        if (c.y < s.y + 25) {
+        if (c.liftProgress >= 1) {
           c.state = "cargo";
           s.cargo.push(c.id);
           g.fuel = Math.min(40, g.fuel + 10);
@@ -318,6 +390,7 @@ export function step(g, input, dt) {
       } else {
         if (c.state === "lifting") {
           c.state = "falling";
+          c.liftProgress = 0;
           c.vy = 30;
         }
         c.decision -= dt;
@@ -351,13 +424,16 @@ export function step(g, input, dt) {
         }
       }
     }
-    g.turretY = 390 + Math.sin(g.time * 0.75) * 115;
+    g.turretY = 410 + Math.sin(g.time * 1.05) * 155;
+    g.turretYRight = 410 + Math.sin(g.time * 1.23 + 1.8) * 155;
     g.laserClock = (g.laserClock || 0) + dt;
-    if (g.laserClock > Math.max(1.3, 3.5 - g.level * 0.15) / pace) {
+    if (
+      g.laserClock > Math.max(0.95, rules.fireInterval - (g.level - 1) * 0.045)
+    ) {
       g.laserClock = 0;
       g.lasers.push(
-        { x: 65, y: g.turretY, vx: 340 * pace },
-        { x: 1135, y: 780 - g.turretY, vx: -340 * pace },
+        { x: 65, y: g.turretY, vx: rules.laserSpeed },
+        { x: 1135, y: g.turretYRight, vx: -rules.laserSpeed },
       );
       emit(g, "laser");
     }
@@ -375,6 +451,7 @@ export function step(g, input, dt) {
           let c = g.creatures.find((c) => c.id === id);
           c.state = "ground";
           c.lock = 0;
+          c.liftProgress = 0;
           c.vy = 0;
           c.y = GROUND - 17;
           c.x = 300 + g.random() * 600;

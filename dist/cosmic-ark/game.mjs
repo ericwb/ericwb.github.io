@@ -1,6 +1,6 @@
-import { createGame, step, W, H } from "./model.mjs?v=red-ark";
-import { render } from "./art.mjs?v=red-ark";
-import { SpaceAudio } from "./audio.mjs";
+import { createGame, step, W, H } from "./model.mjs?v=asteroid-alarm";
+import { render, loadArtAssets } from "./art.mjs?v=asteroid-alarm";
+import { SpaceAudio } from "./audio.mjs?v=asteroid-alarm";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),
@@ -12,6 +12,22 @@ let g = createGame(),
   last = 0,
   acc = 0,
   overShown = false;
+// Load local textured sprites before the player can launch.
+if (typeof Image !== "undefined") {
+  $("start").disabled = true;
+  $("start").textContent = "Loading artwork…";
+  loadArtAssets()
+    .then(() => {
+      $("start").disabled = false;
+      $("start").textContent = "Launch mission ↗";
+    })
+    .catch(() => {
+      $("start").disabled = false;
+      $("start").textContent = "Launch mission ↗";
+      $("status").textContent =
+        "Some artwork could not load. Refresh to try again.";
+    });
+}
 const bindings = {
   KeyW: "ArrowUp",
   KeyS: "ArrowDown",
@@ -161,7 +177,7 @@ function frame(now) {
                 : "Energy depleted. Your rescued creatures live on.";
       if (g.warning && g.phase === "rescue")
         $("status").textContent =
-          "Meteor warning! Return to the Ark immediately — weapons are locked while you are away.";
+          "Asteroid inbound! Release Space and return to the Ark immediately. Weapons remain locked until you dock.";
       acc -= 1 / 120;
     }
   } else if (!started) {

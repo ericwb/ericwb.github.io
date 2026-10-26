@@ -41,12 +41,12 @@ export class SpaceAudio {
     if (event === "alarm")
       for (let i = 0; i < 4; i++)
         this.tone(
-          i % 2 ? 500 : 320,
-          i % 2 ? 320 : 500,
-          0.25,
+          i % 2 ? 660 : 440,
+          i % 2 ? 660 : 440,
+          0.17,
           "triangle",
-          0.12,
-          i * 0.3,
+          0.2,
+          i * 0.24,
         );
     if (event === "launch" || event === "arrival")
       this.tone(90, 380, 0.6, "sine", 0.08);

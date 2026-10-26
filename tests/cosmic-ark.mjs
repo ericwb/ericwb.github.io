@@ -11,7 +11,8 @@ const idle = { x: 0, y: 0, beam: false };
 const tick = (g, input = idle, seconds = 1 / 120) => {
   for (let t = 0; t < seconds - 1e-8; t += 1 / 120) step(g, input, 1 / 120);
 };
-function trackCapture(g, id, maxSeconds = 5) {
+function trackCapture(g, id, maxSeconds = 7) {
+  g.shuttle.inv = 10;
   const target = g.creatures.find((c) => c.id === id);
   for (let t = 0; t < maxSeconds && target.state !== "cargo"; t += 1 / 120) {
     const dx = target.x - g.shuttle.x;
@@ -72,7 +73,9 @@ for (const special of [false, true]) {
   g.shuttle.x = 330;
   g.shuttle.y = 500;
   g.creatures[0].x = 330;
-  tick(g, { beam: true }, 0.3);
+  g.creatures[0].vx = 0;
+  g.creatures[0].decision = 999;
+  tick(g, { beam: true }, rescueRules(g).lock + 0.1);
   assert.equal(g.creatures[0].state, "lifting");
   let lifted = g.creatures[0].y;
   tick(g, idle, 0.2);
@@ -131,6 +134,7 @@ for (const special of [false, true]) {
   g.shuttle.y = 500;
   g.creatures[0].x = 330;
   trackCapture(g, 0);
+  g.shuttle.inv = 0;
   g.lasers = [{ x: g.shuttle.x, y: g.shuttle.y, vx: 1 }];
   tick(g);
   assert.equal(g.shuttle.docked, true);
@@ -180,7 +184,7 @@ for (const special of [false, true]) {
     0,
     "lifting takes longer than a quick tap",
   );
-  tick(g, { beam: true }, 1);
+  tick(g, { beam: true }, 2);
   assert.equal(c.state, "cargo");
 }
 for (const setup of [
@@ -249,6 +253,113 @@ for (const setup of [
       rescueRules(createGame("easy")).width,
   );
 }
+// Fast surface guns sweep down into the pickup zone, not just the upper sky.
+{
+  const g = createGame();
+  planet(g);
+  tick(g, idle, 2.1);
+  assert(g.lasers.length >= 2);
+  assert(g.lasers.every((l) => Math.abs(l.vx) >= 620));
+  let maxY = 0,
+    minY = 999;
+  for (let i = 0; i < 720; i++) {
+    step(g, idle, 1 / 120);
+    maxY = Math.max(maxY, g.turretY, g.turretYRight);
+    minY = Math.min(minY, g.turretY, g.turretYRight);
+  }
+  assert(maxY > 550 && minY < 280);
+}
+// Flying right down to an alien cannot skip the required lift time.
+{
+  const g = createGame();
+  planet(g);
+  g.shuttle.docked = false;
+  g.shuttle.x = 330;
+  g.shuttle.y = 572;
+  g.shuttle.inv = 10;
+  const c = g.creatures[0];
+  c.vx = 0;
+  c.decision = 999;
+  tick(g, { beam: true }, 1.2);
+  assert.equal(c.state, "lifting");
+  assert.equal(g.shuttle.cargo.length, 0);
+  tick(g, { beam: true }, 1.6);
+  assert.equal(c.state, "cargo");
+}
+// The warning repeats audibly, and ignoring it really costs Ark energy.
+{
+  const g = createGame();
+  planet(g);
+  g.shuttle.docked = false;
+  g.shuttle.x = 300;
+  g.shuttle.y = 520;
+  g.shuttle.inv = 10;
+  g.phaseTime = g.rescueWindow + 0.01;
+  let alarms = 0;
+  for (let i = 0; i < 480; i++) {
+    step(g, { beam: true }, 1 / 120);
+    alarms += g.events.filter((e) => e === "alarm").length;
+  }
+  assert(alarms >= 3);
+  assert(g.fuel < 40);
+  assert.equal(g.shots.length, 0);
+}
+// Aborting a pickup and docking in time avoids the hit and resumes meteor defense.
+{
+  const g = createGame();
+  planet(g);
+  g.shuttle.docked = false;
+  g.shuttle.x = 700;
+  g.shuttle.y = 450;
+  const c = g.creatures[0];
+  c.x = 700;
+  c.y = 510;
+  c.state = "lifting";
+  c.liftOrigin = 633;
+  c.liftProgress = 0.5;
+  g.phaseTime = g.rescueWindow + 0.01;
+  step(g, { beam: true }, 1 / 120);
+  assert(g.events.includes("alarm"));
+  tick(g, idle, 0.1);
+  assert.notEqual(c.state, "lifting");
+  for (let i = 0; i < 360 && g.phase === "rescue"; i++) {
+    step(
+      g,
+      {
+        x: Math.abs(g.shuttle.x - 600) > 3 ? Math.sign(600 - g.shuttle.x) : 0,
+        y: -1,
+      },
+      1 / 120,
+    );
+  }
+  assert.equal(g.phase, "defense");
+  assert.equal(g.fuel, 40);
+  assert.equal(g.shuttle.docked, true);
+  assert.equal(c.state, "ground");
+}
+// Delivering the last passenger after the alarm cannot skip the asteroid defense.
+{
+  const g = createGame();
+  planet(g);
+  g.creatures.forEach((c) => (c.state = "cargo"));
+  g.shuttle.cargo = [0, 1];
+  g.shuttle.docked = false;
+  g.shuttle.x = 600;
+  g.shuttle.y = 185;
+  g.warning = true;
+  g.fuel = 20;
+  tick(g, { y: -1 });
+  assert.equal(g.phase, "defense");
+  assert.equal(g.pendingDeparture, true);
+  assert.equal(g.fuel, 20);
+  assert.equal(g.score, 1000);
+  g.phaseTime = 13;
+  g.meteors = [];
+  tick(g);
+  assert.equal(g.phase, "warp");
+  assert.equal(g.pendingDeparture, false);
+  assert.equal(g.score, 1000);
+}
 // Play an entire first sector and rescue with actual movement, beam and docking.
 for (const difficulty of ["easy", "normal", "hard"]) {
   const g = createGame(difficulty, 19);
@@ -273,10 +384,10 @@ for (const difficulty of ["easy", "normal", "hard"]) {
         const target = g.creatures.find(
           (c) => !["cargo", "saved"].includes(c.state),
         );
-        if (target) {
+        if (target && !g.warning) {
           input = {
-            x: Math.abs(target.x - s.x) > 12 ? Math.sign(target.x - s.x) : 0,
-            y: s.y < 505 ? 1 : 0,
+            x: Math.abs(target.x - s.x) > 3 ? Math.sign(target.x - s.x) : 0,
+            y: s.y < 530 ? 1 : 0,
             beam: true,
           };
         } else
@@ -284,6 +395,15 @@ for (const difficulty of ["easy", "normal", "hard"]) {
             x: Math.abs(s.x - 600) > 12 ? Math.sign(600 - s.x) : 0,
             y: -1,
           };
+      }
+      if (!s.docked && !g.warning) {
+        const threat = g.lasers.find(
+          (l) =>
+            Math.sign(s.x - l.x) === Math.sign(l.vx) &&
+            Math.abs(l.x - s.x) < 155 &&
+            Math.abs(l.y - s.y) < 32,
+        );
+        if (threat) input.y = -1;
       }
     }
     step(g, input, 1 / 120);

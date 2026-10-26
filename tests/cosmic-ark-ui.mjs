@@ -74,7 +74,26 @@ globalThis.ResizeObserver = class {
   observe() {}
 };
 globalThis.requestAnimationFrame = (f) => (raf = f);
+let pendingImage;
+globalThis.Image = class {
+  constructor() {
+    pendingImage = this;
+  }
+  set src(value) {
+    this.url = value;
+  }
+};
 await import("../dist/cosmic-ark/game.mjs");
+assert.equal(
+  node("start").disabled,
+  true,
+  "launch waits for the local asteroid artwork",
+);
+assert(pendingImage.url.endsWith("/cosmic-ark/assets/asteroids.png"));
+pendingImage.onload();
+await Promise.resolve();
+await Promise.resolve();
+assert.equal(node("start").disabled, false, "launch enables once sprites load");
 const app = window.CosmicArk;
 const frames = (n) => {
   for (let i = 0; i < n; i++) {
