@@ -30,11 +30,12 @@ export class SpaceAudio {
   play(event) {
     if (event === "shot") this.tone(700, 110, 0.16, "sawtooth", 0.055);
     if (event === "break") this.tone(135, 30, 0.3, "triangle", 0.14);
-    if (event === "laser") this.tone(410, 140, 0.15, "square", 0.022);
+    if (event === "laser") this.tone(1400, 140, 0.09, "sawtooth", 0.06);
     if (event === "hit") {
       this.tone(100, 25, 0.6, "sawtooth", 0.12);
       this.tone(63, 22, 0.7, "triangle", 0.14);
     }
+    if (event === "allClear") this.tone(560, 840, 0.18, "sine", 0.07);
     if (event === "capture")
       for (let i = 0; i < 3; i++)
         this.tone(460 + i * 230, 600 + i * 230, 0.16, "sine", 0.1, i * 0.08);

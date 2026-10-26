@@ -28,44 +28,83 @@ export function speciesForPlanet(level) {
   };
 }
 export function rescueRules(g) {
-  const base = {
+  const rules = {
     easy: {
-      width: 26,
-      reach: 225,
-      lock: 0.25,
-      hoist: 1.4,
-      speed: 60,
-      laserSpeed: 480,
+      width: 35,
+      reach: 280,
+      lock: 0.06,
+      hoist: 0.8,
+      speed: 52,
       fireInterval: 2.8,
+      flashTime: 0.7,
     },
     normal: {
-      width: 18,
-      reach: 190,
-      lock: 0.42,
-      hoist: 2.25,
-      speed: 85,
-      laserSpeed: 620,
-      fireInterval: 2.05,
+      width: 30,
+      reach: 260,
+      lock: 0.1,
+      hoist: 1.05,
+      speed: 62,
+      fireInterval: 2.15,
+      flashTime: 0.55,
     },
     hard: {
-      width: 14,
-      reach: 175,
-      lock: 0.55,
-      hoist: 2.75,
-      speed: 105,
-      laserSpeed: 780,
-      fireInterval: 1.55,
+      width: 25,
+      reach: 240,
+      lock: 0.14,
+      hoist: 1.25,
+      speed: 76,
+      fireInterval: 1.7,
+      flashTime: 0.42,
     },
-  }[g.difficulty] || {
-    width: 18,
-    reach: 190,
-    lock: 0.42,
-    hoist: 2.25,
-    speed: 85,
-    laserSpeed: 620,
-    fireInterval: 2.05,
   };
-  return { ...base, speed: Math.min(122, base.speed + (g.level - 1) * 3) };
+  const base = rules[g.difficulty] || rules.normal;
+  return { ...base, speed: Math.min(105, base.speed + (g.level - 1) * 2) };
+}
+export function arkPose(g) {
+  return ["rescue", "planetDefense"].includes(g.phase)
+    ? { x: 600, y: 140, scale: 0.9 }
+    : { x: 600, y: 360, scale: 1.2 };
+}
+function armRescueTimer(g) {
+  const windows = { easy: [18, 8], normal: [12, 10], hard: [11, 9] }[
+    g.difficulty
+  ] || [12, 10];
+  g.rescueWindow =
+    windows[0] + g.random() * windows[1] - Math.min(3, (g.level - 1) * 0.16);
+}
+function spawnPlanetMeteor(g) {
+  const side = g.random() < 0.5 ? 0 : 1,
+    speed =
+      ({ easy: 125, normal: 155, hard: 190 }[g.difficulty] || 155) +
+      Math.min(25, (g.level - 1) * 2);
+  g.meteors.push({
+    x: side === 0 ? -28 : 1228,
+    y: 140,
+    vx: side === 0 ? speed : -speed,
+    vy: 0,
+    age: 0,
+    side,
+    seed: g.rockId++,
+  });
+}
+function finishPlanetAlert(g) {
+  if (g.fuel <= 0) return;
+  g.warning = false;
+  g.alarmClock = 0;
+  g.meteors = [];
+  g.shots = [];
+  g.phaseTime = 0;
+  g.laserCharging = false;
+  g.laserClock = 0;
+  if (g.pendingDeparture) {
+    g.pendingDeparture = false;
+    g.phase = "warp";
+    emit(g, "complete");
+  } else {
+    g.phase = "rescue";
+    armRescueTimer(g);
+    emit(g, "allClear");
+  }
 }
 export function createGame(difficulty = "normal", seed = 42) {
   let n = seed;
@@ -131,13 +170,16 @@ export function planet(g) {
   g.warning = false;
   g.transition = 0;
   g.alarmClock = 0;
-  const windows = { easy: [18, 8], normal: [12, 10], hard: [11, 9] }[
-    g.difficulty
-  ] || [12, 10];
-  g.rescueWindow =
-    windows[0] + g.random() * windows[1] - Math.min(3, (g.level - 1) * 0.16);
+  armRescueTimer(g);
+  g.rescueInterrupted = false;
   g.meteors = [];
+  g.shots = [];
   g.lasers = [];
+  g.laserClock = 0;
+  g.turretMotion = 0;
+  g.laserCharging = false;
+  g.turretY = 235;
+  g.turretYRight = 235;
   g.shuttle.docked = true;
   g.shuttle.x = 600;
   g.shuttle.y = 185;
@@ -149,20 +191,11 @@ function damage(g) {
   emit(g, "hit");
   burst(g, 600, g.phase === "defense" ? 360 : 140, "#ff9c5d");
 }
-function beginDefense(g, spawn = 0.8) {
-  g.phase = "defense";
+function beginPlanetDefense(g) {
+  g.phase = "planetDefense";
   g.phaseTime = 0;
-  g.meteors = [];
-  g.spawn = spawn;
   g.shuttle.beam = false;
-  for (const c of g.creatures)
-    if (!["saved", "cargo"].includes(c.state)) {
-      c.state = "ground";
-      c.y = GROUND - 17;
-      c.vy = 0;
-      c.lock = 0;
-      c.liftProgress = 0;
-    }
+  if (!g.meteors.length) spawnPlanetMeteor(g);
 }
 function dock(g) {
   const s = g.shuttle;
@@ -177,17 +210,17 @@ function dock(g) {
   if (g.creatures.every((c) => c.state === "saved")) {
     g.score += 1000;
     if (!g.warning) {
-      g.fuel = 40;
+      if (!g.rescueInterrupted) g.fuel = 40;
       g.phase = "warp";
       g.phaseTime = 0;
       emit(g, "complete");
     } else {
       g.pendingDeparture = true;
-      beginDefense(g);
+      beginPlanetDefense(g);
       emit(g, "defend");
     }
   } else if (g.warning) {
-    beginDefense(g);
+    beginPlanetDefense(g);
   }
 }
 export function step(g, input, dt) {
@@ -227,7 +260,9 @@ export function step(g, input, dt) {
     }
     return;
   }
-  if (g.phase === "defense") {
+  if (g.phase === "defense" || g.phase === "planetDefense") {
+    const onPlanet = g.phase === "planetDefense",
+      pose = arkPose(g);
     let dir = input.x
       ? { x: Math.sign(input.x), y: 0 }
       : input.y
@@ -238,8 +273,8 @@ export function step(g, input, dt) {
       g.fireReady = false;
       g.fuel--;
       g.shots.push({
-        x: 600 + dir.x * (ARK_HALF_WIDTH * 1.2 + 12),
-        y: 360 + dir.y * (ARK_HALF_HEIGHT * 1.2 + 12),
+        x: pose.x + dir.x * (ARK_HALF_WIDTH * pose.scale + 12),
+        y: pose.y + dir.y * (ARK_HALF_HEIGHT * pose.scale + 12),
         vx: dir.x * 1100,
         vy: dir.y * 1100,
         life: 0.65,
@@ -247,7 +282,7 @@ export function step(g, input, dt) {
       emit(g, "shot");
     }
     g.spawn -= dt;
-    if (g.spawn <= 0 && g.phaseTime < 12) {
+    if (!onPlanet && g.spawn <= 0 && g.phaseTime < 12) {
       const side = Math.floor(g.random() * 4),
         v = (165 + g.level * 15) * pace,
         special = g.random() < 0.18;
@@ -271,7 +306,7 @@ export function step(g, input, dt) {
       s.life -= dt;
     }
     for (const m of g.meteors) {
-      m.age += dt;
+      m.age = (m.age || 0) + dt;
       m.x += m.vx * dt;
       m.y += m.vy * dt;
       let mx = m.x + (m.vy && m.special ? Math.sin(m.age * 9) * 16 : 0),
@@ -290,8 +325,8 @@ export function step(g, input, dt) {
         }
       if (
         !m.dead &&
-        Math.abs(mx - 600) < ARK_HALF_WIDTH * 1.2 + 16 &&
-        Math.abs(my - 360) < ARK_HALF_HEIGHT * 1.2 + 16
+        Math.abs(mx - pose.x) < ARK_HALF_WIDTH * pose.scale + 20 &&
+        Math.abs(my - pose.y) < ARK_HALF_HEIGHT * pose.scale + 20
       ) {
         m.dead = true;
         damage(g);
@@ -299,20 +334,18 @@ export function step(g, input, dt) {
     }
     g.shots = g.shots.filter((s) => s.life > 0);
     g.meteors = g.meteors.filter((m) => !m.dead);
-    if (g.phaseTime > 12 && !g.meteors.length) {
-      if (g.pendingDeparture) {
-        g.pendingDeparture = false;
-        g.phase = "warp";
-        g.phaseTime = 0;
-        emit(g, "complete");
-      } else planet(g);
-    }
+    if (onPlanet) {
+      stepCreatures(g, dt);
+      stepSurfaceDefense(g, dt);
+      if (!g.meteors.length) finishPlanetAlert(g);
+    } else if (g.phaseTime > 12 && !g.meteors.length) planet(g);
   } else if (g.phase === "rescue") {
     const s = g.shuttle;
     if (g.phaseTime > (g.rescueWindow ?? 22) && !g.warning) {
       g.warning = true;
       g.alarmClock = 0;
-      g.transition = 0.5;
+      g.rescueInterrupted = true;
+      spawnPlanetMeteor(g);
       emit(g, "alarm");
     }
     if (g.warning) {
@@ -321,18 +354,8 @@ export function step(g, input, dt) {
         g.alarmClock = 0;
         emit(g, "alarm");
       }
-      g.transition += dt;
-      if (g.transition > 2) {
-        g.transition = 0;
-        const side = g.random() < 0.5 ? -1 : 1;
-        g.meteors.push({
-          x: side < 0 ? -40 : 1240,
-          y: 140,
-          vx: -side * 330,
-          seed: g.rockId++,
-        });
-      }
       for (const m of g.meteors) {
+        m.age = (m.age || 0) + dt;
         m.x += m.vx * dt;
         if (Math.abs(m.x - 600) < ARK_HALF_WIDTH * 0.9 + 16) {
           m.dead = true;
@@ -340,10 +363,11 @@ export function step(g, input, dt) {
         }
       }
       g.meteors = g.meteors.filter((m) => !m.dead);
+      if (!g.meteors.length) finishPlanetAlert(g);
     }
     if (s.docked) {
       if (g.warning) {
-        beginDefense(g, 1);
+        beginPlanetDefense(g);
       } else if (input.y > 0) {
         s.docked = false;
         s.y = 222;
@@ -356,114 +380,8 @@ export function step(g, input, dt) {
       if (s.y <= 190 && Math.abs(s.x - 600) < 105 && input.y < 0) dock(g);
     }
     s.beam = !!input.beam && !s.docked && g.phase === "rescue";
-    const rules = rescueRules(g);
-    for (const c of g.creatures) {
-      if (c.state === "saved" || c.state === "cargo") continue;
-      c.lock ??= 0;
-      c.vy ??= 0;
-      c.decision ??= 0.6;
-      c.escape ??= c.id ? 1 : -1;
-      const held =
-        s.beam &&
-        Math.abs(c.x - s.x) < rules.width &&
-        c.y > s.y + 8 &&
-        c.y - s.y < rules.reach;
-      c.lock = held ? c.lock + dt : 0;
-      if (held && (c.state === "lifting" || c.lock >= rules.lock)) {
-        if (c.state !== "lifting") {
-          c.liftOrigin = c.y;
-          c.liftProgress = 0;
-        }
-        c.state = "lifting";
-        c.vy = 0;
-        c.liftProgress = Math.min(1, (c.liftProgress || 0) + dt / rules.hoist);
-        c.y = c.liftOrigin + (s.y + 22 - c.liftOrigin) * c.liftProgress;
-        c.x +=
-          (s.x - c.x) * dt * 2.3 + Math.sin(g.time * 11 + c.id * 2) * 7 * dt;
-        if (c.liftProgress >= 1) {
-          c.state = "cargo";
-          s.cargo.push(c.id);
-          g.fuel = Math.min(40, g.fuel + 10);
-          emit(g, "capture");
-          burst(g, s.x, s.y, "#a5ffe2", 12);
-        }
-      } else {
-        if (c.state === "lifting") {
-          c.state = "falling";
-          c.liftProgress = 0;
-          c.vy = 30;
-        }
-        c.decision -= dt;
-        const near = !s.docked && Math.abs(c.x - s.x) < 140 && c.y - s.y < 270;
-        if (c.decision <= 0) {
-          c.decision = 0.45 + g.random() * 1.2;
-          const direction = near
-            ? Math.sign(c.x - s.x) || c.escape
-            : g.random() < 0.5
-              ? -1
-              : 1;
-          c.vx = direction * rules.speed * (0.75 + g.random() * 0.55);
-          if (near && c.y >= GROUND - 18 && g.random() < 0.55)
-            c.vy = -65 - g.random() * 45;
-        }
-        if (near && !held && c.y >= GROUND - 19)
-          c.vx = (Math.sign(c.x - s.x) || c.escape) * rules.speed * 1.18;
-        c.x += c.vx * dt;
-        if (c.x < 155 || c.x > 1045) {
-          c.x = clamp(c.x, 155, 1045);
-          c.vx *= -1;
-          c.escape = Math.sign(c.vx);
-          c.decision = 0.4;
-        }
-        c.vy += 230 * dt;
-        c.y += c.vy * dt;
-        if (c.y >= GROUND - 17) {
-          c.y = GROUND - 17;
-          c.vy = 0;
-          c.state = "ground";
-        }
-      }
-    }
-    g.turretY = 410 + Math.sin(g.time * 1.05) * 155;
-    g.turretYRight = 410 + Math.sin(g.time * 1.23 + 1.8) * 155;
-    g.laserClock = (g.laserClock || 0) + dt;
-    if (
-      g.laserClock > Math.max(0.95, rules.fireInterval - (g.level - 1) * 0.045)
-    ) {
-      g.laserClock = 0;
-      g.lasers.push(
-        { x: 65, y: g.turretY, vx: rules.laserSpeed },
-        { x: 1135, y: g.turretYRight, vx: -rules.laserSpeed },
-      );
-      emit(g, "laser");
-    }
-    for (const l of g.lasers) {
-      l.x += l.vx * dt;
-      if (
-        !s.docked &&
-        s.inv <= 0 &&
-        Math.abs(l.x - s.x) < 32 &&
-        Math.abs(l.y - s.y) < 19
-      ) {
-        damage(g);
-        const id = s.cargo.pop();
-        if (id !== undefined) {
-          let c = g.creatures.find((c) => c.id === id);
-          c.state = "ground";
-          c.lock = 0;
-          c.liftProgress = 0;
-          c.vy = 0;
-          c.y = GROUND - 17;
-          c.x = 300 + g.random() * 600;
-        }
-        s.docked = true;
-        s.x = 600;
-        s.y = 185;
-        s.inv = 1.5;
-        burst(g, l.x, l.y, "#ff957c");
-      }
-    }
-    g.lasers = g.lasers.filter((l) => l.x > -50 && l.x < 1250);
+    stepCreatures(g, dt);
+    if (g.phase === "rescue") stepSurfaceDefense(g, dt);
   }
   if (g.fuel <= 0) {
     g.fuel = 0;
@@ -472,5 +390,134 @@ export function step(g, input, dt) {
     g.phaseTime = 0;
     emit(g, "over");
     burst(g, 600, 360, "#ffb070", 80);
+  }
+}
+
+function stepCreatures(g, dt) {
+  const rules = rescueRules(g),
+    s = g.shuttle;
+  for (const c of g.creatures) {
+    if (c.state === "saved" || c.state === "cargo") continue;
+    c.lock ??= 0;
+    c.vy ??= 0;
+    c.decision ??= 0.6;
+    c.escape ??= c.id ? 1 : -1;
+    const held =
+      s.beam &&
+      (c.state === "lifting" ||
+        (Math.abs(c.x - s.x) < rules.width &&
+          c.y > s.y + 8 &&
+          c.y - s.y < rules.reach));
+    c.lock = held ? c.lock + dt : 0;
+    if (held && (c.state === "lifting" || c.lock >= rules.lock)) {
+      if (c.state !== "lifting") {
+        c.liftGap = c.y - s.y;
+        c.beamOffset = c.x - s.x;
+        c.liftProgress = 0;
+      }
+      c.state = "lifting";
+      c.vy = 0;
+      c.liftProgress = Math.min(1, (c.liftProgress || 0) + dt / rules.hoist);
+      c.y = Math.min(
+        GROUND - 17,
+        s.y + c.liftGap * (1 - c.liftProgress) + 22 * c.liftProgress,
+      );
+      c.x = s.x + c.beamOffset * (1 - c.liftProgress);
+      if (c.liftProgress >= 1) {
+        c.state = "cargo";
+        s.cargo.push(c.id);
+        g.fuel = Math.min(40, g.fuel + 10);
+        emit(g, "capture");
+        burst(g, s.x, s.y, "#a5ffe2", 12);
+      }
+    } else {
+      if (c.state === "lifting") {
+        c.state = "falling";
+        c.liftProgress = 0;
+        c.vy = 30;
+      }
+      c.decision -= dt;
+      const near = !s.docked && Math.abs(c.x - s.x) < 140 && c.y - s.y < 270;
+      if (c.decision <= 0) {
+        c.decision = 0.45 + g.random() * 1.2;
+        const direction = near
+          ? Math.sign(c.x - s.x) || c.escape
+          : g.random() < 0.5
+            ? -1
+            : 1;
+        c.vx = direction * rules.speed * (0.75 + g.random() * 0.55);
+        if (near && c.y >= GROUND - 18 && g.random() < 0.55)
+          c.vy = -65 - g.random() * 45;
+      }
+      if (near && !held && c.y >= GROUND - 19)
+        c.vx = (Math.sign(c.x - s.x) || c.escape) * rules.speed * 1.18;
+      if (!held) c.x += c.vx * dt;
+      if (c.x < 155 || c.x > 1045) {
+        c.x = clamp(c.x, 155, 1045);
+        c.vx *= -1;
+        c.escape = Math.sign(c.vx);
+        c.decision = 0.4;
+      }
+      c.vy += 230 * dt;
+      c.y += c.vy * dt;
+      if (c.y >= GROUND - 17) {
+        c.y = GROUND - 17;
+        c.vy = 0;
+        c.state = "ground";
+      }
+    }
+  }
+}
+
+function stepSurfaceDefense(g, dt) {
+  const s = g.shuttle,
+    rules = rescueRules(g),
+    interval = Math.max(1.1, rules.fireInterval - (g.level - 1) * 0.035);
+  g.lasers = g.lasers
+    .map((l) => ({ ...l, life: l.life - dt }))
+    .filter((l) => l.life > 0);
+  g.laserClock = (g.laserClock || 0) + dt;
+  if (!g.laserCharging) {
+    g.turretMotion = (g.turretMotion || 0) + dt;
+    const cycle = (g.turretMotion / 5) % 1;
+    g.turretY = 235 + 350 * (cycle < 0.5 ? cycle * 2 : 2 - cycle * 2);
+    if (g.laserClock >= interval - rules.flashTime) {
+      g.laserCharging = true;
+      g.laserAimY = g.turretY;
+      emit(g, "laserWarning");
+    }
+  }
+  if (g.laserCharging) g.turretY = g.laserAimY;
+  g.turretYRight = g.turretY;
+  if (g.laserClock >= interval) {
+    const y = g.laserAimY ?? g.turretY;
+    g.lasers = [{ y, life: 0.14 }];
+    g.laserClock = 0;
+    g.laserCharging = false;
+    emit(g, "laser");
+    if (
+      g.phase === "rescue" &&
+      !s.docked &&
+      s.inv <= 0 &&
+      Math.abs(s.y - y) < 20
+    ) {
+      damage(g);
+      const id = s.cargo.pop();
+      if (id !== undefined) {
+        const c = g.creatures.find((c) => c.id === id);
+        c.state = "ground";
+        c.lock = 0;
+        c.liftProgress = 0;
+        c.vy = 0;
+        c.y = GROUND - 17;
+        c.x = 300 + g.random() * 600;
+      }
+      burst(g, s.x, s.y, "#ff957c");
+      s.docked = true;
+      s.beam = false;
+      s.x = 600;
+      s.y = 185;
+      s.inv = 1.5;
+    }
   }
 }

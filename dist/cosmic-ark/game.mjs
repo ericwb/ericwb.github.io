@@ -1,6 +1,6 @@
-import { createGame, step, W, H } from "./model.mjs?v=asteroid-alarm";
-import { render, loadArtAssets } from "./art.mjs?v=asteroid-alarm";
-import { SpaceAudio } from "./audio.mjs?v=asteroid-alarm";
+import { createGame, step, W, H } from "./model.mjs?v=planet-zap";
+import { render, loadArtAssets } from "./art.mjs?v=planet-zap";
+import { SpaceAudio } from "./audio.mjs?v=planet-zap";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),
@@ -172,9 +172,15 @@ function frame(now) {
             ? "Launch downwards. Hold Space to lift creatures, then dock at the Ark above."
             : g.phase === "warp"
               ? "Both creatures safe. Heading to the next sector."
-              : g.phase === "defense"
-                ? "Meteor defense: tap a direction to fire. Release between shots."
-                : "Energy depleted. Your rescued creatures live on.";
+              : g.phase === "planetDefense"
+                ? "Docked: tap toward the visible asteroid to fire. The Ark stays over the planet."
+                : g.phase === "defense"
+                  ? "Meteor defense: tap a direction to fire. Release between shots."
+                  : "Energy depleted. Your rescued creatures live on.";
+      if (g.events.includes("allClear"))
+        $("status").textContent = g.shuttle.docked
+          ? "Asteroid threat over. Launch downwards to continue rescuing."
+          : "Continue rescuing. Watch for the flashing emitters.";
       if (g.warning && g.phase === "rescue")
         $("status").textContent =
           "Asteroid inbound! Release Space and return to the Ark immediately. Weapons remain locked until you dock.";

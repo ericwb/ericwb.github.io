@@ -4,7 +4,7 @@ import {
   GROUND,
   speciesForPlanet,
   rescueRules,
-} from "./model.mjs?v=asteroid-alarm";
+} from "./model.mjs?v=planet-zap";
 const palettes = [
   ["#112b48", "#b880a5", "#504f92", "#52d9c5"],
   ["#301c49", "#e5a88b", "#685083", "#cfda7c"],
@@ -505,7 +505,8 @@ export function render(c, g, { hud = true } = {}) {
   const t = g.time,
     p = palettes[(g.level - 1) % 3],
     rescue =
-      g.phase === "rescue" || (g.phase === "over" && g.endPhase === "rescue");
+      ["rescue", "planetDefense"].includes(g.phase) ||
+      (g.phase === "over" && ["rescue", "planetDefense"].includes(g.endPhase));
   c.save();
   let bg = c.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, rescue ? "#040b1d" : "#010208");
@@ -571,13 +572,11 @@ export function render(c, g, { hud = true } = {}) {
         "#6c8e9b44",
         5,
       );
-      c.fillStyle = "#45647b";
+      const charged = !!g.laserCharging,
+        flash = charged && Math.floor((g.laserClock || 0) * 6) % 2 === 0;
+      c.fillStyle = flash ? "#fff0c1" : charged ? "#b27b57" : "#45647b";
       c.fillRect(x - 20, y - 19, 40, 38);
-      const charged =
-        (g.laserClock || 0) >
-        Math.max(0.95, rescueRules(g).fireInterval - (g.level - 1) * 0.045) -
-          0.28;
-      c.shadowBlur = charged ? 14 : 0;
+      c.shadowBlur = flash ? 18 : 0;
       c.shadowColor = "#ffb28b";
       ellipse(
         c,
@@ -585,7 +584,7 @@ export function render(c, g, { hud = true } = {}) {
         y,
         charged ? 10 : 8,
         charged ? 10 : 8,
-        charged ? "#fff3c6" : "#ffb19c",
+        flash ? "#fffde8" : "#ffb19c",
       );
       c.shadowBlur = 0;
       line(
@@ -646,18 +645,29 @@ export function render(c, g, { hud = true } = {}) {
     for (const b of g.creatures)
       if (!["cargo", "saved"].includes(b.state)) creature(c, b, g);
     for (const l of g.lasers) {
-      c.shadowBlur = 12;
+      c.globalAlpha = Math.min(1, (l.life ?? 0.14) / 0.14);
+      c.shadowBlur = 18;
       c.shadowColor = "#ff987f";
       line(
         c,
         [
-          [l.x, l.y],
-          [l.x - Math.sign(l.vx) * 29, l.y],
+          [0, l.y],
+          [W, l.y],
         ],
-        "#ffc6a6",
-        4,
+        "#ff9d80",
+        8,
+      );
+      line(
+        c,
+        [
+          [0, l.y],
+          [W, l.y],
+        ],
+        "#fff6d5",
+        2.5,
       );
       c.shadowBlur = 0;
+      c.globalAlpha = 1;
     }
   } else {
     ark(c, 600, 360, t, 1.2);
@@ -679,36 +689,40 @@ export function render(c, g, { hud = true } = {}) {
         );
       }
       for (const m of g.meteors) asteroid(c, m, t);
-      for (const s of g.shots) {
-        c.shadowBlur = 18;
-        c.shadowColor = "#91f5ff";
-        line(
-          c,
-          [
-            [s.x, s.y],
-            [s.x - s.vx * 0.035, s.y - s.vy * 0.035],
-          ],
-          "#b6ffff",
-          5,
-        );
-        c.shadowBlur = 0;
-      }
     }
   }
-  if (g.warning && g.phase === "rescue") {
+  for (const s of g.shots) {
+    c.shadowBlur = 18;
+    c.shadowColor = "#91f5ff";
+    line(
+      c,
+      [
+        [s.x, s.y],
+        [s.x - s.vx * 0.035, s.y - s.vy * 0.035],
+      ],
+      "#b6ffff",
+      5,
+    );
+    c.shadowBlur = 0;
+  }
+  if (g.warning && ["rescue", "planetDefense"].includes(g.phase)) {
     c.strokeStyle = `rgba(255,172,109,${0.35 + Math.sin(g.time * 5) * 0.15})`;
     c.lineWidth = 5;
     c.strokeRect(2, 85, W - 4, H - 88);
     const incoming = g.meteors
       .map((m) => Math.max(0, (Math.abs(m.x - 600) - 151) / Math.abs(m.vx)))
       .sort((a, b) => a - b)[0];
-    const eta = incoming ?? Math.max(0, 2 - g.transition) + 1.5;
+    const eta = incoming ?? 0;
     c.fillStyle = "#321c17dd";
     c.fillRect(414, 87, 372, 26);
     c.textAlign = "center";
     c.fillStyle = "#ffdbac";
     c.font = "600 15px sans-serif";
-    c.fillText(`WEAPONS LOCKED · IMPACT IN ${eta.toFixed(1)}s`, 600, 109);
+    c.fillText(
+      `${g.shuttle.docked ? "FIRE AT THE ASTEROID" : "WEAPONS LOCKED"} · IMPACT IN ${eta.toFixed(1)}s`,
+      600,
+      109,
+    );
     c.textAlign = "left";
   }
   for (const p of g.particles) {
@@ -746,13 +760,15 @@ export function render(c, g, { hud = true } = {}) {
     c.fillText(
       g.phase === "defense"
         ? "METEOR DEFENSE"
-        : g.phase === "warp"
-          ? "SPECIES SECURED • NEXT PLANET"
-          : g.phase === "over"
-            ? "THE ARK HAS GONE SILENT"
-            : g.warning
-              ? "ASTEROID INBOUND — ABORT PICKUP & RETURN"
-              : "SURFACE RESCUE",
+        : g.phase === "planetDefense"
+          ? "DEFEND THE ARK · PLANETARY ORBIT"
+          : g.phase === "warp"
+            ? "SPECIES SECURED • NEXT PLANET"
+            : g.phase === "over"
+              ? "THE ARK HAS GONE SILENT"
+              : g.warning
+                ? "ASTEROID INBOUND — ABORT PICKUP & RETURN"
+                : "SURFACE RESCUE",
       600,
       57,
     );
@@ -764,11 +780,15 @@ export function render(c, g, { hud = true } = {}) {
       c.font = "16px sans-serif";
       c.fillStyle = "#d5e9e7";
       c.fillText(
-        g.shuttle.docked
-          ? "↓ Launch shuttle · Hold Space to beam creatures aboard"
-          : g.warning
-            ? "DROP THE BEAM · ↑ Return to the top-center docking bay NOW"
-            : `Track the creature · Hold Space to lock & lift · Cargo ${g.shuttle.cargo.length}/2 · ↑ Dock at Ark`,
+        g.phase === "planetDefense"
+          ? "Tap toward the incoming asteroid to fire · Release between shots"
+          : g.shuttle.docked
+            ? "↓ Launch shuttle · Hold Space to beam creatures aboard"
+            : g.warning
+              ? "DROP THE BEAM · ↑ Return to the top-center docking bay NOW"
+              : g.laserCharging
+                ? "EMITTERS FLASHING — MOVE UP OR DOWN BEFORE THE ZAP"
+                : `Hold Space to lift & carry · Cargo ${g.shuttle.cargo.length}/2 · ↑ Dock at Ark`,
         600,
         730,
       );
