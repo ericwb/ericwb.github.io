@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#11232b" />
+    <meta
+      name="description"
+      content="Defend the Omegans in a modern browser remake of Flightmare: strategic interception, linked side and overhead combat views, and blimp resupply."
+    />
+    <title>Flightmare — Little Arcade</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <a href="../">← LITTLE ARCADE</a><span>FLIGHTMARE / 2345</span>
+      <nav>
+        <button id="sound" aria-pressed="true">Sound on</button
+        ><button id="pause">Pause</button
+        ><button id="fullscreen">Full screen</button>
+      </nav>
+    </header>
+    <main>
+      <div class="stage" id="stage">
+        <canvas
+          id="game"
+          width="1200"
+          height="840"
+          tabindex="0"
+          aria-label="Flightmare. Use the tactical map to intercept convoys. In combat use A and D to turn, W and S for depth, Up and Down for altitude, and Space to fire."
+        ></canvas>
+        <section id="overlay" class="overlay">
+          <div class="panel">
+            <p id="eyebrow" class="eyebrow">THE LAST CIVILIZED SKY</p>
+            <h1 id="title">Flight<em>mare</em></h1>
+            <p id="description">
+              Protect the factories. Outfly their escorts.<br />Bring one more
+              aircraft home.
+            </p>
+            <div id="setup">
+              <label
+                >Campaign difficulty
+                <select id="difficulty">
+                  <option value="easy">Easy</option>
+                  <option value="normal" selected>Normal</option>
+                  <option value="hard">Hard</option>
+                </select></label
+              >
+              <div class="brief">
+                <p>
+                  <b>01 / INTERCEPT</b> Steer on the map, or click a convoy to
+                  fly toward it. Press Space when nearby to engage.
+                </p>
+                <p>
+                  <b>02 / LINE UP</b> Side view shows altitude. Overhead shows
+                  depth. Shots must connect in both views.
+                </p>
+                <p>
+                  <b>03 / ATTACK</b> A/D turns; W/S changes depth. ↓ dives, ↑
+                  climbs. Space fires along your flight path. Release ↓ before
+                  the ground!
+                </p>
+                <p>
+                  <b>04 / SURVIVE</b> Tab returns to the map. Intercept the
+                  blimp, align below it, and hold R to replenish ammunition.
+                </p>
+              </div>
+            </div>
+            <button id="start" class="primary">Defend the Omegans ↗</button
+            ><button id="restart" hidden>New campaign</button>
+            <p class="hint">24 waves · P / Esc to pause · Keyboard & touch</p>
+          </div>
+        </section>
+      </div>
+      <div class="mission-tools">
+        <button id="phase">Engage / Space</button
+        ><button id="target">Next target / T</button>
+        <p id="contact">Select a convoy on the tactical map.</p>
+      </div>
+      <div class="touch" aria-label="Touch flight controls">
+        <div>
+          <span>STEER / DEPTH</span>
+          <div class="dpad">
+            <button data-key="KeyW" aria-label="North">N</button
+            ><button data-key="KeyA" aria-label="Turn left">←</button
+            ><button data-key="KeyS" aria-label="South">S</button
+            ><button data-key="KeyD" aria-label="Turn right">→</button>
+          </div>
+        </div>
+        <div>
+          <span>ALTITUDE</span>
+          <div class="vertical">
+            <button data-key="ArrowUp">Climb ↑</button
+            ><button data-key="ArrowDown">Dive ↓</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button data-key="Space" id="touch-fire">ENGAGE</button
+          ><button data-key="KeyR">HOLD TO DOCK</button>
+        </div>
+      </div>
+      <p class="status" id="status" aria-live="polite">
+        A modern remake of Peter Adams’s 1984 DOS game.
+      </p>
+      <details>
+        <summary>Flight school & original game</summary>
+        <p>
+          <b>Tactical map:</b> use arrows, WASD, or the number pad to steer. The
+          aircraft continues on its course after you release a direction. Press
+          5 to stop on the map. Click a contact or use T to set an intercept
+          course; press Space when within range. Convoys move toward factories
+          in every active phase.
+        </p>
+        <p>
+          <b>Combat:</b> A/D or ←/→ turns left/right. W/S controls north/south
+          depth in the overhead view. ↑/↓ controls climb/dive in the side view
+          (number pad 8/2 also works). Q/E/Z/C offer diagonal depth turns, as in
+          the original key cluster; hold R to dock when aligned beneath the
+          blimp. Hold Shift to slow down. Space fires, Tab breaks off to the
+          map. The dotted flight-path cue and green target brackets help you
+          line up both views; they do not aim the gun for you.
+        </p>
+        <p>
+          <b>Ground attacks:</b> dive toward motorcycles or truck tires, fire as
+          both brackets turn green, then release ↓ or climb to avoid the ground.
+          Trucks require a low tire hit. Escorts can shoot you down, and a
+          heat-seeking rocket appears from the fourth wave. You only need to
+          stop the ground convoys to clear a wave.
+        </p>
+        <p>
+          <b>Resupply:</b> intercept the blimp on the map and engage it. Fly
+          below its gondola, matching its position in the overhead view. Hold R
+          within the docking brackets; after a short transfer you launch with
+          full ammunition. The blimp is indestructible. Surviving factories
+          supply reserve aircraft between waves, and a factory is built or
+          rebuilt. Losing the airfield or your last aircraft ends the campaign.
+        </p>
+        <p>
+          This independent remake has new graphics, sounds, aiming aids,
+          difficulty settings and timings. The original game was created by
+          Peter Adams in 1984.
+          <a
+            href="https://segfault.org/writing/hosted/Flightmare.html"
+            target="_blank"
+            rel="noopener"
+            >Original in-game instructions and wave reference ↗</a
+          >
+        </p>
+      </details>
+    </main>
+    <script type="module" src="game.mjs"></script>
+  </body>
+</html>

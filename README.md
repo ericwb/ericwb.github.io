@@ -62,3 +62,22 @@ python3 -m http.server 8000 --directory dist
 Open `http://localhost:8000/cosmic-ark/`. No build step or dependencies are required.
 
 Validation: `node tests/cosmic-ark.mjs` covers directional firing, fuel, collisions, interrupted captures, docking, warnings, cargo loss, persistence, and complete sector runs on every difficulty. `node tests/cosmic-ark-ui.mjs` checks keyboard and touch controls, pause/resume, focus loss, results/restart, and Canvas state using a mock DOM. Native Canvas renders were visually inspected; these checks do not substitute for a browser/audio playtest.
+
+## Flightmare
+
+Play **https://ericwb.github.io/flightmare/** or select Flightmare in the arcade. This independent remake follows Peter Adams's 1984 DOS game: defend the Omegans' factories and airfield, choose interceptions on a strategic map, then fight through linked side and overhead views of the same three-dimensional battlefield.
+
+Controls:
+
+- **Map:** arrows, WASD or the number pad steer; the aircraft retains its course. **5** stops. Click a convoy or the blimp, or press **T**, to plot an interception. **Space** engages when nearby.
+- **Combat:** **A/D** or left/right turn, **W/S** changes north/south depth, and **up/down** climbs/dives. **Space** fires along the flight direction; align in both views. Q/E/Z/C retain diagonal depth turns, and number-pad directions also control the side view. **Shift** slows; **Tab** returns to the map.
+- **Blimp:** intercept and engage, match its position in the overhead view, fly below the gondola in the side view, and **hold R** in docking range. Ammunition transfers before the aircraft launches again.
+- **P / Escape** pauses the entire simulation. Touch controls provide separate depth, altitude, firing, docking and map controls.
+
+Motorcycles attack from the first wave, escorts from Beta, trucks from Gamma, and heat-seeking rockets from Delta. Trucks require a tire hit. Destroying ground convoys clears a wave; surviving factories build reserve aircraft and factories are built or rebuilt up to the map’s capacity. Losing the airfield or the last aircraft ends the campaign. All 24 Greek-letter waves lead to an Omega victory ending.
+
+This is a new implementation with original Canvas artwork and synthesized sound, not an emulator. The map/combat structure, dual-view aiming, enemy types, blimp, factories, reserves and campaign progression are based on the original's in-game instructions, checked against strings in its shareware executable. Controls, flight timings, aiming aids, scoring, difficulty, resupply timings and ammunition capacities (30/20/12 for Easy/Normal/Hard) are adaptations. No original executable or assets are distributed.
+
+Serve the buildless arcade with `python3 -m http.server 8000 --directory dist`, then open `http://localhost:8000/flightmare/`.
+
+Validation: `node tests/flightmare.mjs` checks three-dimensional shot hits/misses, truck tires, ammunition, docking, crashes, factories, reserve production, all 24 wave transitions and the victory ending, plus physically flown first-wave attacks at each difficulty. `node tests/flightmare-ui.mjs` checks keyboard/touch axes, map clicks, engagement without accidentally firing, pause/blur, and results/restart with a mock DOM. Native Canvas map, combat and blimp frames were inspected. A live browser/audio playtest was unavailable.

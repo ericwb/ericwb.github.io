@@ -1,0 +1,13 @@
+FLIGHTMARE — Little Arcade
+Independent fan remake of Flightmare, created by Peter Adams for DOS in 1984. Not affiliated with the original creator or rights holders.
+
+References:
+Original in-game instructions and wave list, transcribed by Leonard Richardson:
+https://segfault.org/writing/hosted/Flightmare.html
+Original shareware executable inspected for its instructions and system descriptions (not included):
+https://dosgames.com/files/flightmare.zip
+Original gameplay screenshot consulted for the side-view / overhead-view layout:
+https://dosgames.com/screens/flightmare.png
+
+All rendered artwork and sounds are newly created with Canvas and Web Audio. No original binary, sprites, recordings, or game code are distributed. The original control scheme, timings, ammo, scoring and difficulty are adapted; this is not cycle-accurate emulation.
+DM Sans and Space Grotesk are provided via Google Fonts under the SIL Open Font License. System fonts are used if unavailable.
