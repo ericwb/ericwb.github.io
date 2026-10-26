@@ -1,6 +1,6 @@
-import { createGame, step, W, H } from "./model.mjs?v=fatal-meteor";
-import { render, loadArtAssets } from "./art.mjs?v=fatal-meteor";
-import { SpaceAudio } from "./audio.mjs?v=fatal-meteor";
+import { createGame, step, W, H } from "./model.mjs?v=lower-orbit";
+import { render, loadArtAssets } from "./art.mjs?v=lower-orbit";
+import { SpaceAudio } from "./audio.mjs?v=lower-orbit";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),

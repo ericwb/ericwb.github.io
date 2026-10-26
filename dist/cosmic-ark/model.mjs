@@ -2,6 +2,8 @@ export const W = 1200,
   H = 760,
   GROUND = 650;
 export const DEFENSE_CENTER_Y = (H + 84) / 2;
+export const PLANET_ARK_Y = 200,
+  SHUTTLE_DOCK_Y = PLANET_ARK_Y + 45;
 export const ARK_HALF_WIDTH = 150,
   ARK_HALF_HEIGHT = 27;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -65,7 +67,7 @@ export function arkPose(g) {
   return ["rescue", "planetDefense"].includes(
     g.phase === "over" ? g.endPhase : g.phase,
   )
-    ? { x: 600, y: 140, scale: 0.9 }
+    ? { x: 600, y: PLANET_ARK_Y, scale: 0.9 }
     : { x: 600, y: DEFENSE_CENTER_Y, scale: 1.2 };
 }
 function armRescueTimer(g) {
@@ -82,7 +84,7 @@ function spawnPlanetMeteor(g) {
       Math.min(25, (g.level - 1) * 2);
   g.meteors.push({
     x: side === 0 ? -28 : 1228,
-    y: 140,
+    y: PLANET_ARK_Y,
     vx: side === 0 ? speed : -speed,
     vy: 0,
     age: 0,
@@ -131,7 +133,7 @@ export function createGame(difficulty = "normal", seed = 42) {
     particles: [],
     events: [],
     creatures: [],
-    shuttle: { x: 600, y: 185, docked: true, cargo: [], inv: 0 },
+    shuttle: { x: 600, y: SHUTTLE_DOCK_Y, docked: true, cargo: [], inv: 0 },
     spawn: 1,
     fireReady: true,
     warning: false,
@@ -186,7 +188,7 @@ export function planet(g) {
   g.turretYRight = 235;
   g.shuttle.docked = true;
   g.shuttle.x = 600;
-  g.shuttle.y = 185;
+  g.shuttle.y = SHUTTLE_DOCK_Y;
   emit(g, "arrival");
 }
 function damage(g) {
@@ -237,7 +239,7 @@ function dock(g) {
   const s = g.shuttle;
   s.docked = true;
   s.x = 600;
-  s.y = 185;
+  s.y = SHUTTLE_DOCK_Y;
   for (const id of s.cargo) {
     g.creatures.find((c) => c.id === id).state = "saved";
     g.rescued++;
@@ -406,14 +408,19 @@ export function step(g, input, dt) {
         beginPlanetDefense(g);
       } else if (input.y > 0 && !input.beam) {
         s.docked = false;
-        s.y = 222;
+        s.y = SHUTTLE_DOCK_Y + 37;
         emit(g, "launch");
       }
     } else if (!input.beam) {
       let len = Math.hypot(input.x || 0, input.y || 0) || 1;
       s.x = clamp(s.x + ((input.x || 0) / len) * 270 * dt, 85, 1115);
-      s.y = clamp(s.y + ((input.y || 0) / len) * 270 * dt, 180, GROUND - 78);
-      if (s.y <= 190 && Math.abs(s.x - 600) < 105 && input.y < 0) dock(g);
+      s.y = clamp(
+        s.y + ((input.y || 0) / len) * 270 * dt,
+        SHUTTLE_DOCK_Y - 5,
+        GROUND - 78,
+      );
+      if (s.y <= SHUTTLE_DOCK_Y + 5 && Math.abs(s.x - 600) < 105 && input.y < 0)
+        dock(g);
     }
     s.beam = !!input.beam && !s.docked && g.phase === "rescue";
     stepCreatures(g, dt);
@@ -553,7 +560,7 @@ function stepSurfaceDefense(g, dt) {
       s.docked = true;
       s.beam = false;
       s.x = 600;
-      s.y = 185;
+      s.y = SHUTTLE_DOCK_Y;
       s.inv = 1.5;
     }
   }

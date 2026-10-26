@@ -8,6 +8,8 @@ import {
   speciesForPlanet,
   arkPose,
   DEFENSE_CENTER_Y,
+  PLANET_ARK_Y,
+  SHUTTLE_DOCK_Y,
 } from "../dist/cosmic-ark/model.mjs";
 const idle = { x: 0, y: 0, beam: false },
   dt = 1 / 120;
@@ -113,7 +115,7 @@ for (const special of [false, true]) {
   capture(g, 1);
   assert.equal(g.shuttle.cargo.length, 2);
   g.shuttle.x = 600;
-  g.shuttle.y = 185;
+  g.shuttle.y = SHUTTLE_DOCK_Y;
   tick(g, { y: -1 });
   assert.equal(g.phase, "warp");
   assert.equal(g.score, 1000);
@@ -258,7 +260,7 @@ for (const x of [120, 600, 1080]) {
   assert.equal(g.meteors.length, 1);
   const m = g.meteors[0],
     natives = g.creatures;
-  assert.equal(m.y, 140);
+  assert.equal(m.y, PLANET_ARK_Y);
   assert(m.x < 40 || m.x > 1160);
   for (let i = 0; i < 360 && g.phase === "rescue"; i++)
     step(
@@ -270,7 +272,7 @@ for (const x of [120, 600, 1080]) {
       dt,
     );
   assert.equal(g.phase, "planetDefense");
-  assert.equal(arkPose(g).y, 140);
+  assert.equal(arkPose(g).y, PLANET_ARK_Y);
   assert.equal(g.meteors[0], m, "docking preserves the approaching asteroid");
   assert.equal(g.creatures, natives, "planet natives are not recreated");
   assert.equal(g.fuel, 40);
@@ -324,7 +326,7 @@ for (const x of [120, 600, 1080]) {
   capture(g, 0);
   g.phaseTime = g.rescueWindow + 0.01;
   g.shuttle.x = 600;
-  g.shuttle.y = 185;
+  g.shuttle.y = SHUTTLE_DOCK_Y;
   tick(g, { y: -1 });
   assert.equal(g.phase, "planetDefense");
   assert.equal(g.rescued, 1);
@@ -339,7 +341,7 @@ for (const x of [120, 600, 1080]) {
   g.creatures.forEach((c) => (c.state = "cargo"));
   g.shuttle.cargo = [0, 1];
   g.shuttle.x = 600;
-  g.shuttle.y = 185;
+  g.shuttle.y = SHUTTLE_DOCK_Y;
   g.phaseTime = g.rescueWindow + 0.01;
   g.fuel = 20;
   tick(g, { y: -1 });

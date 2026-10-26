@@ -3,9 +3,11 @@ import {
   H,
   GROUND,
   DEFENSE_CENTER_Y,
+  PLANET_ARK_Y,
+  SHUTTLE_DOCK_Y,
   speciesForPlanet,
   rescueRules,
-} from "./model.mjs?v=fatal-meteor";
+} from "./model.mjs?v=lower-orbit";
 const palettes = [
   ["#112b48", "#b880a5", "#504f92", "#52d9c5"],
   ["#301c49", "#e5a88b", "#685083", "#cfda7c"],
@@ -599,13 +601,13 @@ export function render(c, g, { hud = true } = {}) {
       );
     }
     for (const m of g.meteors) asteroid(c, m, t);
-    if (!g.arkDestroyed) ark(c, 600, 140, t, 0.9);
+    if (!g.arkDestroyed) ark(c, 600, PLANET_ARK_Y, t, 0.9);
     if (!g.arkDestroyed)
       line(
         c,
         [
-          [570, 186],
-          [630, 186],
+          [570, SHUTTLE_DOCK_Y + 1],
+          [630, SHUTTLE_DOCK_Y + 1],
         ],
         g.warning ? "#ffbd80" : "#8af6df",
         3,
