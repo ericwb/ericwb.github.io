@@ -1,9 +1,33 @@
 import assert from "node:assert/strict";
-import { createGame, step, planet, GROUND } from "../dist/cosmic-ark/model.mjs";
+import {
+  createGame,
+  step,
+  planet,
+  GROUND,
+  rescueRules,
+  speciesForPlanet,
+} from "../dist/cosmic-ark/model.mjs";
 const idle = { x: 0, y: 0, beam: false };
 const tick = (g, input = idle, seconds = 1 / 120) => {
   for (let t = 0; t < seconds - 1e-8; t += 1 / 120) step(g, input, 1 / 120);
 };
+function trackCapture(g, id, maxSeconds = 5) {
+  const target = g.creatures.find((c) => c.id === id);
+  for (let t = 0; t < maxSeconds && target.state !== "cargo"; t += 1 / 120) {
+    const dx = target.x - g.shuttle.x;
+    step(
+      g,
+      { x: Math.abs(dx) > 3 ? Math.sign(dx) : 0, y: 0, beam: true },
+      1 / 120,
+    );
+  }
+  assert.equal(
+    target.state,
+    "cargo",
+    "tracking the moving creature must eventually capture it",
+  );
+}
+
 {
   const g = createGame();
   step(g, { x: 1 }, 0.01);
@@ -54,12 +78,12 @@ for (const special of [false, true]) {
   tick(g, idle, 0.2);
   assert.ok(g.creatures[0].y > lifted, "released creatures fall");
   g.creatures[0].x = 330;
-  tick(g, { beam: true }, 1.2);
+  trackCapture(g, 0);
   assert.deepEqual(g.shuttle.cargo, [0]);
   assert.equal(g.fuel, 25);
   assert.equal(g.creatures[0].state, "cargo");
-  g.creatures[1].x = 330;
-  tick(g, { beam: true }, 1.2);
+  g.creatures[1].x = g.shuttle.x;
+  trackCapture(g, 1);
   assert.equal(g.shuttle.cargo.length, 2);
   g.shuttle.x = 600;
   g.shuttle.y = 185;
@@ -80,7 +104,7 @@ for (const special of [false, true]) {
   g.shuttle.x = 330;
   g.shuttle.y = 500;
   g.creatures[0].x = 330;
-  tick(g, { beam: true }, 1.2);
+  trackCapture(g, 0);
   g.phaseTime = 22;
   tick(g);
   assert.equal(g.warning, true);
@@ -106,8 +130,8 @@ for (const special of [false, true]) {
   g.shuttle.x = 330;
   g.shuttle.y = 500;
   g.creatures[0].x = 330;
-  tick(g, { beam: true }, 1.2);
-  g.lasers = [{ x: 330, y: 500, vx: 1 }];
+  trackCapture(g, 0);
+  g.lasers = [{ x: g.shuttle.x, y: g.shuttle.y, vx: 1 }];
   tick(g);
   assert.equal(g.shuttle.docked, true);
   assert.equal(g.shuttle.cargo.length, 0);
@@ -131,6 +155,99 @@ for (const special of [false, true]) {
   tick(g, idle, 2);
   assert.equal(g.fuel, 0);
   assert.ok(g.phaseTime > 1.9);
+}
+// Rescue now requires precision, a lock period, and sustained pursuit.
+{
+  const g = createGame();
+  planet(g);
+  g.shuttle.docked = false;
+  g.shuttle.x = 330;
+  g.shuttle.y = 500;
+  const c = g.creatures[0];
+  c.x = 330;
+  c.vx = 0;
+  c.decision = 999;
+  tick(g, { beam: true }, 0.1);
+  assert.equal(
+    c.state,
+    "ground",
+    "beam contact must establish a lock before lifting",
+  );
+  tick(g, { beam: true }, 0.9);
+  assert.equal(c.state, "lifting");
+  assert.equal(
+    g.shuttle.cargo.length,
+    0,
+    "lifting takes longer than a quick tap",
+  );
+  tick(g, { beam: true }, 1);
+  assert.equal(c.state, "cargo");
+}
+for (const setup of [
+  { x: 330, y: 375 },
+  { x: 358, y: 500 },
+]) {
+  const g = createGame();
+  planet(g);
+  g.shuttle.docked = false;
+  g.shuttle.x = 330;
+  g.shuttle.y = setup.y;
+  g.creatures[0].x = setup.x;
+  tick(g, { beam: true }, 0.15);
+  assert.equal(
+    g.creatures[0].lock,
+    0,
+    "outside the narrower/shorter beam cannot lock",
+  );
+  assert.equal(g.shuttle.cargo.length, 0);
+}
+{
+  const g = createGame();
+  planet(g);
+  g.shuttle.docked = false;
+  g.shuttle.x = 330;
+  g.shuttle.y = 500;
+  const c = g.creatures[0];
+  c.x = 330;
+  c.vx = 0;
+  c.decision = 999;
+  tick(g, { beam: true }, 0.7);
+  assert.equal(c.state, "lifting");
+  tick(g, { x: 1, beam: true }, 0.2);
+  assert.equal(c.lock, 0);
+  assert.equal(
+    c.state,
+    "falling",
+    "moving the beam off a lifting creature drops it",
+  );
+}
+{
+  const g = createGame();
+  planet(g);
+  const c = g.creatures[0];
+  assert(Math.abs(c.vx) > 42, "natives run faster than before");
+  const speeds = new Set();
+  for (let i = 0; i < 8; i++) {
+    tick(g, idle, 0.8);
+    speeds.add(c.vx.toFixed(1));
+    assert(c.x >= 155 && c.x <= 1045);
+  }
+  assert(
+    speeds.size > 2,
+    "natives vary their movement instead of pacing at fixed speed",
+  );
+  const genomes = Array.from({ length: 16 }, (_, i) => speciesForPlanet(i + 1));
+  assert.equal(new Set(genomes.slice(0, 8).map((s) => s.kind)).size, 8);
+  assert.equal(new Set(genomes.map((s) => JSON.stringify(s))).size, 16);
+  assert.notEqual(genomes[0].color, genomes[8].color);
+  assert(
+    rescueRules(createGame("hard")).width <
+      rescueRules(createGame("normal")).width,
+  );
+  assert(
+    rescueRules(createGame("normal")).width <
+      rescueRules(createGame("easy")).width,
+  );
 }
 // Play an entire first sector and rescue with actual movement, beam and docking.
 for (const difficulty of ["easy", "normal", "hard"]) {

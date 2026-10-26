@@ -4,3 +4,5 @@ Original manual consulted for the two gameplay phases, controls, energy, scoring
 https://www.atariage.com/2600/manuals_old/cosmic_ark.html
 All game artwork is newly drawn in Canvas; all game sounds are synthesized with Web Audio. No original ROM, sprites, recordings or game code are included.
 DM Sans and Space Grotesk fonts are provided by Google Fonts under the SIL Open Font License; system fonts are used if unavailable.
+
+The red split-hull mothership redesign was guided by the user's screenshot of the original game; the artwork is newly drawn rather than an extracted sprite.

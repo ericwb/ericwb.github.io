@@ -1,4 +1,10 @@
-import { W, H, GROUND } from "./model.mjs";
+import {
+  W,
+  H,
+  GROUND,
+  speciesForPlanet,
+  rescueRules,
+} from "./model.mjs?v=red-ark";
 const palettes = [
   ["#112b48", "#b880a5", "#504f92", "#52d9c5"],
   ["#301c49", "#e5a88b", "#685083", "#cfda7c"],
@@ -17,61 +23,198 @@ function line(c, points, color, width = 2) {
   points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
   c.stroke();
 }
+// Broad, red, split-hull silhouette and uninterrupted white core from the reference.
 export function ark(c, x, y, t, scale = 1) {
   c.save();
   c.translate(x, y);
   c.scale(scale, scale);
-  ellipse(c, 0, 31, 118, 20, "#59e5f714");
-  const metal = c.createLinearGradient(0, -53, 0, 39);
-  metal.addColorStop(0, "#edf3e2");
-  metal.addColorStop(0.4, "#8daeba");
-  metal.addColorStop(0.6, "#3e637f");
-  metal.addColorStop(1, "#172c45");
-  c.fillStyle = metal;
-  c.beginPath();
-  c.moveTo(-110, 9);
-  c.lineTo(-77, -13);
-  c.lineTo(-58, -14);
-  c.lineTo(-47, -37);
-  c.lineTo(48, -37);
-  c.lineTo(61, -13);
-  c.lineTo(79, -13);
-  c.lineTo(110, 9);
-  c.lineTo(75, 33);
-  c.lineTo(-73, 33);
-  c.closePath();
-  c.fill();
-  c.strokeStyle = "#b0e3e5";
-  c.lineWidth = 2;
-  c.stroke();
-  ellipse(c, 0, -31, 41, 20, "#203c59");
-  ellipse(c, 0, -34, 34, 11, "#80e3e1");
-  line(
-    c,
-    [
-      [-87, 13],
-      [87, 13],
-    ],
-    "#162c40",
-    5,
-  );
-  for (let i = -3; i <= 3; i++)
-    ellipse(c, i * 22, 2, 4, 3, i % 2 ? "#ffd48b" : "#7df9e5");
-  for (const x of [-62, 62]) {
-    ellipse(c, x, 32, 15, 5, "#092638");
-    ellipse(c, x, 36, 10, 5 + Math.sin(t * 18) * 2, "#72e8f6");
+  const upper = [
+    [-150, -8],
+    [-129, -10],
+    [-108, -13],
+    [-86, -16],
+    [-65, -19],
+    [-43, -23],
+    [-21, -27],
+    [21, -27],
+    [43, -23],
+    [65, -19],
+    [86, -16],
+    [108, -13],
+    [129, -10],
+    [150, -8],
+    [150, -3],
+    [-150, -3],
+  ];
+  const lower = upper.map(([x, y]) => [x, -y]);
+  function hull(points, top) {
+    c.beginPath();
+    points.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
+    c.closePath();
+    const paint = c.createLinearGradient(0, top ? -27 : 3, 0, top ? -3 : 27);
+    paint.addColorStop(0, top ? "#ffa6a5" : "#a32137");
+    paint.addColorStop(0.38, top ? "#ec7078" : "#e35c69");
+    paint.addColorStop(0.78, top ? "#c53b4e" : "#f88d92");
+    paint.addColorStop(1, top ? "#8f1b32" : "#ffaeac");
+    c.fillStyle = paint;
+    c.fill();
+    c.save();
+    c.clip();
+    for (let i = 0; i < 5; i++) {
+      c.fillStyle = i % 2 ? "#ffb5ad16" : "#79152f1a";
+      c.fillRect(-150, top ? -25 + i * 4 : 5 + i * 4, 300, 1.2);
+    }
+    const sheen = c.createLinearGradient(-150, 0, 150, 0);
+    sheen.addColorStop(0, "#35001744");
+    sheen.addColorStop(0.44, "#ffe5d51f");
+    sheen.addColorStop(0.65, "#ffd4c80a");
+    sheen.addColorStop(1, "#4a001a44");
+    c.fillStyle = sheen;
+    c.fillRect(-150, -30, 300, 60);
+    c.restore();
   }
-  c.fillStyle = "#0c2139";
-  c.fillRect(-24, 20, 48, 14);
+  hull(upper, true);
+  hull(lower, false);
+  // Dark space separates the two hulls; the long luminous core bridges the gap.
+  c.fillStyle = "#220715";
+  c.fillRect(-150, -3, 300, 6);
+  c.fillStyle = "#ff7a85";
+  c.fillRect(-150, -8, 300, 2);
+  c.fillRect(-150, 6, 300, 2);
+  c.shadowColor = "#ffcdc4";
+  c.shadowBlur = 7;
+  c.fillStyle = `rgba(255,239,217,${0.93 + Math.sin(t * 1.6) * 0.035})`;
+  c.fillRect(-129, -1.4, 258, 2.8);
+  c.shadowBlur = 0;
+  c.fillStyle = "#fff9ed";
+  c.fillRect(-129, -0.6, 258, 1.2);
+  c.restore();
+}
+function rockHash(seed) {
+  let n = Math.imul(seed ^ 0x45d9f3b, 0x45d9f3b);
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+export function asteroid(c, m, t = 0) {
+  const seed = (m.seed ?? (m.side ?? 0) * 13) + 1,
+    r = 21 + rockHash(seed * 11) * 5;
+  const x = m.drawX ?? m.x,
+    y = m.drawY ?? m.y;
+  const angle =
+    (m.age ?? t) * (0.35 + rockHash(seed * 9) * 0.55) * (seed % 2 ? 1 : -1);
+  c.save();
+  c.translate(x, y);
+  // Only sparse loose fragments trail the rock; no solid rectangular exhaust.
+  const speed = Math.hypot(m.vx || 0, m.vy || 0) || 1,
+    dx = (m.vx || 0) / speed,
+    dy = (m.vy || 0) / speed;
+  for (let i = 0; i < 4; i++) {
+    let d = r + 10 + i * 10;
+    c.globalAlpha = 0.18 - i * 0.035;
+    ellipse(
+      c,
+      -dx * d + dy * Math.sin(seed + i) * 5,
+      -dy * d - dx * Math.sin(seed + i) * 5,
+      1.5 - i * 0.2,
+      1.2,
+      "#b5ada2",
+    );
+  }
+  c.globalAlpha = 1;
+  c.rotate(angle);
+  c.beginPath();
+  const points = [];
+  for (let i = 0; i < 13; i++) {
+    let a = (i / 13) * Math.PI * 2,
+      rr = r * (0.72 + rockHash(seed * 53 + i * 7) * 0.35);
+    points.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+  }
+  points.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
+  c.closePath();
+  // Keep the illumination in the upper-left as the rocky body tumbles.
+  const lx = -Math.cos(angle) * 11 - Math.sin(angle) * 15,
+    ly = Math.sin(angle) * 11 - Math.cos(angle) * 15;
+  let stone = c.createRadialGradient(lx, ly, 1, 0, 0, r * 1.25);
+  stone.addColorStop(0, "#c5bca7");
+  stone.addColorStop(0.48, "#8f8c7f");
+  stone.addColorStop(0.8, "#585b57");
+  stone.addColorStop(1, "#242d30");
+  c.fillStyle = stone;
+  c.fill();
+  c.strokeStyle = "#a9a79488";
+  c.lineWidth = 0.8;
+  c.stroke();
+  c.save();
+  c.clip();
+  for (let i = 0; i < 7; i++) {
+    const a = rockHash(seed * 17 + i * 3) * Math.PI * 2,
+      dist = rockHash(seed * 31 + i) * r * 0.72,
+      px = Math.cos(a) * dist,
+      py = Math.sin(a) * dist,
+      cr = 1.7 + rockHash(seed * 23 + i) * 4;
+    const pit = c.createRadialGradient(
+      px - cr * 0.3,
+      py - cr * 0.4,
+      0.2,
+      px,
+      py,
+      cr,
+    );
+    pit.addColorStop(0, "#242e30");
+    pit.addColorStop(0.65, "#4b514b");
+    pit.addColorStop(0.9, "#7b7e70");
+    pit.addColorStop(1, "#c1b69b");
+    ellipse(c, px, py, cr, cr * 0.7, pit);
+  }
   line(
     c,
     [
-      [-18, 30],
-      [18, 30],
+      [-r * 0.8, -r * 0.15],
+      [-r * 0.25, -r * 0.38],
+      [r * 0.05, -r * 0.12],
+      [r * 0.55, -r * 0.5],
     ],
-    "#f4d8a0",
-    2,
+    "#d0c5a644",
+    0.9,
   );
+  line(
+    c,
+    [
+      [r * 0.7, r * 0.05],
+      [r * 0.25, r * 0.28],
+      [r * 0.05, r * 0.7],
+    ],
+    "#273231aa",
+    1.1,
+  );
+  if (m.special) {
+    line(
+      c,
+      [
+        [-r * 0.5, r * 0.6],
+        [-r * 0.15, r * 0.15],
+        [r * 0.25, r * 0.25],
+        [r * 0.55, -r * 0.35],
+      ],
+      "#e1b5ee",
+      1.5,
+    );
+    line(
+      c,
+      [
+        [-r * 0.15, r * 0.15],
+        [-r * 0.25, -r * 0.3],
+      ],
+      "#bd9cd9",
+      1,
+    );
+  }
+  for (let i = 0; i < 17; i++) {
+    const px = (rockHash(seed * 67 + i * 5) - 0.5) * r * 1.7,
+      py = (rockHash(seed * 43 + i * 7) - 0.5) * r * 1.7;
+    ellipse(c, px, py, 0.45, 0.45, i % 2 ? "#dacdbb77" : "#202b2b88");
+  }
+  c.restore();
   c.restore();
 }
 export function shuttle(c, x, y, t) {
@@ -102,65 +245,307 @@ export function shuttle(c, x, y, t) {
   ellipse(c, 16, 15, 4, 3 + Math.cos(t * 20), "#ffca81");
   c.restore();
 }
-function creature(c, b, g) {
-  const col = b.id ? "#f5b987" : "#9aefbf";
+export function creature(c, b, g) {
+  const species = speciesForPlanet(g.level),
+    col = species.color,
+    accent = species.accent;
+  const w = species.width,
+    h = species.height,
+    walk = Math.sin(g.time * (8 + Math.abs(b.vx || 0) * 0.04) + b.id * 2),
+    lift = b.state === "lifting";
   c.save();
   c.translate(b.x, b.y);
-  let lift = b.state === "lifting",
-    walk = Math.sin(g.time * 9 + b.id * 2);
-  c.translate(0, lift ? 0 : Math.abs(walk) * -3);
-  line(
+  c.rotate(lift ? Math.sin(g.time * 8) * 0.08 : walk * 0.035);
+  c.translate(0, lift ? 0 : -Math.abs(walk) * 2);
+  const limb = (points, width = 3, color = col) =>
+    line(c, points, color, width);
+  const poly = (points, color) => {
+    c.beginPath();
+    points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+  };
+  // Different anatomies share the same ground and pickup attachment point.
+  if (species.kind === "tentacle") {
+    for (let i = 0; i < 5; i++) {
+      let x = (i - 2) * 7;
+      limb(
+        [
+          [x, 3],
+          [x + Math.sin(g.time * 6 + i) * 4, 11],
+          [x + (lift ? Math.sin(g.time * 9 + i) * 8 : walk * 3), 17],
+        ],
+        3.5,
+      );
+    }
+  } else {
+    const count =
+      species.kind === "tripod"
+        ? 3
+        : ["shellback", "beetle", "spikeback"].includes(species.kind)
+          ? 4
+          : 2;
+    for (let i = 0; i < count; i++) {
+      const x = (i - (count - 1) / 2) * (count === 2 ? 17 : 9),
+        stride = Math.sin(g.time * 11 + i * Math.PI) * 5;
+      limb(
+        [
+          [x, 4],
+          [x + stride * 0.4, 11],
+          [x + (lift ? Math.sin(g.time * 7 + i) * 6 : stride), 17],
+        ],
+        3.8,
+      );
+    }
+  }
+  if (species.kind === "glider") {
+    poly(
+      [
+        [-w + 3, 0],
+        [-w - 18, -17],
+        [-w - 9, 7],
+        [-w + 5, 9],
+      ],
+      accent,
+    );
+    poly(
+      [
+        [w - 3, 0],
+        [w + 18, -17],
+        [w + 9, 7],
+        [w - 5, 9],
+      ],
+      accent,
+    );
+  } else if (species.kind === "hopper") {
+    limb(
+      [
+        [-w + 4, -h + 2],
+        [-w - 4, -h - 15],
+        [-w - 8, -h - 12],
+      ],
+      3,
+      accent,
+    );
+    limb(
+      [
+        [w - 4, -h + 2],
+        [w + 4, -h - 15],
+        [w + 8, -h - 12],
+      ],
+      3,
+      accent,
+    );
+  } else if (species.kind === "beetle") {
+    limb(
+      [
+        [-7, -h],
+        [-9, -h - 14],
+        [-15, -h - 16],
+      ],
+      2,
+      accent,
+    );
+    limb(
+      [
+        [7, -h],
+        [9, -h - 14],
+        [15, -h - 16],
+      ],
+      2,
+      accent,
+    );
+  } else if (species.kind === "spikeback") {
+    for (let i = 0; i < 5; i++) {
+      let x = (i - 2) * 6;
+      poly(
+        [
+          [x - 4, -h + 5],
+          [x, -h - 11 - Math.abs(i - 2) * 2],
+          [x + 4, -h + 5],
+        ],
+        accent,
+      );
+    }
+  }
+  if (species.kind === "longneck") {
+    limb(
+      [
+        [0, 2],
+        [0, -h - 18],
+      ],
+      10,
+    );
+    ellipse(c, 0, -h - 20, 11, 9, col);
+  }
+  const paint = c.createLinearGradient(0, -h, 0, h);
+  paint.addColorStop(0, col);
+  paint.addColorStop(1, accent);
+  if (b.lock > 0) {
+    c.shadowColor = "#baffdf";
+    c.shadowBlur = 4;
+  }
+  ellipse(
     c,
-    [
-      [-9, 4],
-      [-12 - walk * 4, 15],
-    ],
-    col,
-    4,
+    0,
+    0,
+    species.kind === "tentacle" ? w + 2 : w,
+    species.kind === "shellback" ? h + 2 : h,
+    paint,
   );
-  line(
-    c,
+  c.shadowBlur = 0;
+  if (species.kind === "shellback") {
+    ellipse(c, 0, -3, w - 2, h, accent);
+    for (let i = -1; i <= 1; i++)
+      limb(
+        [
+          [i * 7, -h + 1],
+          [i * 9, h - 2],
+        ],
+        1.2,
+        "#ebf6ce88",
+      );
+  } else if (species.kind === "beetle") {
+    limb(
+      [
+        [0, -h],
+        [0, h],
+      ],
+      1.5,
+      "#153b4966",
+    );
+    for (let i of [-1, 1]) ellipse(c, i * 8, 0, 3, 5, accent);
+  } else
+    for (let i = 0; i < species.markings; i++) {
+      const x = (i - (species.markings - 1) / 2) * 5;
+      ellipse(c, x, 2 + (i % 2) * 3, 1.5, 2, accent);
+    }
+  const headY =
+    species.kind === "longneck"
+      ? -h - 22
+      : species.kind === "shellback"
+        ? 2
+        : -h * 0.55;
+  const eyeCount = species.kind === "tripod" ? 1 : species.eyes;
+  for (let i = 0; i < eyeCount; i++) {
+    let x = (i - (eyeCount - 1) / 2) * 8;
+    if (species.kind === "tentacle" || species.kind === "tripod") {
+      limb(
+        [
+          [x, -h + 1],
+          [x, headY - 6],
+        ],
+        3,
+      );
+    }
+    ellipse(
+      c,
+      x,
+      headY,
+      eyeCount === 1 ? 7 : 4.6,
+      eyeCount === 1 ? 7 : 5.2,
+      "#f2f4d9",
+    );
+    ellipse(
+      c,
+      x + (lift ? 0 : Math.sign(b.vx || 1)),
+      headY + (lift ? -2 : 0),
+      eyeCount === 1 ? 3 : 2,
+      eyeCount === 1 ? 3.4 : 2.7,
+      "#173142",
+    );
+  }
+  limb(
     [
-      [9, 4],
-      [12 + walk * 4, 15],
+      [-4, headY + 9],
+      [0, headY + 11],
+      [4, headY + 9],
     ],
-    col,
-    4,
+    1.4,
+    "#173e4e",
   );
-  ellipse(c, 0, 0, 16, 13, col);
-  ellipse(c, -8, -13, 6, 8, col);
-  ellipse(c, 8, -13, 6, 8, col);
-  ellipse(c, -7, -15, 2.5, 3, "#102d44");
-  ellipse(c, 9, -15, 2.5, 3, "#102d44");
-  line(
-    c,
-    [
-      [-5, 2],
-      [0, 5],
-      [6, 2],
-    ],
-    "#29616c",
-    2,
-  );
-  line(
-    c,
-    [
-      [-14, -2],
-      [-22, -8 - walk * 5],
-    ],
-    col,
-    4,
-  );
-  line(
-    c,
-    [
-      [14, -2],
-      [22, -8 + walk * 5],
-    ],
-    col,
-    4,
-  );
+  if (!["tentacle", "glider", "beetle"].includes(species.kind)) {
+    const armY = lift ? -15 : walk * 4;
+    limb(
+      [
+        [-w + 1, -1],
+        [-w - 8, armY],
+      ],
+      3,
+    );
+    limb(
+      [
+        [w - 1, -1],
+        [w + 8, -armY],
+      ],
+      3,
+    );
+  }
   c.restore();
+}
+function starfield(c, g, rescue) {
+  for (let i = 0; i < 420; i++) {
+    const depth = rockHash(i * 13 + 31),
+      radius = i < 18 ? 1.2 + depth * 0.7 : 0.35 + depth * 0.65;
+    let x =
+        (rockHash(i * 19 + 71) * W - g.time * (0.2 + depth * 0.7) + W * 100) %
+        W,
+      y = rockHash(i * 23 + 111) * H;
+    const alpha =
+      (0.22 + depth * 0.7) * (0.9 + Math.sin(g.time * 0.65 + i) * 0.1);
+    c.globalAlpha = rescue ? alpha * 0.75 : alpha;
+    if (i < 18) {
+      const glow = c.createRadialGradient(x, y, 0, x, y, 5);
+      glow.addColorStop(0, "#b9d5ff77");
+      glow.addColorStop(1, "#b9d5ff00");
+      c.fillStyle = glow;
+      c.fillRect(x - 5, y - 5, 10, 10);
+    }
+    ellipse(
+      c,
+      x,
+      y,
+      radius,
+      radius,
+      i % 9 === 0 ? "#ffe5b9" : i % 7 === 0 ? "#b9d4ff" : "#e7f0ff",
+    );
+    if (i < 6) {
+      line(
+        c,
+        [
+          [x - 3.5, y],
+          [x + 3.5, y],
+        ],
+        "#c6ddff77",
+        0.6,
+      );
+      line(
+        c,
+        [
+          [x, y - 3.5],
+          [x, y + 3.5],
+        ],
+        "#c6ddff77",
+        0.6,
+      );
+    }
+    if (g.phase === "warp") {
+      line(
+        c,
+        [
+          [x, y],
+          [
+            x + (x - 600) * Math.min(1, g.phaseTime) * 0.45,
+            y + (y - 360) * Math.min(1, g.phaseTime) * 0.45,
+          ],
+        ],
+        "#c5e5ff99",
+        1,
+      );
+    }
+  }
+  c.globalAlpha = 1;
 }
 export function render(c, g, { hud = true } = {}) {
   const t = g.time,
@@ -169,38 +554,19 @@ export function render(c, g, { hud = true } = {}) {
       g.phase === "rescue" || (g.phase === "over" && g.endPhase === "rescue");
   c.save();
   let bg = c.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#040b1d");
-  bg.addColorStop(1, rescue ? p[0] : "#18233f");
+  bg.addColorStop(0, rescue ? "#040b1d" : "#010208");
+  bg.addColorStop(1, rescue ? p[0] : "#040610");
   c.fillStyle = bg;
   c.fillRect(0, 0, W, H);
-  for (let i = 0; i < 145; i++) {
-    let x = (i * 193.17) % W,
-      y = (i * 73.39) % H,
-      alpha = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(t * 0.8 + i));
-    c.fillStyle = `rgba(203,227,255,${alpha})`;
-    c.fillRect(x, y, i % 9 === 0 ? 2.5 : 1.2, i % 9 === 0 ? 2.5 : 1.2);
-    if (g.phase === "warp")
-      line(
-        c,
-        [
-          [x, y],
-          [
-            x + (x - 600) * Math.min(1, g.phaseTime) * 0.3,
-            y + (y - 360) * Math.min(1, g.phaseTime) * 0.3,
-          ],
-        ],
-        "#9de9ff66",
-        2,
-      );
-  }
-  let planetGlow = c.createRadialGradient(980, 150, 10, 980, 150, 190);
-  planetGlow.addColorStop(0, p[1] + "44");
-  planetGlow.addColorStop(1, p[1] + "00");
-  c.fillStyle = planetGlow;
-  c.fillRect(780, 0, 420, 360);
-  ellipse(c, 990, 155, 62, 62, p[1]);
-  ellipse(c, 970, 142, 58, 60, "#15223a");
+  starfield(c, g, rescue);
   if (rescue) {
+    const planetGlow = c.createRadialGradient(980, 150, 10, 980, 150, 190);
+    planetGlow.addColorStop(0, p[1] + "44");
+    planetGlow.addColorStop(1, p[1] + "00");
+    c.fillStyle = planetGlow;
+    c.fillRect(780, 0, 420, 360);
+    ellipse(c, 990, 155, 62, 62, p[1]);
+    ellipse(c, 970, 142, 58, 60, "#15223a");
     for (let layer = 0; layer < 3; layer++) {
       c.fillStyle = [p[2] + "66", p[2], p[0]][layer];
       c.beginPath();
@@ -264,18 +630,7 @@ export function render(c, g, { hud = true } = {}) {
         3,
       );
     }
-    for (const m of g.meteors) {
-      line(
-        c,
-        [
-          [m.x - m.vx * 0.16, m.y],
-          [m.x, m.y],
-        ],
-        "#ffac7166",
-        12,
-      );
-      ellipse(c, m.x, m.y, 18, 15, "#bd9d87");
-    }
+    for (const m of g.meteors) asteroid(c, m, t);
     ark(c, 600, 140, t, 0.9);
     line(
       c,
@@ -289,7 +644,8 @@ export function render(c, g, { hud = true } = {}) {
     if (!g.shuttle.docked) {
       const s = g.shuttle;
       if (s.beam) {
-        let end = Math.min(GROUND, s.y + 280),
+        const rules = rescueRules(g);
+        let end = Math.min(GROUND, s.y + rules.reach),
           grad = c.createLinearGradient(0, s.y, 0, end);
         grad.addColorStop(0, "#9affdf70");
         grad.addColorStop(1, "#9affdf08");
@@ -297,17 +653,18 @@ export function render(c, g, { hud = true } = {}) {
         c.beginPath();
         c.moveTo(s.x - 12, s.y + 15);
         c.lineTo(s.x + 12, s.y + 15);
-        c.lineTo(s.x + 36, end);
-        c.lineTo(s.x - 36, end);
+        c.lineTo(s.x + rules.width, end);
+        c.lineTo(s.x - rules.width, end);
         c.closePath();
         c.fill();
         for (let i = 0; i < 5; i++) {
-          let y = s.y + 20 + ((((i * 50 - t * 85) % 240) + 240) % 240);
+          let span = Math.max(1, end - s.y - 20),
+            y = s.y + 20 + (((((i * span) / 5 - t * 85) % span) + span) % span);
           line(
             c,
             [
-              [s.x - 26, y],
-              [s.x + 26, y],
+              [s.x - rules.width * 0.8, y],
+              [s.x + rules.width * 0.8, y],
             ],
             "#a1ffe64a",
             1,
@@ -353,34 +710,7 @@ export function render(c, g, { hud = true } = {}) {
           2,
         );
       }
-      for (const m of g.meteors) {
-        let x = m.drawX ?? m.x,
-          y = m.drawY ?? m.y;
-        c.save();
-        c.translate(x, y);
-        line(
-          c,
-          [
-            [-m.vx * 0.23, -m.vy * 0.23],
-            [0, 0],
-          ],
-          m.special ? "#df9aff55" : "#ffb56c55",
-          15,
-        );
-        c.rotate(m.age * 1.2);
-        c.fillStyle = m.special ? "#bca5cb" : "#b3a18e";
-        c.beginPath();
-        for (let i = 0; i < 9; i++) {
-          let a = (i / 9) * Math.PI * 2,
-            r = 17 + (i % 3) * 3;
-          c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        c.closePath();
-        c.fill();
-        ellipse(c, -4, -4, 6, 5, "#584c65");
-        ellipse(c, 9, 5, 3, 3, "#6f6675");
-        c.restore();
-      }
+      for (const m of g.meteors) asteroid(c, m, t);
       for (const s of g.shots) {
         c.shadowBlur = 18;
         c.shadowColor = "#91f5ff";
@@ -454,7 +784,7 @@ export function render(c, g, { hud = true } = {}) {
           ? "↓ Launch shuttle · Hold Space to beam creatures aboard"
           : g.warning
             ? "↑ Return to the docking bay at the top center"
-            : `Hold Space within beam range · Cargo ${g.shuttle.cargo.length}/2 · ↑ Dock at Ark`,
+            : `Track the creature · Hold Space to lock & lift · Cargo ${g.shuttle.cargo.length}/2 · ↑ Dock at Ark`,
         600,
         730,
       );

@@ -1,7 +1,40 @@
 export const W = 1200,
   H = 760,
   GROUND = 650;
+export const ARK_HALF_WIDTH = 150,
+  ARK_HALF_HEIGHT = 27;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// Species are procedural: each planet changes anatomy, proportions and markings.
+export function speciesForPlanet(level) {
+  const kinds = [
+    "hopper",
+    "shellback",
+    "tripod",
+    "tentacle",
+    "beetle",
+    "longneck",
+    "spikeback",
+    "glider",
+  ];
+  const hue = (150 + (level - 1) * 137.508) % 360;
+  return {
+    kind: kinds[(level - 1) % kinds.length],
+    color: `hsl(${hue} 58% 72%)`,
+    accent: `hsl(${(hue + 38) % 360} 65% 44%)`,
+    width: 14 + ((level * 3) % 7),
+    height: 10 + ((level * 5) % 7),
+    eyes: 1 + (level % 3),
+    markings: 2 + ((level * 3) % 5),
+  };
+}
+export function rescueRules(g) {
+  const base = {
+    easy: { width: 30, reach: 245, lock: 0.18, lift: 100, speed: 49 },
+    normal: { width: 23, reach: 215, lock: 0.28, lift: 86, speed: 67 },
+    hard: { width: 18, reach: 195, lock: 0.36, lift: 76, speed: 84 },
+  }[g.difficulty] || { width: 23, reach: 215, lock: 0.28, lift: 86, speed: 67 };
+  return { ...base, speed: Math.min(122, base.speed + (g.level - 1) * 3) };
+}
 export function createGame(difficulty = "normal", seed = 42) {
   let n = seed;
   const random = () =>
@@ -16,6 +49,7 @@ export function createGame(difficulty = "normal", seed = 42) {
     score: 0,
     fuel: 40,
     rescued: 0,
+    rockId: 0,
     meteors: [],
     shots: [],
     lasers: [],
@@ -53,7 +87,11 @@ export function planet(g) {
       id,
       x: 330 + id * 540,
       y: GROUND - 17,
-      vx: (id ? -1 : 1) * 42,
+      vx: (id ? -1 : 1) * rescueRules(g).speed,
+      vy: 0,
+      lock: 0,
+      decision: 0.5 + g.random(),
+      escape: id ? 1 : -1,
       state: "ground",
     }));
   g.phase = "rescue";
@@ -144,8 +182,8 @@ export function step(g, input, dt) {
       g.fireReady = false;
       g.fuel--;
       g.shots.push({
-        x: 600,
-        y: 360,
+        x: 600 + dir.x * (ARK_HALF_WIDTH * 1.2 + 12),
+        y: 360 + dir.y * (ARK_HALF_HEIGHT * 1.2 + 12),
         vx: dir.x * 1100,
         vy: dir.y * 1100,
         life: 0.65,
@@ -167,6 +205,7 @@ export function step(g, input, dt) {
         special,
         age: 0,
         side,
+        seed: g.rockId++,
       });
       g.spawn = Math.max(0.65, 1.7 - g.level * 0.06) / pace;
     }
@@ -193,7 +232,11 @@ export function step(g, input, dt) {
           emit(g, "break");
           break;
         }
-      if (!m.dead && Math.abs(mx - 600) < 82 && Math.abs(my - 360) < 47) {
+      if (
+        !m.dead &&
+        Math.abs(mx - 600) < ARK_HALF_WIDTH * 1.2 + 16 &&
+        Math.abs(my - 360) < ARK_HALF_HEIGHT * 1.2 + 16
+      ) {
         m.dead = true;
         damage(g);
       }
@@ -212,11 +255,16 @@ export function step(g, input, dt) {
       if (g.transition > 2) {
         g.transition = 0;
         const side = g.random() < 0.5 ? -1 : 1;
-        g.meteors.push({ x: side < 0 ? -40 : 1240, y: 140, vx: -side * 330 });
+        g.meteors.push({
+          x: side < 0 ? -40 : 1240,
+          y: 140,
+          vx: -side * 330,
+          seed: g.rockId++,
+        });
       }
       for (const m of g.meteors) {
         m.x += m.vx * dt;
-        if (Math.abs(m.x - 600) < 90) {
+        if (Math.abs(m.x - 600) < ARK_HALF_WIDTH * 0.9 + 16) {
           m.dead = true;
           damage(g);
         }
@@ -241,14 +289,25 @@ export function step(g, input, dt) {
       if (s.y <= 190 && Math.abs(s.x - 600) < 105 && input.y < 0) dock(g);
     }
     s.beam = !!input.beam && !s.docked && g.phase === "rescue";
+    const rules = rescueRules(g);
     for (const c of g.creatures) {
       if (c.state === "saved" || c.state === "cargo") continue;
+      c.lock ??= 0;
+      c.vy ??= 0;
+      c.decision ??= 0.6;
+      c.escape ??= c.id ? 1 : -1;
       const held =
-        s.beam && Math.abs(c.x - s.x) < 35 && c.y > s.y && c.y - s.y < 280;
-      if (held) {
+        s.beam &&
+        Math.abs(c.x - s.x) < rules.width &&
+        c.y > s.y + 8 &&
+        c.y - s.y < rules.reach;
+      c.lock = held ? c.lock + dt : 0;
+      if (held && (c.state === "lifting" || c.lock >= rules.lock)) {
         c.state = "lifting";
-        c.y -= 135 * dt;
-        c.x += (s.x - c.x) * dt * 5;
+        c.vy = 0;
+        c.y -= rules.lift * dt;
+        c.x +=
+          (s.x - c.x) * dt * 2.3 + Math.sin(g.time * 11 + c.id * 2) * 7 * dt;
         if (c.y < s.y + 25) {
           c.state = "cargo";
           s.cargo.push(c.id);
@@ -257,10 +316,39 @@ export function step(g, input, dt) {
           burst(g, s.x, s.y, "#a5ffe2", 12);
         }
       } else {
-        c.state = "ground";
-        c.y = Math.min(GROUND - 17, c.y + 170 * dt);
+        if (c.state === "lifting") {
+          c.state = "falling";
+          c.vy = 30;
+        }
+        c.decision -= dt;
+        const near = !s.docked && Math.abs(c.x - s.x) < 140 && c.y - s.y < 270;
+        if (c.decision <= 0) {
+          c.decision = 0.45 + g.random() * 1.2;
+          const direction = near
+            ? Math.sign(c.x - s.x) || c.escape
+            : g.random() < 0.5
+              ? -1
+              : 1;
+          c.vx = direction * rules.speed * (0.75 + g.random() * 0.55);
+          if (near && c.y >= GROUND - 18 && g.random() < 0.55)
+            c.vy = -65 - g.random() * 45;
+        }
+        if (near && !held && c.y >= GROUND - 19)
+          c.vx = (Math.sign(c.x - s.x) || c.escape) * rules.speed * 1.18;
         c.x += c.vx * dt;
-        if (c.x < 155 || c.x > 1045) c.vx *= -1;
+        if (c.x < 155 || c.x > 1045) {
+          c.x = clamp(c.x, 155, 1045);
+          c.vx *= -1;
+          c.escape = Math.sign(c.vx);
+          c.decision = 0.4;
+        }
+        c.vy += 230 * dt;
+        c.y += c.vy * dt;
+        if (c.y >= GROUND - 17) {
+          c.y = GROUND - 17;
+          c.vy = 0;
+          c.state = "ground";
+        }
       }
     }
     g.turretY = 390 + Math.sin(g.time * 0.75) * 115;
@@ -286,6 +374,8 @@ export function step(g, input, dt) {
         if (id !== undefined) {
           let c = g.creatures.find((c) => c.id === id);
           c.state = "ground";
+          c.lock = 0;
+          c.vy = 0;
           c.y = GROUND - 17;
           c.x = 300 + g.random() * 600;
         }

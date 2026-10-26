@@ -51,6 +51,8 @@ Play at **https://ericwb.github.io/cosmic-ark/**, or choose Cosmic Ark from the 
 - **P / Escape:** pause. Touch directional and beam buttons are available on touch devices.
 - Choose Easy, Normal, or Hard. Meteor speed, attack frequency, and surface defenses increase through successive sectors. Missions continue until the Ark runs out of energy.
 
+The mothership uses the original's broad red split-hull silhouette and luminous horizontal core. Defense takes place against an irregularly scattered starfield; asteroids have varied rocky shapes, craters and tumbling motion. Alien species vary by planet, with eight body types plus procedural colors, eyes, proportions and markings. Rescue now requires a short initial beam lock, sustained tracking and a longer lift; natives run faster, change direction and evade the shuttle. Beam half-width/reach are 30/245 pixels on Easy, 23/215 on Normal, and 18/195 on Hard.
+
 The manual's energy and scoring rules are retained: 40 starting energy, 1 energy per shot, 1 regained per meteor destroyed, 10 regained per creature captured, 10 lost per meteor impact; 10/30 points for normal/wavering meteors and 1,000 for completing a planet. Return both creatures before the alarm to refill energy. After the warning, meteors threaten the Ark while the shuttle is away; weapons remain unavailable until it docks. A surviving Ark returns to unfinished planets. New graphics, movement timings and difficulty settings are adaptations, rather than cycle-accurate emulation.
 
 Serve the buildless arcade over HTTP (ES modules require a server):

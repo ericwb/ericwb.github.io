@@ -1,5 +1,5 @@
-import { createGame, step, W, H } from "./model.mjs";
-import { render } from "./art.mjs";
+import { createGame, step, W, H } from "./model.mjs?v=red-ark";
+import { render } from "./art.mjs?v=red-ark";
 import { SpaceAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
