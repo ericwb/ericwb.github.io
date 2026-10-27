@@ -17,14 +17,18 @@ console.log('PASS: six depth rows and weights, hook movement/bite precision, fir
 for(const weight of [2,4,6]){
  const q=quiet(),angler=q.players[0],fish=q.fish.find(f=>f.weight===weight);
  Object.assign(angler,{x:380,y:670});fish.state='free';hookFish(q,angler,fish);
- let min=angler.x,max=angler.x,slowest=Infinity,fastest=0,priorX=angler.x,sawLeft=false,sawRight=false;
+ let min=angler.x,max=angler.x,slowest=Infinity,fastest=0,priorX=angler.x,sawLeft=false,sawRight=false,facing=new Set();
  for(let i=0;i<120*25&&angler.fish!==null;i++){
   const y=angler.y;step(q,1/120,[{reel:true},{}]);
   if(angler.fish===null)break;
   const rise=(y-angler.y)*120;slowest=Math.min(slowest,rise);fastest=Math.max(fastest,rise);
   min=Math.min(min,angler.x);max=Math.max(max,angler.x);sawLeft ||= angler.x<priorX;sawRight ||= angler.x>priorX;priorX=angler.x;
   assert(Math.hypot(fish.x-angler.x,fish.y-angler.y)<fish.length,'Fish detached from hook');
+  facing.add(fish.dir);assert(Math.abs(fish.angle)<.15,'Struggling fish must swim horizontally');
+  const tug=Math.sin(fish.age*3.8+fish.phase)*(240+fish.weight*30)*fish.struggle;
+  if(Math.abs(tug)>8)assert.equal(fish.dir,Math.sign(tug),'Fish must face its swimming direction');
  }
+ assert.equal(facing.size,2,'Hooked fish must turn to swim both ways');
  assert(max-min>80&&sawLeft&&sawRight,'Hooked fish must visibly tug in both directions');
  assert(fastest-slowest>100&&slowest<-30,'Strong fish runs must take line back against the reel');
  assert.equal(angler.caught,1,'A struggling fish could not be landed');assert.equal(angler.score,weight);

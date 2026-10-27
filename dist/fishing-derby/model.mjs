@@ -8,7 +8,7 @@ export function createGame({seed=713,mode='cpu',difficulty='normal',precision=fa
  for(let row=0;row<6;row++)for(let side=0;side<2;side++){const origin=side?-1:1,weight=row<2?2:row<4?4:6;g.fish.push({id:g.fish.length,row,origin,dir:origin,weight,length:weight===2?28:weight===4?35:43,x:side?850+rng()*220:130+rng()*250,y:ROWS[row],speed:29+rng()*24+row*3,phase:rng()*6.28,state:'free',owner:null,wait:0,age:0,angle:0})}return g}
 function event(g,type,data={}){g.events.push({type,...data})}
 function waiting(g,f,delay){f.state='waiting';f.owner=null;f.wait=delay??(.8+g.rng()*1.3);f.angle=0}
-function poseCaught(p,f,t){f.angle=-f.dir*(.62+(p.reeling?.12:0))+Math.sin(f.age*19+f.phase)*(.1+.32*(f.struggle??0));const dx=-f.dir*f.length*.65,dy=2;f.x=p.x+dx*Math.cos(f.angle)-dy*Math.sin(f.angle);f.y=p.y+dx*Math.sin(f.angle)+dy*Math.cos(f.angle)}
+function poseCaught(p,f,t){f.angle=-f.dir*.06+Math.sin(f.age*12+f.phase)*(.025+.055*(f.struggle??0));const dx=-f.dir*f.length*.65,dy=2;f.x=p.x+dx*Math.cos(f.angle)-dy*Math.sin(f.angle);f.y=p.y+dx*Math.sin(f.angle)+dy*Math.cos(f.angle)}
 export function hookFish(g,p,f){if(p.fish!==null||f.state!=='free')return false;p.fish=f.id;p.serial=++g.serial;f.state='hooked';f.owner=p.id;f.age=0;f.struggle=0;poseCaught(p,f,g.time);event(g,'hook',{player:p.id,fish:f.id,weight:f.weight});return true}
 export function landFish(g,p){if(g.state!=='playing'||p.fish===null)return false;const f=g.fish[p.fish];if(f.state!=='hooked')return false;f.state='landed';f.startX=f.x;f.startY=f.y;f.age=0;p.fish=null;p.caught++;p.score=Math.min(GOAL,p.score+f.weight);p.flash=1;p.landAge=0;p.cooldown=.4;p.y=SURFACE+35;event(g,'land',{player:p.id,weight:f.weight,x:f.x,y:SURFACE});if(p.score>=GOAL){g.winner=p.id;g.state='celebrating';g.endAge=0;event(g,'win',{player:p.id})}return true}
 export function cpuInput(g,p,level=g.difficulty){const cfg={easy:{speed:.58,noise:30,reaction:.6,rest:2.1},normal:{speed:.86,noise:9,reaction:.22,rest:.8},hard:{speed:1,noise:3,reaction:.1,rest:0}}[level]??{speed:.86,noise:9,reaction:.22},ai=p.ai;ai.wait-=g.dt??0;
@@ -32,6 +32,7 @@ export function step(g,dt,inputs=[{},{}]){dt=clamp(dt,0,.05);g.events=[];g.dt=dt
  // Strong runs can take line back even against the reel. Fish tire after a prolonged fight.
  if(f){const cycle=f.age*(2.1+f.weight*.055)+f.phase;const stamina=clamp(1-Math.max(0,f.age-6)*.025,.6,1);f.struggle=(.15+.85*Math.sqrt(Math.max(0,Math.sin(cycle))))*stamina;}
  const tug=f?Math.sin(f.age*3.8+f.phase)*(240+f.weight*30)*f.struggle:0;
+ if(f&&Math.abs(tug)>8)f.dir=Math.sign(tug);
  p.x=clamp(p.x+(clamp(a.x||0,-1,1)*speed+tug)*dt,p.minX,p.maxX);p.vx=(p.x-oldX)/Math.max(.001,dt);if(!f)p.y=clamp(p.y+clamp(a.y||0,-1,1)*205*dt,SURFACE+28,710);else{const resistance=f.struggle*(1.38+f.weight*.025);p.y=Math.min(710,p.y-(p.reeling?170:31)*(1-resistance)*dt);poseCaught(p,f,g.time);if(p.y<=SURFACE-42)landFish(g,p)}}
  if(g.state!=='playing')return;
  for(const p of g.players){if(p.fish!==null||p.cooldown>0)continue;const radius=g.precision?9:19;for(const f of g.fish){if(f.state!=='free')continue;const m=mouth(f);if(Math.hypot(p.x-m.x,p.y-m.y)<radius){hookFish(g,p,f);break}}}
