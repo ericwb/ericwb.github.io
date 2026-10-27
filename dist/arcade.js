@@ -8,6 +8,7 @@
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let selected = 0;
   let frame = 0;
+  let navigationTarget = null;
 
   const buttons = cards.map((card, index) => {
     card.setAttribute('aria-roledescription', 'slide');
@@ -32,13 +33,20 @@
     const next = (index + cards.length) % cards.length;
     const card = cards[next];
     // Only scroll the shelf, preserving the page's vertical position.
-    shelf.scrollTo({left: card.offsetLeft - (shelf.clientWidth - card.offsetWidth) / 2,
+    navigationTarget = Math.max(0, Math.min(shelf.scrollWidth - shelf.clientWidth,
+      card.offsetLeft - (shelf.clientWidth - card.offsetWidth) / 2));
+    shelf.scrollTo({left: navigationTarget,
       behavior: reducedMotion.matches ? 'instant' : 'smooth'});
     update(next);
   }
 
   function sync() {
     frame = 0;
+    // Keep repeated key presses advancing toward the requested card during animation.
+    if (navigationTarget !== null) {
+      if (Math.abs(shelf.scrollLeft - navigationTarget) > 2) return;
+      navigationTarget = null;
+    }
     const maximum = Math.max(0, shelf.scrollWidth - shelf.clientWidth);
     let nearest = 0;
     let distance = Infinity;
@@ -52,7 +60,12 @@
   shelf.addEventListener('scroll', () => {
     if (!frame) frame = requestAnimationFrame(sync);
   }, {passive: true});
-  shelf.addEventListener('keydown', event => {
+  for (const type of ['pointerdown', 'touchstart', 'wheel']) {
+    shelf.addEventListener(type, () => { navigationTarget = null; }, {passive: true});
+  }
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+        event.target.closest('input, textarea, select, [contenteditable]')) return;
     let next;
     if (event.key === 'ArrowRight') next = selected + 1;
     if (event.key === 'ArrowLeft') next = selected - 1;
