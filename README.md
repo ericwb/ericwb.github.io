@@ -109,3 +109,13 @@ The original manual and screenshot guided the rules, city layout and fixed-canno
 Run locally with `python3 -m http.server 8000 --directory dist`, then open `http://localhost:8000/atlantis/`. No build step or runtime dependencies are required.
 
 Checks: `node tests/atlantis.mjs` verifies shield priority, all cannon scores, one-shot limits, Bandit collateral, enemy descent and deathrays, last-chance interception, rebuilding and saved credits, co-op, evacuation, and physically fired first-wave wins at every difficulty. `node tests/atlantis-ui.mjs` verifies keyboard/touch/gamepad controls, pause/blur, co-op separation, center-disabled mode, results/restart and best-score storage with a mock DOM. Native Canvas gameplay, damaged-city and escape frames were visually inspected. A live browser/audio playtest remains unavailable.
+
+## Zaxxon
+
+Play `/zaxxon/`, the seventh game in the arcade. This is a newly drawn isometric remake inspired primarily by Sega’s arcade game, rather than the Atari 2600 port’s different viewpoint. It is not an emulator or a cycle-accurate port.
+
+Left/right or A/D steer across the deck; down/S climbs and up/W dives, as with a flight stick. Select Direct pitch to reverse altitude controls. Hold Space or Z to fire. P/Esc pauses. Touch controls and a gamepad are supported.
+
+Cross the first fortress, fight through deep space, enter the second fortress, then face Zaxxon. Shots must match target altitude; tanks replenish fuel. Wall apertures require lateral and vertical clearance. The robot’s launcher takes six hits; after ten seconds it releases its homing missile, which can still be destroyed. Cleared circuits repeat with faster enemies. Practice/Normal/Hard, extra ships, checkpoint respawns, local best score, synthesized sound and a fullscreen option are included. Stage layouts, timings, controls and difficulty are adaptations.
+
+New Canvas artwork and Web Audio; no ROM, original sprites or recordings. See `dist/zaxxon/credits.txt`. Run `node tests/zaxxon.mjs` and `node tests/zaxxon-ui.mjs`. Native Canvas renders were inspected; browser/audio playtesting was unavailable.

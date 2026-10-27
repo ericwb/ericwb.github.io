@@ -1,0 +1,14 @@
+ZAXXON — Little Arcade remake
+
+Inspired by Sega/Gremlin's Zaxxon arcade game (1982). Zaxxon and associated names belong to their respective owners. This browser game is an independent recreation with newly written code, Canvas art and synthesized Web Audio. No ROM, original sprites, music recordings or original game source are distributed.
+
+Reference sources:
+Sega/Gremlin Zaxxon owner's manual, part 420-0724, game concept: isometric flight, aircraft-style controls, altitude, fuel, enemy defenses and six launcher hits.
+https://device.report/m/b28aa68c95e4edd89511d210c73f4f53919fe4fc5b5dca251f207b6f2e685810
+Museum of the Game: gameplay, original screenshots, altimeter and shadow, fuel tanks, crosshair, fortress walls and Zaxxon encounter.
+https://www.arcade-museum.com/Videogame/zaxxon
+
+The arcade version is the principal visual reference; the Atari 2600 port used a different presentation. This is a remake, not emulation. Layouts, enemy formations, fuel rates, checkpoint respawning, available difficulty levels, barrier clearance and timings are adaptations. Optional direct pitch controls and touch/gamepad input are added. Circuits continue after defeating the robot. Points: tanks 300, guns 200, radar 1000, parked craft/fighters 100, base/homing missiles 150; robot launcher 1000 before release or missile 200 after release. Extra ships at 10,000 then each 20,000 points.
+
+Arcade tile cover rendered from this game's actual Canvas renderer.
+DM Sans and Outfit: Google Fonts, SIL Open Font License; system fonts used if unavailable.

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0d1728" />
+    <meta
+      name="description"
+      content="Fly the isometric fortress. A modern browser remake of Zaxxon with altitude combat, space dogfights, fuel runs and the missile-launching robot."
+    />
+    <title>Zaxxon — Little Arcade</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <a href="../">← LITTLE ARCADE</a><span>ZAXXON</span>
+      <nav>
+        <button id="sound" aria-pressed="true">Sound on</button
+        ><button id="pause">Pause</button
+        ><button id="fullscreen">Full screen</button>
+      </nav>
+    </header>
+    <main>
+      <section class="stage" id="stage">
+        <canvas
+          id="game"
+          width="1200"
+          height="800"
+          tabindex="0"
+          aria-label="Zaxxon. Left and right steer. Down climbs, up dives. Space fires. P pauses."
+        ></canvas>
+        <div id="overlay" class="overlay">
+          <div class="panel">
+            <p class="eyebrow" id="eyebrow">A DIFFERENT ANGLE ON DANGER</p>
+            <h1 id="title">Zaxxon</h1>
+            <p id="description">
+              Watch your shadow.<br />Thread the fortress. Take down the robot.
+            </p>
+            <div id="setup">
+              <div class="selectors">
+                <label
+                  >Flight level<select id="difficulty">
+                    <option value="practice">Practice · 5 ships</option>
+                    <option value="normal" selected>Normal · 3 ships</option>
+                    <option value="hard">Hard · 3 ships</option>
+                  </select></label
+                ><label
+                  >Pitch controls<select id="pitch">
+                    <option value="flight">Flight stick · ↓ climbs</option>
+                    <option value="direct">Direct · ↑ climbs</option>
+                  </select></label
+                >
+              </div>
+              <div class="brief">
+                <p>
+                  <b>FLY IN THREE DIMENSIONS</b> Left and right move across the
+                  deck. Pitch changes altitude. Your shadow marks your position.
+                </p>
+                <p>
+                  <b>LINE UP YOUR SHOTS</b> Fly low to hit fuel tanks and
+                  defenses. Match a fighter’s altitude. A crosshair confirms
+                  alignment.
+                </p>
+                <p>
+                  <b>FIND THE OPENING</b> Wall passages require the right height
+                  and position. Energy barriers must be cleared from above.
+                </p>
+                <p>
+                  <b>MEET ZAXXON</b> Cross two fortresses and deep space. Land
+                  six hits on the robot’s missile before it launches.
+                </p>
+              </div>
+            </div>
+            <p id="result" hidden></p>
+            <button id="start" class="primary">Launch sortie ↗</button>
+            <p class="hint">
+              ← → steer · ↓ climb / ↑ dive · Space fire · P / Esc pause
+            </p>
+            <p class="best" id="best">BEST 000000</p>
+          </div>
+        </div>
+      </section>
+      <div class="touch" aria-label="Flight controls">
+        <div>
+          <button data-key="left" aria-label="Steer left">←</button
+          ><button data-key="right" aria-label="Steer right">→</button>
+        </div>
+        <div>
+          <button data-key="climb">Climb ↑</button
+          ><button data-key="dive">Dive ↓</button>
+        </div>
+        <button data-key="fire" class="fire">HOLD TO FIRE</button>
+      </div>
+      <p id="status" role="status">
+        Automatic forward flight. Control your altitude and keep an eye on fuel.
+      </p>
+      <footer>
+        <span>INSPIRED BY SEGA’S ISOMETRIC ARCADE CLASSIC</span
+        ><a href="credits.txt">Game notes & credits ↗</a>
+      </footer>
+    </main>
+    <script type="module" src="game.mjs"></script>
+  </body>
+</html>

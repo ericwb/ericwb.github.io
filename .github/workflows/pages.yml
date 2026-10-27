@@ -30,6 +30,8 @@ jobs:
           node tests/flightmare-ui.mjs
           node tests/atlantis.mjs
           node tests/atlantis-ui.mjs
+          node tests/zaxxon.mjs
+          node tests/zaxxon-ui.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
