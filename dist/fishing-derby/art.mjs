@@ -28,7 +28,12 @@ function drawWater(c,t){c.fillStyle=gradient(c,0,SURFACE,0,H,[[0,'#70a6a4'],[.14
  // Three depth tiers retain the original six fish rows.
  for(const [label,y]of [['2 LB',(ROWS[0]+ROWS[1])/2],['4 LB',(ROWS[2]+ROWS[3])/2],['6 LB',(ROWS[4]+ROWS[5])/2]]){text(c,label,31,y+4,'600 11px sans-serif','#b5d5ca7a');line(c,79,y-40,79,y+40,'#b5d5ca2a');line(c,74,y-40,79,y-40,'#b5d5ca2a');line(c,74,y+40,79,y+40,'#b5d5ca2a')}
 }
-function drawDock(c,right){c.save();if(right){c.translate(W,0);c.scale(-1,1)}for(const x of [39,168]){c.fillStyle=gradient(c,x,0,x+19,0,[[0,'#544d3e'],[.55,'#8b7d5c'],[1,'#615c49']]);c.fillRect(x,232,19,135);c.fillStyle='#274e5080';c.fillRect(x, SURFACE,19,107);line(c,x+4,246,x+4,354,'#d1b78020',1)}
+function drawDock(c,right){c.save();if(right){c.translate(W,0);c.scale(-1,1)}for(const x of [39,168]){const worldX=right?W-x-9.5:x+9.5,bed=751+Math.sin(worldX*.014)*11+Math.sin(worldX*.036)*4;
+ c.fillStyle=gradient(c,x,0,x+19,0,[[0,'#544d3e'],[.55,'#8b7d5c'],[1,'#615c49']]);c.fillRect(x,232,19,bed-232+5);
+ c.fillStyle=gradient(c,0,SURFACE,0,bed,[[0,'#274e5080'],[1,'#123548bf']]);c.fillRect(x,SURFACE,19,bed-SURFACE+5);line(c,x+4,246,x+4,bed-3,'#d1b78020',1);
+ // Silt covers the foot of each piling so it reads as embedded in the lakebed.
+ ellipse(c,x+9.5,bed+5,18,6,'#3d5c58');}
+
  c.fillStyle='#544d3d';c.fillRect(0,230,206,14);c.fillStyle='#c6ac7d';c.fillRect(0,223,210,9);for(let x=8;x<200;x+=28){line(c,x,224,x,231,'#887558',1);ellipse(c,x+9,228,1.2,1.2,'#76664d')}c.fillStyle='#8c7554';c.fillRect(0,245,189,7);line(c,0,239,199,239,'#e0c59150',1);
  // A wicker catch basket, rather than an abstract score pile.
  c.fillStyle='#7e6547';c.beginPath();c.roundRect(35,199,38,26,4);c.fill();for(let x=39;x<71;x+=6)line(c,x,201,x,224,'#b69866',1);for(let y=205;y<225;y+=5)line(c,35,y,73,y,'#b69866',1);c.strokeStyle='#bda16d';c.lineWidth=3;c.beginPath();c.ellipse(54,200,20,5,0,0,TAU);c.stroke();c.restore()}
