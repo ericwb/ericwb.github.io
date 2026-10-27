@@ -30,9 +30,9 @@ export function step(g,dt,inputs=[{},{}]){dt=clamp(dt,0,.05);g.events=[];g.dt=dt
  for(const p of g.players){const a=actions[p.id],oldX=p.x;p.reeling=p.fish!==null&&!!a.reel&&first===p;const speed=p.fish===null?190:145;if(g.shark.state==='bite'&&g.shark.victim===p.id){p.reeling=false;continue}const f=p.fish===null?null:g.fish[p.fish];
  // Fish fight in bursts, tugging the hook sideways and resisting retrieval.
  // The same forces apply to both anglers; the reel always makes upward progress.
- if(f){const cycle=f.age*(3.4+f.weight*.12)+f.phase;f.struggle=Math.max(0,Math.sin(cycle))**2;}
- const tug=f?Math.sin(f.age*9+f.phase)*(65+f.weight*10)*f.struggle:0;
- p.x=clamp(p.x+(clamp(a.x||0,-1,1)*speed+tug)*dt,p.minX,p.maxX);p.vx=(p.x-oldX)/Math.max(.001,dt);if(!f)p.y=clamp(p.y+clamp(a.y||0,-1,1)*205*dt,SURFACE+28,710);else{const resistance=f.struggle*(.38+f.weight*.045);p.y-=(p.reeling?205:31)*(1-resistance)*dt;poseCaught(p,f,g.time);if(p.y<=SURFACE-42)landFish(g,p)}}
+ if(f){const cycle=f.age*(2.5+f.weight*.08)+f.phase;f.struggle=.35+.65*((Math.sin(cycle)+1)/2)**.65;}
+ const tug=f?Math.sin(f.age*5.2+f.phase)*(140+f.weight*20)*f.struggle:0;
+ p.x=clamp(p.x+(clamp(a.x||0,-1,1)*speed+tug)*dt,p.minX,p.maxX);p.vx=(p.x-oldX)/Math.max(.001,dt);if(!f)p.y=clamp(p.y+clamp(a.y||0,-1,1)*205*dt,SURFACE+28,710);else{const resistance=f.struggle*(.8+f.weight*.025);p.y-=(p.reeling?205:31)*(1-resistance)*dt;poseCaught(p,f,g.time);if(p.y<=SURFACE-42)landFish(g,p)}}
  if(g.state!=='playing')return;
  for(const p of g.players){if(p.fish!==null||p.cooldown>0)continue;const radius=g.precision?9:19;for(const f of g.fish){if(f.state!=='free')continue;const m=mouth(f);if(Math.hypot(p.x-m.x,p.y-m.y)<radius){hookFish(g,p,f);break}}}
  updateShark(g,dt);
