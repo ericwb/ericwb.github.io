@@ -1,4 +1,4 @@
-import {W,H,SURFACE,ROWS,GOAL,priority,mouth,clamp} from './model.mjs';
+import {W,H,SURFACE,ROWS,GOAL,priority,mouth,clamp} from './model.mjs?v=fish-runs';
 const TAU=Math.PI*2;
 function ellipse(c,x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,Math.abs(rx),Math.abs(ry),0,0,TAU);c.fill()}
 function line(c,x1,y1,x2,y2,color,w=1){c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}

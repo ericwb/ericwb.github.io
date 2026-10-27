@@ -1,4 +1,4 @@
-import {createGame,step,W,H,SURFACE,clamp} from './model.mjs';import {render} from './art.mjs';import {PondAudio}from'./audio.mjs';
+import {createGame,step,W,H,SURFACE,clamp} from './model.mjs?v=fish-runs';import {render} from './art.mjs?v=fish-runs';import {PondAudio}from'./audio.mjs';
 const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d'),held=new Set(),touch=[new Set(),new Set()],audio=new PondAudio();let game=createGame(),effects=[],last=performance.now(),accumulator=0,seenState='title';game.state='title';
 function resize(){const rect=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(rect.width*ratio);canvas.height=Math.round(rect.height*ratio)}new ResizeObserver(resize).observe(canvas);resize();
 function settings(){return {seed:Math.floor(Math.random()*1e9),mode:$('mode').value,difficulty:$('difficulty').value,precision:$('precision').checked}}
