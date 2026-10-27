@@ -1,0 +1,76 @@
+(() => {
+  const carousel = document.querySelector('.arcade-carousel');
+  const shelf = carousel.querySelector('.games');
+  const cards = [...shelf.querySelectorAll('.game-card')];
+  const controls = carousel.querySelector('.carousel-controls');
+  const dots = carousel.querySelector('.carousel-dots');
+  const position = carousel.querySelector('.carousel-position');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let selected = 0;
+  let frame = 0;
+
+  const buttons = cards.map((card, index) => {
+    card.setAttribute('aria-roledescription', 'slide');
+    card.setAttribute('aria-label', `${card.querySelector('h2').textContent}, ${index + 1} of ${cards.length}`);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'carousel-dot';
+    button.setAttribute('aria-label', `Show ${card.querySelector('h2').textContent}`);
+    button.addEventListener('click', () => goTo(index));
+    dots.append(button);
+    return button;
+  });
+
+  function update(index) {
+    selected = index;
+    cards.forEach((card, i) => card.classList.toggle('is-selected', i === index));
+    buttons.forEach((button, i) => button.setAttribute('aria-current', String(i === index)));
+    position.textContent = `${String(index + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`;
+  }
+
+  function goTo(index) {
+    const next = (index + cards.length) % cards.length;
+    const card = cards[next];
+    // Only scroll the shelf, preserving the page's vertical position.
+    shelf.scrollTo({left: card.offsetLeft - (shelf.clientWidth - card.offsetWidth) / 2,
+      behavior: reducedMotion.matches ? 'instant' : 'smooth'});
+    update(next);
+  }
+
+  function sync() {
+    frame = 0;
+    const center = shelf.getBoundingClientRect().left + shelf.clientWidth / 2;
+    let nearest = 0;
+    let distance = Infinity;
+    cards.forEach((card, index) => {
+      const box = card.getBoundingClientRect();
+      const delta = Math.abs(box.left + box.width / 2 - center);
+      if (delta < distance) { distance = delta; nearest = index; }
+    });
+    update(nearest);
+  }
+  shelf.addEventListener('scroll', () => {
+    if (!frame) frame = requestAnimationFrame(sync);
+  }, {passive: true});
+  shelf.addEventListener('keydown', event => {
+    let next;
+    if (event.key === 'ArrowRight') next = selected + 1;
+    if (event.key === 'ArrowLeft') next = selected - 1;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = cards.length - 1;
+    if (next === undefined) return;
+    event.preventDefault();
+    goTo(next);
+    // A focused link must follow the selection so Enter launches the shown game.
+    if (document.activeElement !== shelf) cards[(next + cards.length) % cards.length].focus({preventScroll:true});
+  });
+  shelf.addEventListener('focusin', event => {
+    const index = cards.indexOf(event.target.closest('.game-card'));
+    if (index !== -1 && index !== selected) goTo(index);
+  });
+  carousel.querySelector('#previous-game').addEventListener('click', () => goTo(selected - 1));
+  carousel.querySelector('#next-game').addEventListener('click', () => goTo(selected + 1));
+  window.addEventListener('resize', () => goTo(selected));
+  controls.hidden = false;
+  update(0);
+})();
