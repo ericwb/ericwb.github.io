@@ -39,12 +39,12 @@
 
   function sync() {
     frame = 0;
-    const center = shelf.getBoundingClientRect().left + shelf.clientWidth / 2;
+    const maximum = Math.max(0, shelf.scrollWidth - shelf.clientWidth);
     let nearest = 0;
     let distance = Infinity;
     cards.forEach((card, index) => {
-      const box = card.getBoundingClientRect();
-      const delta = Math.abs(box.left + box.width / 2 - center);
+      const target = Math.max(0, Math.min(maximum, card.offsetLeft - (shelf.clientWidth - card.offsetWidth) / 2));
+      const delta = Math.abs(target - shelf.scrollLeft);
       if (delta < distance) { distance = delta; nearest = index; }
     });
     update(nearest);
