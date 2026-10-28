@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=realistic-vehicle-panels";
+} from "./model.mjs?v=tire-width-tracks";
 const TAU = Math.PI * 2;
 // Animated heat field, viewed straight down into the engine fire.
 const fireFrames = new Map();
@@ -133,7 +133,15 @@ function drawSkids(c, g) {
             ? wheel(s.fromX, s.fromY, s.fromA, side)
             : { x: to.x - Math.cos(s.a) * 5, y: to.y - Math.sin(s.a) * 5 };
       if (Math.hypot(to.x - from.x, to.y - from.y) < 45)
-        line(c, from.x, from.y, to.x, to.y, `rgba(42,35,27,${alpha})`, 3);
+        line(
+          c,
+          from.x,
+          from.y,
+          to.x,
+          to.y,
+          `rgba(42,35,27,${alpha})`,
+          s.width ?? 6,
+        );
     }
   }
 }
