@@ -560,66 +560,6 @@ function arena(c, g) {
     c.fillStyle = muddy ? "#29221b35" : "#46372224";
     c.fill();
   }
-  // Compacted wheel ruts arc through the bowl with raised, damp edges.
-  for (let lane = 0; lane < 5; lane++) {
-    c.beginPath();
-    c.ellipse(
-      600,
-      416,
-      170 + lane * 31,
-      118 + lane * 23,
-      -0.12 + lane * 0.045,
-      0.08 + lane * 0.03,
-      Math.PI * 1.88,
-    );
-    c.strokeStyle = muddy ? "#2c241d77" : "#58432d66";
-    c.lineWidth = 5 + (lane % 2) * 2;
-    c.stroke();
-    c.beginPath();
-    c.ellipse(
-      600,
-      416,
-      167 + lane * 31,
-      115 + lane * 23,
-      -0.12 + lane * 0.045,
-      0.08 + lane * 0.03,
-      Math.PI * 1.88,
-    );
-    c.strokeStyle = muddy ? "#94734b55" : "#d4b17a45";
-    c.lineWidth = 1.5;
-    c.stroke();
-  }
-  if (muddy) {
-    // Wet clay is pressed into broken parallel grooves around the traffic line.
-    for (let lane = 0; lane < 9; lane++) {
-      c.beginPath();
-      c.ellipse(
-        600 + (lane - 4) * 9,
-        416 + ((lane % 3) - 1) * 5,
-        196 + lane * 7,
-        141 + lane * 5,
-        -0.12 + lane * 0.006,
-        0.18 + lane * 0.015,
-        Math.PI * 1.52,
-      );
-      c.strokeStyle = lane % 2 ? "#211b1688" : "#49372288";
-      c.lineWidth = 2 + (lane % 3) * 2;
-      c.stroke();
-      c.beginPath();
-      c.ellipse(
-        600 + (lane - 4) * 9,
-        416 + ((lane % 3) - 1) * 5,
-        192 + lane * 7,
-        138 + lane * 5,
-        -0.12 + lane * 0.006,
-        0.18 + lane * 0.015,
-        Math.PI * 1.52,
-      );
-      c.strokeStyle = "#b0926740";
-      c.lineWidth = 1;
-      c.stroke();
-    }
-  }
   for (let i = 0; i < 360; i++) {
     const x = ARENA.left + rand() * (ARENA.right - ARENA.left),
       y = ARENA.top + rand() * (ARENA.bottom - ARENA.top),
