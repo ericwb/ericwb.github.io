@@ -595,19 +595,6 @@ function arena(c, g) {
       y = 200 + ((i * 113) % 430);
     ellipse(c, x, y, 20 + (i % 4) * 9, 10 + (i % 3) * 10, "#5a4a3311");
   }
-  c.save();
-  c.translate(600, 410);
-  c.rotate(-0.11);
-  c.globalAlpha = 0.22;
-  c.strokeStyle = "#e9d5a1";
-  c.lineWidth = 3;
-  c.beginPath();
-  c.ellipse(0, 0, 190, 135, 0, 0, TAU);
-  c.stroke();
-  text(c, "LAST CAR", 0, -10, 48, "#f1dfb7", "center");
-  text(c, "STANDING", 0, 38, 48, "#f1dfb7", "center");
-  text(c, "BEND. DON’T BREAK.", 0, 68, 12, "#f1dfb7", "center");
-  c.restore();
   drawSkids(c, g);
   c.restore();
   for (const x of [ARENA.left - 12, ARENA.right + 12])
