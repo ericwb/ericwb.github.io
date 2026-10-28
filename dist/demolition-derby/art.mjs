@@ -876,8 +876,26 @@ function car(c, g, o) {
       c.restore();
     }
   for (const m of o.mudSpots ?? []) {
-    ellipse(c, m.x, m.y, m.r * 1.4, m.r, "#35281ddd");
-    ellipse(c, m.x - 1, m.y - 1, m.r * 0.65, m.r * 0.45, "#59402acc");
+    c.fillStyle = "#35281d";
+    c.beginPath();
+    c.moveTo(m.x - m.r * 1.8, m.y - m.r * 0.3);
+    c.lineTo(m.x - m.r * 0.5, m.y - m.r * 0.8);
+    c.lineTo(m.x + m.r * 0.3, m.y - m.r * 0.25);
+    c.lineTo(m.x + m.r * 1.7, m.y - m.r * 0.55);
+    c.lineTo(m.x + m.r * 0.8, m.y + m.r * 0.15);
+    c.lineTo(m.x + m.r * 0.2, m.y + m.r * 0.7);
+    c.lineTo(m.x - m.r * 0.7, m.y + m.r * 0.35);
+    c.closePath();
+    c.fill();
+    line(
+      c,
+      m.x - m.r * 0.7,
+      m.y - m.r * 0.05,
+      m.x + m.r * 0.8,
+      m.y + m.r * 0.15,
+      "#80603b",
+      1,
+    );
   }
   if (o.damageFlash > 0) {
     c.globalAlpha = (o.damageFlash / 0.16) * 0.5;
@@ -1011,22 +1029,42 @@ export function render(c, g, { hud = true, shake = true } = {}) {
       ellipse(c, e.x, e.y, 2, 1, "#45392122");
       rounded(c, e.x, e.y - e.z, 2.5, 2, 1, `rgba(99,73,43,${a})`);
     } else if (e.kind === "mud") {
-      ellipse(
-        c,
-        e.x + e.vx * 0.02,
-        e.y + e.vy * 0.02,
-        3 + e.r,
-        2 + e.r * 0.6,
-        `rgba(58,39,22,${a})`,
-      );
-      ellipse(
-        c,
-        e.x,
-        e.y - e.z,
-        2 + e.r * 0.55,
-        2 + e.r * 0.45,
-        `rgba(83,57,31,${a})`,
-      );
+      const vx = e.vx,
+        vy = e.vy,
+        angle = Math.atan2(vy, vx),
+        len = 5 + Math.min(13, Math.hypot(vx, vy) * 0.025),
+        wid = 2 + e.r * 0.7;
+      c.save();
+      c.translate(e.x, e.y - e.z * 0.28);
+      c.rotate(angle);
+      c.fillStyle = e.z < 2 ? "#372619" : "#50351f";
+      c.beginPath();
+      c.moveTo(-len, 0);
+      c.lineTo(-len * 0.45, -wid * 0.45);
+      c.lineTo(-wid * 0.4, -wid);
+      c.lineTo(wid * 0.35, -wid * 0.65);
+      c.lineTo(len * 0.48, -wid * 0.25);
+      c.lineTo(len, 0);
+      c.lineTo(len * 0.4, wid * 0.6);
+      c.lineTo(-wid * 0.3, wid);
+      c.lineTo(-len * 0.55, wid * 0.4);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = "#90693d88";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(-len * 0.6, -wid * 0.05);
+      c.lineTo(len * 0.25, wid * 0.08);
+      c.stroke();
+      for (let k = -1; k <= 1; k += 2) {
+        c.beginPath();
+        c.moveTo(len * 0.45, k * wid * 0.25);
+        c.lineTo(len * 0.95, k * wid * 1.1);
+        c.lineTo(len * 0.36, k * wid * 0.65);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
     } else if (e.kind === "spark") {
       line(
         c,
