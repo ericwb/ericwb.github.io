@@ -131,3 +131,66 @@ for (const difficulty of ["rookie", "normal", "brutal"]) {
 console.log(
   "PASS: countdown, throttle/brake/reverse, steering, drift grip, boost, oriented collisions, directional damage, knockout attribution, wreck persistence, barriers, pause and full AI matches",
 );
+
+// Regression: sitting out the fight must draw deliberate pressure.
+g = createGame({ seed: 43 });
+g.state = "playing";
+g.playerQuiet = 10;
+g.dt = 1 / 120;
+Object.assign(g.cars[0], { x: 180, y: 220 });
+for (const c of g.cars.slice(1)) aiInput(g, c);
+assert(
+  g.cars.filter((c) => c.id !== 0 && c.target === 0).length >= 2,
+  "Unengaged player needs active pursuers",
+);
+// A wreck between the rival and its target must cause a route around it.
+g = solo();
+g.dt = 1 / 120;
+Object.assign(g.cars[0], { x: 700, y: 400 });
+Object.assign(g.cars[1], { x: 350, y: 400, a: 0, target: 0, think: 999 });
+g.cars.push({ ...g.cars[1], id: 2, x: 430, y: 400, alive: false });
+assert(
+  Math.abs(aiInput(g, g.cars[1]).steer) > 0.5,
+  "AI drove straight into an intervening wreck",
+);
+for (const seed of [11, 43, 91]) {
+  g = createGame({ seed });
+  Object.assign(g.cars[0], { x: 180, y: 220, a: 0 });
+  let waypoint = 1,
+    lastHit = 0,
+    previousHits = 0;
+  const path = [
+    [180, 220],
+    [1020, 220],
+    [1020, 610],
+    [180, 610],
+  ];
+  for (let i = 0; i < 120 * 60 && g.state !== "finishing"; i++) {
+    const p = g.cars[0],
+      q = path[waypoint];
+    if (Math.hypot(q[0] - p.x, q[1] - p.y) < 100) waypoint = (waypoint + 1) % 4;
+    const error = Math.atan2(
+      Math.sin(Math.atan2(q[1] - p.y, q[0] - p.x) - p.a),
+      Math.cos(Math.atan2(q[1] - p.y, q[0] - p.x) - p.a),
+    );
+    step(g, 1 / 120, {
+      throttle: 1,
+      steer: Math.max(-1, Math.min(1, error * 1.8)),
+      brake: Math.abs(error) > 1.2 && Math.hypot(p.vx, p.vy) > 145,
+      boost: Math.abs(error) < 0.1,
+    });
+    if (g.hits > previousHits) {
+      previousHits = g.hits;
+      lastHit = g.elapsed;
+    }
+  }
+  assert(g.hits >= 5, "Perimeter driver was ignored");
+  assert(g.cars[0].health < 60, "Running laps avoided meaningful pressure");
+  assert(g.elapsed - lastHit < 15, "Rivals abandoned their pursuit");
+  console.log(
+    `Perimeter evasion seed ${seed}: ${g.hits} impacts, ${Math.round(g.cars[0].health)}% body`,
+  );
+}
+console.log(
+  "PASS: anti-pileup routing, idle-player pursuit and sustained interception of a boosting perimeter driver",
+);

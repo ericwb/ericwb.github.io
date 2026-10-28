@@ -38,6 +38,7 @@ export function createGame({ difficulty = "normal", seed = 42 } = {}) {
       kos: 0,
       score: 0,
       shake: 0,
+      playerQuiet: 0,
     };
   const palette = [
     "#d6bb70",
@@ -149,57 +150,166 @@ export function hurt(g, c, amount, n, attacker = null) {
       });
   }
 }
-export function aiInput(g, c) {
-  const cfg = configs[g.difficulty];
-  if (!c.alive) return {};
-  c.think -= g.dt ?? 0;
-  if (c.think <= 0 || !g.cars[c.target]?.alive) {
-    const options = g.cars.filter((o) => o.alive && o !== c);
-    options.sort(
-      (a, b) =>
-        Math.hypot(a.x - c.x, a.y - c.y) -
-        (100 - a.health) * 1.2 -
-        (Math.hypot(b.x - c.x, b.y - c.y) - (100 - b.health) * 1.2),
+function escapeRun(g, c) {
+  let best = null,
+    bestScore = -Infinity;
+  for (const turn of [-1.1, 1.1, -1.8, 1.8, Math.PI]) {
+    const heading = c.a + turn,
+      x = clamp(c.x + Math.cos(heading) * 190, 155, 1045),
+      y = clamp(c.y + Math.sin(heading) * 190, 205, 625);
+    const clearance = Math.min(
+      ...g.cars.filter((o) => o !== c).map((o) => Math.hypot(o.x - x, o.y - y)),
     );
-    c.target =
-      options[
-        Math.min(
-          options.length - 1,
-          Math.floor(g.rng() * Math.min(2, options.length)),
-        )
-      ]?.id;
-    c.think = 0.4 + g.rng() * 0.65;
+    const score =
+      clearance - Math.abs(turn) * 18 + Math.hypot(x - c.x, y - c.y) * 0.25;
+    if (score > bestScore) {
+      bestScore = score;
+      best = { x, y };
+    }
+  }
+  c.escapeGoal = best;
+  c.breakAway = 1.5;
+  c.reverse = Math.hypot(c.vx, c.vy) < 65 ? 0.55 : 0;
+}
+export function aiInput(g, c) {
+  const cfg = configs[g.difficulty],
+    dt = g.dt ?? 0;
+  if (!c.alive) return {};
+  c.breakAway = Math.max(0, (c.breakAway ?? 0) - dt);
+  c.think -= dt;
+  const player = g.cars[0],
+    quiet = g.playerQuiet ?? 0;
+  // Assign pursuers when the player stays out of the fight, without redirecting every rival.
+  const hunters = g.cars
+    .filter((o) => o.alive && o.id !== 0)
+    .sort(
+      (a, b) =>
+        Math.hypot(a.x - player.x, a.y - player.y) -
+        Math.hypot(b.x - player.x, b.y - player.y),
+    )
+    .slice(
+      0,
+      quiet > 8
+        ? g.difficulty === "rookie"
+          ? 1
+          : g.difficulty === "brutal"
+            ? 3
+            : 2
+        : 1,
+    );
+  const pursuePlayer =
+    c.id !== 0 && player.alive && quiet > 4 && hunters.includes(c);
+  if (
+    c.think <= 0 ||
+    !g.cars[c.target]?.alive ||
+    (pursuePlayer && c.target !== 0)
+  ) {
+    const candidates = g.cars.filter((o) => o.alive && o !== c);
+    let best = null,
+      bestScore = Infinity;
+    for (const o of candidates) {
+      const dx = o.x - c.x,
+        dy = o.y - c.y,
+        distance = Math.hypot(dx, dy),
+        angle = Math.abs(wrap(Math.atan2(dy, dx) - c.a));
+      const assigned = g.cars.filter(
+        (r) => r.alive && r !== c && r.target === o.id,
+      ).length;
+      const crowd = g.cars.filter(
+        (r) => r !== c && r !== o && Math.hypot(r.x - o.x, r.y - o.y) < 110,
+      ).length;
+      const score =
+        distance +
+        angle * 90 +
+        assigned * 190 +
+        crowd * 120 -
+        (100 - o.health) * 0.5 -
+        (o.id === c.target ? 75 : 0) -
+        (pursuePlayer && o.id === 0 ? 1600 : 0) +
+        g.rng() * 25;
+      if (score < bestScore) {
+        best = o;
+        bestScore = score;
+      }
+    }
+    c.target = best?.id ?? null;
+    c.think = 0.65 + g.rng() * 0.45;
   }
   const target = g.cars[c.target];
-  if (!target) return {};
-  const speed = Math.hypot(c.vx, c.vy);
-  c.stuck =
-    speed < 28 ? c.stuck + (g.dt ?? 0) : Math.max(0, c.stuck - (g.dt ?? 0) * 2);
-  if (c.stuck > 1.2 && c.reverse <= 0) {
-    c.reverse = 0.8 + g.rng() * 0.6;
+  if (!target?.alive) return {};
+  const speed = Math.hypot(c.vx, c.vy),
+    distance = Math.hypot(target.x - c.x, target.y - c.y);
+  c.stuck = speed < 35 ? c.stuck + dt : Math.max(0, c.stuck - dt * 2);
+  if (c.stuck > 0.75 && c.breakAway <= 0) {
+    escapeRun(g, c);
     c.stuck = 0;
   }
-  c.reverse = Math.max(0, c.reverse - (g.dt ?? 0));
-  const lead = 0.22 * cfg.skill,
-    tx = target.x + target.vx * lead,
-    ty = target.y + target.vy * lead,
-    heading = Math.atan2(ty - c.y, tx - c.x),
-    error = wrap(heading - c.a),
-    distance = Math.hypot(tx - c.x, ty - c.y);
-  let steer = clamp(error * 1.7, -1, 1);
+  const targetSpeed = Math.hypot(target.vx, target.vy),
+    chasing =
+      targetSpeed > 130 &&
+      (target.x - c.x) * target.vx + (target.y - c.y) * target.vy > 0;
+  const lead =
+    (chasing ? 2.1 : clamp(distance / (190 + targetSpeed), 0.2, 1.25)) *
+    cfg.skill;
+  let tx = clamp(target.x + target.vx * lead, 125, 1075),
+    ty = clamp(target.y + target.vy * lead, 180, 650);
+  if (chasing && distance > 80) {
+    tx = tx * 0.82 + 600 * 0.18;
+    ty = ty * 0.82 + 415 * 0.18;
+  }
+  if (c.breakAway > 0 && c.escapeGoal) {
+    tx = c.escapeGoal.x;
+    ty = c.escapeGoal.y;
+  }
+  let heading = Math.atan2(ty - c.y, tx - c.x);
+  // Steer around intervening wrecks and cars instead of pushing through a pileup.
+  const fx = Math.cos(heading),
+    fy = Math.sin(heading);
+  for (const o of g.cars) {
+    if (o === c || (o === target && c.breakAway <= 0)) continue;
+    const dx = o.x - c.x,
+      dy = o.y - c.y,
+      ahead = dx * fx + dy * fy,
+      lateral = dx * -fy + dy * fx;
+    if (ahead > 15 && ahead < 135 && Math.abs(lateral) < 57) {
+      const side = lateral > 0 ? -1 : lateral < 0 ? 1 : c.id % 2 ? 1 : -1;
+      tx = o.x - fy * side * 95;
+      ty = o.y + fx * side * 95;
+      heading = Math.atan2(ty - c.y, tx - c.x);
+      break;
+    }
+  }
+  // A forward lookahead bends the route away from barriers before impact.
+  const look = 80 + speed * 0.35,
+    lx = c.x + Math.cos(c.a) * look,
+    ly = c.y + Math.sin(c.a) * look;
+  const edgeX = lx < 135 ? 180 : lx > 1065 ? 1020 : null,
+    edgeY = ly < 190 ? 230 : ly > 640 ? 600 : null;
+  if (edgeX !== null || edgeY !== null) {
+    tx = edgeX ?? clamp(tx, 180, 1020);
+    ty = edgeY ?? clamp(ty, 230, 600);
+    heading = Math.atan2(ty - c.y, tx - c.x);
+  }
+  const error = wrap(heading - c.a);
+  let steer = clamp(error * 1.8, -1, 1);
+  c.reverse = Math.max(0, c.reverse - dt);
   if (c.reverse > 0) return { throttle: -1, steer: -steer, brake: false };
-  // Commit to a run, recover when boxed in, and avoid boosting into the barrier.
-  const nearWall = c.x < 155 || c.x > 1045 || c.y < 200 || c.y > 630;
+  if (Math.abs(error) > 2.5 && distance < 110 && speed < 55) {
+    c.reverse = 0.5;
+    return { throttle: -1, steer: -steer };
+  }
+  const nearWall = c.x < 175 || c.x > 1025 || c.y < 225 || c.y > 605;
   return {
-    throttle: Math.abs(error) > 1.9 ? 0.35 : cfg.skill,
+    throttle: Math.abs(error) > 1.7 ? 0.5 : cfg.skill,
     steer,
-    brake: Math.abs(error) > 1.5 && speed > 140,
+    brake: Math.abs(error) > 1.1 && speed > 150,
     boost:
-      Math.abs(error) < 0.2 &&
-      distance > 150 &&
-      distance < 400 &&
+      c.breakAway <= 0 &&
+      Math.abs(error) < 0.18 &&
+      distance > 140 &&
+      distance < 700 &&
       !nearWall &&
-      c.boost > 35,
+      c.boost > 25,
   };
 }
 function drive(g, c, dt, a) {
@@ -311,6 +421,7 @@ export function step(g, dt, input = {}) {
     return;
   }
   g.elapsed += dt;
+  g.playerQuiet = (g.playerQuiet ?? 0) + dt;
   for (const c of g.cars)
     drive(g, c, dt, c.alive ? (c.id === 0 ? input : aiInput(g, c)) : {});
   for (let i = 0; i < g.cars.length; i++)
@@ -337,6 +448,10 @@ export function step(g, dt, input = {}) {
       const key = i + "-" + j;
       if (closing > 45 && !g.contacts[key]) {
         g.contacts[key] = 0.35;
+        if (a.alive && b.alive && (i === 0 || j === 0)) g.playerQuiet = 0;
+        for (const car of [a, b])
+          if (car.id !== 0 && car.alive && (car.breakAway ?? 0) <= 0)
+            escapeRun(g, car);
         const damage = (closing - 30) * 0.06 * configs[g.difficulty].damage;
         const attackerA = a.alive ? a.id : null,
           attackerB = b.alive ? b.id : null;

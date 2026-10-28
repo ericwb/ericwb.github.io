@@ -1,4 +1,4 @@
-import { createGame, step, W, H } from "./model.mjs";
+import { createGame, step, W, H } from "./model.mjs?v=smarter-rivals";
 import { render } from "./art.mjs";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
