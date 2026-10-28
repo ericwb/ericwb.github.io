@@ -337,7 +337,7 @@ export function createGame({
     g.rig = {
       // Start roughly half a lap ahead of the leading grid row.
       phase: 3.0,
-      speed: 95,
+      speed: 140,
       truck: {
         ...g.cars[0],
         vehicle: "longpickup",

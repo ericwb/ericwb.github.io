@@ -567,8 +567,8 @@ assert(
 );
 assert.equal(
   g.rig.speed,
-  95,
-  "Head-start tuning should not change towing speed",
+  140,
+  "Round-eight truck should maintain its faster towing speed",
 );
 console.log(
   `PASS: round-eight trailer starts ${Math.round(leadDistance)} track units ahead`,

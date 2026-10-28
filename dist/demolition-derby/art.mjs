@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=dirt-circuits";
+} from "./model.mjs?v=faster-tow-rig";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
