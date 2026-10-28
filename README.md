@@ -119,3 +119,13 @@ Left/right or A/D steer across the deck; down/S climbs and up/W dives, as with a
 Cross the first fortress, fight through deep space, enter the second fortress, then face Zaxxon. Shots must match target altitude; tanks replenish fuel. Wall apertures require lateral and vertical clearance. The robot’s launcher takes six hits; after ten seconds it releases its homing missile, which can still be destroyed. Cleared circuits repeat with faster enemies. Practice/Normal/Hard, extra ships, checkpoint respawns, local best score, synthesized sound and a fullscreen option are included. Stage layouts, timings, controls and difficulty are adaptations.
 
 New Canvas artwork and Web Audio; no ROM, original sprites or recordings. See `dist/zaxxon/credits.txt`. Run `node tests/zaxxon.mjs` and `node tests/zaxxon-ui.mjs`. Native Canvas renders were inspected; browser/audio playtesting was unavailable.
+
+## Last Car Standing — Demolition Derby
+
+Play `/demolition-derby/`, the eighth arcade game. An original overhead demolition derby: gold #00 is the player, with 4/6/8 rivals in Rookie/Derby/Brutal difficulty. Last running car wins. If the player is wrecked, their round ends.
+
+WASD/arrows: W/up accelerates, S/down brakes then reverses, A/D or left/right steers. Space is the handbrake, Shift is a rechargeable boost. P/Esc pauses. Touch controls and gamepads are supported: left stick steers, right/left triggers accelerate/brake-reverse, A slides and B boosts.
+
+Velocity-based driving, oriented rectangle collision detection, directional armor (front strongest, doors weakest), damage-shaped bodywork, skid marks, boost exhaust, sparks, engine smoke, persistent wrecks and synthesized audio. Scoring rewards impacts and knockouts, with a last-car-standing bonus. Personal best stored locally. No dependencies or external game assets.
+
+Run `node tests/demolition-derby.mjs` and `node tests/demolition-derby-ui.mjs`. Native Canvas gameplay renders inspected; browser/audio playtesting unavailable.

@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+const events = {},
+  nodes = new Map(),
+  touch = [];
+let raf,
+  now = 0,
+  depth = 0,
+  pads = [];
+const gradient = { addColorStop() {} };
+const ctx = new Proxy(
+  {
+    save() {
+      depth++;
+    },
+    restore() {
+      depth--;
+    },
+    createLinearGradient: () => gradient,
+    createRadialGradient: () => gradient,
+  },
+  { get: (o, k) => o[k] ?? (() => {}) },
+);
+function node(id) {
+  if (nodes.has(id)) return nodes.get(id);
+  const handlers = {},
+    classes = new Set();
+  const n = {
+    id,
+    hidden: false,
+    textContent: "",
+    value: id === "difficulty" ? "normal" : "",
+    dataset: {},
+    classList: { add: (k) => classes.add(k), remove: (k) => classes.delete(k) },
+    addEventListener: (t, f) => (handlers[t] = f),
+    emit(t, e = {}) {
+      (handlers[t] ?? n["on" + t])?.({
+        target: n,
+        preventDefault() {},
+        pointerId: 1,
+        ...e,
+      });
+    },
+    getContext: () => ctx,
+    getBoundingClientRect: () => ({ width: 1200, height: 800 }),
+    setAttribute() {},
+    setPointerCapture() {},
+    focus() {},
+    requestFullscreen: () => Promise.resolve(),
+  };
+  nodes.set(id, n);
+  return n;
+}
+for (const k of ["left", "right", "gas", "reverse", "handbrake", "boost"]) {
+  const n = node("touch-" + k);
+  n.dataset.key = k;
+  touch.push(n);
+}
+globalThis.document = {
+  getElementById: node,
+  querySelectorAll: () => touch,
+  addEventListener: (t, f) => (events[t] = f),
+};
+globalThis.window = {
+  devicePixelRatio: 1,
+  addEventListener: (t, f) => (events[t] = f),
+};
+Object.defineProperty(globalThis, "navigator", {
+  value: { getGamepads: () => pads },
+  configurable: true,
+});
+globalThis.ResizeObserver = class {
+  observe() {}
+};
+globalThis.requestAnimationFrame = (f) => (raf = f);
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+await import("../dist/demolition-derby/game.mjs");
+const app = window.DemolitionDerby;
+function frames(n) {
+  for (let i = 0; i < n; i++) {
+    now += 1000 / 60;
+    raf(now);
+  }
+}
+function key(code, type = "keydown") {
+  events[type]({ code, target: { tagName: "CANVAS" }, preventDefault() {} });
+}
+frames(10);
+assert.equal(app.snapshot.time, 0, "Title screen advanced the derby");
+node("start").emit("click");
+assert(node("overlay").hidden);
+assert.equal(app.snapshot.state, "countdown");
+frames(30);
+key("KeyP");
+const count = app.snapshot.countdown;
+frames(20);
+assert.equal(app.snapshot.countdown, count);
+key("Escape");
+frames(170);
+assert.equal(app.snapshot.state, "playing");
+let p = app.snapshot.cars[0];
+const y = p.y;
+key("ArrowUp");
+frames(18);
+key("ArrowUp", "keyup");
+assert(p.y < y - 6, "Throttle key failed");
+const a = p.a;
+key("ArrowRight");
+frames(14);
+key("ArrowRight", "keyup");
+assert(p.a > a, "Steering key failed");
+key("Space");
+key("ShiftLeft");
+key("KeyW");
+frames(2);
+assert(p.brake && p.boosting, "Handbrake or boost keys failed");
+key("Space", "keyup");
+key("ShiftLeft", "keyup");
+key("KeyW", "keyup");
+node("touch-gas").emit("pointerdown");
+node("touch-boost").emit("pointerdown");
+frames(2);
+assert(p.boosting);
+node("touch-gas").emit("pointerup");
+node("touch-boost").emit("pointercancel");
+frames(2);
+assert(!p.boosting, "Touch boost stuck after cancellation");
+key("KeyP");
+const frozen = JSON.stringify(app.snapshot.cars);
+frames(10);
+assert.equal(JSON.stringify(app.snapshot.cars), frozen);
+node("start").emit("click");
+assert.equal(app.snapshot.state, "playing");
+pads = [
+  {
+    axes: [-1],
+    buttons: Array.from({ length: 16 }, (_, i) => ({
+      value: i === 7 ? 1 : 0,
+      pressed: false,
+    })),
+  },
+];
+frames(3);
+pads = [];
+assert(p.steer < 0, "Gamepad steering failed");
+events.blur();
+assert.equal(app.snapshot.state, "paused");
+node("start").emit("click");
+app.snapshot.state = "finishing";
+app.snapshot.finishAge = 0.7;
+app.pause();
+frames(10);
+assert.equal(app.snapshot.finishAge, 0.7);
+app.pause();
+assert.equal(app.snapshot.state, "finishing");
+app.snapshot.state = "over";
+frames(1);
+assert(!node("overlay").hidden && !node("result").hidden);
+node("difficulty").value = "rookie";
+node("start").emit("click");
+assert.equal(app.snapshot.cars.length, 5);
+assert.equal(app.snapshot.score, 0);
+assert.equal(app.snapshot.state, "countdown");
+assert.equal(depth, 0, "Unbalanced Canvas state");
+console.log(
+  "PASS: title/start/countdown, keyboard driving, handbrake/boost, touch cancellation, gamepad, pause/blur/finale, results/restart and Canvas state",
+);

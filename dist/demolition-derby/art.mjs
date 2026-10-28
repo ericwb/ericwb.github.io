@@ -1,0 +1,382 @@
+import { W, H, ARENA, clamp } from "./model.mjs";
+const TAU = Math.PI * 2;
+function rounded(c, x, y, w, h, r, color) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fill();
+}
+function line(c, x, y, X, Y, color, width = 1) {
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(X, Y);
+  c.stroke();
+}
+function ellipse(c, x, y, rx, ry, color) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, 0, 0, TAU);
+  c.fill();
+}
+function text(c, t, x, y, size, color = "#e6ddc4", align = "left") {
+  c.fillStyle = color;
+  c.font = `600 ${size}px sans-serif`;
+  c.textAlign = align;
+  c.fillText(t, x, y);
+}
+function arena(c, g) {
+  c.fillStyle = "#172427";
+  c.fillRect(0, 0, W, H);
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < 64; i++) {
+      const x = 24 + i * 19,
+        y = 85 + row * 13;
+      c.fillStyle = (i * 7 + row) % 5 ? "#546160" : "#967f61";
+      c.fillRect(x, y, 12, 6);
+      c.fillRect(x, H - 38 + row * 10, 12, 5);
+    }
+  }
+  const fill = c.createLinearGradient(0, ARENA.top, 0, ARENA.bottom);
+  fill.addColorStop(0, "#947c59");
+  fill.addColorStop(0.55, "#ac9166");
+  fill.addColorStop(1, "#93764f");
+  rounded(
+    c,
+    ARENA.left,
+    ARENA.top,
+    ARENA.right - ARENA.left,
+    ARENA.bottom - ARENA.top,
+    7,
+    fill,
+  );
+  c.save();
+  c.beginPath();
+  c.rect(
+    ARENA.left,
+    ARENA.top,
+    ARENA.right - ARENA.left,
+    ARENA.bottom - ARENA.top,
+  );
+  c.clip();
+  for (let i = 0; i < 1700; i++) {
+    const x = 88 + ((i * 177.431) % 1024),
+      y = 142 + ((i * 91.79) % 548);
+    c.fillStyle = i % 3 ? "#6b573717" : "#ead3a51c";
+    c.fillRect(x, y, 1 + (i % 3), 1 + (i % 2));
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = 150 + ((i * 173) % 920),
+      y = 200 + ((i * 113) % 430);
+    ellipse(c, x, y, 20 + (i % 4) * 9, 10 + (i % 3) * 10, "#5a4a3311");
+  }
+  c.save();
+  c.translate(600, 410);
+  c.rotate(-0.11);
+  c.globalAlpha = 0.22;
+  c.strokeStyle = "#e9d5a1";
+  c.lineWidth = 3;
+  c.beginPath();
+  c.ellipse(0, 0, 190, 135, 0, 0, TAU);
+  c.stroke();
+  text(c, "LAST CAR", 0, -10, 48, "#f1dfb7", "center");
+  text(c, "STANDING", 0, 38, 48, "#f1dfb7", "center");
+  text(c, "BEND. DON’T BREAK.", 0, 68, 12, "#f1dfb7", "center");
+  c.restore();
+  for (const s of g.skids) {
+    c.save();
+    c.translate(s.x, s.y);
+    c.rotate(s.a);
+    const fade = clamp(1 - s.age / 45, 0, 1);
+    line(c, -23, -15, -14, -15, `rgba(42,35,27,${fade * 0.35})`, 3);
+    line(c, -23, 15, -14, 15, `rgba(42,35,27,${fade * 0.35})`, 3);
+    c.restore();
+  }
+  c.restore();
+  for (const x of [ARENA.left - 12, ARENA.right + 12])
+    for (let y = 150; y < 690; y += 24) {
+      ellipse(c, x + 2, y + 3, 11, 13, "#111a1c");
+      ellipse(c, x, y, 9, 11, "#3f4946");
+      ellipse(c, x, y, 4, 5, "#1c292b");
+    }
+  for (const y of [ARENA.top - 13, ARENA.bottom + 13]) {
+    for (let x = 88; x < 1112; x += 50) {
+      rounded(
+        c,
+        x,
+        y - 8,
+        48,
+        17,
+        3,
+        Math.floor(x / 50) % 2 ? "#d8c79d" : "#54615c",
+      );
+      line(c, x + 4, y + 5, x + 44, y + 5, "#0003", 2);
+    }
+    line(c, 80, y + 23, 1120, y + 23, "#17282a55", 2);
+  }
+  for (let y = 180; y < 670; y += 90)
+    for (const x of [36, 1164]) {
+      rounded(c, x - 11, y - 19, 22, 38, 4, "#b57a4c");
+      line(c, x - 10, y - 8, x + 10, y - 8, "#e6be81", 3);
+      line(c, x - 10, y + 10, x + 10, y + 10, "#654d38", 2);
+    }
+}
+function car(c, g, o) {
+  const speed = Math.hypot(o.vx, o.vy),
+    d = o.dents;
+  c.save();
+  c.translate(o.x, o.y);
+  c.rotate(o.a);
+  ellipse(c, 4, 5, 36, 21, "#251e1944");
+  if (o.boosting) {
+    const flicker = 8 + Math.sin(g.time * 70 + o.id) * 5;
+    ellipse(c, -40, 0, 13 + flicker, 7, "#e4c47c77");
+    ellipse(c, -36, 0, 10 + flicker, 4, "#f4ddb4");
+  }
+  for (const x of [-19, 18])
+    for (const y of [-18, 18]) {
+      c.save();
+      c.translate(x, y);
+      if (x > 0) c.rotate(o.steer * 0.4);
+      rounded(c, -8, -4, 16, 8, 2, "#222a29");
+      line(c, -5, -3, 5, -3, "#59615a", 1);
+      c.restore();
+    }
+  const front = 30 - d[0] * 8,
+    rear = -30 + d[2] * 7,
+    top = -15 + d[3] * 4,
+    bottom = 15 - d[1] * 4;
+  rounded(c, rear - 3, -14, front - rear + 6, 28, 3, "#3c4844");
+  const paint = c.createLinearGradient(0, -18, 0, 18);
+  paint.addColorStop(0, o.alive ? o.color : "#5e6258");
+  paint.addColorStop(0.45, o.alive ? o.color : "#55584e");
+  paint.addColorStop(1, "#3a4843");
+  rounded(c, rear, top, front - rear, bottom - top, 5, paint);
+  line(c, rear + 2, top + 2, front - 4, top + 2, "#f2e3b44d", 2);
+  line(c, rear + 4, bottom - 2, front - 4, bottom - 2, "#15272566", 2);
+  c.fillStyle = o.alive ? "#f3e2b95c" : "#c1baa133";
+  c.fillRect(rear + 3, -3, front - rear - 6, 6);
+  // Bonnet, roof and glazing show the driving direction at a glance.
+  rounded(c, 3, -12, 12, 24, 3, "#244249");
+  rounded(c, -17, -11, 9, 22, 3, "#263b3b");
+  rounded(c, -8, -12, 13, 24, 3, o.alive ? o.color : "#77796b");
+  line(c, 5, -10, 12, -9, "#b6d1c2aa", 2);
+  line(c, -16, -9, -11, -8, "#b6d1c255", 1);
+  line(c, 16, -12, 16, 12, "#30413a88", 1);
+  line(c, -20, -13, -20, 13, "#25383188", 1);
+  for (const y of [-9, 9]) {
+    rounded(c, front - 2, y - 3, 3, 6, 1, d[0] > 0.55 ? "#55584b" : "#ece2b0");
+    rounded(c, rear - 2, y - 3, 3, 6, 1, o.brake ? "#ff8667" : "#9b5848");
+  }
+  for (let i = 0; i < 4; i++)
+    if (d[i] > 0.1) {
+      c.save();
+      c.rotate((i * Math.PI) / 2);
+      for (let j = 0; j < 3; j++)
+        line(
+          c,
+          18 - j * 4,
+          -8 + j * 4,
+          26 - d[i] * 6,
+          0 + j * 3,
+          "#21312f77",
+          1.3,
+        );
+      c.restore();
+    }
+  if (o.damageFlash > 0) {
+    c.globalAlpha = (o.damageFlash / 0.16) * 0.5;
+    rounded(c, rear, -15, front - rear, 30, 5, "#fff1c2");
+    c.globalAlpha = 1;
+  }
+  c.rotate(Math.PI / 2);
+  text(
+    c,
+    o.id === 0 ? "00" : String(o.id).padStart(2, "0"),
+    0,
+    4,
+    11,
+    o.alive ? "#243c3d" : "#b7b29b",
+    "center",
+  );
+  c.restore();
+  if (o.alive && o.id === 0) {
+    const y = o.y - 43 - Math.sin(g.time * 4) * 2;
+    text(c, "YOU", o.x, y, 10, "#fff0bd", "center");
+    c.fillStyle = "#fff0bd";
+    c.beginPath();
+    c.moveTo(o.x - 4, y + 4);
+    c.lineTo(o.x + 4, y + 4);
+    c.lineTo(o.x, y + 9);
+    c.fill();
+  }
+  if (o.alive && o.health < 95) {
+    rounded(c, o.x - 20, o.y + 30, 40, 4, 2, "#253a37");
+    rounded(
+      c,
+      o.x - 20,
+      o.y + 30,
+      (40 * o.health) / 100,
+      4,
+      2,
+      o.health < 30 ? "#d3926c" : "#c7d39d",
+    );
+  }
+  if (o.health < 45) {
+    for (let i = 0; i < 4; i++) {
+      const phase =
+        (g.time * (o.alive ? 0.8 : 1.2) + i * 0.25 + o.id * 0.17) % 1;
+      ellipse(
+        c,
+        o.x + Math.cos(o.a) * 20 + Math.sin(phase * 5 + i) * 9,
+        o.y + Math.sin(o.a) * 20 - phase * 50,
+        5 + phase * 12,
+        5 + phase * 11,
+        `rgba(45,49,44,${(1 - phase) * (o.alive ? 0.23 : 0.5)})`,
+      );
+    }
+    if (!o.alive) {
+      const x = o.x + Math.cos(o.a) * 21,
+        y = o.y + Math.sin(o.a) * 21;
+      ellipse(c, x, y, 7 + Math.sin(g.time * 15) * 2, 11, "#d8854688");
+      ellipse(c, x, y - 3, 4, 7, "#f4c47b99");
+    }
+  }
+}
+export function render(c, g, { hud = true, shake = true } = {}) {
+  c.save();
+  if (shake && g.shake > 0)
+    c.translate(
+      Math.sin(g.time * 79) * g.shake,
+      Math.cos(g.time * 93) * g.shake,
+    );
+  arena(c, g);
+  for (const o of [...g.cars].sort((a, b) => a.alive - b.alive || a.y - b.y))
+    car(c, g, o);
+  for (const e of g.effects) {
+    const a = clamp(e.life / 0.7, 0, 1);
+    if (e.kind === "spark") {
+      line(
+        c,
+        e.x,
+        e.y,
+        e.x - e.vx * 0.035,
+        e.y - e.vy * 0.035,
+        `rgba(255,222,155,${a})`,
+        2,
+      );
+    } else if (e.kind === "smoke")
+      ellipse(
+        c,
+        e.x,
+        e.y,
+        12 * (1 - a) + 3,
+        12 * (1 - a) + 3,
+        `rgba(44,48,43,${a * 0.5})`,
+      );
+    else {
+      c.globalAlpha = a;
+      rounded(c, e.x, e.y, 4, 3, 1, e.color);
+      c.globalAlpha = 1;
+    }
+  }
+  c.restore();
+  if (hud) drawHud(c, g);
+}
+function drawHud(c, g) {
+  const p = g.cars[0],
+    alive = g.cars.filter((o) => o.alive).length;
+  rounded(c, 0, 0, W, 75, 0, "#152629");
+  text(c, "LAST CAR STANDING", 26, 31, 20, "#ecdbad");
+  text(c, "DEMOLITION DERBY", 26, 52, 9, "#95ada9");
+  text(
+    c,
+    `${alive} / ${g.cars.length} RUNNING`,
+    600,
+    34,
+    17,
+    "#d8e1cb",
+    "center",
+  );
+  text(
+    c,
+    `${Math.floor(g.elapsed / 60)}:${String(Math.floor(g.elapsed % 60)).padStart(2, "0")}  ·  ${g.difficulty.toUpperCase()}`,
+    600,
+    54,
+    10,
+    "#9eb4ad",
+    "center",
+  );
+  text(c, String(g.score).padStart(5, "0"), 1174, 34, 25, "#ecdbad", "right");
+  text(c, `${g.hits} HITS  ·  ${g.kos} KOs`, 1174, 54, 10, "#a5b8ac", "right");
+  rounded(c, 0, 745, W, 55, 0, "#152629");
+  text(c, "BODY", 27, 777, 11, "#c6d2c2");
+  rounded(c, 80, 763, 220, 12, 3, "#344c48");
+  rounded(
+    c,
+    80,
+    763,
+    (220 * p.health) / 100,
+    12,
+    3,
+    p.health < 30 ? "#df9a77" : "#b7ce9b",
+  );
+  text(c, Math.ceil(p.health) + "%", 314, 775, 13, "#e9dfbe");
+  text(c, "BOOST", 405, 777, 11, "#c6d2c2");
+  rounded(c, 465, 763, 140, 12, 3, "#344c48");
+  rounded(c, 465, 763, (140 * p.boost) / 100, 12, 3, "#d1b87d");
+  text(
+    c,
+    Math.round(Math.hypot(p.vx, p.vy) * 0.27) + " MPH",
+    665,
+    777,
+    14,
+    "#e7dab5",
+  );
+  text(
+    c,
+    "WASD / ARROWS · DRIVE     SPACE · HANDBRAKE     SHIFT · BOOST",
+    1174,
+    777,
+    10,
+    "#b1c1b4",
+    "right",
+  );
+  if (g.state === "countdown") {
+    rounded(c, 465, 292, 270, 170, 14, "#152629e8");
+    text(c, "ENGINES READY", 600, 335, 12, "#c2cda9", "center");
+    text(
+      c,
+      String(Math.max(1, Math.ceil(g.countdown))),
+      600,
+      415,
+      70,
+      "#f2dab0",
+      "center",
+    );
+  }
+  if (g.state === "finishing") {
+    rounded(c, 345, 309, 510, 115, 12, "#152629ec");
+    text(
+      c,
+      g.winner === 0 ? "LAST CAR STANDING" : "YOU’RE WRECKED",
+      600,
+      358,
+      30,
+      "#f1d4a2",
+      "center",
+    );
+    text(
+      c,
+      g.winner === 0
+        ? "THE ARENA IS YOURS."
+        : "THE NEXT ROUND IS ANOTHER CHANCE.",
+      600,
+      392,
+      11,
+      "#adc5b8",
+      "center",
+    );
+  }
+}

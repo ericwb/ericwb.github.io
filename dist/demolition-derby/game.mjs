@@ -1,0 +1,229 @@
+import { createGame, step, W, H } from "./model.mjs";
+import { render } from "./art.mjs";
+import { DerbyAudio } from "./audio.mjs";
+const $ = (id) => document.getElementById(id),
+  canvas = $("game"),
+  ctx = canvas.getContext("2d"),
+  held = new Set(),
+  touch = new Set(),
+  audio = new DerbyAudio();
+let game = createGame(),
+  started = false,
+  last = 0,
+  accumulator = 0,
+  seen = "title",
+  best = 0;
+const reduceMotion =
+  window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+try {
+  best = +localStorage.getItem("derby-best") || 0;
+} catch {}
+$("best").textContent = "BEST " + String(best).padStart(5, "0");
+function resize() {
+  const box = canvas.getBoundingClientRect(),
+    d = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(box.width * d);
+  canvas.height = Math.round(box.height * d);
+}
+new ResizeObserver(resize).observe(canvas);
+resize();
+function clear() {
+  held.clear();
+  touch.clear();
+  document
+    .querySelectorAll("[data-key]")
+    .forEach((b) => b.classList.remove("active"));
+}
+function menu(kind) {
+  $("overlay").hidden = false;
+  $("setup").hidden = kind === "pause";
+  $("result").hidden = kind !== "over";
+  $("title").innerHTML =
+    kind === "pause"
+      ? "Pit <em>stop.</em>"
+      : kind === "over"
+        ? game.winner === 0
+          ? "Still <em>standing.</em>"
+          : "Down, not <em>done.</em>"
+        : "Last Car<br><em>Standing.</em>";
+  $("eyebrow").textContent =
+    kind === "pause"
+      ? "ENGINES ON HOLD"
+      : kind === "over"
+        ? game.winner === 0
+          ? "YOU OWN THE ARENA"
+          : "THERE’S ALWAYS ANOTHER ROUND"
+        : "BEND. DON’T BREAK.";
+  $("description").textContent =
+    kind === "pause"
+      ? "The derby is paused. Your car is right where you left it."
+      : kind === "over"
+        ? game.winner === 0
+          ? "Every other engine has gone quiet."
+          : "The gold car has run its last lap. Time for a fresh set of wheels."
+        : "A dirt arena. A full tank. No clean exits. Be the last engine running.";
+  $("start").textContent =
+    kind === "pause"
+      ? "Back to the derby ↗"
+      : kind === "over"
+        ? "One more round ↗"
+        : "Enter the arena ↗";
+  $("pause").textContent = kind === "pause" ? "Resume" : "Pause";
+  if (kind === "over")
+    $("result").textContent =
+      `${game.score.toLocaleString()} points · ${game.hits} impacts · ${game.kos} knockouts · ${Math.floor(game.elapsed)} seconds`;
+}
+function start() {
+  audio.unlock();
+  clear();
+  if (game.state === "paused") game.state = game.resumeState;
+  else {
+    game = createGame({
+      difficulty: $("difficulty").value,
+      seed: Math.floor(Math.random() * 1e8),
+    });
+    started = true;
+  }
+  accumulator = 0;
+  $("overlay").hidden = true;
+  $("pause").textContent = "Pause";
+  seen = game.state;
+  canvas.focus();
+}
+function pause() {
+  if (!started || game.state === "over") return;
+  if (game.state === "paused") {
+    start();
+    return;
+  }
+  game.resumeState = game.state;
+  game.state = "paused";
+  clear();
+  menu("pause");
+}
+$("start").onclick = start;
+$("pause").onclick = pause;
+$("sound").onclick = () => {
+  audio.muted = !audio.muted;
+  audio.unlock();
+  $("sound").textContent = audio.muted ? "Sound off" : "Sound on";
+  $("sound").setAttribute("aria-pressed", String(!audio.muted));
+};
+$("fullscreen").onclick = () => {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else $("stage").requestFullscreen?.();
+};
+const accepted = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+  "Space",
+  "ShiftLeft",
+  "ShiftRight",
+]);
+window.addEventListener("keydown", (e) => {
+  if (
+    e.ctrlKey ||
+    e.altKey ||
+    e.metaKey ||
+    ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(e.target.tagName)
+  )
+    return;
+  if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) {
+    e.preventDefault();
+    pause();
+  } else if (accepted.has(e.code)) {
+    e.preventDefault();
+    if (started && game.state !== "paused") held.add(e.code);
+  }
+});
+window.addEventListener("keyup", (e) => held.delete(e.code));
+window.addEventListener("blur", () => {
+  clear();
+  if (started && game.state !== "paused") pause();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && started && game.state !== "paused") pause();
+});
+for (const b of document.querySelectorAll("[data-key]")) {
+  b.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    audio.unlock();
+    touch.add(b.dataset.key);
+    b.classList.add("active");
+    b.setPointerCapture?.(e.pointerId);
+  });
+  for (const kind of ["pointerup", "pointercancel", "lostpointercapture"])
+    b.addEventListener(kind, () => {
+      touch.delete(b.dataset.key);
+      b.classList.remove("active");
+    });
+}
+function input() {
+  const down = (...k) => k.some((x) => held.has(x)),
+    a = {
+      throttle:
+        Number(down("ArrowUp", "KeyW") || touch.has("gas")) -
+        Number(down("ArrowDown", "KeyS") || touch.has("reverse")),
+      steer:
+        Number(down("ArrowRight", "KeyD") || touch.has("right")) -
+        Number(down("ArrowLeft", "KeyA") || touch.has("left")),
+      brake: down("Space") || touch.has("handbrake"),
+      boost: down("ShiftLeft", "ShiftRight") || touch.has("boost"),
+    };
+  const p = navigator.getGamepads?.()[0];
+  if (p) {
+    a.steer += Math.abs(p.axes[0] || 0) > 0.15 ? p.axes[0] : 0;
+    a.throttle += (p.buttons[7]?.value || 0) - (p.buttons[6]?.value || 0);
+    a.throttle +=
+      Number(p.buttons[12]?.pressed || false) -
+      Number(p.buttons[13]?.pressed || false);
+    a.brake ||= !!p.buttons[0]?.pressed;
+    a.boost ||= !!p.buttons[1]?.pressed;
+  }
+  return a;
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000 || 0);
+  last = now;
+  if (started) {
+    accumulator += dt;
+    while (accumulator >= 1 / 120) {
+      step(game, 1 / 120, input());
+      for (const e of game.events) audio.event(e);
+      accumulator -= 1 / 120;
+    }
+    if (game.state === "over" && seen !== "over") {
+      best = Math.max(best, game.score);
+      try {
+        localStorage.setItem("derby-best", String(best));
+      } catch {}
+      $("best").textContent = "BEST " + String(best).padStart(5, "0");
+      menu("over");
+    }
+    seen = game.state;
+    $("status").textContent =
+      game.cars[0].health < 30
+        ? "Body damage critical. Protect your sides and pick your next hit."
+        : game.cars[0].boost < 10
+          ? "Boost recharging. Build speed before your next hit."
+          : "Gold #00 is you. Front bumper strong. Doors vulnerable. Wrecks stay in play.";
+  }
+  audio.update(game, started && game.state === "playing");
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  render(ctx, game, { shake: !reduceMotion });
+}
+requestAnimationFrame(frame);
+window.DemolitionDerby = {
+  start,
+  pause,
+  get snapshot() {
+    return game;
+  },
+};

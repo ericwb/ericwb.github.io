@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#152629" />
+    <meta
+      name="description"
+      content="Last Car Standing: a top-down demolition derby with weighty driving, handbrake slides, crumpling cars, and ruthless rivals."
+    />
+    <title>Last Car Standing — Little Arcade</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <a href="../">← LITTLE ARCADE</a><span>LAST CAR STANDING</span>
+      <nav>
+        <button id="sound" aria-pressed="true">Sound on</button
+        ><button id="pause">Pause</button
+        ><button id="fullscreen">Full screen</button>
+      </nav>
+    </header>
+    <main>
+      <section class="stage" id="stage">
+        <canvas
+          id="game"
+          width="1200"
+          height="800"
+          tabindex="0"
+          aria-label="Demolition derby arena. Up or W accelerates. Down or S brakes and reverses. Left and right steer. Space handbrake, Shift boost."
+        ></canvas>
+        <div class="overlay" id="overlay">
+          <div class="panel">
+            <p class="eyebrow" id="eyebrow">BEND. DON’T BREAK.</p>
+            <h1 id="title">Last Car<br /><em>Standing.</em></h1>
+            <p id="description">
+              A dirt arena. A full tank. No clean exits.<br />Be the last engine
+              running.
+            </p>
+            <div id="setup">
+              <label class="selector"
+                >The competition<select id="difficulty">
+                  <option value="rookie">Rookie · 4 rivals</option>
+                  <option value="normal" selected>Derby · 6 rivals</option>
+                  <option value="brutal">Brutal · 8 rivals</option>
+                </select></label
+              >
+              <div class="brief">
+                <p>
+                  <b>BUILD YOUR RUN</b> Accelerate and steer like a real car.
+                  Brake before tight turns. Boost recharges when released.
+                </p>
+                <p>
+                  <b>HIT THE SOFT SPOTS</b> Your front bumper is strongest. Aim
+                  at doors and keep your sides protected.
+                </p>
+                <p>
+                  <b>THROW IT SIDEWAYS</b> Hold the handbrake to slide. Release
+                  it to regain grip and line up the next hit.
+                </p>
+                <p>
+                  <b>WRECKS STAY PUT</b> Smoke, dents, and debris tell the
+                  story. Dead cars can block a run—or save your bumper.
+                </p>
+              </div>
+            </div>
+            <div id="result" hidden></div>
+            <button class="primary" id="start">Enter the arena ↗</button>
+            <p class="hint">
+              WASD / arrows drive · Space handbrake · Shift boost<br />P / Esc
+              pause · Touch and gamepad supported
+            </p>
+            <p class="best" id="best">BEST 00000</p>
+          </div>
+        </div>
+      </section>
+      <div class="touch">
+        <div>
+          <button data-key="left" aria-label="Steer left">←</button
+          ><button data-key="right" aria-label="Steer right">→</button>
+        </div>
+        <div>
+          <button data-key="reverse">Brake / reverse</button
+          ><button data-key="gas">Gas ↑</button>
+        </div>
+        <div>
+          <button data-key="handbrake">Slide</button
+          ><button class="boost" data-key="boost">Boost</button>
+        </div>
+      </div>
+      <p id="status" role="status">
+        You’re the gold #00 car. Protect your doors and hit with the front
+        bumper.
+      </p>
+      <footer>
+        <span>ORIGINAL ARCADE MAYHEM. NO QUARTERS REQUIRED.</span
+        ><a href="credits.txt">Game notes ↗</a>
+      </footer>
+    </main>
+    <script type="module" src="game.mjs"></script>
+  </body>
+</html>

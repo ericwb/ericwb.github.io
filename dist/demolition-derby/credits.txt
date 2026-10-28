@@ -1,0 +1,10 @@
+LAST CAR STANDING — Little Arcade
+An original top-down demolition derby game.
+
+New game code, procedural Canvas art and synthesized Web Audio. No external game sprites, car photographs, licensed recordings or third-party game code. Arcade tile cover rendered from the actual game after a simulated match in progress.
+
+Controls: WASD/arrows drive. W/up accelerates; S/down brakes then reverses. Space handbrake. Shift boost. P/Esc pause. Gamepad: left stick steering, right/left trigger throttle/brake-reverse, A handbrake, B boost. Touch controls included.
+
+Rookie: four rivals, lower aggression and impact damage. Derby: six rivals. Brutal: eight rivals and harder impacts. Front bumpers absorb more damage than doors. Wrecked cars stay as physical obstacles. Holding boost drains its meter; it recharges when released. Last car standing wins. If the player wrecks, the round ends rather than requiring a spectator wait. 500-point knockout bonus, impact points and 1,500 plus remaining-body bonus for a win. Best score stored only in this browser.
+
+Fonts: DM Sans and Outfit from Google Fonts, SIL Open Font License, with system fallbacks.
