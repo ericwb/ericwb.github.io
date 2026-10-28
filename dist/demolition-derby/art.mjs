@@ -323,16 +323,75 @@ function drawRVs(c, g) {
     for (const x of [-12, 0])
       for (const y of [-B - 2, B + 2])
         rounded(c, x - 6, y - 3, 12, 6, 2, "#1f2c29");
-    rounded(c, -L, -B, L * 2, B * 2, 5, r.attached ? "#d4cbb0" : "#737768");
-    rounded(
-      c,
-      -L + 3,
-      -B + 2,
-      L * 2 - 6,
-      B * 2 - 4,
-      4,
-      r.attached ? "#e4dcc3" : "#8c8c78",
-    );
+    const damage = 1 - r.health / 100;
+    // Crumple the camper's actual outline as its structure fails.
+    const crush = damage * 9,
+      nose = L - 2 - crush * 0.75,
+      tail = -L + 2 + crush * 0.5,
+      shoulder = B - crush * 0.55;
+    c.beginPath();
+    c.moveTo(tail + 5, -shoulder);
+    c.lineTo(-L + crush * 0.3, -B + 5);
+    c.lineTo(-L + crush, -B + 2);
+    c.lineTo(-L + crush * 0.35, -B - 2);
+    c.lineTo(tail + 13, -B + 1);
+    c.lineTo(-4 - crush * 0.2, -B + 1);
+    c.lineTo(4, -shoulder);
+    c.lineTo(nose - 5, -B + 2 + crush * 0.3);
+    c.lineTo(nose, -B + 7);
+    c.lineTo(nose + 2, 0);
+    c.lineTo(nose, B - 7);
+    c.lineTo(nose - 6, B - 2);
+    c.lineTo(4 + crush * 0.2, shoulder);
+    c.lineTo(-5, B - 1);
+    c.lineTo(tail + 12, B - 1);
+    c.lineTo(-L + crush * 0.4, B - 3);
+    c.lineTo(-L + crush, B - 8);
+    c.lineTo(tail + 4, shoulder);
+    c.closePath();
+    c.fillStyle = r.attached ? "#d4cbb0" : "#737768";
+    c.fill();
+    c.strokeStyle = "#635a47";
+    c.lineWidth = 1.5;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(tail + 4, -B + 4);
+    c.lineTo(nose - 7, -B + 4);
+    c.lineTo(nose - 3, -B + 8 + crush * 0.2);
+    c.lineTo(nose - 5, B - 8 - crush * 0.2);
+    c.lineTo(nose - 9, B - 4);
+    c.lineTo(tail + 4, B - 4);
+    c.closePath();
+    c.fillStyle = r.attached ? "#e4dcc3" : "#8c8c78";
+    c.fill();
+    if (damage > 0.2) {
+      c.fillStyle = "#594936";
+      c.beginPath();
+      c.moveTo(-L + crush, -B + 2);
+      c.lineTo(-L + crush + 7, -B + 4);
+      c.lineTo(-L + crush + 2, -B + 10);
+      c.lineTo(-L + crush + 10, -B + 14);
+      c.lineTo(-L + crush + 1, -B + 15);
+      c.closePath();
+      c.fill();
+    }
+    if (damage > 0.4) {
+      c.fillStyle = "#243b39";
+      rounded(c, -L + 9, -B + 6, 13, 7, 1, "#263b39");
+      line(c, -L + 9, -B + 6, -L + 1, -B + 1, "#d2d0b8", 1.5);
+      line(c, -L + 20, -B + 12, -L + 26, -B + 5, "#d2d0b8", 1.5);
+    }
+    if (damage > 0.65) {
+      c.fillStyle = "#39352d";
+      c.beginPath();
+      c.moveTo(nose - 15, -B + 4);
+      c.lineTo(nose - 2, -B + 1);
+      c.lineTo(nose + 3, -B + 9);
+      c.lineTo(nose - 4, -B + 12);
+      c.closePath();
+      c.fill();
+      line(c, nose - 16, -B + 2, nose - 4, -B + 10, "#e4d6b5", 2);
+    }
     for (const y of [-B + 3, B - 6]) {
       rounded(c, -L + 7, y, L * 2 - 14, 3, 0, owner.color);
       for (const x of [-L + 9, -5, L - 18])
@@ -344,8 +403,7 @@ function drawRVs(c, g) {
     line(c, -L + 2, -B + 2, -L + 2, B - 2, "#7a8974", 2);
     for (const y of [-B + 5, B - 5])
       rounded(c, -L - 1, y - 2, 2, 4, 1, "#a86c54");
-    const damage = 1 - r.health / 100;
-    // Crushed siding and exposed dark holes make camper damage legible at game scale.
+    // Bent side rails and missing siding remain visible from above.
     for (let i = 0; i < Math.ceil(damage * 7); i++) {
       const x = -L + 7 + i * 11,
         side = i % 2 ? -1 : 1,
@@ -359,19 +417,6 @@ function drawRVs(c, g) {
       c.lineTo(x + 4, y - side * 4);
       c.closePath();
       c.fill();
-      // Roof/siding dents stay visible from the game's overhead camera.
-      const roofX = -L + 9 + ((i * 17) % Math.max(1, L * 2 - 18)),
-        roofY = i % 2 ? -5 : 5;
-      c.fillStyle = "#65533e";
-      c.beginPath();
-      c.moveTo(roofX - 6, roofY - 4);
-      c.lineTo(roofX + 3, roofY - 6);
-      c.lineTo(roofX + 6, roofY + 1);
-      c.lineTo(roofX + 1, roofY + 5);
-      c.lineTo(roofX - 5, roofY + 3);
-      c.closePath();
-      c.fill();
-      line(c, roofX - 4, roofY - 2, roofX + 4, roofY + 2, "#332f29", 2);
       line(c, x - 4, y - side * 5, x + 4, y + side * 5, "#48443a", 2);
       if (i < Math.ceil(damage * 4)) {
         rounded(c, x - 3, side < 0 ? -B + 5 : B - 9, 7, 4, 1, "#263b39");
