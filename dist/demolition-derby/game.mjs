@@ -1,5 +1,5 @@
-import { createGame, step, W, H } from "./model.mjs?v=smarter-rivals";
-import { render } from "./art.mjs";
+import { createGame, step, W, H } from "./model.mjs?v=rear-ram-dirt";
+import { render } from "./art.mjs?v=rear-ram-dirt";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -213,7 +213,7 @@ function frame(now) {
         ? "Body damage critical. Protect your sides and pick your next hit."
         : game.cars[0].boost < 10
           ? "Boost recharging. Build speed before your next hit."
-          : "Gold #00 is you. Front bumper strong. Doors vulnerable. Wrecks stay in play.";
+          : "Gold #00 is you. Rear bumper tougher. Reverse to ram; protect your engine.";
   }
   audio.update(game, started && game.state === "playing");
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);

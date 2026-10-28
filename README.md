@@ -126,6 +126,6 @@ Play `/demolition-derby/`, the eighth arcade game. An original overhead demoliti
 
 WASD/arrows: W/up accelerates, S/down brakes then reverses, A/D or left/right steers. Space is the handbrake, Shift is a rechargeable boost. P/Esc pauses. Touch controls and gamepads are supported: left stick steers, right/left triggers accelerate/brake-reverse, A slides and B boosts.
 
-Velocity-based driving, oriented rectangle collision detection, directional armor (front strongest, doors weakest), damage-shaped bodywork, skid marks, boost exhaust, sparks, engine smoke, persistent wrecks and synthesized audio. Scoring rewards impacts and knockouts, with a last-car-standing bonus. Personal best stored locally. No dependencies or external game assets.
+Velocity-based driving, oriented rectangle collision detection, directional damage (front most vulnerable, rear strongest), damage-shaped bodywork, skid marks, boost exhaust, sparks, engine smoke, persistent wrecks and synthesized audio. Scoring rewards impacts and knockouts, with a last-car-standing bonus. Personal best stored locally. No dependencies or external game assets.
 
 Run `node tests/demolition-derby.mjs` and `node tests/demolition-derby-ui.mjs`. Native Canvas gameplay renders inspected; browser/audio playtesting unavailable.

@@ -23,6 +23,7 @@ export function createGame({ difficulty = "normal", seed = 42 } = {}) {
     g = {
       difficulty,
       rng,
+      fxRng: random(seed ^ 0x5eeda11),
       state: "countdown",
       countdown: 3,
       time: 0,
@@ -118,7 +119,7 @@ function armor(c, n) {
   const f = axes(c).forward,
     dot = f.x * n.x + f.y * n.y;
   return {
-    factor: dot > 0.6 ? 0.55 : dot < -0.6 ? 0.85 : 1.25,
+    factor: dot > 0.6 ? 1.3 : dot < -0.6 ? 0.5 : 1,
     part: dot > 0.6 ? 0 : dot < -0.6 ? 2 : f.x * n.y - f.y * n.x > 0 ? 1 : 3,
   };
 }
@@ -350,15 +351,50 @@ function drive(g, c, dt, a) {
   c.x += c.vx * dt;
   c.y += c.vy * dt;
   c.trail += dt;
-  if (
-    c.alive &&
-    c.trail > 0.05 &&
-    speed > 65 &&
-    (c.brake || Math.abs(side) > 25)
-  ) {
+  if (c.alive && speed > 50 && c.trail > 0.05) {
     c.trail = 0;
-    g.skids.push({ x: c.x, y: c.y, a: c.a, age: 0 });
-  }
+    const sliding = c.brake || Math.abs(side) > 25;
+    const old = c.trackPoint;
+    g.skids.push({
+      x: c.x,
+      y: c.y,
+      a: c.a,
+      age: 0,
+      strength: sliding ? 0.35 : 0.12,
+      fromX: old?.x,
+      fromY: old?.y,
+      fromA: old?.a,
+    });
+    c.trackPoint = { x: c.x, y: c.y, a: c.a };
+    const rng = g.fxRng;
+    for (const wheel of [-1, 1]) {
+      const x = c.x - f.x * 20 - f.y * wheel * 15,
+        y = c.y - f.y * 20 + f.x * wheel * 15,
+        direction = forward < 0 ? -1 : 1;
+      const life = 0.45 + rng() * 0.4;
+      g.effects.push({
+        kind: "dust",
+        x,
+        y,
+        vx: -c.vx * 0.12 + (rng() - 0.5) * 28,
+        vy: -c.vy * 0.12 + (rng() - 0.5) * 28,
+        life,
+        duration: life,
+        r: sliding ? 9 : 5,
+      });
+      if (sliding || c.boosting)
+        g.effects.push({
+          kind: "dirt",
+          x,
+          y,
+          vx: -f.x * direction * (35 + rng() * 65) + (rng() - 0.5) * 80,
+          vy: -f.y * direction * (35 + rng() * 65) + (rng() - 0.5) * 80,
+          z: 2,
+          vz: 30 + rng() * 40,
+          life: 0.5 + rng() * 0.3,
+        });
+    }
+  } else if (speed < 30) c.trackPoint = null;
   const fx = Math.abs(Math.cos(c.a)) * 30 + Math.abs(Math.sin(c.a)) * 16,
     fy = Math.abs(Math.sin(c.a)) * 30 + Math.abs(Math.cos(c.a)) * 16;
   for (const [axis, min, max, nx, ny] of [
@@ -393,8 +429,13 @@ export function step(g, dt, input = {}) {
     e.y += e.vy * dt;
     e.vx *= Math.exp(-dt * 2);
     e.vy *= Math.exp(-dt * 2);
+    if (e.kind === "dirt") {
+      e.vz -= 180 * dt;
+      e.z = Math.max(0, e.z + e.vz * dt);
+      if (e.z === 0 && e.vz < 0) e.vz *= -0.2;
+    }
   }
-  g.effects = g.effects.filter((e) => e.life > 0);
+  g.effects = g.effects.filter((e) => e.life > 0).slice(-650);
   for (const s of g.skids) s.age += dt;
   g.skids = g.skids.filter((s) => s.age < 45).slice(-1400);
   for (const k of Object.keys(g.contacts)) {
@@ -463,6 +504,19 @@ export function step(g, dt, input = {}) {
         }
         g.shake = Math.max(g.shake, closing * 0.025);
         emit(g, "impact", { power: closing / 330 });
+        for (let d = 0; d < 8; d++) {
+          const life = 0.5 + g.fxRng() * 0.6;
+          g.effects.push({
+            kind: "dust",
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2,
+            vx: (g.fxRng() - 0.5) * 90,
+            vy: (g.fxRng() - 0.5) * 90,
+            life,
+            duration: life,
+            r: 10,
+          });
+        }
         for (let k = 0; k < 8; k++)
           g.effects.push({
             x: (a.x + b.x) / 2,

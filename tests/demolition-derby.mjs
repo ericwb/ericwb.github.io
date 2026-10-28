@@ -74,8 +74,8 @@ const front = solo(),
 hurt(front, front.cars[0], 30, { x: 1, y: 0 });
 hurt(side, side.cars[0], 30, { x: 0, y: 1 });
 assert(
-  side.cars[0].health < front.cars[0].health - 15,
-  "Side armor should be weaker",
+  front.cars[0].health < side.cars[0].health,
+  "Head-on damage should exceed side damage",
 );
 g = solo();
 Object.assign(g.cars[0], { x: 450, y: 400, a: 0, vx: 220 });
@@ -193,4 +193,29 @@ for (const seed of [11, 43, 91]) {
 }
 console.log(
   "PASS: anti-pileup routing, idle-player pursuit and sustained interception of a boosting perimeter driver",
+);
+
+const rear = solo();
+hurt(rear, rear.cars[0], 30, { x: -1, y: 0 });
+assert(
+  rear.cars[0].health > front.cars[0].health + 20,
+  "Rear-end ramming should protect the engine compared with head-on hits",
+);
+g = solo();
+ticks(g, 50, { throttle: 1, boost: true, brake: true });
+assert(
+  g.effects.some((e) => e.kind === "dust"),
+  "Wheels should throw dust",
+);
+assert(
+  g.effects.some((e) => e.kind === "dirt"),
+  "Slides and boost should throw dirt",
+);
+assert(
+  g.skids.some((s) => s.fromX !== undefined),
+  "Tracks should join between wheel positions",
+);
+assert(g.effects.length <= 650);
+console.log(
+  "PASS: front/rear impact damage, dust plumes, dirt particles and continuous tracks",
 );

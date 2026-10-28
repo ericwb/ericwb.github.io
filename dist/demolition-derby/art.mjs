@@ -85,13 +85,21 @@ function arena(c, g) {
   text(c, "BEND. DON’T BREAK.", 0, 68, 12, "#f1dfb7", "center");
   c.restore();
   for (const s of g.skids) {
-    c.save();
-    c.translate(s.x, s.y);
-    c.rotate(s.a);
-    const fade = clamp(1 - s.age / 45, 0, 1);
-    line(c, -23, -15, -14, -15, `rgba(42,35,27,${fade * 0.35})`, 3);
-    line(c, -23, 15, -14, 15, `rgba(42,35,27,${fade * 0.35})`, 3);
-    c.restore();
+    const fade = clamp(1 - s.age / 45, 0, 1),
+      alpha = fade * (s.strength ?? 0.35);
+    const wheel = (x, y, a, side) => ({
+      x: x - Math.cos(a) * 20 - Math.sin(a) * side * 15,
+      y: y - Math.sin(a) * 20 + Math.cos(a) * side * 15,
+    });
+    for (const side of [-1, 1]) {
+      const to = wheel(s.x, s.y, s.a, side),
+        from =
+          s.fromX !== undefined
+            ? wheel(s.fromX, s.fromY, s.fromA, side)
+            : { x: to.x - Math.cos(s.a) * 5, y: to.y - Math.sin(s.a) * 5 };
+      if (Math.hypot(to.x - from.x, to.y - from.y) < 45)
+        line(c, from.x, from.y, to.x, to.y, `rgba(42,35,27,${alpha})`, 3);
+    }
   }
   c.restore();
   for (const x of [ARENA.left - 12, ARENA.right + 12])
@@ -252,11 +260,31 @@ export function render(c, g, { hud = true, shake = true } = {}) {
       Math.cos(g.time * 93) * g.shake,
     );
   arena(c, g);
+  c.save();
+  c.beginPath();
+  c.rect(
+    ARENA.left,
+    ARENA.top,
+    ARENA.right - ARENA.left,
+    ARENA.bottom - ARENA.top,
+  );
+  c.clip();
+  for (const e of g.effects)
+    if (e.kind === "dust") {
+      const a = clamp(e.life / e.duration, 0, 1),
+        r = e.r + (1 - a) * 16;
+      ellipse(c, e.x, e.y, r, r * 0.65, `rgba(208,176,122,${a * 0.17})`);
+    }
+  c.restore();
   for (const o of [...g.cars].sort((a, b) => a.alive - b.alive || a.y - b.y))
     car(c, g, o);
   for (const e of g.effects) {
     const a = clamp(e.life / 0.7, 0, 1);
-    if (e.kind === "spark") {
+    if (e.kind === "dust") continue;
+    if (e.kind === "dirt") {
+      ellipse(c, e.x, e.y, 2, 1, "#45392122");
+      rounded(c, e.x, e.y - e.z, 2.5, 2, 1, `rgba(99,73,43,${a})`);
+    } else if (e.kind === "spark") {
       line(
         c,
         e.x,
