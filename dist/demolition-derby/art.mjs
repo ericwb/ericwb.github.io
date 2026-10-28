@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=broken-fire-wisps";
+} from "./model.mjs?v=realistic-vehicle-panels";
 const TAU = Math.PI * 2;
 // Animated heat field, viewed straight down into the engine fire.
 const fireFrames = new Map();
@@ -703,6 +703,30 @@ function arena(c, g) {
       line(c, x - 10, y + 10, x + 10, y + 10, "#654d38", 2);
     }
 }
+function bodyTone(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${[16, 8, 0].map((shift) => clamp(((n >> shift) & 255) + amount, 0, 255)).join(",")})`;
+}
+function carGlass(c, x, y, w, h, front = true) {
+  const bevel = Math.min(3, w * 0.3),
+    glass = c.createLinearGradient(x, y, x + w, y + h);
+  glass.addColorStop(0, "#627b80");
+  glass.addColorStop(0.28, "#30494e");
+  glass.addColorStop(0.65, "#192a30");
+  glass.addColorStop(1, "#263b40");
+  c.beginPath();
+  c.moveTo(x + (front ? 0 : bevel), y);
+  c.lineTo(x + w - (front ? bevel : 0), y + 1);
+  c.lineTo(x + w - (front ? bevel : 0), y + h - 1);
+  c.lineTo(x + (front ? 0 : bevel), y + h);
+  c.closePath();
+  c.fillStyle = glass;
+  c.fill();
+  c.strokeStyle = "#182b2d";
+  c.lineWidth = 0.8;
+  c.stroke();
+  line(c, x + 1, y + 2, x + w - 2, y + 3, "#c4d2c647", 0.7);
+}
 function car(c, g, o) {
   if (o.retired) return;
   const speed = Math.hypot(o.vx, o.vy),
@@ -712,20 +736,22 @@ function car(c, g, o) {
   c.rotate(o.a);
   const shape = dimensions(o);
   c.scale(shape.length / 30, shape.width / 16);
-  ellipse(c, 4, 5, 36, 21, "#251e1944");
+  rounded(c, -30, -14, 64, 33, 6, "#1f211b55");
   if (o.boosting) {
     const flicker = 8 + Math.sin(g.time * 70 + o.id) * 5;
     ellipse(c, -40, 0, 13 + flicker, 7, "#e4c47c77");
     ellipse(c, -36, 0, 10 + flicker, 4, "#f4ddb4");
   }
   for (const x of o.vehicle === "boxtruck" ? [-22, -10, 20] : [-19, 18])
-    for (const y of [-18, 18]) {
+    for (const y of [-14.8, 14.8]) {
       if (o.wheels?.[(x > 0 ? 0 : 2) + (y > 0 ? 1 : 0)] <= 0) continue;
       c.save();
       c.translate(x, y);
       if (x > 0) c.rotate(o.steer * 0.4);
-      rounded(c, -8, -4, 16, 8, 2, "#222a29");
-      line(c, -5, -3, 5, -3, "#59615a", 1);
+      rounded(c, -6.5, -3, 13, 6, 1.8, "#141a19");
+      for (let tread = -4; tread <= 4; tread += 2)
+        line(c, tread, -2.5, tread + 1, 2.5, "#363b35", 0.6);
+      line(c, -4, -2, 4, -2, "#77786a", 0.7);
       c.restore();
     }
   const front = 30 - d[0] * 13,
@@ -733,25 +759,58 @@ function car(c, g, o) {
     top = -15 + d[3] * 6,
     bottom = 15 - d[1] * 6;
   rounded(c, rear - 3, -14, front - rear + 6, 28, 3, "#3c4844");
-  const paint = c.createLinearGradient(0, -18, 0, 18);
-  paint.addColorStop(0, o.alive ? o.color : "#5e6258");
-  paint.addColorStop(0.45, o.alive ? o.color : "#55584e");
-  paint.addColorStop(1, "#3a4843");
-  rounded(
-    c,
-    rear,
-    top,
-    front - rear,
-    bottom - top,
-    ["van", "boxtruck", "wagon", "suv", "schoolbus"].includes(o.vehicle)
-      ? 2
-      : 6,
-    paint,
-  );
-  line(c, rear + 2, top + 2, front - 4, top + 2, "#f2e3b44d", 2);
-  line(c, rear + 4, bottom - 2, front - 4, bottom - 2, "#15272566", 2);
-  c.fillStyle = o.alive ? "#f3e2b95c" : "#c1baa133";
-  c.fillRect(rear + 3, -3, front - rear - 6, 6);
+  const paint = c.createLinearGradient(0, top, 0, bottom),
+    base = o.alive ? o.color : "#5c5c50";
+  paint.addColorStop(0, bodyTone(base, -12));
+  paint.addColorStop(0.12, bodyTone(base, 22));
+  paint.addColorStop(0.35, base);
+  paint.addColorStop(0.72, bodyTone(base, -9));
+  paint.addColorStop(1, bodyTone(base, -48));
+  // Tapered corners and pinched wheel arches give the shell a stamped-metal outline.
+  c.beginPath();
+  c.moveTo(rear + 6, top);
+  c.lineTo(-23 + d[2] * 5, top);
+  c.quadraticCurveTo(-19, top + 1.5, -14, top);
+  c.lineTo(13, top);
+  c.quadraticCurveTo(18, top + 1.3, 23 - d[0] * 5, top);
+  c.lineTo(front - 5, top + 1);
+  c.quadraticCurveTo(front, top + 2, front, top + 6);
+  c.lineTo(front, bottom - 6);
+  c.quadraticCurveTo(front, bottom - 1, front - 5, bottom);
+  c.lineTo(23 - d[0] * 5, bottom);
+  c.quadraticCurveTo(18, bottom - 1.5, 13, bottom);
+  c.lineTo(-14, bottom);
+  c.quadraticCurveTo(-19, bottom - 1.5, -24 + d[2] * 5, bottom);
+  c.lineTo(rear + 5, bottom);
+  c.quadraticCurveTo(rear, bottom - 1, rear, bottom - 6);
+  c.lineTo(rear, top + 6);
+  c.quadraticCurveTo(rear, top + 1, rear + 6, top);
+  c.closePath();
+  c.fillStyle = paint;
+  c.fill();
+  c.strokeStyle = bodyTone(base, -45);
+  c.lineWidth = 0.8;
+  c.stroke();
+  line(c, rear + 6, top + 2, front - 6, top + 2, bodyTone(base, 43), 0.8);
+  line(c, rear + 6, bottom - 1, front - 6, bottom - 1, "#14211e80", 1);
+  // Long hood creases and a shallow crown catch light without a racing stripe.
+  const hoodShade = c.createLinearGradient(14, 0, front, 0);
+  hoodShade.addColorStop(0, bodyTone(base, -13));
+  hoodShade.addColorStop(0.35, bodyTone(base, 14));
+  hoodShade.addColorStop(1, bodyTone(base, -6));
+  if (front > 17) {
+    rounded(
+      c,
+      16,
+      top + 3,
+      Math.max(1, front - 19),
+      bottom - top - 6,
+      2,
+      hoodShade,
+    );
+    line(c, 17, top + 3, front - 4, top + 4, "#f5edcc33", 0.7);
+    line(c, 17, bottom - 3, front - 4, bottom - 4, "#14211e55", 0.7);
+  }
   // Each body style has its own roofline, cabin and cargo details.
   const type =
       {
@@ -765,11 +824,15 @@ function car(c, g, o) {
       }[o.vehicle] ??
       o.vehicle ??
       "sedan",
-    roof = o.alive ? o.color : "#77796b";
+    roof = c.createLinearGradient(0, -12, 0, 12);
+  roof.addColorStop(0, bodyTone(base, -14));
+  roof.addColorStop(0.2, bodyTone(base, 28));
+  roof.addColorStop(0.5, bodyTone(base, 8));
+  roof.addColorStop(1, bodyTone(base, -25));
   if (type === "minivan") {
     rounded(c, -25, -13, 43, 26, 6, roof);
-    rounded(c, 9, -12, 10, 24, 4, "#244249");
-    rounded(c, -26, -11, 9, 22, 3, "#263b3b");
+    carGlass(c, 9, -12, 10, 24);
+    carGlass(c, -26, -11, 9, 22, false);
     for (const y of [-12, 9])
       for (const x of [-15, -3]) rounded(c, x, y, 10, 3, 1, "#243f40");
     line(c, -10, -14, 7, -14, "#d9e2b977", 1);
@@ -813,10 +876,21 @@ function car(c, g, o) {
     rounded(c, rear + 3, -12, 23 - d[2] * 4, 24, 2, "#35483e");
     for (const y of [-8, -4, 0, 4, 8])
       line(c, rear + 5, y, -6, y, "#88917b55", 1);
-    ellipse(c, -18, 0, 6, 6, "#202e2c");
-    ellipse(c, -18, 0, 2.5, 2.5, "#849084");
+    for (const side of [-1, 1]) {
+      rounded(c, -24, side < 0 ? -11 : 6, 11, 5, 2, "#526054");
+      line(
+        c,
+        -23,
+        side < 0 ? -10 : 7,
+        -15,
+        side < 0 ? -10 : 7,
+        "#abb29c55",
+        0.7,
+      );
+    }
+    line(c, rear + 5, -10, rear + 5, 10, "#b2b69e66", 1);
     rounded(c, -3, -13, 20, 26, 3, roof);
-    rounded(c, 12, -11, 7, 22, 2, "#244249");
+    carGlass(c, 12, -11, 7, 22);
     rounded(c, -5, -9, 4, 18, 1, "#263b3b");
     line(c, 20, -12, 20, 12, "#30413a99", 1);
     line(c, rear + 2, -13, -5, -13, "#d8dfb977", 2);
@@ -855,8 +929,8 @@ function car(c, g, o) {
     line(c, rear + 2, top, rear + 2, bottom, "#526254", 2);
   } else if (type === "wagon" || type === "suv") {
     rounded(c, -22, -12, 37, 24, 4, roof);
-    rounded(c, 8, -11, 8, 22, 2, "#244249");
-    rounded(c, -24, -11, 8, 22, 2, "#263b3b");
+    carGlass(c, 8, -11, 8, 22);
+    carGlass(c, -24, -11, 8, 22, false);
     for (const y of [-13, 13]) {
       line(c, -15, y, 6, y, "#222f2e", 2);
       line(c, -12, y - 1, 3, y - 1, "#c7ceb266", 1);
@@ -868,14 +942,14 @@ function car(c, g, o) {
     }
   } else if (type === "hatchback") {
     rounded(c, -18, -12, 30, 24, 5, roof);
-    rounded(c, 8, -11, 8, 22, 3, "#244249");
-    rounded(c, -23, -11, 13, 22, 3, "#263b3b");
+    carGlass(c, 8, -11, 8, 22);
+    carGlass(c, -23, -11, 13, 22, false);
     line(c, -25, -13, -25, 13, "#d2d7b4", 2);
     rounded(c, -6, -7, 11, 14, 3, "#344f4b");
   } else {
     const sporty = type === "coupe" || type === "muscle";
-    rounded(c, sporty ? 0 : 3, -12, sporty ? 15 : 12, 24, 3, "#244249");
-    rounded(c, sporty ? -19 : -17, -11, 9, 22, 3, "#263b3b");
+    carGlass(c, sporty ? 0 : 3, -12, sporty ? 15 : 12, 24);
+    carGlass(c, sporty ? -19 : -17, -11, 9, 22, false);
     rounded(c, sporty ? -11 : -8, -12, sporty ? 13 : 13, 24, 3, roof);
     if (type === "muscle") {
       for (const y of [-6, 3]) {
@@ -927,6 +1001,11 @@ function car(c, g, o) {
     rounded(c, front - 9, -8, 9, 16, 2, "#273733");
     for (let y = -6; y < 8; y += 4)
       line(c, front - 8, y, front - 2, y, "#837b60", 1.5);
+  }
+  for (const side of [-1, 1]) {
+    line(c, -4, side * 13, 0, side * 13, "#d6d7c28c", 0.8);
+    if (type === "sedan" || type === "wagon" || type === "suv")
+      line(c, -15, side * 13, -11, side * 13, "#d6d7c27a", 0.8);
   }
   // Mirrors and door seams remain visible at gameplay scale.
   for (const y of [-1, 1]) {
