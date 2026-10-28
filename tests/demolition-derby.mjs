@@ -10,7 +10,8 @@ import {
   EVENTS,
   figurePoint,
   figureNearest,
-  chains,
+  updateRVs,
+  collideRVs,
   player,
   boardTrailer,
   trackPoint,
@@ -386,35 +387,14 @@ for (let round = 1; round <= 8; round++) {
     assert.equal(JSON.stringify(g), frozen);
   }
 }
-// Chains constrain real hitch positions, including a wrecked partner.
 g = createGame({ round: 6 });
-const chainA = g.cars[0],
-  chainB = g.cars[1];
-Object.assign(chainA, { x: 300, y: 400, a: 0, vx: -120 });
-Object.assign(chainB, { x: 700, y: 400, a: 0, vx: 120, alive: false });
-for (let i = 0; i < 5; i++) chains(g, 1 / 120);
+assert.equal(g.mode, "figure8");
 assert(
-  Math.hypot(chainB.x - 39 - (chainA.x - 36), chainB.y - chainA.y) < 94,
-  "Chain let the team separate",
+  g.towing &&
+    g.cars.every(
+      (c) => ["pickup", "longpickup"].includes(c.vehicle) && c.rv.attached,
+    ),
 );
-g = createGame({ round: 6 });
-g.state = "playing";
-g.cars[0].alive = false;
-g.cars[0].health = 0;
-step(g, 1 / 120, { throttle: 1 });
-assert.equal(g.playerId, 1);
-assert.equal(
-  g.state,
-  "playing",
-  "A surviving teammate should keep the run alive",
-);
-for (const c of g.cars) if (c.team !== 0) c.alive = false;
-step(g, 1 / 120);
-assert.equal(g.winner, 0);
-assert.equal(g.state, "finishing");
-ticks(g, 330);
-assert.equal(g.round, 7);
-assert(g.cars.every((c) => c.vehicle.startsWith("minivan")));
 // Figure-eight progress follows the selected branch through a level crossing.
 g = createGame({ round: 4 });
 const f = g.cars[0];
@@ -426,7 +406,7 @@ for (let i = 1; i <= 601; i++) {
   if (i < 120) assert.equal(f.laps, 0);
 }
 assert.equal(f.laps, 5, "Five complete figure eights were not counted");
-for (const round of [4, 8]) {
+for (const round of [4, 6, 8]) {
   g = createGame({ round });
   for (let i = 0; i < 120 * 150 && g.state !== "finishing"; i++)
     step(g, 1 / 120, aiInput(g, player(g)));
@@ -435,8 +415,10 @@ for (const round of [4, 8]) {
     g.winner !== null,
     "Special event ended before anyone reached its objective",
   );
-  if (round === 4) assert(g.cars[g.winner].laps >= 5);
-  else assert(g.cars[g.winner].parked >= 1);
+  if (round === 4 || round === 6) {
+    assert(g.cars[g.winner].laps >= 5);
+    if (round === 6) assert(g.cars[g.winner].rv.attached);
+  } else assert(g.cars[g.winner].parked >= 1);
   console.log(
     `Event ${round}: objective completed in ${Math.round(g.elapsed)}s`,
   );
@@ -471,7 +453,7 @@ assert(!g.cars[0].onTrailer);
 assert.equal(g.cars[0].parked, 0);
 assert.equal(g.state, "playing");
 console.log(
-  "PASS: complete eight-event tour, hard end after finale, team constraints/control transfer, figure-eight circuits, moving trailer boarding/parking and falling off",
+  "PASS: complete eight-event tour, hard end after finale, RV towing and collision constraints, figure-eight circuits, moving trailer boarding/parking and falling off",
 );
 
 function boardingCase(oldU, oldV, u, v, a = 0) {
@@ -514,4 +496,43 @@ assert(
 );
 console.log(
   "PASS: wider round 2/4/8 tracks, swept rear-ramp boarding, solid side/front edges and diagonal-entry rejection",
+);
+
+g = createGame({ round: 6 });
+g.state = "playing";
+g.cars = g.cars.slice(0, 2);
+const tow = g.cars[0],
+  otherTruck = g.cars[1];
+Object.assign(tow, { x: 580, y: 400, a: 0 });
+Object.assign(tow.rv, { x: 498, y: 400, a: 0, vx: 0, vy: 0 });
+Object.assign(otherTruck, { x: 450, y: 400, a: 0, vx: 220, vy: 0 });
+const camperHealth = tow.rv.health;
+collideRVs(g, 1 / 120);
+assert(
+  tow.rv.health < camperHealth,
+  "A crossing vehicle failed to damage the camper",
+);
+const hitchForward = { x: Math.cos(tow.a), y: Math.sin(tow.a) },
+  hitch = { x: tow.x - hitchForward.x * 46, y: tow.y - hitchForward.y * 46 };
+assert(
+  Math.abs(
+    Math.hypot(hitch.x - tow.rv.x, hitch.y - tow.rv.y) - tow.rv.collider.length,
+  ) < 0.01,
+  "Tow bar detached after impact",
+);
+g = createGame({ round: 6 });
+g.state = "playing";
+g.cars[0].rv.attached = false;
+step(g, 0.01);
+assert.equal(g.state, "finishing");
+assert.notEqual(g.winner, 0, "A truck without its camper won the race");
+g = createGame({ round: 6 });
+g.state = "finishing";
+g.winner = 0;
+ticks(g, 330);
+assert.equal(g.round, 7);
+assert.equal(g.mode, "derby");
+assert(g.cars.every((c) => c.vehicle.startsWith("minivan")));
+console.log(
+  "PASS: round-six truck fleet, articulated RVs, camper impacts, tow-bar retention, lost-camper defeat and round-seven progression",
 );

@@ -7,7 +7,7 @@ EIGHT-EVENT TOUR
 3 Compact / Mid-Size Derby: coupes, hatchbacks, midsize sedans.
 4 Compact Figure Eight: five circuits; live level crossing.
 5 Truck & SUV Derby: pickups and SUVs.
-6 Chain Gang / Team Derby: two-car teams physically chained at their rear hitches. The CPU partner follows the player; if the player car wrecks, controls transfer to a surviving partner. Last surviving team wins.
+6 Truck & RV Figure Eight: pickups tow articulated RV-style campers through five figure-eight laps. Campers have their own collision bodies and damage; losing the attached camper disqualifies the rig.
 7 Minivan Derby: short and extended minivans.
 8 King of the Hill Trailer Race: first driver to drive through the rear ramp onto a moving flatbed (solid sides/front prevent side boarding) and hold a stable parked position for one second wins. Inspired by the moving-flatbed parking challenge associated with Hudson Speedway, rather than last-trailer-attached demolition rules. Reference: https://www.autotecnica.org/king-of-the-hill-trailer-race-hudson-speedway/
 

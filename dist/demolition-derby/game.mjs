@@ -1,11 +1,5 @@
-import {
-  createGame,
-  step,
-  W,
-  H,
-  player,
-} from "./model.mjs?v=wide-track-rear-ramp";
-import { render } from "./art.mjs?v=wide-track-rear-ramp";
+import { createGame, step, W, H, player } from "./model.mjs?v=rv-figure-eight";
+import { render } from "./art.mjs?v=rv-figure-eight";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -69,9 +63,11 @@ function menu(kind) {
       : kind === "over"
         ? game.winner === 0
           ? "Every other engine has gone quiet."
-          : player(game).alive
-            ? "A rival finished five laps first. Line up for another run."
-            : "The gold car has run its last lap. Time for a fresh set of wheels."
+          : game.towing && !player(game).rv.attached
+            ? "Your camper broke free. Keep it attached to finish this event."
+            : player(game).alive
+              ? "A rival finished five laps first. Line up for another run."
+              : "The gold car has run its last lap. Time for a fresh set of wheels."
         : "A dirt arena. A full tank. No clean exits. Be the last engine running.";
   $("start").textContent =
     kind === "pause"
@@ -318,15 +314,17 @@ function frame(now) {
         ? "Chase the flatbed. Climb the rear ramp, brake and hold on the deck."
         : game.mode === "team"
           ? "You and ALLY are chained together. Last surviving team wins. Control transfers if your car wrecks."
-          : game.mode === "figure8"
-            ? "Five full figure-eight laps. Watch the live crossing traffic."
-            : game.mode === "race"
-              ? "Race clockwise for five laps. First running car to finish wins. Protect your engine."
-              : player(game).health < 30
-                ? "Body damage critical. Protect your sides and pick your next hit."
-                : player(game).boost < 10
-                  ? "Boost recharging. Build speed before your next hit."
-                  : "Gold #00 is you. Rear bumper tougher. Reverse to ram; protect your engine.";
+          : game.towing
+            ? "Five figure-eight laps. Keep your RV trailer attached and watch its swing through the crossing."
+            : game.mode === "figure8"
+              ? "Five full figure-eight laps. Watch the live crossing traffic."
+              : game.mode === "race"
+                ? "Race clockwise for five laps. First running car to finish wins. Protect your engine."
+                : player(game).health < 30
+                  ? "Body damage critical. Protect your sides and pick your next hit."
+                  : player(game).boost < 10
+                    ? "Boost recharging. Build speed before your next hit."
+                    : "Gold #00 is you. Rear bumper tougher. Reverse to ram; protect your engine.";
   }
   if (testRun)
     $("status").textContent =

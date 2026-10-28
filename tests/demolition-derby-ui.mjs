@@ -188,12 +188,12 @@ console.log(
 const { createGame } = await import("../dist/demolition-derby/model.mjs");
 Object.assign(app.snapshot, createGame({ round: 6 }));
 app.snapshot.state = "playing";
-app.snapshot.cars[0].alive = false;
-app.snapshot.cars[0].health = 0;
+assert(app.snapshot.towing);
 key("ArrowUp");
 frames(6);
 key("ArrowUp", "keyup");
-assert.equal(app.snapshot.playerId, 1, "UI did not control surviving teammate");
+assert.equal(app.snapshot.playerId, 0);
+assert(app.snapshot.cars[0].rv.attached);
 Object.assign(app.snapshot, createGame({ round: 8 }));
 app.snapshot.state = "finishing";
 app.snapshot.winner = 0;
@@ -208,7 +208,7 @@ assert.equal(app.snapshot.score, 0);
 assert.equal(app.snapshot.state, "countdown");
 assert.equal(depth, 0);
 console.log(
-  "PASS: team handoff, final champion screen and starting a fresh eight-event tour",
+  "PASS: RV event controls, final champion screen and starting a fresh eight-event tour",
 );
 
 events.keydown({

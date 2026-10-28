@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=wide-track-rear-ramp";
+} from "./model.mjs?v=rv-figure-eight";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
@@ -196,7 +196,15 @@ function figureArena(c, g) {
   c.restore();
   drawSkids(c, g);
   for (const x of [350, 850]) {
-    text(c, "FIGURE", x, 410, 18, "#b6c9a1", "center");
+    text(
+      c,
+      g.towing ? "TRUCK & RV" : "FIGURE",
+      x,
+      410,
+      g.towing ? 14 : 18,
+      "#b6c9a1",
+      "center",
+    );
     text(c, "EIGHT", x, 436, 18, "#b6c9a1", "center");
   }
   text(c, "LIVE CROSSING", 600, 155, 11, "#edc789", "center");
@@ -271,6 +279,80 @@ function drawRig(c, g) {
     4,
   );
   car(c, g, r.truck);
+}
+function drawRVs(c, g) {
+  for (const owner of g.cars) {
+    const r = owner.rv;
+    if (!r) continue;
+    const L = r.collider.length,
+      B = r.collider.width;
+    if (r.attached)
+      line(
+        c,
+        owner.x - Math.cos(owner.a) * dimensions(owner).length,
+        owner.y - Math.sin(owner.a) * dimensions(owner).length,
+        r.x + Math.cos(r.a) * L,
+        r.y + Math.sin(r.a) * L,
+        "#35463d",
+        3,
+      );
+    c.save();
+    c.translate(r.x, r.y);
+    c.rotate(r.a);
+    ellipse(c, 3, 5, L + 5, B + 4, "#1e2b2544");
+    for (const x of [-12, 0])
+      for (const y of [-B - 2, B + 2])
+        rounded(c, x - 6, y - 3, 12, 6, 2, "#1f2c29");
+    rounded(c, -L, -B, L * 2, B * 2, 5, r.attached ? "#d4cbb0" : "#737768");
+    rounded(
+      c,
+      -L + 3,
+      -B + 2,
+      L * 2 - 6,
+      B * 2 - 4,
+      4,
+      r.attached ? "#e4dcc3" : "#8c8c78",
+    );
+    for (const y of [-B + 3, B - 6]) {
+      rounded(c, -L + 7, y, L * 2 - 14, 3, 0, owner.color);
+      for (const x of [-L + 9, -5, L - 18])
+        rounded(c, x, y > 0 ? B - 5 : -B + 1, 11, 4, 1, "#294442");
+    }
+    rounded(c, -7, -8, 15, 16, 3, "#a4ad9b");
+    for (let y = -5; y <= 5; y += 3) line(c, -4, y, 5, y, "#dfe3c7", 1);
+    rounded(c, 15, -6, 9, 12, 2, "#a9b5a4");
+    line(c, -L + 2, -B + 2, -L + 2, B - 2, "#7a8974", 2);
+    for (const y of [-B + 5, B - 5])
+      rounded(c, -L - 1, y - 2, 2, 4, 1, "#a86c54");
+    for (let i = 0; i < Math.floor((100 - r.health) / 18); i++)
+      line(
+        c,
+        -L + 8 + i * 7,
+        -B + 3,
+        -L + 14 + i * 6,
+        -B + 9,
+        "#655e4a88",
+        1.5,
+      );
+    c.rotate(Math.PI / 2);
+    text(c, String(owner.id).padStart(2, "0"), 0, -17, 8, "#53675a", "center");
+    c.restore();
+    if (r.health < 40) {
+      ellipse(c, r.x, r.y - 8, 12, 9, "#35413755");
+    }
+    if (r.attached && r.health < 95) {
+      rounded(c, r.x - 18, r.y + 28, 36, 3, 1, "#33483b");
+      rounded(
+        c,
+        r.x - 18,
+        r.y + 28,
+        (36 * r.health) / 100,
+        3,
+        1,
+        r.health < 30 ? "#d9a478" : "#d4d6ad",
+      );
+    }
+  }
 }
 function arena(c, g) {
   if (g.mode === "figure8") {
@@ -681,6 +763,7 @@ export function render(c, g, { hud = true, shake = true } = {}) {
   arena(c, g);
   if (g.mode === "team") drawChains(c, g);
   if (g.rig) drawRig(c, g);
+  if (g.towing) drawRVs(c, g);
   c.save();
   c.beginPath();
   c.rect(
@@ -764,7 +847,17 @@ function drawHud(c, g) {
     "center",
   );
   text(c, String(g.score).padStart(5, "0"), 1174, 34, 25, "#ecdbad", "right");
-  text(c, `${g.hits} HITS  ·  ${g.kos} KOs`, 1174, 54, 10, "#a5b8ac", "right");
+  text(
+    c,
+    g.towing
+      ? `CAMPER ${Math.ceil(p.rv.health)}% · ${p.rv.attached ? "ATTACHED" : "LOST"}`
+      : `${g.hits} HITS  ·  ${g.kos} KOs`,
+    1174,
+    54,
+    10,
+    "#a5b8ac",
+    "right",
+  );
   rounded(c, 0, 745, W, 55, 0, "#152629");
   text(c, "BODY", 27, 777, 11, "#c6d2c2");
   rounded(c, 80, 763, 220, 12, 3, "#344c48");
@@ -825,9 +918,11 @@ function drawHud(c, g) {
       c,
       g.winner === 0
         ? `ROUND ${g.round} WON`
-        : player(g).alive
-          ? "OUTPACED"
-          : "YOU’RE WRECKED",
+        : g.towing && !player(g).rv.attached
+          ? "CAMPER LOST"
+          : player(g).alive
+            ? "OUTPACED"
+            : "YOU’RE WRECKED",
       600,
       358,
       30,

@@ -129,13 +129,13 @@ Play `/demolition-derby/`, the eighth arcade game. Win each event to repair, ref
 3. Compact / Mid-Size Derby — coupes, hatchbacks and midsize sedans.
 4. Figure Eight — the compact fleet, five full circuits through a live crossing.
 5. Truck & SUV Derby — pickups and SUVs.
-6. Chain Gang / Team Derby — physically tethered pairs; a CPU teammate assists the player. Control transfers if the player car wrecks while its teammate survives. Last surviving team wins.
+6. Truck & RV Figure Eight — pickups towing RV-style campers; five laps with a live crossing. Trailers pivot at their hitches, collide and take damage. The camper must remain attached to finish.
 7. Minivan Derby — minivans and extended minivans.
 8. King of the Hill Trailer Race — chase a moving flatbed, align behind its rear ramp and cross the open rear edge (sides/front are solid), then brake and hold a stable position on the deck for one second. First successful parked car wins the finale. This is the moving-flatbed challenge, not a last-trailer-attached demolition race.
 
-WASD/arrows drive: W/up accelerates, S/down brakes then reverses, A/D or left/right steers. Space handbrake; Shift rechargeable boost; P/Esc pauses. Touch and gamepad are supported (left stick steering, triggers throttle/brake-reverse, A slides, B boosts). You and your teammate are gold. Front-end impacts hurt more than rear-end impacts.
+WASD/arrows drive: W/up accelerates, S/down brakes then reverses, A/D or left/right steers. Space handbrake; Shift rechargeable boost; P/Esc pauses. Touch and gamepad are supported (left stick steering, triggers throttle/brake-reverse, A slides, B boosts). Your vehicle is gold. Front-end impacts hurt more than rear-end impacts.
 
-Oriented vehicle collisions, class-specific silhouettes, physically constrained chains, an articulated moving trailer, dust/dirt, continuous tire marks, dents, sparks, smoke, persistent round wrecks and synthesized audio. Personal best stored locally. Procedural Canvas artwork; no game ROM or external game assets. See `dist/demolition-derby/credits.txt`.
+Oriented vehicle collisions, class-specific silhouettes, articulated RV tow rigs, an articulated moving trailer, dust/dirt, continuous tire marks, dents, sparks, smoke, persistent round wrecks and synthesized audio. Personal best stored locally. Procedural Canvas artwork; no game ROM or external game assets. See `dist/demolition-derby/credits.txt`.
 
 Run `node tests/demolition-derby.mjs` and `node tests/demolition-derby-ui.mjs`. Native Canvas renders of all eight events inspected; browser/audio playtesting unavailable.
 

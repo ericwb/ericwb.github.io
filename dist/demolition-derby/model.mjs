@@ -94,9 +94,10 @@ export const EVENTS = [
     roster: ["pickup", "suv", "longpickup", "shortsuv"],
   },
   {
-    name: "CHAIN GANG · TEAM DERBY",
-    mode: "team",
-    roster: ["fullsedan", "fullwagon", "boxsedan", "woodwagon"],
+    name: "TRUCK & RV FIGURE EIGHT · FIVE LAPS",
+    mode: "figure8",
+    towing: true,
+    roster: ["pickup", "longpickup"],
   },
   { name: "MINIVAN DERBY", mode: "derby", roster: ["minivan", "minivanlong"] },
   {
@@ -200,6 +201,7 @@ export function createGame({
       round,
       mode: event.mode,
       eventName: event.name,
+      towing: !!event.towing,
       playerId: 0,
       rig: null,
       rng,
@@ -273,7 +275,7 @@ export function createGame({
   }
   if (isRace(g))
     for (const c of g.cars) {
-      const phase = -0.14 - Math.floor(c.id / 2) * 0.32,
+      const phase = -0.14 - Math.floor(c.id / 2) * (g.towing ? 0.5 : 0.32),
         lane = c.id % 2 ? 34 : -34;
       Object.assign(
         c,
@@ -285,6 +287,25 @@ export function createGame({
         g.mode === "figure8" ? figureNearest(c, phase).phase : trackAngle(c);
       c.raceProgress = phase;
       c.laps = 0;
+    }
+  if (g.towing)
+    for (const c of g.cars) {
+      const f = axes(c).forward,
+        length = 36 + (c.id % 2) * 5,
+        width = 18 + (c.id % 2);
+      c.rv = {
+        owner: c.id,
+        x: c.x - f.x * (dimensions(c).length + 12 + length),
+        y: c.y - f.y * (dimensions(c).length + 12 + length),
+        a: c.a,
+        vx: 0,
+        vy: 0,
+        health: 100,
+        attached: true,
+        collider: { length, width },
+        color: c.color,
+        raceAngle: c.raceAngle,
+      };
     }
   if (g.mode === "team")
     for (const c of g.cars) {
@@ -440,7 +461,10 @@ export function raceInput(g, c) {
       ? figurePoint(angle + lead, lane)
       : trackPoint(angle + lead, lane);
   let heading = Math.atan2(ty - c.y, tx - c.x);
-  for (const other of g.cars) {
+  const obstacles = g.towing
+    ? [...g.cars, ...g.cars.filter((o) => o !== c).map((o) => o.rv)]
+    : g.cars;
+  for (const other of obstacles) {
     if (other === c) continue;
     const dx = other.x - c.x,
       dy = other.y - c.y,
@@ -505,7 +529,7 @@ export function updateLap(c, g) {
 export function aiInput(g, c) {
   const cfg = configs[g.difficulty],
     dt = g.dt ?? 0;
-  if (!c.alive) return {};
+  if (!c.alive || (g.towing && !c.rv?.attached)) return {};
   if (isRace(g)) return raceInput(g, c);
   if (g.mode === "team" && c.id % 2 === 1 && g.cars[c.id - 1].alive)
     return followPartner(g, c, g.cars[c.id - 1]);
@@ -681,7 +705,17 @@ function drive(g, c, dt, a) {
   c.vy -= f.x * side * Math.min(1, grip * dt);
   c.vx *= Math.exp(-friction * dt);
   c.vy *= Math.exp(-friction * dt);
-  const limit = c.boosting ? 330 : forward < 0 ? 120 : 235,
+  const limit = c.boosting
+      ? g.towing
+        ? 265
+        : 330
+      : forward < 0
+        ? g.towing
+          ? 90
+          : 120
+        : g.towing
+          ? 205
+          : 235,
     speed = Math.hypot(c.vx, c.vy);
   if (speed > limit) {
     c.vx *= limit / speed;
@@ -813,6 +847,7 @@ export function step(g, dt, input = {}) {
       if (c.onTrailer && g.rig) driveDeck(g, c, dt, { brake: true });
       else drive(g, c, dt, {});
     }
+    if (g.towing) updateRVs(g, dt);
     if (g.mode === "team") chains(g, dt);
     if (g.finishAge > 2.6) {
       if (g.winner === 0) nextRound(g);
@@ -843,6 +878,7 @@ export function step(g, dt, input = {}) {
     if (c.onTrailer && g.mode === "trailer") driveDeck(g, c, dt, a);
     else drive(g, c, dt, a);
   }
+  if (g.towing) updateRVs(g, dt);
   if (g.mode === "team") chains(g, dt);
   if (g.mode === "trailer") {
     boardTrailer(g, dt);
@@ -945,6 +981,7 @@ export function step(g, dt, input = {}) {
         }
       }
   }
+  if (g.towing) collideRVs(g, dt);
   const alive = g.cars.filter((c) => c.alive);
   if (isRace(g) && g.mode !== "trailer") for (const c of alive) updateLap(c, g);
   let winner = null,
@@ -957,7 +994,7 @@ export function step(g, dt, input = {}) {
     }
   } else if (isRace(g)) {
     const f = alive
-      .filter((c) => c.laps >= 5)
+      .filter((c) => c.laps >= 5 && (!g.towing || c.rv.attached))
       .sort((a, b) => b.raceProgress - a.raceProgress)[0];
     if (f) {
       winner = f.id;
@@ -974,7 +1011,11 @@ export function step(g, dt, input = {}) {
     winner = alive[0]?.id ?? null;
     ended = true;
   }
-  if (g.mode !== "team" && !player(g).alive) ended = true;
+  if (
+    g.mode !== "team" &&
+    (!player(g).alive || (g.towing && !player(g).rv.attached))
+  )
+    ended = true;
   if (ended) {
     g.winner = winner;
     g.state = "finishing";
@@ -1204,4 +1245,119 @@ function driveDeck(g, c, dt, a) {
     Math.abs(c.deckSpeed) < 12
       ? (c.parked ?? 0) + dt
       : 0;
+}
+function camperDamage(g, rv, amount) {
+  if (!rv.attached) return;
+  rv.health = Math.max(0, rv.health - amount);
+  if (rv.health === 0) {
+    rv.attached = false;
+    emit(g, "wreck", { id: rv.owner, x: rv.x, y: rv.y });
+  }
+}
+export function updateRVs(g, dt) {
+  for (const c of g.cars) {
+    const r = c.rv;
+    if (!r) continue;
+    if (!r.attached) {
+      r.vx *= Math.exp(-dt * 3);
+      r.vy *= Math.exp(-dt * 3);
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+      continue;
+    }
+    const oldX = r.x,
+      oldY = r.y,
+      f = axes(c).forward,
+      hx = c.x - f.x * (dimensions(c).length + 12),
+      hy = c.y - f.y * (dimensions(c).length + 12),
+      ax = r.x - Math.cos(r.a) * 12,
+      ay = r.y - Math.sin(r.a) * 12;
+    r.a = c.a + clamp(wrap(Math.atan2(hy - ay, hx - ax) - c.a), -1.3, 1.3);
+    r.x = hx - Math.cos(r.a) * r.collider.length;
+    r.y = hy - Math.sin(r.a) * r.collider.length;
+    r.vx = (r.x - oldX) / Math.max(dt, 0.001);
+    r.vy = (r.y - oldY) / Math.max(dt, 0.001);
+    r.raceAngle = c.raceAngle;
+    const p = figureNearest(r, c.raceAngle),
+      dx = r.x - p.x,
+      dy = r.y - p.y,
+      d = Math.hypot(dx, dy);
+    if (d > 1) {
+      const n = { x: dx / d, y: dy / d },
+        f = axes(r),
+        extent =
+          r.collider.length * Math.abs(n.x * f.forward.x + n.y * f.forward.y) +
+          r.collider.width * Math.abs(n.x * f.side.x + n.y * f.side.y),
+        limit = TRACK.figureHalfWidth - extent;
+      if (d > limit) {
+        r.x = p.x + n.x * limit;
+        r.y = p.y + n.y * limit;
+        const impact = Math.max(0, r.vx * n.x + r.vy * n.y);
+        if (impact > 90) camperDamage(g, r, (impact - 75) * dt * 0.15);
+      }
+    }
+  }
+}
+export function collideRVs(g, dt) {
+  const rigs = g.cars.filter((c) => c.rv);
+  for (const owner of rigs) {
+    const r = owner.rv;
+    for (const c of g.cars) {
+      if (c === owner) continue;
+      const n = contact(c, r);
+      if (!n) continue;
+      c.x -= n.x * (n.depth + 0.1) * 0.55;
+      c.y -= n.y * (n.depth + 0.1) * 0.55;
+      r.x += n.x * (n.depth + 0.1) * 0.45;
+      r.y += n.y * (n.depth + 0.1) * 0.45;
+      const closing = (c.vx - r.vx) * n.x + (c.vy - r.vy) * n.y;
+      if (closing <= 0) continue;
+      const impulse = closing * 0.65;
+      c.vx -= n.x * impulse;
+      c.vy -= n.y * impulse;
+      if (r.attached) {
+        owner.vx += n.x * impulse * 0.25;
+        owner.vy += n.y * impulse * 0.25;
+      }
+      r.vx += n.x * impulse * 0.5;
+      r.vy += n.y * impulse * 0.5;
+      const key = "rv-" + owner.id + "-" + c.id;
+      if (closing > 45 && !g.contacts[key]) {
+        g.contacts[key] = 0.4;
+        camperDamage(g, r, (closing - 35) * 0.055);
+        hurt(g, c, (closing - 35) * 0.025, n, owner.id);
+        emit(g, "impact", { power: closing / 330 });
+      }
+    }
+  }
+  for (let i = 0; i < rigs.length; i++)
+    for (let j = i + 1; j < rigs.length; j++) {
+      const a = rigs[i].rv,
+        b = rigs[j].rv,
+        n = contact(a, b);
+      if (!n) continue;
+      a.x -= n.x * n.depth * 0.5;
+      a.y -= n.y * n.depth * 0.5;
+      b.x += n.x * n.depth * 0.5;
+      b.y += n.y * n.depth * 0.5;
+      const closing = (a.vx - b.vx) * n.x + (a.vy - b.vy) * n.y,
+        key = "rv-rv-" + i + "-" + j;
+      if (closing > 50 && !g.contacts[key]) {
+        g.contacts[key] = 0.4;
+        camperDamage(g, a, (closing - 40) * 0.04);
+        camperDamage(g, b, (closing - 40) * 0.04);
+        emit(g, "impact", { power: closing / 330 });
+      }
+    }
+  // The rigid tow bar stays attached after collision resolution; rotation remains free.
+  for (const c of rigs) {
+    const r = c.rv;
+    if (!r.attached) continue;
+    const f = axes(c).forward,
+      hx = c.x - f.x * (dimensions(c).length + 12),
+      hy = c.y - f.y * (dimensions(c).length + 12);
+    r.a = c.a + clamp(wrap(Math.atan2(hy - r.y, hx - r.x) - c.a), -1.3, 1.3);
+    r.x = hx - Math.cos(r.a) * r.collider.length;
+    r.y = hy - Math.sin(r.a) * r.collider.length;
+  }
 }
