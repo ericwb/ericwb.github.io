@@ -8,11 +8,12 @@ export const TRACK = {
   y: 416,
   outerX: 500,
   outerY: 250,
-  innerX: 350,
-  innerY: 100,
-  lineX: 425,
+  innerX: 310,
+  innerY: 60,
+  lineX: 405,
   halfStraight: 250,
-  lineY: 175,
+  lineY: 155,
+  figureHalfWidth: 95,
   laps: 5,
 };
 export function trackPoint(phase, lane = 0) {
@@ -169,7 +170,8 @@ Object.assign(VEHICLES, {
   minivan: { length: 33, width: 18, label: "Minivan" },
   minivanlong: { length: 36, width: 18, label: "Extended Minivan" },
 });
-export const dimensions = (c) => VEHICLES[c.vehicle] ?? VEHICLES.sedan;
+export const dimensions = (c) =>
+  c.collider ?? VEHICLES[c.vehicle] ?? VEHICLES.sedan;
 const configs = {
   rookie: { rivals: 4, skill: 0.65, damage: 0.8 },
   normal: { rivals: 6, skill: 0.85, damage: 1 },
@@ -823,7 +825,11 @@ export function step(g, dt, input = {}) {
   }
   g.elapsed += dt;
   g.playerQuiet = (g.playerQuiet ?? 0) + dt;
-  if (g.mode === "trailer") moveRig(g, dt);
+  if (g.mode === "trailer") {
+    g.rig.previousBed = { ...g.rig.bed };
+    for (const c of g.cars) c.previousPose = { x: c.x, y: c.y, a: c.a };
+    moveRig(g, dt);
+  }
   if (g.mode === "team" && !player(g).alive) {
     const ally = g.cars.find((c) => c.team === 0 && c.alive);
     if (ally) g.playerId = ally.id;
@@ -994,7 +1000,7 @@ function figureWalls(g, c) {
     extent =
       shape.length * Math.abs(n.x * f.forward.x + n.y * f.forward.y) +
       shape.width * Math.abs(n.x * f.side.x + n.y * f.side.y),
-    limit = 70 - extent;
+    limit = TRACK.figureHalfWidth - extent;
   if (d > limit) {
     c.x = p.x + n.x * limit;
     c.y = p.y + n.y * limit;
@@ -1082,7 +1088,10 @@ function trailerInput(g, c) {
     dy = c.y - b.y,
     u = dx * f.x + dy * f.y,
     v = -dx * f.y + dy * f.x,
-    aligned = Math.abs(v) < 22 && Math.abs(wrap(c.a - b.a)) < 0.45 && u < -30;
+    aligned =
+      Math.abs(v) < Math.max(5, b.width - dimensions(c).width - 3) &&
+      Math.abs(wrap(c.a - b.a)) < 0.25 &&
+      u < -30;
   const offset = aligned ? 0 : b.length + 70,
     tx = b.x - f.x * offset,
     ty = b.y - f.y * offset,
@@ -1095,29 +1104,71 @@ function trailerInput(g, c) {
     boost: Math.abs(error) < 0.12 && Math.hypot(tx - c.x, ty - c.y) > 160,
   };
 }
-function boardTrailer(g, dt) {
+export function boardTrailer(g, dt) {
   const b = g.rig.bed,
-    f = { x: Math.cos(b.a), y: Math.sin(b.a) };
+    old = g.rig.previousBed ?? b,
+    f = { x: Math.cos(b.a), y: Math.sin(b.a) },
+    of = { x: Math.cos(old.a), y: Math.sin(old.a) };
   for (const c of g.cars) {
     if (!c.alive || c.onTrailer) continue;
-    const dx = c.x - b.x,
+    const shape = dimensions(c),
+      prev = c.previousPose ?? c,
+      dx = c.x - b.x,
       dy = c.y - b.y,
+      odx = prev.x - old.x,
+      ody = prev.y - old.y,
       u = dx * f.x + dy * f.y,
       v = -dx * f.y + dy * f.x,
-      relative = c.vx * f.x + c.vy * f.y - g.rig.speed;
+      ou = odx * of.x + ody * of.y,
+      ov = -odx * of.y + ody * of.x,
+      angle = wrap(c.a - b.a),
+      oldAngle = wrap(prev.a - old.a),
+      sideExtent =
+        shape.width * Math.abs(Math.cos(angle)) +
+        shape.length * Math.abs(Math.sin(angle)),
+      oldSide =
+        shape.width * Math.abs(Math.cos(oldAngle)) +
+        shape.length * Math.abs(Math.sin(oldAngle)),
+      nose = u + Math.cos(angle) * shape.length,
+      oldNose = ou + Math.cos(oldAngle) * shape.length,
+      relative = (u - ou) / Math.max(0.001, dt);
+    // Only a swept crossing of the open rear edge can put a road car on the deck.
     if (
-      u > -b.length - 28 &&
-      u < -b.length + 12 &&
-      Math.abs(v) < b.width - dimensions(c).width + 6 &&
+      oldNose <= -old.length + 0.5 &&
+      nose >= -b.length - 0.5 &&
+      nose < -b.length + 18 &&
+      Math.abs(v) + sideExtent <= b.width - 1 &&
+      Math.abs(ov) + oldSide <= old.width - 1 &&
       relative > 2 &&
-      Math.abs(wrap(c.a - b.a)) < 0.55
+      Math.abs(angle) < 0.3
     ) {
       c.onTrailer = true;
       c.deckU = u;
       c.deckV = v;
-      c.deckSpeed = relative;
+      c.deckSpeed = clamp(relative, 2, 90);
       c.parked = 0;
       emit(g, "beep");
+      continue;
+    }
+    const n = contact(c, {
+      x: b.x,
+      y: b.y,
+      a: b.a,
+      collider: { length: b.length, width: b.width },
+    });
+    if (!n) continue;
+    c.x -= n.x * (n.depth + 0.2);
+    c.y -= n.y * (n.depth + 0.2);
+    const bvx = (b.x - old.x) / Math.max(0.001, dt),
+      bvy = (b.y - old.y) / Math.max(0.001, dt),
+      impact = Math.max(0, (c.vx - bvx) * n.x + (c.vy - bvy) * n.y);
+    c.vx -= n.x * impact * 1.2;
+    c.vy -= n.y * impact * 1.2;
+    const key = "trailer-" + c.id;
+    if (impact > 60 && !g.contacts[key]) {
+      g.contacts[key] = 0.35;
+      hurt(g, c, (impact - 45) * 0.035, n);
+      emit(g, "impact", { power: impact / 300 });
     }
   }
 }

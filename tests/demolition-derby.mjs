@@ -12,6 +12,7 @@ import {
   figureNearest,
   chains,
   player,
+  boardTrailer,
   trackPoint,
   trackAngle,
   updateLap,
@@ -471,4 +472,46 @@ assert.equal(g.cars[0].parked, 0);
 assert.equal(g.state, "playing");
 console.log(
   "PASS: complete eight-event tour, hard end after finale, team constraints/control transfer, figure-eight circuits, moving trailer boarding/parking and falling off",
+);
+
+function boardingCase(oldU, oldV, u, v, a = 0) {
+  const q = createGame({ round: 8 });
+  q.rig.bed = { x: 600, y: 416, a: 0, length: 67, width: 29 };
+  q.rig.previousBed = { ...q.rig.bed };
+  const c = q.cars[0];
+  Object.assign(c, {
+    x: 600 + u,
+    y: 416 + v,
+    a,
+    vx: 120 * Math.cos(a),
+    vy: 120 * Math.sin(a),
+    previousPose: { x: 600 + oldU, y: 416 + oldV, a },
+  });
+  boardTrailer(q, 1 / 30);
+  return { q, c };
+}
+assert(
+  boardingCase(-97, 0, -93, 0).c.onTrailer,
+  "Aligned rear approach could not board",
+);
+for (const [ou, ov, u, v, a] of [
+  [-70, 28, -64, 12, 0],
+  [85, 0, 80, 0, Math.PI],
+  [-97, 40, -93, 0, 0],
+  [0, 45, 0, 20, -Math.PI / 2],
+]) {
+  const { q, c } = boardingCase(ou, ov, u, v, a);
+  assert(!c.onTrailer, "Car boarded from a side/front corner");
+  assert.equal(
+    contact(c, { x: 600, y: 416, a: 0, collider: { length: 67, width: 29 } }),
+    null,
+    "Solid trailer edge allowed overlap",
+  );
+}
+assert(
+  TRACK.outerY - TRACK.innerY >= 190 && TRACK.figureHalfWidth * 2 >= 190,
+  "Requested tracks were not widened",
+);
+console.log(
+  "PASS: wider round 2/4/8 tracks, swept rear-ramp boarding, solid side/front edges and diagonal-entry rejection",
 );

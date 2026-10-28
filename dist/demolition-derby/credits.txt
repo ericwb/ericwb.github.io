@@ -9,7 +9,7 @@ EIGHT-EVENT TOUR
 5 Truck & SUV Derby: pickups and SUVs.
 6 Chain Gang / Team Derby: two-car teams physically chained at their rear hitches. The CPU partner follows the player; if the player car wrecks, controls transfer to a surviving partner. Last surviving team wins.
 7 Minivan Derby: short and extended minivans.
-8 King of the Hill Trailer Race: first driver to climb onto a moving flatbed and hold a stable parked position for one second wins. Inspired by the moving-flatbed parking challenge associated with Hudson Speedway, rather than last-trailer-attached demolition rules. Reference: https://www.autotecnica.org/king-of-the-hill-trailer-race-hudson-speedway/
+8 King of the Hill Trailer Race: first driver to drive through the rear ramp onto a moving flatbed (solid sides/front prevent side boarding) and hold a stable parked position for one second wins. Inspired by the moving-flatbed parking challenge associated with Hudson Speedway, rather than last-trailer-attached demolition rules. Reference: https://www.autotecnica.org/king-of-the-hill-trailer-race-hudson-speedway/
 
 Win to repair/refill and advance. Score carries between events; the tour ends after event eight with a 5,000-point champion bonus. Defeat ends the run. Rookie/Derby/Brutal adjust field size, opponent skill and collision damage. Front/side/rear damage multipliers are 1.3/1.0/0.5. Wrecks stay until the next event. Tracks, handling, constraints, scoring and rules are arcade adaptations.
 

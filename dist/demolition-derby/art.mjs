@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=eight-event-tour";
+} from "./model.mjs?v=wide-track-rear-ramp";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
@@ -180,12 +180,12 @@ function figureArena(c, g) {
   };
   trace();
   c.strokeStyle = "#b49e79";
-  c.lineWidth = 148;
+  c.lineWidth = TRACK.figureHalfWidth * 2 + 8;
   c.lineJoin = "round";
   c.stroke();
   trace();
   c.strokeStyle = "#78786c";
-  c.lineWidth = 132;
+  c.lineWidth = TRACK.figureHalfWidth * 2 - 8;
   c.stroke();
   c.save();
   trace();
@@ -252,13 +252,14 @@ function drawRig(c, g) {
   for (let x = -b.length + 5; x < b.length; x += 10)
     line(c, x, -b.width + 3, x, b.width - 3, "#594e3c88", 1);
   for (const y of [-b.width, b.width]) {
-    line(c, -b.length, y, b.length, y, "#d1c294", 3);
+    line(c, -b.length, y, b.length, y, "#e2c78c", 4);
     rounded(c, -20, y - 4, 30, 8, 2, "#1c2928");
   }
   rounded(c, -b.length - 20, -b.width + 2, 20, b.width * 2 - 4, 1, "#b19d70");
   for (let x = -b.length - 18; x < -b.length; x += 5)
     line(c, x, -b.width + 4, x, b.width - 4, "#725c42", 1);
   text(c, "PARK HERE", 0, 4, 10, "#f2dfac", "center");
+  text(c, "REAR ENTRY", -b.length - 13, 3, 6, "#f2dfac", "center");
   c.restore();
   line(
     c,

@@ -1,5 +1,11 @@
-import { createGame, step, W, H, player } from "./model.mjs?v=eight-event-tour";
-import { render } from "./art.mjs?v=eight-event-tour";
+import {
+  createGame,
+  step,
+  W,
+  H,
+  player,
+} from "./model.mjs?v=wide-track-rear-ramp";
+import { render } from "./art.mjs?v=wide-track-rear-ramp";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
