@@ -142,3 +142,6 @@ Run `node tests/demolition-derby.mjs` and `node tests/demolition-derby-ui.mjs`. 
 Hidden round tester: press **Shift+T** to open the event selector, then choose an event and launch, or press **1–8**. Escape returns to the paused game. The console helper `DemolitionDerby.testRound(8)` also jumps directly to an event. Test runs use the selected difficulty, start fresh and do not update the saved best score.
 
 Demolition Derby: finish in the top three to advance through the eight events. Severe impacts crumple bodywork, crack glass, and can shed wheels; missing wheels reduce handling and speed. Bumpers can briefly snag and tear loose under tension. Round-eight opponents follow the circuit before approaching the rear ramp.
+
+Loose derby wheels now collide with cars and keep rolling after impacts. Round-six campers take four times the damage; previous placing determines the next race grid. Oval roads are 235 units wide and figure-eight roads 220.
+Arena rounds engage reverse faster, with stronger braking and reverse acceleration.

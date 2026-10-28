@@ -20,6 +20,7 @@ import {
   raceInput,
   trySnag,
   resolveSnags,
+  updateDebris,
   loseWheel,
 } from "../dist/demolition-derby/model.mjs";
 function ticks(g, n, input = {}) {
@@ -419,6 +420,13 @@ for (const round of [4, 6, 8]) {
   for (let i = 0; i < 120 * 150 && g.state !== "finishing"; i++)
     step(g, 1 / 120, aiInput(g, player(g)));
   assert.equal(g.state, "finishing", "Special event never resolved: " + round);
+  if (round === 6 && g.winner === null) {
+    assert(
+      !player(g).rv.attached || !player(g).alive,
+      "Fragile camper failure must explain a DNF",
+    );
+    continue;
+  }
   assert(
     g.winner !== null,
     "Special event ended before anyone reached its objective",
@@ -517,7 +525,7 @@ Object.assign(otherTruck, { x: 450, y: 400, a: 0, vx: 220, vy: 0 });
 const camperHealth = tow.rv.health;
 collideRVs(g, 1 / 120);
 assert(
-  tow.rv.health < camperHealth,
+  tow.rv.health < camperHealth - 30,
   "A crossing vehicle failed to damage the camper",
 );
 const hitchForward = { x: Math.cos(tow.a), y: Math.sin(tow.a) },
@@ -623,3 +631,70 @@ for (const place of [2, 3]) {
 console.log(
   "PASS: podium advancement, breakable bumper snags, detached debris and missing-wheel handling",
 );
+
+for (const place of [1, 2, 3]) {
+  const g = createGame();
+  g.state = "finishing";
+  g.qualified = true;
+  g.placement = place;
+  ticks(g, 330);
+  assert.equal(g.round, 2);
+  assert.equal(player(g).gridPosition, place);
+  assert.equal(new Set(g.cars.map((c) => c.gridPosition)).size, g.cars.length);
+  const ahead = g.cars.filter((c) => c.raceProgress > player(g).raceProgress);
+  assert.equal(ahead.length, place - 1);
+}
+{
+  const g = solo(),
+    c = player(g);
+  c.x = 400;
+  c.y = 400;
+  c.a = 0;
+  c.vx = 180;
+  c.vy = 0;
+  const wheel = { kind: "wheel", x: 433, y: 400, vx: 0, vy: 0, a: 0, spin: 0 };
+  g.debris.push(wheel);
+  updateDebris(g, 1 / 120);
+  assert(wheel.vx > 100);
+  assert(c.vx < 180);
+  const x = wheel.x;
+  updateDebris(g, 0.1);
+  assert(wheel.x > x);
+  wheel.x = c.x;
+  wheel.y = c.y;
+  updateDebris(g, 0);
+  assert(
+    Math.hypot(wheel.x - c.x, wheel.y - c.y) > 20,
+    "Wheel must be pushed out of car interior",
+  );
+}
+assert.equal(TRACK.outerY - TRACK.innerY, 235);
+assert.equal(TRACK.figureHalfWidth * 2, 220);
+console.log(
+  "PASS: prior placing sets next grid, wider tracks and loose tire collision impulses",
+);
+
+{
+  const arena = solo();
+  arena.cars[0].vx = 200;
+  ticks(arena, 48, { throttle: -1 });
+  assert(
+    arena.cars[0].vx < -40,
+    "Arena reverse should engage promptly from forward motion",
+  );
+  const race = createGame({ round: 2 });
+  race.state = "playing";
+  const p = player(race);
+  p.x = 400;
+  p.y = TRACK.y + TRACK.lineY;
+  p.a = 0;
+  p.vx = 200;
+  p.vy = 0;
+  race.cars = race.cars.slice(0, 1);
+  ticks(race, 48, { throttle: -1 });
+  assert(
+    p.vx > arena.cars[0].vx + 40,
+    "Race braking should retain its existing response",
+  );
+}
+console.log("PASS: faster arena braking and reverse engagement");

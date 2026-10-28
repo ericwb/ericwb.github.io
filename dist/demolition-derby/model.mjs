@@ -6,14 +6,14 @@ export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const TRACK = {
   x: 600,
   y: 416,
-  outerX: 500,
-  outerY: 250,
-  innerX: 310,
-  innerY: 60,
+  outerX: 515,
+  outerY: 265,
+  innerX: 280,
+  innerY: 30,
   lineX: 405,
   halfStraight: 250,
   lineY: 155,
-  figureHalfWidth: 95,
+  figureHalfWidth: 110,
   laps: 5,
 };
 export function trackPoint(phase, lane = 0) {
@@ -191,6 +191,7 @@ export function createGame({
   difficulty = "normal",
   seed = 42,
   round = 1,
+  startPlace = 1,
 } = {}) {
   if (!configs[difficulty]) difficulty = "normal";
   round = clamp(Math.floor(round), 1, 8);
@@ -203,6 +204,7 @@ export function createGame({
       eventName: event.name,
       towing: !!event.towing,
       playerId: 0,
+      startPlace: clamp(Math.floor(startPlace), 1, 9),
       rig: null,
       rng,
       fxRng: random(seed ^ 0x5eeda11),
@@ -284,8 +286,14 @@ export function createGame({
   }
   if (isRace(g))
     for (const c of g.cars) {
-      const phase = -0.14 - Math.floor(c.id / 2) * (g.towing ? 0.5 : 0.32),
-        lane = c.id % 2 ? 34 : -34;
+      const position = Math.min(g.startPlace, g.cars.length) - 1,
+        slot = c.id === 0 ? position : c.id <= position ? c.id - 1 : c.id;
+      c.gridPosition = slot + 1;
+      const phase =
+          -0.14 -
+          Math.floor(slot / 2) * (g.towing ? 0.5 : 0.32) -
+          (slot % 2) * 0.035,
+        lane = slot % 2 ? 34 : -34;
       Object.assign(
         c,
         g.mode === "figure8"
@@ -370,6 +378,7 @@ function nextRound(g) {
     difficulty: g.difficulty,
     seed: Math.floor(g.rng() * 0xffffffff),
     round: g.round + 1,
+    startPlace: g.placement ?? 1,
   });
   Object.assign(g, next, carry);
   emit(g, "round");
@@ -750,8 +759,12 @@ function drive(g, c, dt, a) {
     const throttle = clamp(a.throttle || 0, -1, 1),
       accel =
         throttle < 0 && forward > 20
-          ? -420
-          : throttle * 255 * (1 - lost * 0.13);
+          ? isRace(g)
+            ? -420
+            : -850
+          : throttle *
+            (throttle < 0 && !isRace(g) ? 400 : 255) *
+            (1 - lost * 0.13);
     c.vx += f.x * (accel + (c.boosting ? 285 : 0)) * dt;
     c.vy += f.y * (accel + (c.boosting ? 285 : 0)) * dt;
     c.boost = clamp(c.boost + (c.boosting ? -37 : 12) * dt, 0, 100);
@@ -882,15 +895,7 @@ export function step(g, dt, input = {}) {
     return;
   g.dt = dt;
   g.time += dt;
-  for (const d of g.debris) {
-    d.x += d.vx * dt;
-    d.y += d.vy * dt;
-    d.a += d.spin * dt;
-    d.vx *= Math.exp(-dt * 1.8);
-    d.vy *= Math.exp(-dt * 1.8);
-    d.spin *= Math.exp(-dt * 1.5);
-  }
-  g.debris = g.debris.slice(-64);
+  updateDebris(g, dt);
   for (const c of g.cars)
     if (c.finished) {
       c.finishAge = (c.finishAge ?? 0) + dt;
@@ -1365,7 +1370,7 @@ function driveDeck(g, c, dt, a) {
 }
 function camperDamage(g, rv, amount) {
   if (!rv.attached) return;
-  rv.health = Math.max(0, rv.health - amount);
+  rv.health = Math.max(0, rv.health - amount * 4);
   if (rv.health === 0) {
     rv.attached = false;
     emit(g, "wreck", { id: rv.owner, x: rv.x, y: rv.y });
@@ -1564,4 +1569,75 @@ export function resolveSnags(g, dt) {
     }
     return true;
   });
+}
+
+// Loose tires retain mass: cars kick them away and receive a small jolt.
+export function updateDebris(g, dt) {
+  for (const d of g.debris) {
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    d.a += d.spin * dt;
+    if (d.kind === "wheel")
+      for (const c of g.cars) {
+        if (c.retired) continue;
+        const f = axes(c),
+          shape = dimensions(c),
+          dx = d.x - c.x,
+          dy = d.y - c.y,
+          u = dx * f.forward.x + dy * f.forward.y,
+          v = dx * f.side.x + dy * f.side.y;
+        let qx = clamp(u, -shape.length, shape.length),
+          qy = clamp(v, -shape.width, shape.width);
+        let nx = u - qx,
+          ny = v - qy,
+          dist = Math.hypot(nx, ny);
+        if (dist >= 8) continue;
+        if (dist < 0.001) {
+          if (shape.length - Math.abs(u) < shape.width - Math.abs(v)) {
+            nx = u >= 0 ? 1 : -1;
+            qx = nx * shape.length;
+            ny = 0;
+          } else {
+            nx = 0;
+            ny = v >= 0 ? 1 : -1;
+            qy = ny * shape.width;
+          }
+          dist = 0;
+        } else {
+          nx /= dist;
+          ny /= dist;
+        }
+        const wx = nx * f.forward.x + ny * f.side.x,
+          wy = nx * f.forward.y + ny * f.side.y;
+        d.x = c.x + qx * f.forward.x + qy * f.side.x + wx * 8.2;
+        d.y = c.y + qx * f.forward.y + qy * f.side.y + wy * 8.2;
+        const closing = (c.vx - d.vx) * wx + (c.vy - d.vy) * wy;
+        if (closing > 0) {
+          const impulse = closing * 1.25;
+          d.vx += wx * impulse;
+          d.vy += wy * impulse;
+          c.vx -= wx * impulse * 0.045;
+          c.vy -= wy * impulse * 0.045;
+          d.spin += (c.vx * wy - c.vy * wx) * 0.05;
+          if (closing > 50)
+            emit(g, "impact", { power: Math.min(0.3, closing / 800) });
+        }
+      }
+    if (d.kind === "wheel") {
+      for (const [axis, lo, hi] of [
+        ["x", 40, W - 40],
+        ["y", 100, H - 65],
+      ]) {
+        if (d[axis] < lo || d[axis] > hi) {
+          d[axis] = clamp(d[axis], lo, hi);
+          d[axis === "x" ? "vx" : "vy"] *= -0.45;
+        }
+      }
+    }
+    const drag = d.kind === "wheel" ? 0.65 : 1.8;
+    d.vx *= Math.exp(-dt * drag);
+    d.vy *= Math.exp(-dt * drag);
+    d.spin *= Math.exp(-dt * 1.5);
+  }
+  g.debris = g.debris.slice(-64);
 }

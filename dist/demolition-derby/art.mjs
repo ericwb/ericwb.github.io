@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=podium-damage";
+} from "./model.mjs?v=rolling-wheels";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
@@ -116,8 +116,8 @@ function raceArena(c, g) {
     c,
     g.mode === "trailer" ? "KING OF THE HILL" : "FIVE LAPS",
     600,
-    402,
-    g.mode === "trailer" ? 23 : 34,
+    409,
+    23,
     "#d7d1a9",
     "center",
   );
