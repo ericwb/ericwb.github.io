@@ -18,6 +18,9 @@ import {
   trackAngle,
   updateLap,
   raceInput,
+  trySnag,
+  resolveSnags,
+  loseWheel,
 } from "../dist/demolition-derby/model.mjs";
 function ticks(g, n, input = {}) {
   for (let i = 0; i < n; i++)
@@ -260,7 +263,8 @@ const sedan = { x: 500, y: 400, a: 0, vehicle: "sedan" },
   other = { x: 567, y: 400, a: 0 };
 assert.equal(contact(sedan, other), null);
 assert(contact(truck, other));
-g = solo();
+g = createGame();
+g.state = "playing";
 g.cars[0].alive = false;
 g.cars[0].health = 0;
 step(g, 0.01);
@@ -325,6 +329,8 @@ for (const difficulty of ["rookie", "normal", "brutal"]) {
 g = createGame({ round: 2 });
 g.state = "finishing";
 g.winner = 0;
+g.qualified = true;
+g.placement = 1;
 g.score = 4000;
 ticks(g, 330);
 assert.equal(g.round, 3);
@@ -370,6 +376,8 @@ for (let round = 1; round <= 8; round++) {
   assert.equal(g.mode, EVENTS[round - 1].mode);
   g.state = "finishing";
   g.winner = 0;
+  g.qualified = true;
+  g.placement = 1;
   g.finishAge = 2.6;
   g.score += 100;
   total += 100;
@@ -418,7 +426,7 @@ for (const round of [4, 6, 8]) {
   if (round === 4 || round === 6) {
     assert(g.cars[g.winner].laps >= 5);
     if (round === 6) assert(g.cars[g.winner].rv.attached);
-  } else assert(g.cars[g.winner].parked >= 1);
+  } else assert(g.cars[g.winner].finished && g.finishOrder.includes(g.winner));
   console.log(
     `Event ${round}: objective completed in ${Math.round(g.elapsed)}s`,
   );
@@ -529,6 +537,8 @@ assert.notEqual(g.winner, 0, "A truck without its camper won the race");
 g = createGame({ round: 6 });
 g.state = "finishing";
 g.winner = 0;
+g.qualified = true;
+g.placement = 1;
 ticks(g, 330);
 assert.equal(g.round, 7);
 assert.equal(g.mode, "derby");
@@ -554,4 +564,62 @@ assert.equal(
 );
 console.log(
   `PASS: round-eight trailer starts ${Math.round(leadDistance)} track units ahead`,
+);
+
+// Podium progression and persistent damage mechanics.
+for (const [survivors, qualified] of [
+  [2, true],
+  [3, false],
+]) {
+  const g = createGame();
+  g.state = "playing";
+  g.cars = g.cars.slice(0, survivors + 1);
+  g.cars[0].alive = false;
+  step(g, 0.01);
+  assert.equal(g.placement, survivors + 1);
+  assert.equal(g.qualified, qualified);
+}
+{
+  const g = solo(),
+    [a, b] = g.cars;
+  a.x = 500;
+  a.y = 400;
+  a.a = 0;
+  b.x = 560;
+  b.y = 400;
+  b.a = Math.PI;
+  assert(trySnag(g, a, b, { x: 1, y: 0 }));
+  resolveSnags(g, 0.1);
+  assert.equal(g.snags.length, 1);
+  a.vx = -100;
+  b.vx = 100;
+  resolveSnags(g, 0.1);
+  assert.equal(g.snags.length, 0);
+  assert(g.debris.some((d) => d.kind === "bumper"));
+  assert(!a.bumpers[0] || !b.bumpers[0]);
+  loseWheel(g, a, 0);
+  assert(a.wheels[0] < 0);
+  assert(g.debris.some((d) => d.kind === "wheel"));
+  a.vx = 100;
+  a.vy = 0;
+  const angle = a.a;
+  ticks(g, 15, { throttle: 1 });
+  assert.notEqual(a.a, angle, "Missing wheel should pull steering");
+}
+for (const place of [2, 3]) {
+  const g = createGame({ round: 2 });
+  g.state = "playing";
+  g.finishOrder = Array.from({ length: place - 1 }, (_, i) => i + 1);
+  for (const id of g.finishOrder) {
+    g.cars[id].finished = true;
+    g.cars[id].retired = true;
+  }
+  g.cars[0].laps = 5;
+  g.cars[0].raceProgress = 5 * Math.PI * 2 + 0.1;
+  step(g, 0.001);
+  assert.equal(g.placement, place);
+  assert(g.qualified);
+}
+console.log(
+  "PASS: podium advancement, breakable bumper snags, detached debris and missing-wheel handling",
 );

@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=trailer-head-start";
+} from "./model.mjs?v=podium-damage";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
@@ -283,7 +283,7 @@ function drawRig(c, g) {
 function drawRVs(c, g) {
   for (const owner of g.cars) {
     const r = owner.rv;
-    if (!r) continue;
+    if (!r || owner.retired) continue;
     const L = r.collider.length,
       B = r.collider.width;
     if (r.attached)
@@ -451,6 +451,7 @@ function arena(c, g) {
     }
 }
 function car(c, g, o) {
+  if (o.retired) return;
   const speed = Math.hypot(o.vx, o.vy),
     d = o.dents;
   c.save();
@@ -466,6 +467,7 @@ function car(c, g, o) {
   }
   for (const x of o.vehicle === "boxtruck" ? [-22, -10, 20] : [-19, 18])
     for (const y of [-18, 18]) {
+      if (o.wheels?.[(x > 0 ? 0 : 2) + (y > 0 ? 1 : 0)] <= 0) continue;
       c.save();
       c.translate(x, y);
       if (x > 0) c.rotate(o.steer * 0.4);
@@ -473,10 +475,10 @@ function car(c, g, o) {
       line(c, -5, -3, 5, -3, "#59615a", 1);
       c.restore();
     }
-  const front = 30 - d[0] * 8,
-    rear = -30 + d[2] * 7,
-    top = -15 + d[3] * 4,
-    bottom = 15 - d[1] * 4;
+  const front = 30 - d[0] * 13,
+    rear = -30 + d[2] * 10,
+    top = -15 + d[3] * 6,
+    bottom = 15 - d[1] * 6;
   rounded(c, rear - 3, -14, front - rear + 6, 28, 3, "#3c4844");
   const paint = c.createLinearGradient(0, -18, 0, 18);
   paint.addColorStop(0, o.alive ? o.color : "#5e6258");
@@ -643,8 +645,6 @@ function car(c, g, o) {
     line(c, -20, -13, -20, 13, "#25383188", 1);
   }
   if (["fullsedan", "boxsedan", "fullwagon", "woodwagon"].includes(o.vehicle)) {
-    line(c, front, -12, front, 12, "#d4d4be", 2.5);
-    line(c, rear, -12, rear, 12, "#b8bfa9", 2);
     line(c, front - 3, -7, front - 3, 7, "#233b36", 2);
     for (const y of [-10, -6, 6, 10])
       rounded(c, front - 3, y - 1, 2, 2, 1, "#f5e2ae");
@@ -655,6 +655,25 @@ function car(c, g, o) {
       line(c, 17, -10, front - 3, -10, "#eee2b499", 1);
       line(c, 17, 10, front - 3, 10, "#eee2b499", 1);
     }
+  }
+  for (let i = 0; i < 2; i++)
+    if (o.bumpers?.[i] !== false) {
+      c.save();
+      c.translate(i ? rear - 2 : front + 2, 0);
+      c.rotate((o.bumperWear?.[i] ?? 0) * (i ? -0.3 : 0.3));
+      line(c, 0, -13, 0, 13, "#c9c7ae", 3);
+      c.restore();
+    }
+  if (d[0] > 0.25) {
+    for (let i = 0; i < 7; i++) {
+      const a = (i * Math.PI * 2) / 7;
+      line(c, 8, -3, 8 + Math.cos(a) * 8, -3 + Math.sin(a) * 8, "#c1d3c2", 0.7);
+    }
+  }
+  if (d[0] > 0.55) {
+    rounded(c, front - 9, -8, 9, 16, 2, "#273733");
+    for (let y = -6; y < 8; y += 4)
+      line(c, front - 8, y, front - 2, y, "#837b60", 1.5);
   }
   // Mirrors and door seams remain visible at gameplay scale.
   for (const y of [-1, 1]) {
@@ -732,7 +751,7 @@ function car(c, g, o) {
       o.health < 30 ? "#d3926c" : "#c7d39d",
     );
   }
-  if (o.health < 45) {
+  if (o.health < 65) {
     for (let i = 0; i < 4; i++) {
       const phase =
         (g.time * (o.alive ? 0.8 : 1.2) + i * 0.25 + o.id * 0.17) % 1;
@@ -761,6 +780,20 @@ export function render(c, g, { hud = true, shake = true } = {}) {
       Math.cos(g.time * 93) * g.shake,
     );
   arena(c, g);
+  for (const d of g.debris ?? []) {
+    c.save();
+    c.translate(d.x, d.y);
+    c.rotate(d.a);
+    ellipse(c, 2, 3, 10, 5, "#251e1955");
+    if (d.kind === "wheel") {
+      rounded(c, -8, -4, 16, 8, 2, "#222a29");
+      line(c, -5, -2, 5, -2, "#7c8275", 2);
+    } else {
+      line(c, -14, 0, 14, 0, "#b8b8a1", 4);
+      line(c, -14, 0, -10, 4, "#737c6c", 2);
+    }
+    c.restore();
+  }
   if (g.mode === "team") drawChains(c, g);
   if (g.rig) drawRig(c, g);
   if (g.towing) drawRVs(c, g);
@@ -780,8 +813,12 @@ export function render(c, g, { hud = true, shake = true } = {}) {
       ellipse(c, e.x, e.y, r, r * 0.65, `rgba(208,176,122,${a * 0.17})`);
     }
   c.restore();
-  for (const o of [...g.cars].sort((a, b) => a.alive - b.alive || a.y - b.y))
+  for (const o of [...g.cars].sort((a, b) => a.alive - b.alive || a.y - b.y)) {
+    c.save();
+    c.globalAlpha = o.finished ? Math.max(0, 1 - o.finishAge / 0.85) : 1;
     car(c, g, o);
+    c.restore();
+  }
   for (const e of g.effects) {
     const a = clamp(e.life / 0.7, 0, 1);
     if (e.kind === "dust") continue;
@@ -916,8 +953,8 @@ function drawHud(c, g) {
     rounded(c, 345, 309, 510, 115, 12, "#152629ec");
     text(
       c,
-      g.winner === 0
-        ? `ROUND ${g.round} WON`
+      g.qualified
+        ? `${["", "1ST", "2ND", "3RD"][g.placement]} PLACE · QUALIFIED`
         : g.towing && !player(g).rv.attached
           ? "CAMPER LOST"
           : player(g).alive
@@ -931,7 +968,7 @@ function drawHud(c, g) {
     );
     text(
       c,
-      g.winner === 0
+      g.qualified
         ? g.round === 8
           ? "EIGHT EVENTS · TOUR COMPLETE"
           : `REPAIRS COMPLETE · ROUND ${g.round + 1} UP NEXT`

@@ -216,6 +216,12 @@ export function createGame({
       events: [],
       contacts: {},
       winner: null,
+      placement: null,
+      qualified: false,
+      finishOrder: [],
+      results: [],
+      debris: [],
+      snags: [],
       finishAge: 0,
       hits: 0,
       kos: 0,
@@ -265,6 +271,9 @@ export function createGame({
       boosting: false,
       damageFlash: 0,
       dents: [0, 0, 0, 0],
+      wheels: [100, 100, 100, 100],
+      bumpers: [true, true],
+      bumperWear: [0, 0],
       target: null,
       think: 0,
       reverse: 0,
@@ -327,6 +336,10 @@ export function createGame({
         id: 99,
         color: "#c98f5b",
         isRig: true,
+        wheels: [100, 100, 100, 100],
+        bumpers: [true, true],
+        bumperWear: [0, 0],
+        dents: [0, 0, 0, 0],
         x: 0,
         y: 0,
         a: 0,
@@ -338,9 +351,10 @@ export function createGame({
   return g;
 }
 function nextRound(g) {
+  g.results.push({ round: g.round, placement: g.placement ?? 1 });
   if (g.round >= 8) {
     g.state = "complete";
-    g.score += 5000;
+    g.score += [0, 5000, 3000, 2000][g.placement ?? 1] ?? 2000;
     emit(g, "champion");
     return;
   }
@@ -350,6 +364,7 @@ function nextRound(g) {
     kos: g.kos,
     time: g.time,
     elapsed: g.elapsed,
+    results: g.results,
   };
   const next = createGame({
     difficulty: g.difficulty,
@@ -405,10 +420,50 @@ function armor(c, n) {
 export function hurt(g, c, amount, n, attacker = null) {
   if (!c.alive || amount <= 0) return;
   const a = armor(c, n),
-    damage = amount * a.factor;
+    damage =
+      amount *
+      a.factor *
+      ((a.part === 0 && c.bumpers?.[0] === false) ||
+      (a.part === 2 && c.bumpers?.[1] === false)
+        ? 1.25
+        : 1);
   c.health = Math.max(0, c.health - damage);
   c.dents[a.part] = Math.min(1, c.dents[a.part] + damage / 55);
   c.damageFlash = 0.16;
+  c.wheels ??= [100, 100, 100, 100];
+  c.bumpers ??= [true, true];
+  c.bumperWear ??= [0, 0];
+  if (a.part === 0 || a.part === 2)
+    c.bumperWear[a.part === 0 ? 0 : 1] = Math.min(
+      1,
+      c.bumperWear[a.part === 0 ? 0 : 1] + damage / 50,
+    );
+  const f = axes(c),
+    other = g.cars[attacker],
+    lx = other
+      ? (other.x - c.x) * f.forward.x + (other.y - c.y) * f.forward.y
+      : a.part === 2
+        ? -1
+        : 1,
+    ly = n.x * f.side.x + n.y * f.side.y,
+    front = a.part === 0 || (a.part !== 2 && lx >= 0);
+  const index = (front ? 0 : 2) + (ly > 0 ? 1 : 0);
+  if (c.wheels[index] > 0) {
+    c.wheels[index] -= damage * 1.85;
+    if (c.wheels[index] <= 0) loseWheel(g, c, index, n);
+  }
+  if (damage > 12 && a.part === 0)
+    for (let i = 0; i < 4; i++)
+      g.effects.push({
+        kind: "glass",
+        x: c.x + f.forward.x * 10,
+        y: c.y + f.forward.y * 10,
+        vx: (g.fxRng() - 0.5) * 110,
+        vy: (g.fxRng() - 0.5) * 110,
+        life: 0.4 + g.fxRng() * 0.4,
+        color: "#b1ceca",
+      });
+
   if (attacker !== null) c.lastAttacker = attacker;
   if (!c.health) {
     c.alive = false;
@@ -453,6 +508,9 @@ function escapeRun(g, c) {
 }
 export function raceInput(g, c) {
   if (g.mode === "trailer") return trailerInput(g, c);
+  return circuitInput(g, c);
+}
+function circuitInput(g, c) {
   const angle = g.mode === "figure8" ? figureNearest(c).phase : trackAngle(c),
     speed = Math.hypot(c.vx, c.vy),
     lead = 0.25 + speed * 0.00065,
@@ -466,7 +524,7 @@ export function raceInput(g, c) {
     ? [...g.cars, ...g.cars.filter((o) => o !== c).map((o) => o.rv)]
     : g.cars;
   for (const other of obstacles) {
-    if (other === c) continue;
+    if (other === c || other.retired) continue;
     const dx = other.x - c.x,
       dy = other.y - c.y,
       ahead = dx * Math.cos(c.a) + dy * Math.sin(c.a),
@@ -677,7 +735,9 @@ export function aiInput(g, c) {
   };
 }
 function drive(g, c, dt, a) {
-  const body = dimensions(c);
+  const body = dimensions(c),
+    lost = (c.wheels ?? []).filter((v) => v <= 0).length,
+    frontLost = (c.wheels ?? []).slice(0, 2).filter((v) => v <= 0).length;
   c.damageFlash = Math.max(0, c.damageFlash - dt);
   c.deadAge += c.alive ? 0 : dt;
   const f = axes(c).forward,
@@ -688,20 +748,30 @@ function drive(g, c, dt, a) {
   c.boosting = !!a.boost && c.alive && c.boost > 0 && (a.throttle || 0) > 0;
   if (c.alive) {
     const throttle = clamp(a.throttle || 0, -1, 1),
-      accel = throttle < 0 && forward > 20 ? -420 : throttle * 255;
+      accel =
+        throttle < 0 && forward > 20
+          ? -420
+          : throttle * 255 * (1 - lost * 0.13);
     c.vx += f.x * (accel + (c.boosting ? 285 : 0)) * dt;
     c.vy += f.y * (accel + (c.boosting ? 285 : 0)) * dt;
     c.boost = clamp(c.boost + (c.boosting ? -37 : 12) * dt, 0, 100);
     c.a +=
       c.steer *
       2.35 *
+      (1 - frontLost * 0.25 - (lost - frontLost) * 0.08) *
       clamp(Math.abs(forward) / 85, 0, 1) *
       (forward < 0 ? -1 : 1) *
       (c.brake ? 1.4 : 1) *
       dt;
   }
-  const grip = c.alive ? (c.brake ? 1.1 : 6.5) : 2.3,
-    friction = (c.alive ? 0.52 : 2.3) + (c.brake ? 1.7 : 0);
+  const pull =
+    (c.wheels?.[0] <= 0 ? -1 : 0) +
+    (c.wheels?.[1] <= 0 ? 1 : 0) +
+    (c.wheels?.[2] <= 0 ? -0.45 : 0) +
+    (c.wheels?.[3] <= 0 ? 0.45 : 0);
+  c.a += pull * 0.27 * clamp(Math.abs(forward) / 80, 0, 1) * dt;
+  const grip = c.alive ? (c.brake ? 1.1 : 6.5) * (1 - lost * 0.17) : 2.3,
+    friction = (c.alive ? 0.52 + lost * 0.2 : 2.3) + (c.brake ? 1.7 : 0);
   c.vx -= -f.y * side * Math.min(1, grip * dt);
   c.vy -= f.x * side * Math.min(1, grip * dt);
   c.vx *= Math.exp(-friction * dt);
@@ -718,9 +788,10 @@ function drive(g, c, dt, a) {
           ? 205
           : 235,
     speed = Math.hypot(c.vx, c.vy);
-  if (speed > limit) {
-    c.vx *= limit / speed;
-    c.vy *= limit / speed;
+  const damagedLimit = limit * (1 - lost * 0.12);
+  if (speed > damagedLimit) {
+    c.vx *= damagedLimit / speed;
+    c.vy *= damagedLimit / speed;
   }
   c.x += c.vx * dt;
   c.y += c.vy * dt;
@@ -811,6 +882,24 @@ export function step(g, dt, input = {}) {
     return;
   g.dt = dt;
   g.time += dt;
+  for (const d of g.debris) {
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    d.a += d.spin * dt;
+    d.vx *= Math.exp(-dt * 1.8);
+    d.vy *= Math.exp(-dt * 1.8);
+    d.spin *= Math.exp(-dt * 1.5);
+  }
+  g.debris = g.debris.slice(-64);
+  for (const c of g.cars)
+    if (c.finished) {
+      c.finishAge = (c.finishAge ?? 0) + dt;
+      if (c.finishAge > 0.85) {
+        c.retired = true;
+        c.onTrailer = false;
+      }
+    }
+
   g.shake *= Math.exp(-dt * 12);
   for (const e of g.effects) {
     e.life -= dt;
@@ -851,7 +940,7 @@ export function step(g, dt, input = {}) {
     if (g.towing) updateRVs(g, dt);
     if (g.mode === "team") chains(g, dt);
     if (g.finishAge > 2.6) {
-      if (g.winner === 0) nextRound(g);
+      if (g.qualified) nextRound(g);
       else {
         g.state = "over";
         emit(g, "over");
@@ -871,6 +960,7 @@ export function step(g, dt, input = {}) {
     if (ally) g.playerId = ally.id;
   }
   for (const c of g.cars) {
+    if (c.retired || c.finished) continue;
     const a = c.alive
       ? c.id === (g.playerId ?? 0)
         ? input
@@ -905,7 +995,7 @@ export function step(g, dt, input = {}) {
       const a = g.cars[i],
         b = g.cars[j],
         n = contact(a, b);
-      if (!n) continue;
+      if (!n || a.retired || b.retired) continue;
       const ma = a.alive ? 1 : 0.3,
         mb = b.alive ? 1 : 0.3,
         sum = ma + mb,
@@ -928,6 +1018,7 @@ export function step(g, dt, input = {}) {
         for (const car of [a, b])
           if (car.id !== 0 && car.alive && (car.breakAway ?? 0) <= 0)
             escapeRun(g, car);
+        if (closing > 110 && g.rng() < 0.18) trySnag(g, a, b, n);
         const damage = (closing - 30) * 0.06 * configs[g.difficulty].damage;
         const attackerA = a.alive ? a.id : null,
           attackerB = b.alive ? b.id : null;
@@ -982,55 +1073,69 @@ export function step(g, dt, input = {}) {
         }
       }
   }
+  resolveSnags(g, dt);
   if (g.towing) collideRVs(g, dt);
-  const alive = g.cars.filter((c) => c.alive);
-  if (isRace(g) && g.mode !== "trailer") for (const c of alive) updateLap(c, g);
-  let winner = null,
-    ended = false;
-  if (g.mode === "trailer") {
-    const parked = alive.find((c) => (c.parked ?? 0) >= 1);
-    if (parked) {
-      winner = parked.id;
-      ended = true;
+  const alive = g.cars.filter((c) => c.alive && !c.retired),
+    p = player(g);
+  if (isRace(g) && g.mode !== "trailer")
+    for (const c of alive) if (!c.finished) updateLap(c, g);
+  if (isRace(g)) {
+    const finishers = alive
+      .filter(
+        (c) =>
+          !c.finished &&
+          (g.mode === "trailer"
+            ? (c.parked ?? 0) >= 1
+            : c.laps >= 5 && (!g.towing || c.rv.attached)),
+      )
+      .sort((a, b) =>
+        g.mode === "trailer"
+          ? (b.parked ?? 0) - (a.parked ?? 0)
+          : b.raceProgress - a.raceProgress,
+      );
+    for (const c of finishers) {
+      c.finished = true;
+      c.finishAge = 0;
+      c.place = g.finishOrder.length + 1;
+      g.finishOrder.push(c.id);
+      emit(g, "placed", { id: c.id, place: c.place });
     }
-  } else if (isRace(g)) {
-    const f = alive
-      .filter((c) => c.laps >= 5 && (!g.towing || c.rv.attached))
-      .sort((a, b) => b.raceProgress - a.raceProgress)[0];
-    if (f) {
-      winner = f.id;
+  }
+  let ended = false,
+    place = null;
+  if (isRace(g)) {
+    if (p.finished) {
+      place = p.place;
       ended = true;
-    }
-  } else if (g.mode === "team") {
-    const teams = new Set(alive.map((c) => c.team));
-    if (teams.size <= 1) {
-      winner = teams.has(0) ? 0 : (alive[0]?.id ?? null);
+    } else if (
+      !p.alive ||
+      (g.towing && !p.rv.attached) ||
+      g.finishOrder.length >= 3
+    )
       ended = true;
-    }
-    if (!alive.some((c) => c.team === 0)) ended = true;
+  } else if (!p.alive) {
+    place = alive.length + 1;
+    ended = true;
   } else if (alive.length <= 1) {
-    winner = alive[0]?.id ?? null;
+    place = 1;
     ended = true;
   }
-  if (
-    g.mode !== "team" &&
-    (!player(g).alive || (g.towing && !player(g).rv.attached))
-  )
-    ended = true;
   if (ended) {
-    g.winner = winner;
+    g.placement = place;
+    g.qualified = place !== null && place <= 3;
+    g.winner = isRace(g)
+      ? (g.finishOrder[0] ?? null)
+      : alive.length === 1
+        ? alive[0].id
+        : null;
     g.state = "finishing";
     g.finishAge = 0;
-    if (
-      winner === 0 ||
-      (g.mode === "team" && alive.find((c) => c.id === winner)?.team === 0)
-    ) {
-      g.winner = 0;
-      g.score += 1500 + Math.round(player(g).health * 10);
-    }
-    emit(g, g.winner === 0 ? "win" : "out");
+    if (g.qualified)
+      g.score += [0, 1500, 900, 500][place] + Math.round(p.health * 10);
+    emit(g, g.qualified ? "win" : "out");
   }
 }
+
 function figureWalls(g, c) {
   const p = figureNearest(c),
     dx = c.x - p.x,
@@ -1130,20 +1235,31 @@ function trailerInput(g, c) {
     dy = c.y - b.y,
     u = dx * f.x + dy * f.y,
     v = -dx * f.y + dy * f.x,
-    aligned =
-      Math.abs(v) < Math.max(5, b.width - dimensions(c).width - 3) &&
-      Math.abs(wrap(c.a - b.a)) < 0.25 &&
-      u < -30;
-  const offset = aligned ? 0 : b.length + 70,
-    tx = b.x - f.x * offset,
-    ty = b.y - f.y * offset,
-    error = wrap(Math.atan2(ty - c.y, tx - c.x) - c.a),
-    speed = Math.hypot(c.vx, c.vy);
+    distance = Math.hypot(dx, dy),
+    phaseGap = (trackAngle(b) - trackAngle(c) + Math.PI * 2) % (Math.PI * 2),
+    headingError = wrap(b.a - c.a);
+  // Stay on the circuit until the rear ramp is genuinely ahead and within reach.
+  const local =
+    distance < 270 &&
+    phaseGap < 0.9 &&
+    u < -b.length + 10 &&
+    u > -b.length - 250 &&
+    Math.abs(v) < 85 &&
+    Math.abs(headingError) < 0.75;
+  c.trailerApproach = local ? "align" : "chase";
+  if (!local) return circuitInput(g, c);
+  const margin = Math.max(5, b.width - dimensions(c).width - 3),
+    aligned = Math.abs(v) < margin && Math.abs(headingError) < 0.18,
+    targetHeading =
+      b.a + Math.atan2(-v, Math.max(65, Math.min(150, -u - b.length))),
+    error = wrap(targetHeading - c.a),
+    speed = Math.hypot(c.vx, c.vy),
+    desired = aligned ? g.rig.speed + 48 : g.rig.speed + 18;
   return {
-    throttle: Math.abs(error) > 1.7 ? 0.4 : 1,
-    steer: clamp(error * 2, -1, 1),
-    brake: Math.abs(error) > 0.7 && speed > 150,
-    boost: Math.abs(error) < 0.12 && Math.hypot(tx - c.x, ty - c.y) > 160,
+    throttle: speed < desired ? 1 : 0.2,
+    steer: clamp(error * 2.2, -1, 1),
+    brake: speed > desired + 35 || (Math.abs(error) > 0.6 && speed > 135),
+    boost: false,
   };
 }
 export function boardTrailer(g, dt) {
@@ -1152,7 +1268,7 @@ export function boardTrailer(g, dt) {
     f = { x: Math.cos(b.a), y: Math.sin(b.a) },
     of = { x: Math.cos(old.a), y: Math.sin(old.a) };
   for (const c of g.cars) {
-    if (!c.alive || c.onTrailer) continue;
+    if (!c.alive || c.onTrailer || c.retired) continue;
     const shape = dimensions(c),
       prev = c.previousPose ?? c,
       dx = c.x - b.x,
@@ -1300,11 +1416,11 @@ export function updateRVs(g, dt) {
   }
 }
 export function collideRVs(g, dt) {
-  const rigs = g.cars.filter((c) => c.rv);
+  const rigs = g.cars.filter((c) => c.rv && !c.retired);
   for (const owner of rigs) {
     const r = owner.rv;
     for (const c of g.cars) {
-      if (c === owner) continue;
+      if (c === owner || c.retired) continue;
       const n = contact(c, r);
       if (!n) continue;
       c.x -= n.x * (n.depth + 0.1) * 0.55;
@@ -1361,4 +1477,91 @@ export function collideRVs(g, dt) {
     r.x = hx - Math.cos(r.a) * r.collider.length;
     r.y = hy - Math.sin(r.a) * r.collider.length;
   }
+}
+export function loseWheel(g, c, index, n = { x: 0, y: 0 }) {
+  if (c.wheels[index] === -999) return;
+  c.wheels[index] = -999;
+  const f = axes(c),
+    side = index % 2 ? 1 : -1,
+    x = index < 2 ? dimensions(c).length * 0.6 : -dimensions(c).length * 0.63;
+  g.debris.push({
+    kind: "wheel",
+    x: c.x + f.forward.x * x + f.side.x * side * dimensions(c).width,
+    y: c.y + f.forward.y * x + f.side.y * side * dimensions(c).width,
+    vx: c.vx * 0.4 + n.x * 75 + f.side.x * side * 45,
+    vy: c.vy * 0.4 + n.y * 75 + f.side.y * side * 45,
+    a: c.a,
+    spin: side * 9,
+  });
+  emit(g, "wheel", { id: c.id });
+}
+export function trySnag(g, a, b, n) {
+  if (
+    g.snags.some(
+      (s) => s.a === a.id || s.b === a.id || s.a === b.id || s.b === b.id,
+    )
+  )
+    return false;
+  const aa = armor(a, n),
+    bb = armor(b, { x: -n.x, y: -n.y }),
+    pa = aa.part === 0 ? 0 : aa.part === 2 ? 1 : null,
+    pb = bb.part === 0 ? 0 : bb.part === 2 ? 1 : null;
+  if (pa === null || pb === null || !a.bumpers?.[pa] || !b.bumpers?.[pb])
+    return false;
+  g.snags.push({
+    a: a.id,
+    b: b.id,
+    pa,
+    pb,
+    age: 0,
+    rest: Math.hypot(b.x - a.x, b.y - a.y),
+  });
+  return true;
+}
+export function resolveSnags(g, dt) {
+  g.snags = g.snags.filter((s) => {
+    const a = g.cars[s.a],
+      b = g.cars[s.b];
+    if (!a || !b || a.retired || b.retired) return false;
+    s.age += dt;
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      d = Math.hypot(dx, dy) || 1,
+      nx = dx / d,
+      ny = dy / d,
+      stretch = Math.max(0, d - s.rest),
+      speed = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny,
+      tension = Math.max(0, speed) + stretch * 12;
+    if (tension > 110 || (s.age > 1.8 && tension > 25) || s.age > 3) {
+      const tearA = (a.bumperWear?.[s.pa] ?? 0) >= (b.bumperWear?.[s.pb] ?? 0),
+        c = tearA ? a : b,
+        part = tearA ? s.pa : s.pb;
+      c.bumpers[part] = false;
+      g.debris.push({
+        kind: "bumper",
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+        vx: (a.vx + b.vx) * 0.25,
+        vy: (a.vy + b.vy) * 0.25,
+        a: c.a + Math.PI / 2,
+        spin: 4,
+      });
+      emit(g, "rip", { id: c.id });
+      return false;
+    }
+    if (stretch > 0) {
+      const correction = Math.min(4, stretch) * 0.45;
+      a.x += nx * correction;
+      a.y += ny * correction;
+      b.x -= nx * correction;
+      b.y -= ny * correction;
+      if (speed > 0) {
+        a.vx += nx * speed * 0.35;
+        a.vy += ny * speed * 0.35;
+        b.vx -= nx * speed * 0.35;
+        b.vy -= ny * speed * 0.35;
+      }
+    }
+    return true;
+  });
 }

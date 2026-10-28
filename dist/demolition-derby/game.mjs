@@ -1,5 +1,5 @@
-import { createGame, step, W, H, player } from "./model.mjs?v=trailer-head-start";
-import { render } from "./art.mjs?v=trailer-head-start";
+import { createGame, step, W, H, player } from "./model.mjs?v=podium-damage";
+import { render } from "./art.mjs?v=podium-damage";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -45,7 +45,7 @@ function menu(kind) {
     kind === "pause"
       ? "Pit <em>stop.</em>"
       : kind === "over"
-        ? game.winner === 0
+        ? game.qualified
           ? "Still <em>standing.</em>"
           : "Down, not <em>done.</em>"
         : "Last Car<br><em>Standing.</em>";
@@ -53,7 +53,7 @@ function menu(kind) {
     kind === "pause"
       ? "ENGINES ON HOLD"
       : kind === "over"
-        ? game.winner === 0
+        ? game.qualified
           ? "YOU OWN THE ARENA"
           : "THERE’S ALWAYS ANOTHER ROUND"
         : "BEND. DON’T BREAK.";
@@ -61,12 +61,12 @@ function menu(kind) {
     kind === "pause"
       ? "The derby is paused. Your car is right where you left it."
       : kind === "over"
-        ? game.winner === 0
+        ? game.qualified
           ? "Every other engine has gone quiet."
           : game.towing && !player(game).rv.attached
             ? "Your camper broke free. Keep it attached to finish this event."
             : player(game).alive
-              ? "A rival finished five laps first. Line up for another run."
+              ? "The podium places are taken. Line up for another run."
               : "The gold car has run its last lap. Time for a fresh set of wheels."
         : "A dirt arena. A full tank. No clean exits. Be the last engine running.";
   $("start").textContent =
@@ -80,10 +80,10 @@ function menu(kind) {
     $("result").textContent =
       `Round ${game.round} · ${game.score.toLocaleString()} points · ${game.hits} impacts · ${game.kos} knockouts · ${Math.floor(game.elapsed)} seconds`;
   if (kind === "complete") {
-    $("title").innerHTML = "Tour <em>champion.</em>";
+    $("title").innerHTML = "Tour <em>complete.</em>";
     $("eyebrow").textContent = "ALL EIGHT EVENTS CONQUERED";
     $("description").textContent =
-      "From the full-size bowl to the moving trailer. You won the entire tour.";
+      "From the full-size bowl to the moving trailer. You finished on the podium in all eight events.";
     $("start").textContent = "Start a new tour ↗";
   }
 }
@@ -296,7 +296,7 @@ function frame(now) {
     if (
       (game.state === "over" ||
         game.state === "complete" ||
-        (game.state === "finishing" && game.winner === 0)) &&
+        (game.state === "finishing" && game.qualified)) &&
       seen !== game.state
     ) {
       if (!testRun) {

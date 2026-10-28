@@ -140,3 +140,5 @@ Oriented vehicle collisions, class-specific silhouettes, articulated RV tow rigs
 Run `node tests/demolition-derby.mjs` and `node tests/demolition-derby-ui.mjs`. Native Canvas renders of all eight events inspected; browser/audio playtesting unavailable.
 
 Hidden round tester: press **Shift+T** to open the event selector, then choose an event and launch, or press **1–8**. Escape returns to the paused game. The console helper `DemolitionDerby.testRound(8)` also jumps directly to an event. Test runs use the selected difficulty, start fresh and do not update the saved best score.
+
+Demolition Derby: finish in the top three to advance through the eight events. Severe impacts crumple bodywork, crack glass, and can shed wheels; missing wheels reduce handling and speed. Bumpers can briefly snag and tear loose under tension. Round-eight opponents follow the circuit before approaching the rear ramp.
