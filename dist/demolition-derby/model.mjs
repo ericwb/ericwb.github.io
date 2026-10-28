@@ -318,7 +318,8 @@ export function createGame({
     }
   if (g.mode === "trailer") {
     g.rig = {
-      phase: 1.1,
+      // Start roughly half a lap ahead of the leading grid row.
+      phase: 3.0,
       speed: 95,
       truck: {
         ...g.cars[0],

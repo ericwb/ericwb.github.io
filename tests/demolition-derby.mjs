@@ -536,3 +536,22 @@ assert(g.cars.every((c) => c.vehicle.startsWith("minivan")));
 console.log(
   "PASS: round-six truck fleet, articulated RVs, camper impacts, tow-bar retention, lost-camper defeat and round-seven progression",
 );
+
+g = createGame({ round: 8 });
+const leadPhase =
+    (g.rig.phase - trackAngle(g.cars[0]) + Math.PI * 2) % (Math.PI * 2),
+  leadDistance =
+    (leadPhase / (Math.PI * 2)) *
+    (4 * TRACK.halfStraight + 2 * Math.PI * TRACK.lineY);
+assert(
+  leadDistance > 900,
+  "Round-eight trailer needs a substantial head start",
+);
+assert.equal(
+  g.rig.speed,
+  95,
+  "Head-start tuning should not change towing speed",
+);
+console.log(
+  `PASS: round-eight trailer starts ${Math.round(leadDistance)} track units ahead`,
+);
