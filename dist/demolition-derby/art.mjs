@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=tire-width-tracks";
+} from "./model.mjs?v=concrete-arena-perimeter";
 const TAU = Math.PI * 2;
 // Animated heat field, viewed straight down into the engine fire.
 const fireFrames = new Map();
@@ -556,6 +556,109 @@ function drawRVs(c, g) {
     }
   }
 }
+function concreteBarrier(c, x, y, a, length, index) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(a);
+  // Broad foot, sloped shoulders, and a narrow raised cap on a precast barrier.
+  rounded(c, -length / 2 + 2, -7, length, 21, 2, "#101c1b77");
+  rounded(c, -length / 2, -9, length - 2, 18, 1.5, "#64675e");
+  const side = c.createLinearGradient(0, -9, 0, 9);
+  side.addColorStop(0, "#c1bba5");
+  side.addColorStop(0.25, "#a6a38f");
+  side.addColorStop(0.75, "#777b6c");
+  side.addColorStop(1, "#545d54");
+  rounded(c, -length / 2 + 1, -8, length - 4, 16, 1, side);
+  rounded(c, -length / 2 + 3, -4, length - 8, 7, 1, "#b7b4a0");
+  line(c, -length / 2 + 4, -4, length / 2 - 6, -4, "#e1dac3", 0.8);
+  line(c, -length / 2 + 2, 7, length / 2 - 4, 7, "#343e35", 1);
+  for (const bolt of [-length * 0.28, length * 0.25]) {
+    rounded(c, bolt, -2, 3, 2, 0.5, "#414b43");
+    line(c, bolt, -2, bolt + 2, -2, "#d8d0b8", 0.5);
+  }
+  for (let i = 0; i < 12; i++) {
+    const u = -length / 2 + 5 + ((i * 13 + index * 7) % (length - 12)),
+      v = -6 + ((i * 7 + index * 3) % 13);
+    line(c, u, v, u + 1.5, v + 0.5, i % 2 ? "#303e3433" : "#ede4cd55", 0.65);
+  }
+  if (index % 3 === 1) {
+    line(c, -length * 0.15, -8, -length * 0.1, -2, "#41483b88", 0.65);
+    line(c, -length * 0.1, -2, -length * 0.02, 1, "#41483b88", 0.65);
+  }
+  // Worn safety paint is applied to the face rather than alternating whole blocks.
+  if (index % 4 === 0)
+    for (const u of [-length * 0.34, length * 0.28])
+      rounded(c, u, 5, 7, 2, 0, "#b49a56");
+  c.restore();
+}
+function safetyFence(c, x, y, a, length) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(a);
+  rounded(c, 0, -6, length, 15, 0, "#0d191b44");
+  for (let u = 0; u < length - 8; u += 8) {
+    line(c, u, -5, u + 8, 5, "#9ba99a46", 0.6);
+    line(c, u, 5, u + 8, -5, "#9ba99a46", 0.6);
+  }
+  for (const v of [-6, 6]) {
+    line(c, 0, v, length, v, "#46574f", 2);
+    line(c, 0, v - 1, length, v - 1, "#a3ad9677", 0.7);
+  }
+  for (let u = 0; u <= length; u += 64) {
+    rounded(c, u - 2, -9, 4, 18, 1, "#35483f");
+    line(c, u - 1, -8, u - 1, 7, "#b8bf9e", 1);
+  }
+  c.restore();
+}
+function tireStack(c, x, y) {
+  ellipse(c, x + 2, y + 3, 10, 10, "#111b1b66");
+  ellipse(c, x, y, 9, 9, "#141b1a");
+  ellipse(c, x - 1, y - 1, 7.3, 7.3, "#333c36");
+  ellipse(c, x - 1, y - 1, 5.5, 5.5, "#1b2521");
+  ellipse(c, x - 1, y - 1, 3.4, 3.4, "#555a49");
+  ellipse(c, x - 1, y - 1, 2, 2, "#18231f");
+  for (let i = 0; i < 12; i++) {
+    const a = (i * TAU) / 12;
+    line(
+      c,
+      x + Math.cos(a) * 7.7,
+      y + Math.sin(a) * 7.7,
+      x + Math.cos(a + 0.1) * 9,
+      y + Math.sin(a + 0.1) * 9,
+      "#57605288",
+      0.7,
+    );
+  }
+}
+function arenaBoundary(c) {
+  safetyFence(c, 48, 119, 0, 1104);
+  safetyFence(c, 48, 715, 0, 1104);
+  safetyFence(c, 48, 119, Math.PI / 2, 596);
+  safetyFence(c, 1152, 119, Math.PI / 2, 596);
+  for (const y of [ARENA.top - 9, ARENA.bottom + 9]) {
+    const length = (ARENA.right - ARENA.left + 18) / 15;
+    for (let i = 0; i < 15; i++)
+      concreteBarrier(c, ARENA.left - 9 + (i + 0.5) * length, y, 0, length, i);
+  }
+  for (const x of [ARENA.left - 9, ARENA.right + 9]) {
+    const length = (ARENA.bottom - ARENA.top - 18) / 8;
+    for (let i = 0; i < 8; i++)
+      concreteBarrier(
+        c,
+        x,
+        ARENA.top + 9 + (i + 0.5) * length,
+        Math.PI / 2,
+        length,
+        i + 17,
+      );
+  }
+  // Tires tied behind the barriers soften impacts at the corners.
+  for (const x of [ARENA.left - 28, ARENA.right + 28])
+    for (const y of [ARENA.top + 20, ARENA.bottom - 20]) {
+      tireStack(c, x, y);
+      tireStack(c, x, y + 19);
+    }
+}
 function arena(c, g) {
   if (g.mode === "figure8") {
     figureArena(c, g);
@@ -683,33 +786,7 @@ function arena(c, g) {
   }
   drawSkids(c, g);
   c.restore();
-  for (const x of [ARENA.left - 12, ARENA.right + 12])
-    for (let y = 150; y < 690; y += 24) {
-      ellipse(c, x + 2, y + 3, 11, 13, "#111a1c");
-      ellipse(c, x, y, 9, 11, "#3f4946");
-      ellipse(c, x, y, 4, 5, "#1c292b");
-    }
-  for (const y of [ARENA.top - 13, ARENA.bottom + 13]) {
-    for (let x = 88; x < 1112; x += 50) {
-      rounded(
-        c,
-        x,
-        y - 8,
-        48,
-        17,
-        3,
-        Math.floor(x / 50) % 2 ? "#d8c79d" : "#54615c",
-      );
-      line(c, x + 4, y + 5, x + 44, y + 5, "#0003", 2);
-    }
-    line(c, 80, y + 23, 1120, y + 23, "#17282a55", 2);
-  }
-  for (let y = 180; y < 670; y += 90)
-    for (const x of [36, 1164]) {
-      rounded(c, x - 11, y - 19, 22, 38, 4, "#b57a4c");
-      line(c, x - 10, y - 8, x + 10, y - 8, "#e6be81", 3);
-      line(c, x - 10, y + 10, x + 10, y + 10, "#654d38", 2);
-    }
+  arenaBoundary(c);
 }
 function bodyTone(hex, amount) {
   const n = parseInt(hex.slice(1), 16);
