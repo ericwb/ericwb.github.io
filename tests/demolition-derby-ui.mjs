@@ -6,6 +6,7 @@ let raf,
   now = 0,
   depth = 0,
   pads = [];
+const saved = [];
 const gradient = { addColorStop() {} };
 const ctx = new Proxy(
   {
@@ -72,7 +73,12 @@ globalThis.ResizeObserver = class {
   observe() {}
 };
 globalThis.requestAnimationFrame = (f) => (raf = f);
-globalThis.localStorage = { getItem: () => null, setItem() {} };
+globalThis.localStorage = {
+  getItem: () => null,
+  setItem(k, v) {
+    saved.push([k, v]);
+  },
+};
 await import("../dist/demolition-derby/game.mjs");
 const app = window.DemolitionDerby;
 function frames(n) {
@@ -203,4 +209,56 @@ assert.equal(app.snapshot.state, "countdown");
 assert.equal(depth, 0);
 console.log(
   "PASS: team handoff, final champion screen and starting a fresh eight-event tour",
+);
+
+events.keydown({
+  code: "KeyT",
+  shiftKey: true,
+  target: { tagName: "CANVAS" },
+  preventDefault() {},
+});
+assert(!node("test-overlay").hidden);
+assert.equal(app.snapshot.state, "paused");
+const testFreeze = app.snapshot.countdown;
+frames(10);
+assert.equal(app.snapshot.countdown, testFreeze);
+key("Escape");
+assert(node("test-overlay").hidden);
+assert.equal(app.snapshot.state, "countdown");
+app.pause();
+app.openTester();
+key("Escape");
+assert.equal(
+  app.snapshot.state,
+  "paused",
+  "Tester resumed an already-paused game",
+);
+app.pause();
+app.openTester();
+key("Digit4");
+assert.equal(app.snapshot.round, 4);
+assert.equal(app.snapshot.mode, "figure8");
+assert(node("test-overlay").hidden && node("overlay").hidden);
+for (let round = 1; round <= 8; round++) {
+  assert(app.testRound(round));
+  assert.equal(app.snapshot.round, round);
+  assert.equal(app.snapshot.state, "countdown");
+}
+const unchanged = app.snapshot;
+assert.equal(app.testRound(9), false);
+assert.equal(app.snapshot, unchanged);
+const savesBefore = saved.length;
+app.snapshot.state = "over";
+app.snapshot.score = 999999;
+frames(1);
+assert.equal(saved.length, savesBefore, "Test run changed saved best score");
+assert(node("status").textContent.startsWith("TEST ROUND 8/8"));
+node("start").emit("click");
+assert.equal(app.snapshot.round, 1);
+app.snapshot.state = "over";
+frames(1);
+assert(saved.length > savesBefore, "Normal play remained in test mode");
+assert.equal(depth, 0);
+console.log(
+  "PASS: hidden hotkey, pause/cancel, number-key event jump, all eight rounds, invalid round rejection and test-score isolation",
 );

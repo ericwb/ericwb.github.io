@@ -12,7 +12,7 @@
       content="Last Car Standing: a top-down demolition derby with weighty driving, handbrake slides, crumpling cars, and ruthless rivals."
     />
     <title>Last Car Standing — Little Arcade</title>
-    <link rel="stylesheet" href="style.css?v=eight-event-tour" />
+    <link rel="stylesheet" href="style.css?v=round-tester" />
   </head>
   <body>
     <header>
@@ -90,6 +90,39 @@
             <p class="best" id="best">BEST 00000</p>
           </div>
         </div>
+        <div
+          id="test-overlay"
+          class="overlay test-overlay"
+          role="dialog"
+          aria-label="Round tester"
+          aria-modal="true"
+          hidden
+        >
+          <div class="panel">
+            <p class="eyebrow">ROUND TESTER</p>
+            <h2>Jump to an event</h2>
+            <p>
+              Your current game is paused. Test runs do not change your best
+              score.
+            </p>
+            <label class="selector"
+              >Event<select id="test-round">
+                <option value="1">1 · Full-size American Derby</option>
+                <option value="2">2 · Full-size Oval</option>
+                <option value="3">3 · Compact / Mid-Size Derby</option>
+                <option value="4">4 · Figure Eight</option>
+                <option value="5">5 · Truck & SUV Derby</option>
+                <option value="6">6 · Chain Gang / Team Derby</option>
+                <option value="7">7 · Minivan Derby</option>
+                <option value="8">8 · King of the Hill Trailer Race</option>
+              </select></label
+            ><button id="test-launch" class="primary">Test this event ↗</button
+            ><button id="test-close">Back to current game · Esc</button>
+            <p class="hint">
+              Press 1–8 to launch directly. Shift+T opens or closes this panel.
+            </p>
+          </div>
+        </div>
       </section>
       <div class="touch">
         <div>
@@ -113,6 +146,6 @@
         ><a href="credits.txt">Game notes ↗</a>
       </footer>
     </main>
-    <script type="module" src="game.mjs?v=eight-event-tour"></script>
+    <script type="module" src="game.mjs?v=round-tester"></script>
   </body>
 </html>

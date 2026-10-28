@@ -138,3 +138,5 @@ WASD/arrows drive: W/up accelerates, S/down brakes then reverses, A/D or left/ri
 Oriented vehicle collisions, class-specific silhouettes, physically constrained chains, an articulated moving trailer, dust/dirt, continuous tire marks, dents, sparks, smoke, persistent round wrecks and synthesized audio. Personal best stored locally. Procedural Canvas artwork; no game ROM or external game assets. See `dist/demolition-derby/credits.txt`.
 
 Run `node tests/demolition-derby.mjs` and `node tests/demolition-derby-ui.mjs`. Native Canvas renders of all eight events inspected; browser/audio playtesting unavailable.
+
+Hidden round tester: press **Shift+T** to open the event selector, then choose an event and launch, or press **1–8**. Escape returns to the paused game. The console helper `DemolitionDerby.testRound(8)` also jumps directly to an event. Test runs use the selected difficulty, start fresh and do not update the saved best score.

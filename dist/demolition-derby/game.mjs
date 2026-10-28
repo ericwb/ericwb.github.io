@@ -13,6 +13,9 @@ let game = createGame(),
   accumulator = 0,
   seen = "title",
   best = 0;
+let testOpen = false,
+  pausedForTest = false,
+  testRun = false;
 const reduceMotion =
   window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 try {
@@ -82,11 +85,64 @@ function menu(kind) {
     $("start").textContent = "Start a new tour ↗";
   }
 }
+function openTester() {
+  if (testOpen) {
+    closeTester();
+    return;
+  }
+  clear();
+  testOpen = true;
+  pausedForTest =
+    started && !["paused", "over", "complete"].includes(game.state);
+  if (pausedForTest) {
+    game.resumeState = game.state;
+    game.state = "paused";
+  }
+  $("test-round").value = String(game.round);
+  $("test-overlay").hidden = false;
+  $("test-round").focus();
+}
+function closeTester() {
+  if (!testOpen) return;
+  testOpen = false;
+  $("test-overlay").hidden = true;
+  clear();
+  if (pausedForTest) game.state = game.resumeState;
+  pausedForTest = false;
+  accumulator = 0;
+  canvas.focus();
+}
+function testRound(round) {
+  round = Number(round);
+  if (!Number.isInteger(round) || round < 1 || round > 8) return false;
+  audio.unlock();
+  clear();
+  testOpen = false;
+  pausedForTest = false;
+  testRun = true;
+  $("test-overlay").hidden = true;
+  game = createGame({
+    difficulty: $("difficulty").value,
+    round,
+    seed: Math.floor(Math.random() * 1e8),
+  });
+  started = true;
+  accumulator = 0;
+  seen = game.state;
+  $("overlay").hidden = true;
+  $("pause").textContent = "Pause";
+  canvas.focus();
+  return true;
+}
+$("test-launch").onclick = () => testRound($("test-round").value);
+$("test-close").onclick = closeTester;
 function start() {
+  if (testOpen) closeTester();
   audio.unlock();
   clear();
   if (game.state === "paused") game.state = game.resumeState;
   else {
+    testRun = false;
     game = createGame({
       difficulty: $("difficulty").value,
       seed: Math.floor(Math.random() * 1e8),
@@ -136,6 +192,33 @@ const accepted = new Set([
   "ShiftRight",
 ]);
 window.addEventListener("keydown", (e) => {
+  if (
+    e.code === "KeyT" &&
+    e.shiftKey &&
+    !e.ctrlKey &&
+    !e.altKey &&
+    !e.metaKey &&
+    !e.repeat
+  ) {
+    e.preventDefault();
+    openTester();
+    return;
+  }
+  if (testOpen) {
+    if (e.repeat) return;
+    if (e.code === "Escape") {
+      e.preventDefault();
+      closeTester();
+    } else if (e.code === "Enter") {
+      e.preventDefault();
+      testRound($("test-round").value);
+    } else if (/^(Digit|Numpad)[1-8]$/.test(e.code)) {
+      e.preventDefault();
+      testRound(Number(e.code.slice(-1)));
+    }
+    return;
+  }
+
   if (
     e.ctrlKey ||
     e.altKey ||
@@ -214,11 +297,13 @@ function frame(now) {
         (game.state === "finishing" && game.winner === 0)) &&
       seen !== game.state
     ) {
-      best = Math.max(best, game.score);
-      try {
-        localStorage.setItem("derby-best", String(best));
-      } catch {}
-      $("best").textContent = "BEST " + String(best).padStart(5, "0");
+      if (!testRun) {
+        best = Math.max(best, game.score);
+        try {
+          localStorage.setItem("derby-best", String(best));
+        } catch {}
+        $("best").textContent = "BEST " + String(best).padStart(5, "0");
+      }
       if (game.state === "over" || game.state === "complete") menu(game.state);
     }
     seen = game.state;
@@ -237,12 +322,17 @@ function frame(now) {
                   ? "Boost recharging. Build speed before your next hit."
                   : "Gold #00 is you. Rear bumper tougher. Reverse to ram; protect your engine.";
   }
+  if (testRun)
+    $("status").textContent =
+      `TEST ROUND ${game.round}/8 · ` + $("status").textContent;
   audio.update(game, started && game.state === "playing");
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   render(ctx, game, { shake: !reduceMotion });
 }
 requestAnimationFrame(frame);
 window.DemolitionDerby = {
+  testRound,
+  openTester,
   start,
   pause,
   get snapshot() {
