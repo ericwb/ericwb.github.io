@@ -90,9 +90,33 @@ function frames(n) {
 function key(code, type = "keydown") {
   events[type]({ code, target: { tagName: "CANVAS" }, preventDefault() {} });
 }
+function startFromMenu() {
+  node("start").emit("click");
+  if (app.snapshot.state === "selecting") {
+    assert(!node("garage").hidden);
+    assert(app.launchVehicle());
+  }
+}
+// Initial garage stays frozen, offers only legal vehicles and applies a choice.
+node("start").emit("click");
+assert.equal(app.snapshot.state, "selecting");
+assert(!node("garage").hidden);
+const selectionTime = app.snapshot.time;
+frames(15);
+assert.equal(app.snapshot.time, selectionTime);
+node("vehicle-choice").value = "woodwagon";
+node("vehicle-choice").emit("change");
+assert.equal(app.snapshot.cars[0].vehicle, "woodwagon");
+assert(node("vehicle-stats").innerHTML.includes("Durability"));
+node("vehicle-choice").value = "fullsedan";
+node("vehicle-choice").emit("change");
+assert(app.launchVehicle());
+// Return to title flow for the existing control checks.
+app.snapshot.state = "over";
+frames(1);
 frames(10);
 assert.equal(app.snapshot.time, 0, "Title screen advanced the derby");
-node("start").emit("click");
+startFromMenu();
 assert(node("overlay").hidden);
 assert.equal(app.snapshot.state, "countdown");
 frames(30);
@@ -134,7 +158,7 @@ key("KeyP");
 const frozen = JSON.stringify(app.snapshot.cars);
 frames(10);
 assert.equal(JSON.stringify(app.snapshot.cars), frozen);
-node("start").emit("click");
+startFromMenu();
 assert.equal(app.snapshot.state, "playing");
 pads = [
   {
@@ -150,7 +174,7 @@ pads = [];
 assert(p.steer < 0, "Gamepad steering failed");
 events.blur();
 assert.equal(app.snapshot.state, "paused");
-node("start").emit("click");
+startFromMenu();
 app.snapshot.state = "finishing";
 app.snapshot.finishAge = 0.7;
 app.pause();
@@ -165,6 +189,10 @@ app.snapshot.score = 1250;
 frames(150);
 assert.equal(app.snapshot.round, 2, "Winning did not advance to a new round");
 assert.equal(app.snapshot.mode, "race", "Round two should be a survival race");
+assert.equal(app.snapshot.state, "selecting");
+assert(!node("garage").hidden);
+assert(node("garage-grid").textContent.includes("POSITION 1"));
+assert(app.launchVehicle());
 assert.equal(app.snapshot.state, "countdown");
 assert(node("overlay").hidden, "Winning reopened the menu");
 assert.equal(app.snapshot.score, 1250);
@@ -178,7 +206,7 @@ app.snapshot.state = "over";
 frames(1);
 assert(!node("overlay").hidden && !node("result").hidden);
 node("difficulty").value = "rookie";
-node("start").emit("click");
+startFromMenu();
 assert.equal(app.snapshot.cars.length, 5);
 assert.equal(app.snapshot.score, 0);
 assert.equal(app.snapshot.state, "countdown");
@@ -206,7 +234,7 @@ frames(12);
 assert.equal(app.snapshot.state, "complete");
 assert(!node("overlay").hidden && !node("result").hidden);
 assert(node("title").innerHTML.includes("complete"));
-node("start").emit("click");
+startFromMenu();
 assert.equal(app.snapshot.round, 1);
 assert.equal(app.snapshot.score, 0);
 assert.equal(app.snapshot.state, "countdown");
@@ -257,7 +285,7 @@ app.snapshot.score = 999999;
 frames(1);
 assert.equal(saved.length, savesBefore, "Test run changed saved best score");
 assert(node("status").textContent.startsWith("TEST ROUND 8/8"));
-node("start").emit("click");
+startFromMenu();
 assert.equal(app.snapshot.round, 1);
 app.snapshot.state = "over";
 frames(1);

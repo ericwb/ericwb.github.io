@@ -729,7 +729,13 @@ function car(c, g, o) {
   c.rotate(Math.PI / 2);
   text(
     c,
-    o.isRig ? "TOW" : o.id === 0 ? "00" : String(o.id).padStart(2, "0"),
+    o.preview
+      ? "00"
+      : o.isRig
+        ? "TOW"
+        : o.id === 0
+          ? "00"
+          : String(o.id).padStart(2, "0"),
     0,
     4,
     11,
@@ -1000,4 +1006,27 @@ function drawHud(c, g) {
       "center",
     );
   }
+}
+
+export function renderVehiclePreview(c, g, angle = 0) {
+  c.clearRect(0, 0, 320, 210);
+  c.save();
+  c.translate(160, 105);
+  c.scale(2.4, 2.4);
+  const o = {
+    ...player(g),
+    x: 0,
+    y: 0,
+    a: angle,
+    damageFlash: 0,
+    boosting: false,
+    dents: [0, 0, 0, 0],
+    health: 100,
+    alive: true,
+    retired: false,
+    isRig: true,
+    preview: true,
+  };
+  car(c, g, o);
+  c.restore();
 }

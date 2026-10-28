@@ -1,5 +1,16 @@
-import { createGame, step, W, H, player } from "./model.mjs?v=faster-tow-rig";
-import { render } from "./art.mjs?v=faster-tow-rig";
+import {
+  createGame,
+  step,
+  W,
+  H,
+  player,
+  EVENTS,
+  VEHICLES,
+  vehicleTuning,
+  selectVehicle,
+  beginRound,
+} from "./model.mjs?v=faster-tow-rig";
+import { render, renderVehiclePreview } from "./art.mjs?v=faster-tow-rig";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -87,6 +98,49 @@ function menu(kind) {
     $("start").textContent = "Start a new tour ↗";
   }
 }
+function updateVehicleChoice() {
+  if (!selectVehicle(game, $("vehicle-choice").value)) return;
+  const stats = vehicleTuning(player(game));
+  $("vehicle-stats").innerHTML = Object.entries(stats)
+    .map(
+      ([name, value]) =>
+        `<div class="vehicle-stat"><span>${name[0].toUpperCase() + name.slice(1)}</span><meter min="0" max="100" value="${Math.round(Math.max(10, Math.min(95, 50 + (value - 1) * 180)))}" aria-label="${name}: ${Math.round(value * 100)} percent of standard sedan">${Math.round(value * 100)}%</meter></div>`,
+    )
+    .join("");
+  $("vehicle-preview").setAttribute?.(
+    "aria-label",
+    VEHICLES[player(game).vehicle].label + " in gold",
+  );
+}
+function showGarage() {
+  clear();
+  $("overlay").hidden = true;
+  $("garage").hidden = false;
+  $("garage-event").textContent = `ROUND ${game.round}/8 · ${game.eventName}`;
+  $("garage-grid").textContent =
+    game.mode === "derby"
+      ? "Fresh bodywork. Fresh tires. Pick your driving style."
+      : `STARTING POSITION ${player(game).gridPosition} / ${game.cars.length}${game.round > 1 ? " · EARNED IN THE PREVIOUS ROUND" : ""}`;
+  $("vehicle-choice").innerHTML = EVENTS[game.round - 1].roster
+    .map((v) => `<option value="${v}">${VEHICLES[v].label}</option>`)
+    .join("");
+  $("vehicle-choice").value = player(game).vehicle;
+  updateVehicleChoice();
+  $("vehicle-choice").focus();
+  $("vehicle-go").textContent =
+    game.mode === "derby" ? "Enter the arena ↗" : "Take it to the track ↗";
+}
+function launchVehicle() {
+  if (!beginRound(game, $("vehicle-choice").value)) return false;
+  clear();
+  $("garage").hidden = true;
+  accumulator = 0;
+  seen = game.state;
+  canvas.focus();
+  return true;
+}
+$("vehicle-choice").onchange = updateVehicleChoice;
+$("vehicle-go").onclick = launchVehicle;
 function openTester() {
   if (testOpen) {
     closeTester();
@@ -119,6 +173,7 @@ function testRound(round) {
   if (!Number.isInteger(round) || round < 1 || round > 8) return false;
   audio.unlock();
   clear();
+  $("garage").hidden = true;
   testOpen = false;
   pausedForTest = false;
   testRun = true;
@@ -148,6 +203,7 @@ function start() {
     game = createGame({
       difficulty: $("difficulty").value,
       seed: Math.floor(Math.random() * 1e8),
+      selectionEnabled: true,
     });
     started = true;
   }
@@ -155,10 +211,17 @@ function start() {
   $("overlay").hidden = true;
   $("pause").textContent = "Pause";
   seen = game.state;
-  canvas.focus();
+  if (game.state === "selecting") showGarage();
+  else canvas.focus();
 }
 function pause() {
-  if (!started || game.state === "over" || game.state === "complete") return;
+  if (
+    !started ||
+    game.state === "selecting" ||
+    game.state === "over" ||
+    game.state === "complete"
+  )
+    return;
   if (game.state === "paused") {
     start();
     return;
@@ -308,6 +371,7 @@ function frame(now) {
       }
       if (game.state === "over" || game.state === "complete") menu(game.state);
     }
+    if (game.state === "selecting" && seen !== game.state) showGarage();
     seen = game.state;
     $("status").textContent =
       game.mode === "trailer"
@@ -319,7 +383,7 @@ function frame(now) {
             : game.mode === "figure8"
               ? "Five full figure-eight laps. Watch the live crossing traffic."
               : game.mode === "race"
-                ? "Race clockwise for five laps. First running car to finish wins. Protect your engine."
+                ? "Race clockwise for five laps. Finish in the top three to advance. Protect your engine."
                 : player(game).health < 30
                   ? "Body damage critical. Protect your sides and pick your next hit."
                   : player(game).boost < 10
@@ -332,10 +396,17 @@ function frame(now) {
   audio.update(game, started && game.state === "playing");
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   render(ctx, game, { shake: !reduceMotion });
+  if (game.state === "selecting")
+    renderVehiclePreview(
+      $("vehicle-preview").getContext("2d"),
+      game,
+      reduceMotion ? -0.3 : now * 0.0002,
+    );
 }
 requestAnimationFrame(frame);
 window.DemolitionDerby = {
   testRound,
+  launchVehicle,
   openTester,
   start,
   pause,

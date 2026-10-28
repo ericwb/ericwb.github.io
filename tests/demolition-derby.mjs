@@ -21,6 +21,9 @@ import {
   trySnag,
   resolveSnags,
   updateDebris,
+  selectVehicle,
+  beginRound,
+  vehicleTuning,
   loseWheel,
 } from "../dist/demolition-derby/model.mjs";
 function ticks(g, n, input = {}) {
@@ -698,3 +701,61 @@ console.log(
   );
 }
 console.log("PASS: faster arena braking and reverse engagement");
+
+for (let round = 1; round <= 8; round++) {
+  const g = createGame({ round, selectionEnabled: true, startPlace: 3 });
+  assert.equal(g.state, "selecting");
+  const before = JSON.stringify(g);
+  ticks(g, 30);
+  assert.equal(JSON.stringify(g), before, "Garage must freeze world");
+  assert(!selectVehicle(g, "schoolbus"));
+  assert(!beginRound(g, "invalid"));
+  for (const vehicle of EVENTS[round - 1].roster) {
+    assert(selectVehicle(g, vehicle));
+    assert.equal(player(g).vehicle, vehicle);
+    if (g.towing) {
+      const r = player(g).rv;
+      assert(
+        Math.hypot(r.x - player(g).x, r.y - player(g).y) >
+          r.collider.length + 30,
+      );
+    }
+  }
+  assert(beginRound(g, EVENTS[round - 1].roster[0]));
+  assert.equal(g.state, "countdown");
+  assert(!selectVehicle(g, EVENTS[round - 1].roster[1]));
+  if (round < 8) {
+    g.state = "finishing";
+    g.qualified = true;
+    g.placement = 2;
+    ticks(g, 330);
+    assert.equal(g.state, "selecting");
+    assert.equal(player(g).health, 100);
+    if (g.mode !== "derby") assert.equal(player(g).gridPosition, 2);
+  }
+}
+{
+  const light = solo(),
+    heavy = solo();
+  light.cars[0].vehicle = "coupe";
+  heavy.cars[0].vehicle = "woodwagon";
+  ticks(light, 90, { throttle: 1 });
+  ticks(heavy, 90, { throttle: 1 });
+  assert(
+    light.cars[0].vx > heavy.cars[0].vx + 20,
+    "Speed and mass must affect acceleration",
+  );
+  hurt(light, light.cars[0], 20, { x: 1, y: 0 });
+  hurt(heavy, heavy.cars[0], 20, { x: 1, y: 0 });
+  assert(
+    light.cars[0].health < heavy.cars[0].health,
+    "Durability must affect damage",
+  );
+  assert(
+    vehicleTuning(light.cars[0]).handling >
+      vehicleTuning(heavy.cars[0]).handling,
+  );
+}
+console.log(
+  "PASS: all eight garage rosters, frozen selection, legal choices, camper repositioning, next-round selection and distinct driving stats",
+);

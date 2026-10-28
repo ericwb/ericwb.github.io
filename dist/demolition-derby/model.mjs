@@ -171,6 +171,44 @@ Object.assign(VEHICLES, {
   minivan: { length: 33, width: 18, label: "Minivan" },
   minivanlong: { length: 36, width: 18, label: "Extended Minivan" },
 });
+// Relative tuning: 1 is the standard sedan. Shared by the garage and physics.
+export const VEHICLE_TUNING = {
+  fullsedan: { durability: 1, speed: 1, handling: 1, weight: 1 },
+  boxsedan: { durability: 1.07, speed: 0.97, handling: 1.03, weight: 1.05 },
+  fullwagon: { durability: 1.13, speed: 0.94, handling: 0.92, weight: 1.17 },
+  woodwagon: { durability: 1.18, speed: 0.91, handling: 0.88, weight: 1.23 },
+  coupe: { durability: 0.87, speed: 1.12, handling: 1.08, weight: 0.84 },
+  hatchback: { durability: 0.91, speed: 1.03, handling: 1.17, weight: 0.85 },
+  midsize: { durability: 1.08, speed: 0.98, handling: 0.97, weight: 1.04 },
+  pickup: { durability: 1.1, speed: 1.02, handling: 0.97, weight: 1.15 },
+  longpickup: { durability: 1.22, speed: 0.94, handling: 0.88, weight: 1.3 },
+  suv: { durability: 1.16, speed: 0.98, handling: 0.94, weight: 1.23 },
+  shortsuv: { durability: 1.06, speed: 1.04, handling: 1.1, weight: 1.1 },
+  minivan: { durability: 1.02, speed: 1.03, handling: 1.08, weight: 1.04 },
+  minivanlong: { durability: 1.17, speed: 0.94, handling: 0.91, weight: 1.18 },
+};
+const STANDARD_TUNING = { durability: 1, speed: 1, handling: 1, weight: 1 };
+export const vehicleTuning = (c) =>
+  VEHICLE_TUNING[c.vehicle] ?? STANDARD_TUNING;
+export function selectVehicle(g, vehicle) {
+  if (g.state !== "selecting" || !EVENTS[g.round - 1].roster.includes(vehicle))
+    return false;
+  const c = player(g);
+  c.vehicle = vehicle;
+  if (c.rv) {
+    const f = axes(c).forward;
+    c.rv.x = c.x - f.x * (dimensions(c).length + 12 + c.rv.collider.length);
+    c.rv.y = c.y - f.y * (dimensions(c).length + 12 + c.rv.collider.length);
+    c.rv.a = c.a;
+  }
+  return true;
+}
+export function beginRound(g, vehicle) {
+  if (!selectVehicle(g, vehicle)) return false;
+  g.state = "countdown";
+  g.countdown = 3;
+  return true;
+}
 export const dimensions = (c) =>
   c.collider ?? VEHICLES[c.vehicle] ?? VEHICLES.sedan;
 const configs = {
@@ -192,6 +230,7 @@ export function createGame({
   seed = 42,
   round = 1,
   startPlace = 1,
+  selectionEnabled = false,
 } = {}) {
   if (!configs[difficulty]) difficulty = "normal";
   round = clamp(Math.floor(round), 1, 8);
@@ -208,7 +247,8 @@ export function createGame({
       rig: null,
       rng,
       fxRng: random(seed ^ 0x5eeda11),
-      state: "countdown",
+      state: selectionEnabled ? "selecting" : "countdown",
+      selectionEnabled,
       countdown: 3,
       time: 0,
       elapsed: 0,
@@ -379,7 +419,13 @@ function nextRound(g) {
     seed: Math.floor(g.rng() * 0xffffffff),
     round: g.round + 1,
     startPlace: g.placement ?? 1,
+    selectionEnabled: g.selectionEnabled,
   });
+  if (
+    next.state === "selecting" &&
+    EVENTS[next.round - 1].roster.includes(player(g).vehicle)
+  )
+    selectVehicle(next, player(g).vehicle);
   Object.assign(g, next, carry);
   emit(g, "round");
 }
@@ -430,8 +476,7 @@ export function hurt(g, c, amount, n, attacker = null) {
   if (!c.alive || amount <= 0) return;
   const a = armor(c, n),
     damage =
-      amount *
-      a.factor *
+      ((amount * a.factor) / vehicleTuning(c).durability) *
       ((a.part === 0 && c.bumpers?.[0] === false) ||
       (a.part === 2 && c.bumpers?.[1] === false)
         ? 1.25
@@ -744,7 +789,8 @@ export function aiInput(g, c) {
   };
 }
 function drive(g, c, dt, a) {
-  const body = dimensions(c),
+  const tuning = vehicleTuning(c),
+    body = dimensions(c),
     lost = (c.wheels ?? []).filter((v) => v <= 0).length,
     frontLost = (c.wheels ?? []).slice(0, 2).filter((v) => v <= 0).length;
   c.damageFlash = Math.max(0, c.damageFlash - dt);
@@ -765,12 +811,19 @@ function drive(g, c, dt, a) {
           : throttle *
             (throttle < 0 && !isRace(g) ? 400 : 255) *
             (1 - lost * 0.13);
-    c.vx += f.x * (accel + (c.boosting ? 285 : 0)) * dt;
-    c.vy += f.y * (accel + (c.boosting ? 285 : 0)) * dt;
+    c.vx +=
+      ((f.x * (accel + (c.boosting ? 285 : 0)) * tuning.speed) /
+        Math.pow(tuning.weight, 0.35)) *
+      dt;
+    c.vy +=
+      ((f.y * (accel + (c.boosting ? 285 : 0)) * tuning.speed) /
+        Math.pow(tuning.weight, 0.35)) *
+      dt;
     c.boost = clamp(c.boost + (c.boosting ? -37 : 12) * dt, 0, 100);
     c.a +=
       c.steer *
       2.35 *
+      tuning.handling *
       (1 - frontLost * 0.25 - (lost - frontLost) * 0.08) *
       clamp(Math.abs(forward) / 85, 0, 1) *
       (forward < 0 ? -1 : 1) *
@@ -801,7 +854,7 @@ function drive(g, c, dt, a) {
           ? 205
           : 235,
     speed = Math.hypot(c.vx, c.vy);
-  const damagedLimit = limit * (1 - lost * 0.12);
+  const damagedLimit = limit * tuning.speed * (1 - lost * 0.12);
   if (speed > damagedLimit) {
     c.vx *= damagedLimit / speed;
     c.vy *= damagedLimit / speed;
@@ -891,7 +944,12 @@ function drive(g, c, dt, a) {
 export function step(g, dt, input = {}) {
   dt = clamp(dt, 0, 0.04);
   g.events = [];
-  if (g.state === "paused" || g.state === "over" || g.state === "complete")
+  if (
+    g.state === "selecting" ||
+    g.state === "paused" ||
+    g.state === "over" ||
+    g.state === "complete"
+  )
     return;
   g.dt = dt;
   g.time += dt;
@@ -1001,8 +1059,8 @@ export function step(g, dt, input = {}) {
         b = g.cars[j],
         n = contact(a, b);
       if (!n || a.retired || b.retired) continue;
-      const ma = a.alive ? 1 : 0.3,
-        mb = b.alive ? 1 : 0.3,
+      const ma = (a.alive ? 1 : 0.3) / vehicleTuning(a).weight,
+        mb = (b.alive ? 1 : 0.3) / vehicleTuning(b).weight,
         sum = ma + mb,
         overlap = n.depth + 0.1;
       a.x -= (n.x * overlap * ma) / sum;

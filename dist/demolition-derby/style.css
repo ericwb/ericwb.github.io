@@ -447,3 +447,96 @@ button {
 .test-overlay .selector {
   margin: 20px 0 10px;
 }
+
+.garage {
+  z-index: 4;
+}
+.garage-panel {
+  width: min(760px, 94%);
+  max-width: 760px;
+}
+.garage h2 {
+  font:
+    600 clamp(28px, 4vw, 42px) Outfit,
+    sans-serif;
+  margin: 8px 0;
+}
+.garage h2 em {
+  color: var(--gold);
+  font-style: normal;
+}
+.garage-grid {
+  color: var(--gold);
+  font-size: 12px;
+}
+.garage-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: center;
+  margin: 18px 0;
+}
+.garage-preview {
+  border: 1px solid #b9ad7933;
+  border-radius: 14px;
+  background: radial-gradient(ellipse, #6d6745 0%, #263c36 65%);
+  overflow: hidden;
+}
+.garage-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.garage-preview p {
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  color: var(--gold);
+  text-align: center;
+  margin: 0 0 16px;
+}
+.vehicle-stats {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+}
+.vehicle-stat {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  gap: 10px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.vehicle-stat meter {
+  width: 100%;
+  height: 13px;
+  accent-color: var(--gold);
+}
+.garage-tip {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+@media (max-width: 600px) {
+  .garage-layout {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin: 10px 0;
+  }
+  .garage-preview {
+    max-width: 250px;
+    margin: auto;
+  }
+  .garage-panel {
+    padding: 20px;
+  }
+  .vehicle-stats {
+    gap: 8px;
+    margin: 12px 0;
+  }
+}
+
+.stage:fullscreen .garage-preview canvas {
+  width: 100%;
+  height: auto;
+}

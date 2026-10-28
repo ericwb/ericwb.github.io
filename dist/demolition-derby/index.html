@@ -63,8 +63,8 @@
                 </p>
                 <p>
                   <b>WRECKS STAY PUT</b> Smoke, dents, and debris tell the
-                  story. Wheels can fall off and bumpers can snag and tear away. Finish in the top three to
-                  repair and enter the next round.
+                  story. Wheels can fall off and bumpers can snag and tear away.
+                  Finish in the top three to repair and enter the next round.
                 </p>
               </div>
             </div>
@@ -88,6 +88,46 @@
               pause · Touch and gamepad supported
             </p>
             <p class="best" id="best">BEST 00000</p>
+          </div>
+        </div>
+        <div
+          id="garage"
+          class="overlay garage"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="garage-title"
+          hidden
+        >
+          <div class="panel garage-panel">
+            <p class="eyebrow" id="garage-event">YOUR NEXT EVENT</p>
+            <h2 id="garage-title">Choose your <em>ride.</em></h2>
+            <p id="garage-grid" class="garage-grid"></p>
+            <div class="garage-layout">
+              <div class="garage-preview">
+                <canvas
+                  id="vehicle-preview"
+                  width="320"
+                  height="210"
+                  aria-label="Selected vehicle preview"
+                ></canvas>
+                <p>FULLY REPAIRED · GOLD #00</p>
+              </div>
+              <div>
+                <label class="selector"
+                  >Vehicle<select id="vehicle-choice"></select
+                ></label>
+                <div class="vehicle-stats" id="vehicle-stats"></div>
+                <p class="garage-tip">
+                  Durability absorbs hits. Speed helps you catch rivals.
+                  Handling improves steering. Weight adds shove but slows
+                  acceleration.
+                </p>
+              </div>
+            </div>
+            <button id="vehicle-go" class="primary">
+              Take it to the track ↗
+            </button>
+            <p class="hint">Finish in the top three to advance.</p>
           </div>
         </div>
         <div
