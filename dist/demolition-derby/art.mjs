@@ -973,31 +973,31 @@ function car(c, g, o) {
       c.rotate(o.a);
       const flicker = (n) =>
         Math.sin(g.time * (17 + n * 3) + o.id * 2.1 + n * 4);
-      const glow = c.createRadialGradient(0, 0, 2, 0, 0, 28);
+      const glow = c.createRadialGradient(-6, 0, 2, -6, 0, 32);
       glow.addColorStop(0, "#ffc45b66");
       glow.addColorStop(1, "#ed4d1600");
-      ellipse(c, 0, 0, 27, 19, glow);
+      ellipse(c, -8, 0, 32, 12, glow);
       for (let n = 0; n < 4; n++) {
         const sway = flicker(n) * 3,
           length = 13 + (n % 2) * 8 + flicker(n + 4) * 4,
-          y = (n - 1.5) * 4;
+          y = (n - 1.5) * 3.5;
         c.fillStyle = n % 2 ? "#e54819" : "#ff8a24";
         c.beginPath();
-        c.moveTo(5, y - 3);
-        c.quadraticCurveTo(9 + sway, y - length * 0.55, 2 + sway, y - length);
-        c.quadraticCurveTo(-2 + sway, y - length * 0.65, -5, y - 2);
+        c.moveTo(1, y - 2);
+        c.quadraticCurveTo(-length * 0.4, y - 3 + sway, -length, y + sway);
+        c.quadraticCurveTo(-length * 0.62, y + 4 + sway, -3, y + 2);
         c.closePath();
         c.fill();
         c.fillStyle = n % 2 ? "#ffb43c" : "#ffe17b";
         c.beginPath();
-        c.moveTo(2, y);
+        c.moveTo(0, y - 1);
         c.quadraticCurveTo(
-          4 + sway * 0.5,
-          y - length * 0.35,
-          1 + sway * 0.5,
-          y - length * 0.68,
+          -length * 0.35,
+          y - 1 + sway * 0.5,
+          -length * 0.68,
+          y + sway * 0.5,
         );
-        c.quadraticCurveTo(-2, y - length * 0.35, -3, y);
+        c.quadraticCurveTo(-length * 0.36, y + 2, -2, y + 1);
         c.closePath();
         c.fill();
       }
