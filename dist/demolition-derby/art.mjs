@@ -344,16 +344,67 @@ function drawRVs(c, g) {
     line(c, -L + 2, -B + 2, -L + 2, B - 2, "#7a8974", 2);
     for (const y of [-B + 5, B - 5])
       rounded(c, -L - 1, y - 2, 2, 4, 1, "#a86c54");
-    for (let i = 0; i < Math.floor((100 - r.health) / 18); i++)
-      line(
-        c,
-        -L + 8 + i * 7,
-        -B + 3,
-        -L + 14 + i * 6,
-        -B + 9,
-        "#655e4a88",
-        1.5,
-      );
+    const damage = 1 - r.health / 100;
+    // Crushed siding and exposed dark holes make camper damage legible at game scale.
+    for (let i = 0; i < Math.ceil(damage * 7); i++) {
+      const x = -L + 7 + i * 11,
+        side = i % 2 ? -1 : 1,
+        y = side * (B - 2);
+      c.fillStyle = i % 2 ? "#554638" : "#3e4038";
+      c.beginPath();
+      c.moveTo(x - 5, y - side * 3);
+      c.lineTo(x - 2, y + side * 2);
+      c.lineTo(x + 1, y - side * 1);
+      c.lineTo(x + 5, y + side * 4);
+      c.lineTo(x + 4, y - side * 4);
+      c.closePath();
+      c.fill();
+      // Roof/siding dents stay visible from the game's overhead camera.
+      const roofX = -L + 9 + ((i * 17) % Math.max(1, L * 2 - 18)),
+        roofY = i % 2 ? -5 : 5;
+      c.fillStyle = "#65533e";
+      c.beginPath();
+      c.moveTo(roofX - 6, roofY - 4);
+      c.lineTo(roofX + 3, roofY - 6);
+      c.lineTo(roofX + 6, roofY + 1);
+      c.lineTo(roofX + 1, roofY + 5);
+      c.lineTo(roofX - 5, roofY + 3);
+      c.closePath();
+      c.fill();
+      line(c, roofX - 4, roofY - 2, roofX + 4, roofY + 2, "#332f29", 2);
+      line(c, x - 4, y - side * 5, x + 4, y + side * 5, "#48443a", 2);
+      if (i < Math.ceil(damage * 4)) {
+        rounded(c, x - 3, side < 0 ? -B + 5 : B - 9, 7, 4, 1, "#263b39");
+        line(
+          c,
+          x - 2,
+          side < 0 ? -B + 5 : B - 5,
+          x + 2,
+          side < 0 ? -B + 2 : B - 2,
+          "#bac0a5",
+          1,
+        );
+      }
+    }
+    if (damage > 0.22) {
+      const x = damage > 0.58 ? L - 6 : -L + 6;
+      for (const side of [-1, 1]) {
+        c.fillStyle = "#423b31";
+        c.beginPath();
+        c.moveTo(x - 5, side * (B - 4));
+        c.lineTo(x - 1, side * (B + 2));
+        c.lineTo(x + 3, side * (B - 5));
+        c.lineTo(x + 6, side * (B + 3));
+        c.lineTo(x + 8, side * (B - 3));
+        c.closePath();
+        c.fill();
+      }
+    }
+    if (damage > 0.42) {
+      line(c, -L + 4, -B + 2, L - 4, -B + 2, "#4b4134", 2);
+      line(c, -L + 7, B - 3, L - 6, B - 3, "#403a31", 2);
+    }
+
     c.rotate(Math.PI / 2);
     text(c, String(owner.id).padStart(2, "0"), 0, -17, 8, "#53675a", "center");
     c.restore();
