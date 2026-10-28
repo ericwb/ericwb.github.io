@@ -504,17 +504,96 @@ function arena(c, g) {
     7,
     fill,
   );
+  c.save();
+  c.beginPath();
+  c.rect(
+    ARENA.left,
+    ARENA.top,
+    ARENA.right - ARENA.left,
+    ARENA.bottom - ARENA.top,
+  );
+  c.clip();
+  // Large overlapping soil mottles give the arena a rough, packed-earth surface.
+  for (let i = 0; i < 260; i++) {
+    const x = ARENA.left + ((i * 137.51) % (ARENA.right - ARENA.left)),
+      y = ARENA.top + ((i * 83.17) % (ARENA.bottom - ARENA.top));
+    const rx = 5 + ((i * 7) % 21),
+      ry = 3 + ((i * 11) % 12);
+    ellipse(c, x + 2, y + 3, rx * 1.2, ry * 1.15, "#34291e22");
+    ellipse(
+      c,
+      x,
+      y,
+      rx,
+      ry,
+      muddy
+        ? i % 3
+          ? "#30271fc0"
+          : "#a17b5038"
+        : i % 2
+          ? "#59442e45"
+          : "#dec18a30",
+    );
+    if (i % 3 === 0)
+      line(c, x - rx * 0.5, y + 1, x + rx * 0.55, y - 1, "#e4c58b22", 1);
+  }
+  // Compacted wheel ruts arc through the bowl with raised, damp edges.
+  for (let lane = 0; lane < 5; lane++) {
+    c.beginPath();
+    c.ellipse(
+      600,
+      416,
+      170 + lane * 31,
+      118 + lane * 23,
+      -0.12 + lane * 0.045,
+      0.08 + lane * 0.03,
+      Math.PI * 1.88,
+    );
+    c.strokeStyle = muddy ? "#2c241d77" : "#58432d66";
+    c.lineWidth = 5 + (lane % 2) * 2;
+    c.stroke();
+    c.beginPath();
+    c.ellipse(
+      600,
+      416,
+      167 + lane * 31,
+      115 + lane * 23,
+      -0.12 + lane * 0.045,
+      0.08 + lane * 0.03,
+      Math.PI * 1.88,
+    );
+    c.strokeStyle = muddy ? "#94734b55" : "#d4b17a45";
+    c.lineWidth = 1.5;
+    c.stroke();
+  }
   if (muddy) {
-    for (let i = 0; i < 28; i++)
+    for (let i = 0; i < 34; i++) {
+      const x = ARENA.left + 45 + ((i * 149) % 920),
+        y = ARENA.top + 34 + ((i * 97) % 470),
+        rx = 18 + (i % 5) * 12,
+        ry = 7 + (i % 4) * 7;
+      ellipse(c, x + 3, y + 3, rx + 5, ry + 3, "#211d1955");
+      ellipse(c, x, y, rx, ry, "#30271edb");
       ellipse(
         c,
-        ARENA.left + 65 + ((i * 157) % 900),
-        ARENA.top + 45 + ((i * 83) % 440),
-        25 + (i % 4) * 13,
-        9 + (i % 3) * 8,
-        i % 2 ? "#30291f66" : "#9a744433",
+        x - rx * 0.15,
+        y - ry * 0.22,
+        rx * 0.55,
+        ry * 0.42,
+        "#57432e88",
       );
+    }
   }
+  for (let i = 0; i < 380; i++) {
+    const x = ARENA.left + ((i * 193.73) % (ARENA.right - ARENA.left)),
+      y = ARENA.top + ((i * 109.37) % (ARENA.bottom - ARENA.top)),
+      r = 1 + (i % 3);
+    c.fillStyle = i % 2 ? "#30261c55" : "#e4c18a77";
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.fill();
+  }
+  c.restore();
   c.save();
   c.beginPath();
   c.rect(
