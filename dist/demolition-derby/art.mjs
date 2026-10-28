@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=engine-heat-texture";
+} from "./model.mjs?v=broken-fire-wisps";
 const TAU = Math.PI * 2;
 // Animated heat field, viewed straight down into the engine fire.
 const fireFrames = new Map();
@@ -42,12 +42,12 @@ function engineFire(c, time, id) {
       for (let x = 0; x < 48; x++) {
         const px = (x - 24) * 0.75,
           py = (y - 24) * 0.75,
-          large = fireNoise(px * 0.16 + dx, py * 0.16 + dy),
+          large = fireNoise(px * 0.2 + dx, py * 0.2 + dy),
           fine = fireNoise(px * 0.43 - dy, py * 0.43 + dx),
-          envelope = 1 - ((px * px) / 210 + (py * py) / 175),
-          heat = envelope * 0.72 + (large - 0.5) * 0.9 + (fine - 0.5) * 0.24;
-        if (heat < 0.09) continue;
-        const a = clamp((heat - 0.09) * 5, 0, 1),
+          envelope = 1 - ((px * px) / 175 + (py * py) / 145),
+          heat = envelope * 0.62 + (large - 0.5) * 1.02 + (fine - 0.5) * 0.36;
+        if (heat < 0.12) continue;
+        const a = clamp((heat - 0.12) * 4.7, 0, 1),
           h = clamp((heat - 0.14) * 1.6, 0, 1);
         const r = Math.round(170 + 85 * Math.min(1, h * 3)),
           g = Math.round(35 + 215 * Math.pow(h, 1.2)),
@@ -76,10 +76,10 @@ function engineFire(c, time, id) {
   }
   const f = fireFrames.get(frame);
   c.save();
-  const glow = c.createRadialGradient(0, 0, 1, 0, 0, 21);
-  glow.addColorStop(0, "#ffb02a44");
+  const glow = c.createRadialGradient(0, 0, 1, 0, 0, 16);
+  glow.addColorStop(0, "#ffb02a22");
   glow.addColorStop(1, "#fc591000");
-  ellipse(c, 0, 0, 21, 21, glow);
+  ellipse(c, 0, 0, 16, 16, glow);
   if (f.sprite) {
     c.imageSmoothingEnabled = true;
     c.drawImage(f.sprite, -18, -18, 36, 36);

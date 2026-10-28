@@ -9,8 +9,8 @@ import {
   vehicleTuning,
   selectVehicle,
   beginRound,
-} from "./model.mjs?v=engine-heat-texture";
-import { render, renderVehiclePreview } from "./art.mjs?v=engine-heat-texture";
+} from "./model.mjs?v=broken-fire-wisps";
+import { render, renderVehiclePreview } from "./art.mjs?v=broken-fire-wisps";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
