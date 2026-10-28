@@ -967,11 +967,42 @@ function car(c, g, o) {
         `rgba(45,49,44,${(1 - phase) * (o.alive ? 0.23 : 0.5)})`,
       );
     }
-    if (!o.alive) {
-      const x = o.x + Math.cos(o.a) * 21,
-        y = o.y + Math.sin(o.a) * 21;
-      ellipse(c, x, y, 7 + Math.sin(g.time * 15) * 2, 11, "#d8854688");
-      ellipse(c, x, y - 3, 4, 7, "#f4c47b99");
+    if (!o.alive || o.health < 24) {
+      c.save();
+      c.translate(o.x + Math.cos(o.a) * 19, o.y + Math.sin(o.a) * 19);
+      c.rotate(o.a);
+      const flicker = (n) =>
+        Math.sin(g.time * (17 + n * 3) + o.id * 2.1 + n * 4);
+      const glow = c.createRadialGradient(0, 0, 2, 0, 0, 28);
+      glow.addColorStop(0, "#ffc45b66");
+      glow.addColorStop(1, "#ed4d1600");
+      ellipse(c, 0, 0, 27, 19, glow);
+      for (let n = 0; n < 4; n++) {
+        const sway = flicker(n) * 3,
+          length = 13 + (n % 2) * 8 + flicker(n + 4) * 4,
+          y = (n - 1.5) * 4;
+        c.fillStyle = n % 2 ? "#e54819" : "#ff8a24";
+        c.beginPath();
+        c.moveTo(5, y - 3);
+        c.quadraticCurveTo(9 + sway, y - length * 0.55, 2 + sway, y - length);
+        c.quadraticCurveTo(-2 + sway, y - length * 0.65, -5, y - 2);
+        c.closePath();
+        c.fill();
+        c.fillStyle = n % 2 ? "#ffb43c" : "#ffe17b";
+        c.beginPath();
+        c.moveTo(2, y);
+        c.quadraticCurveTo(
+          4 + sway * 0.5,
+          y - length * 0.35,
+          1 + sway * 0.5,
+          y - length * 0.68,
+        );
+        c.quadraticCurveTo(-2, y - length * 0.35, -3, y);
+        c.closePath();
+        c.fill();
+      }
+      ellipse(c, -2, 0, 6, 4, "#fff0a0");
+      c.restore();
     }
   }
 }
