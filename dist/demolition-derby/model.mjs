@@ -3,6 +3,18 @@ export const W = 1200,
   ARENA = { left: 88, right: 1112, top: 142, bottom: 690 };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+export const VEHICLES = {
+  sedan: { length: 30, width: 16, label: "Sedan" },
+  pickup: { length: 34, width: 18, label: "Pickup" },
+  van: { length: 35, width: 18, label: "Panel van" },
+  wagon: { length: 33, width: 16, label: "Station wagon" },
+  coupe: { length: 28, width: 15, label: "Coupe" },
+  boxtruck: { length: 39, width: 20, label: "Box truck" },
+  hatchback: { length: 26, width: 16, label: "Hatchback" },
+  muscle: { length: 32, width: 17, label: "Muscle car" },
+  suv: { length: 32, width: 18, label: "SUV" },
+};
+export const dimensions = (c) => VEHICLES[c.vehicle] ?? VEHICLES.sedan;
 const configs = {
   rookie: { rivals: 4, skill: 0.65, damage: 0.8 },
   normal: { rivals: 6, skill: 0.85, damage: 1 },
@@ -57,6 +69,7 @@ export function createGame({ difficulty = "normal", seed = 42 } = {}) {
       Math.PI / 2 + (i * Math.PI * 2) / (configs[difficulty].rivals + 1);
     g.cars.push({
       id: i,
+      vehicle: Object.keys(VEHICLES)[i],
       x: 600 + Math.cos(a) * 365,
       y: 413 + Math.sin(a) * 205,
       a: a + Math.PI,
@@ -91,6 +104,8 @@ export function axes(c) {
 }
 // Oriented rectangles, rather than a circular hitbox, keep glancing impacts believable.
 export function contact(a, b) {
+  const da = dimensions(a),
+    db = dimensions(b);
   const aa = axes(a),
     bb = axes(b),
     dx = b.x - a.x,
@@ -99,11 +114,11 @@ export function contact(a, b) {
     normal = null;
   for (const n of [aa.forward, aa.side, bb.forward, bb.side]) {
     const ra =
-        30 * Math.abs(n.x * aa.forward.x + n.y * aa.forward.y) +
-        16 * Math.abs(n.x * aa.side.x + n.y * aa.side.y),
+        da.length * Math.abs(n.x * aa.forward.x + n.y * aa.forward.y) +
+        da.width * Math.abs(n.x * aa.side.x + n.y * aa.side.y),
       rb =
-        30 * Math.abs(n.x * bb.forward.x + n.y * bb.forward.y) +
-        16 * Math.abs(n.x * bb.side.x + n.y * bb.side.y),
+        db.length * Math.abs(n.x * bb.forward.x + n.y * bb.forward.y) +
+        db.width * Math.abs(n.x * bb.side.x + n.y * bb.side.y),
       d = dx * n.x + dy * n.y,
       overlap = ra + rb - Math.abs(d);
     if (overlap <= 0) return null;
@@ -314,6 +329,7 @@ export function aiInput(g, c) {
   };
 }
 function drive(g, c, dt, a) {
+  const body = dimensions(c);
   c.damageFlash = Math.max(0, c.damageFlash - dt);
   c.deadAge += c.alive ? 0 : dt;
   const f = axes(c).forward,
@@ -361,6 +377,8 @@ function drive(g, c, dt, a) {
       a: c.a,
       age: 0,
       strength: sliding ? 0.35 : 0.12,
+      axle: body.length * 0.65,
+      track: body.width * 0.94,
       fromX: old?.x,
       fromY: old?.y,
       fromA: old?.a,
@@ -368,8 +386,9 @@ function drive(g, c, dt, a) {
     c.trackPoint = { x: c.x, y: c.y, a: c.a };
     const rng = g.fxRng;
     for (const wheel of [-1, 1]) {
-      const x = c.x - f.x * 20 - f.y * wheel * 15,
-        y = c.y - f.y * 20 + f.x * wheel * 15,
+      const x =
+          c.x - f.x * body.length * 0.65 - f.y * wheel * body.width * 0.94,
+        y = c.y - f.y * body.length * 0.65 + f.x * wheel * body.width * 0.94,
         direction = forward < 0 ? -1 : 1;
       const life = 0.45 + rng() * 0.4;
       g.effects.push({
@@ -395,8 +414,13 @@ function drive(g, c, dt, a) {
         });
     }
   } else if (speed < 30) c.trackPoint = null;
-  const fx = Math.abs(Math.cos(c.a)) * 30 + Math.abs(Math.sin(c.a)) * 16,
-    fy = Math.abs(Math.sin(c.a)) * 30 + Math.abs(Math.cos(c.a)) * 16;
+  const shape = dimensions(c);
+  const fx =
+      Math.abs(Math.cos(c.a)) * shape.length +
+      Math.abs(Math.sin(c.a)) * shape.width,
+    fy =
+      Math.abs(Math.sin(c.a)) * shape.length +
+      Math.abs(Math.cos(c.a)) * shape.width;
   for (const [axis, min, max, nx, ny] of [
     ["x", ARENA.left + fx, ARENA.right - fx, 1, 0],
     ["y", ARENA.top + fy, ARENA.bottom - fy, 0, 1],

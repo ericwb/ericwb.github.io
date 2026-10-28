@@ -1,6 +1,8 @@
 LAST CAR STANDING — Little Arcade
 An original top-down demolition derby game.
 
+Nine body styles with different silhouettes and matching collision dimensions: sedan, pickup, panel van, station wagon, coupe, box truck, hatchback, muscle car and SUV.
+
 New game code, procedural Canvas art and synthesized Web Audio. No external game sprites, car photographs, licensed recordings or third-party game code. Arcade tile cover rendered from the actual game after a simulated match in progress.
 
 Controls: WASD/arrows drive. W/up accelerates; S/down brakes then reverses. Space handbrake. Shift boost. P/Esc pause. Gamepad: left stick steering, right/left trigger throttle/brake-reverse, A handbrake, B boost. Touch controls included.

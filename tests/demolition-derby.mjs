@@ -219,3 +219,23 @@ assert(g.effects.length <= 650);
 console.log(
   "PASS: front/rear impact damage, dust plumes, dirt particles and continuous tracks",
 );
+
+const fleet = createGame({ difficulty: "brutal" });
+assert.equal(
+  new Set(fleet.cars.map((c) => c.vehicle)).size,
+  9,
+  "Every car should have a different body style",
+);
+for (const kind of ["sedan", "pickup", "van", "boxtruck"])
+  assert(fleet.cars.some((c) => c.vehicle === kind));
+const sedan = { x: 500, y: 400, a: 0, vehicle: "sedan" },
+  truck = { ...sedan, vehicle: "boxtruck" },
+  other = { x: 567, y: 400, a: 0 };
+assert.equal(contact(sedan, other), null);
+assert(
+  contact(truck, other),
+  "Truck collision body must match its longer silhouette",
+);
+console.log(
+  "PASS: nine distinct vehicle styles and matching vehicle-size collision bodies",
+);

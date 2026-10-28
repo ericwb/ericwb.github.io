@@ -1,4 +1,4 @@
-import { W, H, ARENA, clamp } from "./model.mjs";
+import { W, H, ARENA, clamp, dimensions } from "./model.mjs?v=mixed-vehicles";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
@@ -88,8 +88,10 @@ function arena(c, g) {
     const fade = clamp(1 - s.age / 45, 0, 1),
       alpha = fade * (s.strength ?? 0.35);
     const wheel = (x, y, a, side) => ({
-      x: x - Math.cos(a) * 20 - Math.sin(a) * side * 15,
-      y: y - Math.sin(a) * 20 + Math.cos(a) * side * 15,
+      x:
+        x - Math.cos(a) * (s.axle ?? 20) - Math.sin(a) * side * (s.track ?? 15),
+      y:
+        y - Math.sin(a) * (s.axle ?? 20) + Math.cos(a) * side * (s.track ?? 15),
     });
     for (const side of [-1, 1]) {
       const to = wheel(s.x, s.y, s.a, side),
@@ -136,13 +138,15 @@ function car(c, g, o) {
   c.save();
   c.translate(o.x, o.y);
   c.rotate(o.a);
+  const shape = dimensions(o);
+  c.scale(shape.length / 30, shape.width / 16);
   ellipse(c, 4, 5, 36, 21, "#251e1944");
   if (o.boosting) {
     const flicker = 8 + Math.sin(g.time * 70 + o.id) * 5;
     ellipse(c, -40, 0, 13 + flicker, 7, "#e4c47c77");
     ellipse(c, -36, 0, 10 + flicker, 4, "#f4ddb4");
   }
-  for (const x of [-19, 18])
+  for (const x of o.vehicle === "boxtruck" ? [-22, -10, 20] : [-19, 18])
     for (const y of [-18, 18]) {
       c.save();
       c.translate(x, y);
@@ -160,19 +164,112 @@ function car(c, g, o) {
   paint.addColorStop(0, o.alive ? o.color : "#5e6258");
   paint.addColorStop(0.45, o.alive ? o.color : "#55584e");
   paint.addColorStop(1, "#3a4843");
-  rounded(c, rear, top, front - rear, bottom - top, 5, paint);
+  rounded(
+    c,
+    rear,
+    top,
+    front - rear,
+    bottom - top,
+    ["van", "boxtruck", "wagon", "suv"].includes(o.vehicle) ? 2 : 6,
+    paint,
+  );
   line(c, rear + 2, top + 2, front - 4, top + 2, "#f2e3b44d", 2);
   line(c, rear + 4, bottom - 2, front - 4, bottom - 2, "#15272566", 2);
   c.fillStyle = o.alive ? "#f3e2b95c" : "#c1baa133";
   c.fillRect(rear + 3, -3, front - rear - 6, 6);
-  // Bonnet, roof and glazing show the driving direction at a glance.
-  rounded(c, 3, -12, 12, 24, 3, "#244249");
-  rounded(c, -17, -11, 9, 22, 3, "#263b3b");
-  rounded(c, -8, -12, 13, 24, 3, o.alive ? o.color : "#77796b");
-  line(c, 5, -10, 12, -9, "#b6d1c2aa", 2);
-  line(c, -16, -9, -11, -8, "#b6d1c255", 1);
-  line(c, 16, -12, 16, 12, "#30413a88", 1);
-  line(c, -20, -13, -20, 13, "#25383188", 1);
+  // Each body style has its own roofline, cabin and cargo details.
+  const type = o.vehicle ?? "sedan",
+    roof = o.alive ? o.color : "#77796b";
+  if (type === "pickup") {
+    rounded(c, rear + 3, -12, 23 - d[2] * 4, 24, 2, "#35483e");
+    for (const y of [-8, -4, 0, 4, 8])
+      line(c, rear + 5, y, -6, y, "#88917b55", 1);
+    ellipse(c, -18, 0, 6, 6, "#202e2c");
+    ellipse(c, -18, 0, 2.5, 2.5, "#849084");
+    rounded(c, -3, -13, 20, 26, 3, roof);
+    rounded(c, 12, -11, 7, 22, 2, "#244249");
+    rounded(c, -5, -9, 4, 18, 1, "#263b3b");
+    line(c, 20, -12, 20, 12, "#30413a99", 1);
+    line(c, rear + 2, -13, -5, -13, "#d8dfb977", 2);
+    line(c, rear + 2, 13, -5, 13, "#d8dfb977", 2);
+  } else if (type === "van") {
+    rounded(c, rear + 2, top + 1, front - rear - 7, bottom - top - 2, 3, roof);
+    rounded(c, 15, -12, 8, 24, 2, "#244249");
+    line(c, 24, -11, 24, 11, "#20383288", 1);
+    for (const y of [-9, 9]) line(c, rear + 6, y, 10, y, "#ecdfb650", 1);
+    rounded(c, -10, -6, 9, 12, 2, "#52675b");
+    line(c, rear + 3, -12, rear + 3, 12, "#263d3588", 1);
+  } else if (type === "boxtruck") {
+    rounded(
+      c,
+      rear + 1,
+      top - 1,
+      43 - d[2] * 4,
+      bottom - top + 2,
+      1,
+      "#d0c6a3",
+    );
+    rounded(
+      c,
+      rear + 3,
+      top + 1,
+      39 - d[2] * 4,
+      bottom - top - 2,
+      1,
+      o.alive ? "#bcb79b" : "#71776b",
+    );
+    for (const x of [-24, -17, -10, -3, 4])
+      line(c, x, top + 3, x, bottom - 3, "#e9dfc144", 1);
+    rounded(c, 15, -13, front - 15, 26, 3, roof);
+    rounded(c, 22, -11, 5, 22, 1, "#244249");
+    line(c, 13, -15, 13, 15, "#263b3399", 2);
+    line(c, rear + 2, top, rear + 2, bottom, "#526254", 2);
+  } else if (type === "wagon" || type === "suv") {
+    rounded(c, -22, -12, 37, 24, 4, roof);
+    rounded(c, 8, -11, 8, 22, 2, "#244249");
+    rounded(c, -24, -11, 8, 22, 2, "#263b3b");
+    for (const y of [-13, 13]) {
+      line(c, -15, y, 6, y, "#222f2e", 2);
+      line(c, -12, y - 1, 3, y - 1, "#c7ceb266", 1);
+    }
+    for (const x of [-9, 1]) line(c, x, -11, x, 11, "#ecdfb633", 1);
+    if (type === "suv") {
+      rounded(c, -13, -9, 13, 18, 2, "#384f4b");
+      for (const y of [-9, 9]) line(c, -19, y, 5, y, "#d1d5bd", 1.5);
+    }
+  } else if (type === "hatchback") {
+    rounded(c, -18, -12, 30, 24, 5, roof);
+    rounded(c, 8, -11, 8, 22, 3, "#244249");
+    rounded(c, -23, -11, 13, 22, 3, "#263b3b");
+    line(c, -25, -13, -25, 13, "#d2d7b4", 2);
+    rounded(c, -6, -7, 11, 14, 3, "#344f4b");
+  } else {
+    const sporty = type === "coupe" || type === "muscle";
+    rounded(c, sporty ? 0 : 3, -12, sporty ? 15 : 12, 24, 3, "#244249");
+    rounded(c, sporty ? -19 : -17, -11, 9, 22, 3, "#263b3b");
+    rounded(c, sporty ? -11 : -8, -12, sporty ? 13 : 13, 24, 3, roof);
+    if (type === "muscle") {
+      for (const y of [-6, 3]) {
+        c.fillStyle = "#233c38aa";
+        c.fillRect(17, y, front - 18, 3);
+        c.fillRect(rear + 3, y, 8, 3);
+      }
+      rounded(c, 19, -5, 7, 10, 2, "#465649");
+    }
+    if (type === "coupe") {
+      line(c, -22, -15, -22, 15, "#203b3b", 3);
+      rounded(c, -9, -8, 9, 16, 3, "#344f4b");
+    }
+    line(c, 5, -10, 12, -9, "#b6d1c2aa", 2);
+    line(c, -16, -9, -11, -8, "#b6d1c255", 1);
+    line(c, 16, -12, 16, 12, "#30413a88", 1);
+    line(c, -20, -13, -20, 13, "#25383188", 1);
+  }
+  // Mirrors and door seams remain visible at gameplay scale.
+  for (const y of [-1, 1]) {
+    rounded(c, 6, y > 0 ? 15 : -18, 5, 3, 1, "#354d46");
+    line(c, -5, y * 14, 6, y * 14, "#243c3766", 1);
+  }
   for (const y of [-9, 9]) {
     rounded(c, front - 2, y - 3, 3, 6, 1, d[0] > 0.55 ? "#55584b" : "#ece2b0");
     rounded(c, rear - 2, y - 3, 3, 6, 1, o.brake ? "#ff8667" : "#9b5848");
