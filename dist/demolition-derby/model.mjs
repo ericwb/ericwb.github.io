@@ -8,14 +8,64 @@ export const TRACK = {
   y: 416,
   outerX: 500,
   outerY: 250,
-  innerX: 310,
+  innerX: 350,
   innerY: 100,
-  lineX: 405,
+  lineX: 425,
+  halfStraight: 250,
   lineY: 175,
   laps: 5,
 };
-export const trackAngle = (c) =>
-  Math.atan2((c.y - TRACK.y) / TRACK.lineY, (c.x - TRACK.x) / TRACK.lineX);
+export function trackPoint(phase, lane = 0) {
+  const r = TRACK.lineY + lane,
+    h = TRACK.halfStraight,
+    L = 4 * h + 2 * Math.PI * r;
+  let s = ((((phase / (2 * Math.PI)) % 1) + 1) % 1) * L;
+  if (s < h) return { x: TRACK.x - s, y: TRACK.y + r, a: Math.PI };
+  s -= h;
+  if (s < Math.PI * r) {
+    const a = Math.PI / 2 + s / r;
+    return {
+      x: TRACK.x - h + Math.cos(a) * r,
+      y: TRACK.y + Math.sin(a) * r,
+      a: a + Math.PI / 2,
+    };
+  }
+  s -= Math.PI * r;
+  if (s < 2 * h) return { x: TRACK.x - h + s, y: TRACK.y - r, a: 0 };
+  s -= 2 * h;
+  if (s < Math.PI * r) {
+    const a = -Math.PI / 2 + s / r;
+    return {
+      x: TRACK.x + h + Math.cos(a) * r,
+      y: TRACK.y + Math.sin(a) * r,
+      a: a + Math.PI / 2,
+    };
+  }
+  s -= Math.PI * r;
+  return { x: TRACK.x + h - s, y: TRACK.y + r, a: Math.PI };
+}
+export function trackAngle(c) {
+  const h = TRACK.halfStraight,
+    r = TRACK.lineY,
+    L = 4 * h + 2 * Math.PI * r,
+    left = TRACK.x - h,
+    right = TRACK.x + h;
+  let s;
+  if (c.x < left) {
+    const a =
+      (Math.atan2(c.y - TRACK.y, c.x - left) - Math.PI / 2 + Math.PI * 2) %
+      (Math.PI * 2);
+    s = h + a * r;
+  } else if (c.x > right)
+    s =
+      h +
+      Math.PI * r +
+      2 * h +
+      (Math.atan2(c.y - TRACK.y, c.x - right) + Math.PI / 2) * r;
+  else if (c.y < TRACK.y) s = h + Math.PI * r + c.x - left;
+  else s = c.x <= TRACK.x ? TRACK.x - c.x : L - (c.x - TRACK.x);
+  return (s / L) * Math.PI * 2;
+}
 export const VEHICLES = {
   sedan: { length: 30, width: 16, label: "Sedan" },
   pickup: { length: 34, width: 18, label: "Pickup" },
@@ -132,12 +182,7 @@ export function createGame({
     for (const c of g.cars) {
       const angle = Math.PI / 2 - 0.12 - Math.floor(c.id / 2) * 0.24,
         lane = c.id % 2 ? 32 : -32;
-      c.x = TRACK.x + Math.cos(angle) * (TRACK.lineX + lane);
-      c.y = TRACK.y + Math.sin(angle) * (TRACK.lineY + lane);
-      c.a = Math.atan2(
-        (TRACK.lineY + lane) * Math.cos(angle),
-        -(TRACK.lineX + lane) * Math.sin(angle),
-      );
+      Object.assign(c, trackPoint(-0.12 - Math.floor(c.id / 2) * 0.24, lane));
       c.raceAngle = trackAngle(c);
       c.raceProgress = -0.12 - Math.floor(c.id / 2) * 0.24;
       c.laps = 0;
@@ -257,8 +302,7 @@ export function raceInput(g, c) {
     speed = Math.hypot(c.vx, c.vy),
     lead = 0.25 + speed * 0.00065,
     lane = ((c.id % 3) - 1) * 21;
-  const tx = TRACK.x + Math.cos(angle + lead) * (TRACK.lineX + lane),
-    ty = TRACK.y + Math.sin(angle + lead) * (TRACK.lineY + lane);
+  const { x: tx, y: ty } = trackPoint(angle + lead, lane);
   let heading = Math.atan2(ty - c.y, tx - c.x);
   for (const other of g.cars) {
     if (other === c) continue;
@@ -284,45 +328,36 @@ export function raceInput(g, c) {
     steer: clamp(error * 2, -1, 1),
     brake: Math.abs(error) > 0.65 && speed > 165,
     boost:
-      Math.abs(error) < 0.08 && Math.abs(Math.cos(angle)) < 0.5 && c.boost > 45,
+      Math.abs(error) < 0.08 &&
+      Math.abs(c.x - TRACK.x) < TRACK.halfStraight - 90 &&
+      c.boost > 45,
   };
 }
 function trackWalls(g, c) {
-  const shape = dimensions(c);
-  for (const inner of [false, true]) {
-    const rx = inner ? TRACK.innerX : TRACK.outerX,
-      ry = inner ? TRACK.innerY : TRACK.outerY,
-      dx = c.x - TRACK.x,
-      dy = c.y - TRACK.y,
-      rho = Math.hypot(dx / rx, dy / ry);
-    let nx = dx / (rx * rx),
-      ny = dy / (ry * ry),
-      norm = Math.hypot(nx, ny) || 1;
-    nx /= norm;
-    ny /= norm;
-    if (rho < 0.001) {
-      nx = 1;
-      ny = 0;
-    }
-    const f = axes(c),
-      extent =
-        shape.length * Math.abs(nx * f.forward.x + ny * f.forward.y) +
-        shape.width * Math.abs(nx * f.side.x + ny * f.side.y),
-      sx = TRACK.x + (rho > 0.001 ? dx / rho : rx),
-      sy = TRACK.y + (rho > 0.001 ? dy / rho : 0),
-      gap = (c.x - sx) * nx + (c.y - sy) * ny;
-    if (inner ? gap < extent : gap > -extent) {
-      c.x = sx + nx * (inner ? extent : -extent);
-      c.y = sy + ny * (inner ? extent : -extent);
-      const sign = inner ? -1 : 1,
-        impact = Math.max(0, (c.vx * nx + c.vy * ny) * sign);
-      c.vx -= nx * sign * impact * 1.2;
-      c.vy -= ny * sign * impact * 1.2;
-      if (impact > 70 && c.alive) {
-        hurt(g, c, (impact - 55) * 0.025, { x: nx * sign, y: ny * sign });
-        emit(g, "impact", { power: impact / 300 });
-      }
-    }
+  const shape = dimensions(c),
+    qx = clamp(c.x, TRACK.x - TRACK.halfStraight, TRACK.x + TRACK.halfStraight),
+    dx = c.x - qx,
+    dy = c.y - TRACK.y,
+    d = Math.hypot(dx, dy);
+  const nx = d > 0.001 ? dx / d : 0,
+    ny = d > 0.001 ? dy / d : 1,
+    f = axes(c),
+    extent =
+      shape.length * Math.abs(nx * f.forward.x + ny * f.forward.y) +
+      shape.width * Math.abs(nx * f.side.x + ny * f.side.y);
+  const inner = d < TRACK.innerY + extent,
+    outer = d > TRACK.outerY - extent;
+  if (!inner && !outer) return;
+  const radius = inner ? TRACK.innerY + extent : TRACK.outerY - extent;
+  c.x = qx + nx * radius;
+  c.y = TRACK.y + ny * radius;
+  const sign = inner ? -1 : 1,
+    impact = Math.max(0, (c.vx * nx + c.vy * ny) * sign);
+  c.vx -= nx * sign * impact * 1.2;
+  c.vy -= ny * sign * impact * 1.2;
+  if (impact > 70 && c.alive) {
+    hurt(g, c, (impact - 55) * 0.025, { x: nx * sign, y: ny * sign });
+    emit(g, "impact", { power: impact / 300 });
   }
 }
 export function updateLap(c) {

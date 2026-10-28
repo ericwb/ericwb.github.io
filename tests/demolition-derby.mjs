@@ -7,6 +7,8 @@ import {
   aiInput,
   ARENA,
   TRACK,
+  trackPoint,
+  trackAngle,
   updateLap,
   raceInput,
 } from "../dist/demolition-derby/model.mjs";
@@ -283,8 +285,7 @@ racer.raceProgress = 0;
 racer.raceAngle = Math.PI / 2;
 for (let i = 1; i <= 101; i++) {
   const a = Math.PI / 2 + (i * Math.PI * 2) / 20;
-  racer.x = TRACK.x + Math.cos(a) * TRACK.lineX;
-  racer.y = TRACK.y + Math.sin(a) * TRACK.lineY;
+  Object.assign(racer, trackPoint(a));
   updateLap(racer);
   if (i < 20) assert.equal(racer.laps, 0);
 }
@@ -292,8 +293,7 @@ assert.equal(racer.laps, 5);
 const progress = racer.raceProgress;
 for (let i = 1; i <= 20; i++) {
   const a = Math.PI / 2 + ((101 - i) * Math.PI * 2) / 20;
-  racer.x = TRACK.x + Math.cos(a) * TRACK.lineX;
-  racer.y = TRACK.y + Math.sin(a) * TRACK.lineY;
+  Object.assign(racer, trackPoint(a));
   updateLap(racer);
 }
 assert(racer.raceProgress < progress - 6, "Reverse driving increased progress");
@@ -333,4 +333,31 @@ assert.equal(g.state, "countdown");
 assert.equal(g.score, 4000);
 console.log(
   "PASS: five-lap survival race, reverse-lap protection, solid infield, full races at every level and alternating-round progression",
+);
+
+const straightA = trackPoint(0.1),
+  straightB = trackPoint(0.5);
+assert(
+  Math.abs(straightA.y - straightB.y) < 1e-9 &&
+    Math.abs(straightA.x - straightB.x) > 100,
+  "Bottom straightaway is curved",
+);
+const L = 4 * TRACK.halfStraight + 2 * Math.PI * TRACK.lineY,
+  topPhase =
+    ((TRACK.halfStraight + Math.PI * TRACK.lineY + 100) / L) * Math.PI * 2;
+const topA = trackPoint(topPhase),
+  topB = trackPoint(topPhase + (200 / L) * Math.PI * 2);
+assert(
+  Math.abs(topA.y - topB.y) < 1e-9 && Math.abs(topA.x - topB.x) > 190,
+  "Top straightaway is curved",
+);
+for (const phase of [0.1, 0.8, 1.5, 2.7, 3.5, 4.6, 5.8]) {
+  const p = trackPoint(phase);
+  assert(
+    Math.abs(trackAngle(p) - phase) < 1e-8,
+    "Track projection lost lap position",
+  );
+}
+console.log(
+  "PASS: two straightaways, stadium geometry and continuous lap coordinates",
 );

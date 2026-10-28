@@ -5,7 +5,8 @@ import {
   TRACK,
   clamp,
   dimensions,
-} from "./model.mjs?v=buses-rounds";
+  trackPoint,
+} from "./model.mjs?v=stadium-track";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
@@ -54,6 +55,17 @@ function drawSkids(c, g) {
     }
   }
 }
+function stadium(c, r, begin = true) {
+  if (begin) c.beginPath();
+  const l = TRACK.x - TRACK.halfStraight,
+    t = TRACK.x + TRACK.halfStraight;
+  c.moveTo(l, TRACK.y - r);
+  c.lineTo(t, TRACK.y - r);
+  c.arc(t, TRACK.y, r, -Math.PI / 2, Math.PI / 2);
+  c.lineTo(l, TRACK.y + r);
+  c.arc(l, TRACK.y, r, Math.PI / 2, Math.PI * 1.5);
+  c.closePath();
+}
 function raceArena(c, g) {
   c.fillStyle = "#172a2b";
   c.fillRect(0, 0, W, H);
@@ -62,35 +74,33 @@ function raceArena(c, g) {
     rounded(c, x, 92, 12, 7, 1, i % 3 ? "#6c7765" : "#a9926f");
     rounded(c, x, 727, 12, 6, 1, "#647565");
   }
-  ellipse(c, TRACK.x, TRACK.y, TRACK.outerX + 14, TRACK.outerY + 14, "#263c39");
-  ellipse(c, TRACK.x, TRACK.y, TRACK.outerX, TRACK.outerY, "#7a7970");
-  ellipse(c, TRACK.x, TRACK.y, TRACK.innerX, TRACK.innerY, "#657252");
-  for (let angle = 0; angle < Math.PI * 2; angle += 0.1) {
-    for (const inner of [false, true]) {
-      const rx = inner ? TRACK.innerX : TRACK.outerX,
-        ry = inner ? TRACK.innerY : TRACK.outerY;
-      const coords = [];
-      for (const [a, edge] of [
+  stadium(c, TRACK.outerY + 14);
+  c.fillStyle = "#263c39";
+  c.fill();
+  stadium(c, TRACK.outerY);
+  c.fillStyle = "#7a7970";
+  c.fill();
+  stadium(c, TRACK.innerY);
+  c.fillStyle = "#657252";
+  c.fill();
+  for (let angle = 0; angle < TAU; angle += 0.08)
+    for (const radius of [TRACK.innerY, TRACK.outerY]) {
+      const pts = [
         [angle, -5],
-        [angle + 0.09, -5],
-        [angle + 0.09, 5],
+        [angle + 0.08, -5],
+        [angle + 0.08, 5],
         [angle, 5],
-      ])
-        coords.push({
-          x: TRACK.x + Math.cos(a) * (rx + edge),
-          y: TRACK.y + Math.sin(a) * (ry + edge),
-        });
-      c.fillStyle = Math.round(angle * 10) % 2 ? "#d7c8a4" : "#a36650";
+      ].map(([a, edge]) => trackPoint(a, radius + edge - TRACK.lineY));
       c.beginPath();
-      coords.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
+      pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
       c.closePath();
+      c.fillStyle = Math.round(angle / 0.08) % 2 ? "#d7c8a4" : "#a36650";
       c.fill();
     }
-  }
   c.save();
   c.beginPath();
-  c.ellipse(TRACK.x, TRACK.y, TRACK.outerX, TRACK.outerY, 0, 0, TAU);
-  c.ellipse(TRACK.x, TRACK.y, TRACK.innerX, TRACK.innerY, 0, 0, TAU);
+  stadium(c, TRACK.outerY, false);
+  stadium(c, TRACK.innerY, false);
   c.clip("evenodd");
   for (let i = 0; i < 1100; i++) {
     c.fillStyle = i % 2 ? "#d6c49312" : "#242f2718";
@@ -122,12 +132,7 @@ function raceArena(c, g) {
       );
   text(c, "START / FINISH", 665, 687, 10, "#c9d1b4", "center");
   for (const angle of [0.2, 1.1, 2.1, 3.2, 4.2, 5.3]) {
-    const x = TRACK.x + Math.cos(angle) * TRACK.lineX,
-      y = TRACK.y + Math.sin(angle) * TRACK.lineY,
-      heading = Math.atan2(
-        TRACK.lineY * Math.cos(angle),
-        -TRACK.lineX * Math.sin(angle),
-      );
+    const { x, y, a: heading } = trackPoint(angle);
     c.save();
     c.translate(x, y);
     c.rotate(heading);
