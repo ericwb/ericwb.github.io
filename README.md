@@ -122,7 +122,7 @@ New Canvas artwork and Web Audio; no ROM, original sprites or recordings. See `d
 
 ## Last Car Standing — Demolition Derby
 
-Play `/demolition-derby/`, the eighth arcade game. An original overhead demolition derby: gold #00 is the player, with 4/6/8 rivals in Rookie/Derby/Brutal difficulty. Last running car wins the round. Winning automatically repairs the player’s car, carries the score forward and starts a new countdown. Later rounds rotate the roster and add rivals up to ten total vehicles. Getting wrecked ends the run.
+Play `/demolition-derby/`, the eighth arcade game. An original overhead demolition derby: gold #00 is the player, with 4/6/8 rivals in Rookie/Derby/Brutal difficulty. Last running car wins the round. Winning automatically repairs the player’s car, carries the score forward and starts a new countdown. Round two is a clockwise five-lap survival race on an oval track: the first still-running car to finish five laps wins. Odd rounds are derbies; even rounds are races. Winning either repairs the car and advances. Later rounds rotate the roster and add rivals up to ten total vehicles. Getting wrecked, or losing a race, ends the run.
 
 WASD/arrows: W/up accelerates, S/down brakes then reverses, A/D or left/right steers. Space is the handbrake, Shift is a rechargeable boost. P/Esc pauses. Touch controls and gamepads are supported: left stick steers, right/left triggers accelerate/brake-reverse, A slides and B boosts.
 

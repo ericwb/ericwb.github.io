@@ -156,6 +156,7 @@ app.snapshot.winner = 0;
 app.snapshot.score = 1250;
 frames(150);
 assert.equal(app.snapshot.round, 2, "Winning did not advance to a new round");
+assert.equal(app.snapshot.mode, "race", "Round two should be a survival race");
 assert.equal(app.snapshot.state, "countdown");
 assert(node("overlay").hidden, "Winning reopened the menu");
 assert.equal(app.snapshot.score, 1250);

@@ -3,6 +3,19 @@ export const W = 1200,
   ARENA = { left: 88, right: 1112, top: 142, bottom: 690 };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+export const TRACK = {
+  x: 600,
+  y: 416,
+  outerX: 500,
+  outerY: 250,
+  innerX: 310,
+  innerY: 100,
+  lineX: 405,
+  lineY: 175,
+  laps: 5,
+};
+export const trackAngle = (c) =>
+  Math.atan2((c.y - TRACK.y) / TRACK.lineY, (c.x - TRACK.x) / TRACK.lineX);
 export const VEHICLES = {
   sedan: { length: 30, width: 16, label: "Sedan" },
   pickup: { length: 34, width: 18, label: "Pickup" },
@@ -40,6 +53,7 @@ export function createGame({
     g = {
       difficulty,
       round,
+      mode: round % 2 === 0 ? "race" : "derby",
       rng,
       fxRng: random(seed ^ 0x5eeda11),
       state: "countdown",
@@ -114,6 +128,20 @@ export function createGame({
       trail: 0,
     });
   }
+  if (g.mode === "race")
+    for (const c of g.cars) {
+      const angle = Math.PI / 2 - 0.12 - Math.floor(c.id / 2) * 0.24,
+        lane = c.id % 2 ? 32 : -32;
+      c.x = TRACK.x + Math.cos(angle) * (TRACK.lineX + lane);
+      c.y = TRACK.y + Math.sin(angle) * (TRACK.lineY + lane);
+      c.a = Math.atan2(
+        (TRACK.lineY + lane) * Math.cos(angle),
+        -(TRACK.lineX + lane) * Math.sin(angle),
+      );
+      c.raceAngle = trackAngle(c);
+      c.raceProgress = -0.12 - Math.floor(c.id / 2) * 0.24;
+      c.laps = 0;
+    }
   return g;
 }
 function nextRound(g) {
@@ -224,10 +252,90 @@ function escapeRun(g, c) {
   c.breakAway = 1.5;
   c.reverse = Math.hypot(c.vx, c.vy) < 65 ? 0.55 : 0;
 }
+export function raceInput(g, c) {
+  const angle = trackAngle(c),
+    speed = Math.hypot(c.vx, c.vy),
+    lead = 0.25 + speed * 0.00065,
+    lane = ((c.id % 3) - 1) * 21;
+  const tx = TRACK.x + Math.cos(angle + lead) * (TRACK.lineX + lane),
+    ty = TRACK.y + Math.sin(angle + lead) * (TRACK.lineY + lane);
+  let heading = Math.atan2(ty - c.y, tx - c.x);
+  for (const other of g.cars) {
+    if (other === c) continue;
+    const dx = other.x - c.x,
+      dy = other.y - c.y,
+      ahead = dx * Math.cos(c.a) + dy * Math.sin(c.a),
+      side = -dx * Math.sin(c.a) + dy * Math.cos(c.a);
+    if (ahead > 25 && ahead < 100 && Math.abs(side) < 45) {
+      heading += (side > 0 ? -1 : 1) * 0.28;
+      break;
+    }
+  }
+  const error = wrap(heading - c.a);
+  c.stuck = speed < 28 ? c.stuck + (g.dt ?? 0) : 0;
+  if (c.stuck > 1) {
+    c.reverse = 0.65;
+    c.stuck = 0;
+  }
+  c.reverse = Math.max(0, c.reverse - (g.dt ?? 0));
+  if (c.reverse > 0) return { throttle: -1, steer: -clamp(error * 2, -1, 1) };
+  return {
+    throttle: configs[g.difficulty].skill,
+    steer: clamp(error * 2, -1, 1),
+    brake: Math.abs(error) > 0.65 && speed > 165,
+    boost:
+      Math.abs(error) < 0.08 && Math.abs(Math.cos(angle)) < 0.5 && c.boost > 45,
+  };
+}
+function trackWalls(g, c) {
+  const shape = dimensions(c);
+  for (const inner of [false, true]) {
+    const rx = inner ? TRACK.innerX : TRACK.outerX,
+      ry = inner ? TRACK.innerY : TRACK.outerY,
+      dx = c.x - TRACK.x,
+      dy = c.y - TRACK.y,
+      rho = Math.hypot(dx / rx, dy / ry);
+    let nx = dx / (rx * rx),
+      ny = dy / (ry * ry),
+      norm = Math.hypot(nx, ny) || 1;
+    nx /= norm;
+    ny /= norm;
+    if (rho < 0.001) {
+      nx = 1;
+      ny = 0;
+    }
+    const f = axes(c),
+      extent =
+        shape.length * Math.abs(nx * f.forward.x + ny * f.forward.y) +
+        shape.width * Math.abs(nx * f.side.x + ny * f.side.y),
+      sx = TRACK.x + (rho > 0.001 ? dx / rho : rx),
+      sy = TRACK.y + (rho > 0.001 ? dy / rho : 0),
+      gap = (c.x - sx) * nx + (c.y - sy) * ny;
+    if (inner ? gap < extent : gap > -extent) {
+      c.x = sx + nx * (inner ? extent : -extent);
+      c.y = sy + ny * (inner ? extent : -extent);
+      const sign = inner ? -1 : 1,
+        impact = Math.max(0, (c.vx * nx + c.vy * ny) * sign);
+      c.vx -= nx * sign * impact * 1.2;
+      c.vy -= ny * sign * impact * 1.2;
+      if (impact > 70 && c.alive) {
+        hurt(g, c, (impact - 55) * 0.025, { x: nx * sign, y: ny * sign });
+        emit(g, "impact", { power: impact / 300 });
+      }
+    }
+  }
+}
+export function updateLap(c) {
+  const angle = trackAngle(c);
+  c.raceProgress += wrap(angle - c.raceAngle);
+  c.raceAngle = angle;
+  c.laps = Math.max(0, Math.floor(c.raceProgress / (Math.PI * 2)));
+}
 export function aiInput(g, c) {
   const cfg = configs[g.difficulty],
     dt = g.dt ?? 0;
   if (!c.alive) return {};
+  if (g.mode === "race") return raceInput(g, c);
   c.breakAway = Math.max(0, (c.breakAway ?? 0) - dt);
   c.think -= dt;
   const player = g.cars[0],
@@ -451,6 +559,10 @@ function drive(g, c, dt, a) {
         });
     }
   } else if (speed < 30) c.trackPoint = null;
+  if (g.mode === "race") {
+    trackWalls(g, c);
+    return;
+  }
   const shape = dimensions(c);
   const fx =
       Math.abs(Math.cos(c.a)) * shape.length +
@@ -593,8 +705,23 @@ export function step(g, dt, input = {}) {
       }
     }
   const alive = g.cars.filter((c) => c.alive);
-  if (alive.length <= 1 || !g.cars[0].alive) {
-    g.winner = alive.length === 1 ? alive[0].id : null;
+  if (g.mode === "race") for (const c of alive) updateLap(c);
+  const finisher =
+    g.mode === "race"
+      ? alive
+          .filter((c) => c.laps >= TRACK.laps)
+          .sort((a, b) => b.raceProgress - a.raceProgress)[0]
+      : null;
+  if (
+    (g.mode === "race" ? !!finisher : alive.length <= 1) ||
+    !g.cars[0].alive
+  ) {
+    g.winner =
+      g.mode === "race"
+        ? (finisher?.id ?? null)
+        : alive.length === 1
+          ? alive[0].id
+          : null;
     g.state = "finishing";
     g.finishAge = 0;
     if (g.winner === 0) g.score += 1500 + Math.round(g.cars[0].health * 10);

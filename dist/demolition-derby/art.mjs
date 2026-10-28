@@ -1,4 +1,11 @@
-import { W, H, ARENA, clamp, dimensions } from "./model.mjs?v=buses-rounds";
+import {
+  W,
+  H,
+  ARENA,
+  TRACK,
+  clamp,
+  dimensions,
+} from "./model.mjs?v=buses-rounds";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
@@ -26,7 +33,119 @@ function text(c, t, x, y, size, color = "#e6ddc4", align = "left") {
   c.textAlign = align;
   c.fillText(t, x, y);
 }
+function drawSkids(c, g) {
+  for (const s of g.skids) {
+    const fade = clamp(1 - s.age / 45, 0, 1),
+      alpha = fade * (s.strength ?? 0.35);
+    const wheel = (x, y, a, side) => ({
+      x:
+        x - Math.cos(a) * (s.axle ?? 20) - Math.sin(a) * side * (s.track ?? 15),
+      y:
+        y - Math.sin(a) * (s.axle ?? 20) + Math.cos(a) * side * (s.track ?? 15),
+    });
+    for (const side of [-1, 1]) {
+      const to = wheel(s.x, s.y, s.a, side),
+        from =
+          s.fromX !== undefined
+            ? wheel(s.fromX, s.fromY, s.fromA, side)
+            : { x: to.x - Math.cos(s.a) * 5, y: to.y - Math.sin(s.a) * 5 };
+      if (Math.hypot(to.x - from.x, to.y - from.y) < 45)
+        line(c, from.x, from.y, to.x, to.y, `rgba(42,35,27,${alpha})`, 3);
+    }
+  }
+}
+function raceArena(c, g) {
+  c.fillStyle = "#172a2b";
+  c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) {
+    const x = 15 + i * 18;
+    rounded(c, x, 92, 12, 7, 1, i % 3 ? "#6c7765" : "#a9926f");
+    rounded(c, x, 727, 12, 6, 1, "#647565");
+  }
+  ellipse(c, TRACK.x, TRACK.y, TRACK.outerX + 14, TRACK.outerY + 14, "#263c39");
+  ellipse(c, TRACK.x, TRACK.y, TRACK.outerX, TRACK.outerY, "#7a7970");
+  ellipse(c, TRACK.x, TRACK.y, TRACK.innerX, TRACK.innerY, "#657252");
+  for (let angle = 0; angle < Math.PI * 2; angle += 0.1) {
+    for (const inner of [false, true]) {
+      const rx = inner ? TRACK.innerX : TRACK.outerX,
+        ry = inner ? TRACK.innerY : TRACK.outerY;
+      const coords = [];
+      for (const [a, edge] of [
+        [angle, -5],
+        [angle + 0.09, -5],
+        [angle + 0.09, 5],
+        [angle, 5],
+      ])
+        coords.push({
+          x: TRACK.x + Math.cos(a) * (rx + edge),
+          y: TRACK.y + Math.sin(a) * (ry + edge),
+        });
+      c.fillStyle = Math.round(angle * 10) % 2 ? "#d7c8a4" : "#a36650";
+      c.beginPath();
+      coords.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
+      c.closePath();
+      c.fill();
+    }
+  }
+  c.save();
+  c.beginPath();
+  c.ellipse(TRACK.x, TRACK.y, TRACK.outerX, TRACK.outerY, 0, 0, TAU);
+  c.ellipse(TRACK.x, TRACK.y, TRACK.innerX, TRACK.innerY, 0, 0, TAU);
+  c.clip("evenodd");
+  for (let i = 0; i < 1100; i++) {
+    c.fillStyle = i % 2 ? "#d6c49312" : "#242f2718";
+    c.fillRect(100 + ((i * 179.71) % 1000), 160 + ((i * 99.13) % 510), 2, 2);
+  }
+  drawSkids(c, g);
+  c.restore();
+  text(c, "FIVE LAPS", 600, 402, 34, "#d7d1a9", "center");
+  text(c, "KEEP IT RUNNING", 600, 432, 13, "#c2c9a2", "center");
+  for (const x of [400, 800]) {
+    rounded(c, x - 20, 400, 40, 22, 4, "#40533f");
+    for (let i = 0; i < 4; i++)
+      ellipse(c, x - 14 + i * 9, 412, 6, 7, "#273c34");
+  }
+  for (
+    let y = TRACK.y + TRACK.innerY + 8;
+    y < TRACK.y + TRACK.outerY - 6;
+    y += 12
+  )
+    for (let col = 0; col < 2; col++)
+      rounded(
+        c,
+        594 + col * 8,
+        y,
+        8,
+        12,
+        0,
+        (Math.floor(y / 12) + col) % 2 ? "#e6debd" : "#2a3933",
+      );
+  text(c, "START / FINISH", 665, 687, 10, "#c9d1b4", "center");
+  for (const angle of [0.2, 1.1, 2.1, 3.2, 4.2, 5.3]) {
+    const x = TRACK.x + Math.cos(angle) * TRACK.lineX,
+      y = TRACK.y + Math.sin(angle) * TRACK.lineY,
+      heading = Math.atan2(
+        TRACK.lineY * Math.cos(angle),
+        -TRACK.lineX * Math.sin(angle),
+      );
+    c.save();
+    c.translate(x, y);
+    c.rotate(heading);
+    c.strokeStyle = "#e0d6b25c";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(-8, -7);
+    c.lineTo(2, 0);
+    c.lineTo(-8, 7);
+    c.stroke();
+    c.restore();
+  }
+}
 function arena(c, g) {
+  if (g.mode === "race") {
+    raceArena(c, g);
+    return;
+  }
   c.fillStyle = "#172427";
   c.fillRect(0, 0, W, H);
   for (let row = 0; row < 3; row++) {
@@ -84,25 +203,7 @@ function arena(c, g) {
   text(c, "STANDING", 0, 38, 48, "#f1dfb7", "center");
   text(c, "BEND. DON’T BREAK.", 0, 68, 12, "#f1dfb7", "center");
   c.restore();
-  for (const s of g.skids) {
-    const fade = clamp(1 - s.age / 45, 0, 1),
-      alpha = fade * (s.strength ?? 0.35);
-    const wheel = (x, y, a, side) => ({
-      x:
-        x - Math.cos(a) * (s.axle ?? 20) - Math.sin(a) * side * (s.track ?? 15),
-      y:
-        y - Math.sin(a) * (s.axle ?? 20) + Math.cos(a) * side * (s.track ?? 15),
-    });
-    for (const side of [-1, 1]) {
-      const to = wheel(s.x, s.y, s.a, side),
-        from =
-          s.fromX !== undefined
-            ? wheel(s.fromX, s.fromY, s.fromA, side)
-            : { x: to.x - Math.cos(s.a) * 5, y: to.y - Math.sin(s.a) * 5 };
-      if (Math.hypot(to.x - from.x, to.y - from.y) < 45)
-        line(c, from.x, from.y, to.x, to.y, `rgba(42,35,27,${alpha})`, 3);
-    }
-  }
+  drawSkids(c, g);
   c.restore();
   for (const x of [ARENA.left - 12, ARENA.right + 12])
     for (let y = 150; y < 690; y += 24) {
@@ -453,10 +554,19 @@ function drawHud(c, g) {
     alive = g.cars.filter((o) => o.alive).length;
   rounded(c, 0, 0, W, 75, 0, "#152629");
   text(c, "LAST CAR STANDING", 26, 31, 20, "#ecdbad");
-  text(c, "DEMOLITION DERBY", 26, 52, 9, "#95ada9");
   text(
     c,
-    `${alive} / ${g.cars.length} RUNNING`,
+    g.mode === "race" ? "SURVIVAL RACE · FIVE LAPS" : "DEMOLITION DERBY",
+    26,
+    52,
+    9,
+    "#95ada9",
+  );
+  text(
+    c,
+    g.mode === "race"
+      ? `LAP ${Math.min(5, (p.laps ?? 0) + 1)} / 5`
+      : `${alive} / ${g.cars.length} RUNNING`,
     600,
     34,
     17,
@@ -465,7 +575,7 @@ function drawHud(c, g) {
   );
   text(
     c,
-    `ROUND ${g.round} · ${Math.floor(g.elapsed / 60)}:${String(Math.floor(g.elapsed % 60)).padStart(2, "0")}  ·  ${g.difficulty.toUpperCase()}`,
+    `${g.mode === "race" ? "P" + (g.cars.filter((c) => c.alive && c.raceProgress > p.raceProgress).length + 1) + " / " + g.cars.length + " · " : ""}ROUND ${g.round} · ${Math.floor(g.elapsed / 60)}:${String(Math.floor(g.elapsed % 60)).padStart(2, "0")}  ·  ${g.difficulty.toUpperCase()}`,
     600,
     54,
     10,
@@ -511,7 +621,7 @@ function drawHud(c, g) {
     rounded(c, 465, 292, 270, 170, 14, "#152629e8");
     text(
       c,
-      `ROUND ${g.round} · ENGINES READY`,
+      `ROUND ${g.round} · ${g.mode === "race" ? "FIVE LAPS" : "DERBY"}`,
       600,
       335,
       12,
@@ -532,7 +642,11 @@ function drawHud(c, g) {
     rounded(c, 345, 309, 510, 115, 12, "#152629ec");
     text(
       c,
-      g.winner === 0 ? `ROUND ${g.round} WON` : "YOU’RE WRECKED",
+      g.winner === 0
+        ? `ROUND ${g.round} WON`
+        : g.cars[0].alive
+          ? "OUTPACED"
+          : "YOU’RE WRECKED",
       600,
       358,
       30,

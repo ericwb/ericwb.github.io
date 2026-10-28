@@ -6,6 +6,9 @@ import {
   hurt,
   aiInput,
   ARENA,
+  TRACK,
+  updateLap,
+  raceInput,
 } from "../dist/demolition-derby/model.mjs";
 function ticks(g, n, input = {}) {
   for (let i = 0; i < n; i++)
@@ -263,4 +266,71 @@ ticks(g, 330);
 assert.equal(g.state, "over", "A loss should still end the run");
 console.log(
   "PASS: school buses/coupes, automatic next rounds, repaired cars, cumulative score, rotating fleets and loss ending",
+);
+
+g = createGame({ round: 2 });
+assert.equal(g.mode, "race");
+g.state = "playing";
+g.cars = g.cars.slice(0, 1);
+step(g, 1 / 120);
+assert.equal(
+  g.state,
+  "playing",
+  "The last survivor must still finish five laps in a race",
+);
+const racer = g.cars[0];
+racer.raceProgress = 0;
+racer.raceAngle = Math.PI / 2;
+for (let i = 1; i <= 101; i++) {
+  const a = Math.PI / 2 + (i * Math.PI * 2) / 20;
+  racer.x = TRACK.x + Math.cos(a) * TRACK.lineX;
+  racer.y = TRACK.y + Math.sin(a) * TRACK.lineY;
+  updateLap(racer);
+  if (i < 20) assert.equal(racer.laps, 0);
+}
+assert.equal(racer.laps, 5);
+const progress = racer.raceProgress;
+for (let i = 1; i <= 20; i++) {
+  const a = Math.PI / 2 + ((101 - i) * Math.PI * 2) / 20;
+  racer.x = TRACK.x + Math.cos(a) * TRACK.lineX;
+  racer.y = TRACK.y + Math.sin(a) * TRACK.lineY;
+  updateLap(racer);
+}
+assert(racer.raceProgress < progress - 6, "Reverse driving increased progress");
+g = createGame({ round: 2 });
+g.state = "playing";
+Object.assign(g.cars[0], { x: 600, y: 416, vx: 0, vy: 0 });
+step(g, 1 / 120);
+assert(
+  Math.hypot(
+    (g.cars[0].x - 600) / TRACK.innerX,
+    (g.cars[0].y - 416) / TRACK.innerY,
+  ) >= 1,
+  "Infield allowed a shortcut",
+);
+for (const difficulty of ["rookie", "normal", "brutal"]) {
+  g = createGame({ difficulty, round: 2 });
+  for (let i = 0; i < 120 * 120 && g.state !== "finishing"; i++)
+    step(g, 1 / 120, raceInput(g, g.cars[0]));
+  assert.equal(g.state, "finishing");
+  assert(g.winner !== null);
+  assert(
+    g.cars[g.winner].alive && g.cars[g.winner].laps >= 5,
+    "Winner did not finish five laps while running",
+  );
+  console.log(
+    `${difficulty} race: winner #${g.winner}, ${Math.round(g.elapsed)}s, ${Math.round(g.cars[g.winner].health)}% body`,
+  );
+}
+g = createGame({ round: 2 });
+g.state = "finishing";
+g.winner = 0;
+g.score = 4000;
+ticks(g, 330);
+assert.equal(g.round, 3);
+assert.equal(g.mode, "derby");
+assert.equal(g.state, "countdown");
+assert.equal(g.score, 4000);
+console.log(
+  "PASS: five-lap survival race, reverse-lap protection, solid infield, full races at every level and alternating-round progression",
 );

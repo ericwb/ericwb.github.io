@@ -1,5 +1,5 @@
-import { createGame, step, W, H } from "./model.mjs?v=buses-rounds";
-import { render } from "./art.mjs?v=buses-rounds";
+import { createGame, step, W, H } from "./model.mjs?v=survival-race";
+import { render } from "./art.mjs?v=survival-race";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -60,7 +60,9 @@ function menu(kind) {
       : kind === "over"
         ? game.winner === 0
           ? "Every other engine has gone quiet."
-          : "The gold car has run its last lap. Time for a fresh set of wheels."
+          : game.cars[0].alive
+            ? "A rival finished five laps first. Line up for another run."
+            : "The gold car has run its last lap. Time for a fresh set of wheels."
         : "A dirt arena. A full tank. No clean exits. Be the last engine running.";
   $("start").textContent =
     kind === "pause"
@@ -213,11 +215,13 @@ function frame(now) {
     }
     seen = game.state;
     $("status").textContent =
-      game.cars[0].health < 30
-        ? "Body damage critical. Protect your sides and pick your next hit."
-        : game.cars[0].boost < 10
-          ? "Boost recharging. Build speed before your next hit."
-          : "Gold #00 is you. Rear bumper tougher. Reverse to ram; protect your engine.";
+      game.mode === "race"
+        ? "Race clockwise for five laps. First running car to finish wins. Protect your engine."
+        : game.cars[0].health < 30
+          ? "Body damage critical. Protect your sides and pick your next hit."
+          : game.cars[0].boost < 10
+            ? "Boost recharging. Build speed before your next hit."
+            : "Gold #00 is you. Rear bumper tougher. Reverse to ram; protect your engine.";
   }
   audio.update(game, started && game.state === "playing");
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
