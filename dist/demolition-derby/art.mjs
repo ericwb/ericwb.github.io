@@ -741,7 +741,7 @@ function drawHud(c, g) {
   text(
     c,
     g.mode === "trailer"
-      ? `${Math.round((p.parked ?? 0) * 100)}% PARKED`
+      ? `${Math.round(Math.min(1, p.parked ?? 0) * 100)}% PARKED`
       : g.mode === "team"
         ? `${new Set(g.cars.filter((c) => c.alive).map((c) => c.team)).size} TEAMS`
         : isRace(g)

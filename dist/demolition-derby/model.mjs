@@ -1122,6 +1122,9 @@ function boardTrailer(g, dt) {
   }
 }
 function driveDeck(g, c, dt, a) {
+  c.boosting = false;
+  c.brake = !!a.brake;
+  c.steer = clamp(a.steer ?? 0, -1, 1);
   const b = g.rig.bed;
   c.deckSpeed =
     (c.deckSpeed + (a.throttle ?? 0) * 150 * dt) *
