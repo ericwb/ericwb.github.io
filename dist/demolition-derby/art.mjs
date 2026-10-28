@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=concrete-arena-perimeter";
+} from "./model.mjs?v=uneven-tire-wall";
 const TAU = Math.PI * 2;
 // Animated heat field, viewed straight down into the engine fire.
 const fireFrames = new Map();
@@ -556,41 +556,6 @@ function drawRVs(c, g) {
     }
   }
 }
-function concreteBarrier(c, x, y, a, length, index) {
-  c.save();
-  c.translate(x, y);
-  c.rotate(a);
-  // Broad foot, sloped shoulders, and a narrow raised cap on a precast barrier.
-  rounded(c, -length / 2 + 2, -7, length, 21, 2, "#101c1b77");
-  rounded(c, -length / 2, -9, length - 2, 18, 1.5, "#64675e");
-  const side = c.createLinearGradient(0, -9, 0, 9);
-  side.addColorStop(0, "#c1bba5");
-  side.addColorStop(0.25, "#a6a38f");
-  side.addColorStop(0.75, "#777b6c");
-  side.addColorStop(1, "#545d54");
-  rounded(c, -length / 2 + 1, -8, length - 4, 16, 1, side);
-  rounded(c, -length / 2 + 3, -4, length - 8, 7, 1, "#b7b4a0");
-  line(c, -length / 2 + 4, -4, length / 2 - 6, -4, "#e1dac3", 0.8);
-  line(c, -length / 2 + 2, 7, length / 2 - 4, 7, "#343e35", 1);
-  for (const bolt of [-length * 0.28, length * 0.25]) {
-    rounded(c, bolt, -2, 3, 2, 0.5, "#414b43");
-    line(c, bolt, -2, bolt + 2, -2, "#d8d0b8", 0.5);
-  }
-  for (let i = 0; i < 12; i++) {
-    const u = -length / 2 + 5 + ((i * 13 + index * 7) % (length - 12)),
-      v = -6 + ((i * 7 + index * 3) % 13);
-    line(c, u, v, u + 1.5, v + 0.5, i % 2 ? "#303e3433" : "#ede4cd55", 0.65);
-  }
-  if (index % 3 === 1) {
-    line(c, -length * 0.15, -8, -length * 0.1, -2, "#41483b88", 0.65);
-    line(c, -length * 0.1, -2, -length * 0.02, 1, "#41483b88", 0.65);
-  }
-  // Worn safety paint is applied to the face rather than alternating whole blocks.
-  if (index % 4 === 0)
-    for (const u of [-length * 0.34, length * 0.28])
-      rounded(c, u, 5, 7, 2, 0, "#b49a56");
-  c.restore();
-}
 function safetyFence(c, x, y, a, length) {
   c.save();
   c.translate(x, y);
@@ -610,54 +575,107 @@ function safetyFence(c, x, y, a, length) {
   }
   c.restore();
 }
-function tireStack(c, x, y) {
-  ellipse(c, x + 2, y + 3, 10, 10, "#111b1b66");
-  ellipse(c, x, y, 9, 9, "#141b1a");
-  ellipse(c, x - 1, y - 1, 7.3, 7.3, "#333c36");
-  ellipse(c, x - 1, y - 1, 5.5, 5.5, "#1b2521");
-  ellipse(c, x - 1, y - 1, 3.4, 3.4, "#555a49");
-  ellipse(c, x - 1, y - 1, 2, 2, "#18231f");
-  for (let i = 0; i < 12; i++) {
-    const a = (i * TAU) / 12;
-    line(
-      c,
-      x + Math.cos(a) * 7.7,
-      y + Math.sin(a) * 7.7,
-      x + Math.cos(a + 0.1) * 9,
-      y + Math.sin(a + 0.1) * 9,
-      "#57605288",
-      0.7,
+function tireStack(c, x, y, index, angle = 0) {
+  const noise = (n) => {
+    const v = Math.sin(index * 127.1 + n * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const layers = 2 + Math.floor(noise(1) * 3),
+    radius = 7.6 + noise(2) * 2.4;
+  ellipse(c, x + 3, y + 4, radius + 3, radius + 2, "#09131299");
+  for (let layer = 0; layer < layers; layer++) {
+    // Every layer is displaced independently, so the pile reveals uneven rims.
+    const ox = (noise(layer + 4) - 0.5) * 4,
+      oy = (noise(layer + 12) - 0.5) * 4 - layer * 0.9;
+    c.save();
+    c.translate(x + ox, y + oy);
+    c.rotate(angle + (noise(layer + 25) - 0.5) * 0.7);
+    c.scale(1, 0.85 + noise(layer + 30) * 0.15);
+    const r = radius + (noise(layer + 50) - 0.5) * 1.2;
+    ellipse(c, 1, 1.4, r, r, "#111716");
+    const rubber = c.createRadialGradient(
+      -r * 0.3,
+      -r * 0.35,
+      r * 0.1,
+      0,
+      0,
+      r,
     );
+    rubber.addColorStop(0, "#51524b");
+    rubber.addColorStop(0.53, "#343933");
+    rubber.addColorStop(0.78, "#262d29");
+    rubber.addColorStop(1, "#111a17");
+    ellipse(c, 0, 0, r, r, rubber);
+    c.beginPath();
+    c.arc(0, 0, r * 0.79, 0.95, 4.8);
+    c.strokeStyle = "#6c6c5b55";
+    c.lineWidth = 0.65;
+    c.stroke();
+    ellipse(c, 0, 0, r * 0.48, r * 0.48, "#111a16");
+    ellipse(
+      c,
+      0.5,
+      0.9,
+      r * 0.32,
+      r * 0.32,
+      layer === 0 ? "#323a2c" : "#242c25",
+    );
+    c.beginPath();
+    c.arc(0, 0, r * 0.48, 3.3, 5.9);
+    c.strokeStyle = "#77786a66";
+    c.lineWidth = 0.7;
+    c.stroke();
+    for (let j = 0; j < 15; j++) {
+      const a = (j * TAU) / 15 + noise(63),
+        inner = r * 0.87;
+      line(
+        c,
+        Math.cos(a) * inner,
+        Math.sin(a) * inner,
+        Math.cos(a + 0.06) * r,
+        Math.sin(a + 0.06) * r,
+        "#76807344",
+        0.55,
+      );
+    }
+    if (layer === layers - 1 && index % 5 === 0)
+      line(c, -r * 0.65, r * 0.4, r * 0.15, r * 0.69, "#b49b6840", 1);
+    c.restore();
   }
 }
+let tireBoundaryImage;
 function arenaBoundary(c) {
+  if (typeof OffscreenCanvas === "function") {
+    if (!tireBoundaryImage) {
+      tireBoundaryImage = new OffscreenCanvas(W, H);
+      drawArenaBoundary(tireBoundaryImage.getContext("2d"));
+    }
+    c.drawImage(tireBoundaryImage, 0, 0);
+  } else drawArenaBoundary(c);
+}
+function drawArenaBoundary(c) {
   safetyFence(c, 48, 119, 0, 1104);
   safetyFence(c, 48, 715, 0, 1104);
   safetyFence(c, 48, 119, Math.PI / 2, 596);
   safetyFence(c, 1152, 119, Math.PI / 2, 596);
-  for (const y of [ARENA.top - 9, ARENA.bottom + 9]) {
-    const length = (ARENA.right - ARENA.left + 18) / 15;
-    for (let i = 0; i < 15; i++)
-      concreteBarrier(c, ARENA.left - 9 + (i + 0.5) * length, y, 0, length, i);
-  }
-  for (const x of [ARENA.left - 9, ARENA.right + 9]) {
-    const length = (ARENA.bottom - ARENA.top - 18) / 8;
-    for (let i = 0; i < 8; i++)
-      concreteBarrier(
-        c,
-        x,
-        ARENA.top + 9 + (i + 0.5) * length,
-        Math.PI / 2,
-        length,
-        i + 17,
-      );
-  }
-  // Tires tied behind the barriers soften impacts at the corners.
-  for (const x of [ARENA.left - 28, ARENA.right + 28])
-    for (const y of [ARENA.top + 20, ARENA.bottom - 20]) {
-      tireStack(c, x, y);
-      tireStack(c, x, y + 19);
+  let index = 0;
+  for (const y of [ARENA.top - 12, ARENA.bottom + 14]) {
+    for (let x = ARENA.left - 11; x <= ARENA.right + 12; x += 16.4) {
+      const jitter = Math.sin(index * 4.7) * 2.2;
+      tireStack(c, x + Math.sin(index * 2.1) * 1.4, y + jitter, index++);
     }
+  }
+  for (const x of [ARENA.left - 13, ARENA.right + 13]) {
+    for (let y = ARENA.top + 6; y < ARENA.bottom; y += 16.1) {
+      tireStack(
+        c,
+        x + Math.sin(index * 4.9) * 2,
+        y + Math.sin(index * 3.1) * 2,
+        index++,
+        Math.PI / 2,
+      );
+    }
+  }
 }
 function arena(c, g) {
   if (g.mode === "figure8") {
