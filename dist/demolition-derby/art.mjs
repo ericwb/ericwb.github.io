@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=rolling-wheels";
+} from "./model.mjs?v=dirt-circuits";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
@@ -70,6 +70,35 @@ function stadium(c, r, begin = true) {
   c.arc(l, TRACK.y, r, Math.PI / 2, Math.PI * 1.5);
   c.closePath();
 }
+// Packed earth, shallow ruts and scattered gravel follow the racing surface.
+function dirtSurface(c, figure = false) {
+  const point = figure ? figurePoint : trackPoint,
+    half = figure ? TRACK.figureHalfWidth : (TRACK.outerY - TRACK.innerY) / 2,
+    center = figure ? 0 : (TRACK.outerY + TRACK.innerY) / 2 - TRACK.lineY;
+  c.save();
+  c.lineJoin = "round";
+  for (let j = -4; j <= 4; j++) {
+    c.beginPath();
+    for (let i = 0; i <= 240; i++) {
+      const a = (i * TAU) / 240,
+        p = point(a, center + j * half * 0.18 + Math.sin(a * 5 + j) * 2);
+      if (i) c.lineTo(p.x, p.y);
+      else c.moveTo(p.x, p.y);
+    }
+    c.closePath();
+    c.strokeStyle = j % 2 ? "#6e4d3025" : "#e0bd7b22";
+    c.lineWidth = j % 2 ? 3 : 12;
+    c.stroke();
+  }
+  for (let i = 0; i < 1100; i++) {
+    const a = (((i * 137.508) % 360) * Math.PI) / 180,
+      lane = center + (((i * 73.31) % 1) * 2 - 1) * (half - 15),
+      p = point(a, lane);
+    c.fillStyle = i % 3 ? "#50382030" : "#ecd29b45";
+    c.fillRect(p.x, p.y, i % 5 ? 1.5 : 3, 1.3);
+  }
+  c.restore();
+}
 function raceArena(c, g) {
   c.fillStyle = "#172a2b";
   c.fillRect(0, 0, W, H);
@@ -79,10 +108,10 @@ function raceArena(c, g) {
     rounded(c, x, 727, 12, 6, 1, "#647565");
   }
   stadium(c, TRACK.outerY + 14);
-  c.fillStyle = "#263c39";
+  c.fillStyle = "#624a30";
   c.fill();
   stadium(c, TRACK.outerY);
-  c.fillStyle = "#7a7970";
+  c.fillStyle = "#ae8854";
   c.fill();
   stadium(c, TRACK.innerY);
   c.fillStyle = "#657252";
@@ -98,7 +127,7 @@ function raceArena(c, g) {
       c.beginPath();
       pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
       c.closePath();
-      c.fillStyle = Math.round(angle / 0.08) % 2 ? "#d7c8a4" : "#a36650";
+      c.fillStyle = Math.round(angle / 0.08) % 2 ? "#c5a06b" : "#8d673e";
       c.fill();
     }
   c.save();
@@ -106,10 +135,7 @@ function raceArena(c, g) {
   stadium(c, TRACK.outerY, false);
   stadium(c, TRACK.innerY, false);
   c.clip("evenodd");
-  for (let i = 0; i < 1100; i++) {
-    c.fillStyle = i % 2 ? "#d6c49312" : "#242f2718";
-    c.fillRect(100 + ((i * 179.71) % 1000), 160 + ((i * 99.13) % 510), 2, 2);
-  }
+  dirtSurface(c);
   drawSkids(c, g);
   c.restore();
   text(
@@ -179,21 +205,15 @@ function figureArena(c, g) {
     c.closePath();
   };
   trace();
-  c.strokeStyle = "#b49e79";
+  c.strokeStyle = "#785637";
   c.lineWidth = TRACK.figureHalfWidth * 2 + 8;
   c.lineJoin = "round";
   c.stroke();
   trace();
-  c.strokeStyle = "#78786c";
+  c.strokeStyle = "#ae8854";
   c.lineWidth = TRACK.figureHalfWidth * 2 - 8;
   c.stroke();
-  c.save();
-  trace();
-  c.strokeStyle = "#ead8a733";
-  c.lineWidth = 2;
-  c.setLineDash([12, 17]);
-  c.stroke();
-  c.restore();
+  dirtSurface(c, true);
   drawSkids(c, g);
   for (const x of [350, 850]) {
     text(

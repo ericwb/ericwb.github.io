@@ -1,5 +1,5 @@
-import { createGame, step, W, H, player } from "./model.mjs?v=rolling-wheels";
-import { render } from "./art.mjs?v=rolling-wheels";
+import { createGame, step, W, H, player } from "./model.mjs?v=dirt-circuits";
+import { render } from "./art.mjs?v=dirt-circuits";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
