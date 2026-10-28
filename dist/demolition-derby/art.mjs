@@ -513,29 +513,52 @@ function arena(c, g) {
     ARENA.bottom - ARENA.top,
   );
   c.clip();
-  // Large overlapping soil mottles give the arena a rough, packed-earth surface.
-  for (let i = 0; i < 260; i++) {
-    const x = ARENA.left + ((i * 137.51) % (ARENA.right - ARENA.left)),
-      y = ARENA.top + ((i * 83.17) % (ARENA.bottom - ARENA.top));
-    const rx = 5 + ((i * 7) % 21),
-      ry = 3 + ((i * 11) % 12);
-    ellipse(c, x + 2, y + 3, rx * 1.2, ry * 1.15, "#34291e22");
-    ellipse(
+  // Angular grit and fine sediment streaks break up the field without repeated blobs.
+  let seed = 0x51d3;
+  const rand = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 1900; i++) {
+    const x = ARENA.left + rand() * (ARENA.right - ARENA.left),
+      y = ARENA.top + rand() * (ARENA.bottom - ARENA.top);
+    const len = 1 + rand() * (muddy ? 7 : 5),
+      dy = (rand() - 0.5) * 2;
+    line(
       c,
       x,
       y,
-      rx,
-      ry,
+      x + len,
+      y + dy,
       muddy
         ? i % 3
-          ? "#30271fc0"
-          : "#a17b5038"
-        : i % 2
-          ? "#59442e45"
-          : "#dec18a30",
+          ? "#211a1470"
+          : "#c4a27655"
+        : i % 3
+          ? "#392d2150"
+          : "#edd39b66",
+      0.5 + rand() * 1.4,
     );
-    if (i % 3 === 0)
-      line(c, x - rx * 0.5, y + 1, x + rx * 0.55, y - 1, "#e4c58b22", 1);
+  }
+  // Uneven clay shelves and shallow channels have jagged, blended edges.
+  for (let i = 0; i < 22; i++) {
+    const x = ARENA.left + 35 + rand() * (ARENA.right - ARENA.left - 70),
+      y = ARENA.top + 25 + rand() * (ARENA.bottom - ARENA.top - 50),
+      w = 30 + rand() * 90,
+      h = 7 + rand() * 14,
+      phase = rand() * TAU;
+    c.beginPath();
+    for (let j = 0; j < 13; j++) {
+      const t = phase + (j * TAU) / 13,
+        r = 0.72 + rand() * 0.5,
+        px = x + Math.cos(t) * w * r,
+        py = y + Math.sin(t) * h * r;
+      if (j) c.lineTo(px, py);
+      else c.moveTo(px, py);
+    }
+    c.closePath();
+    c.fillStyle = muddy ? "#29221b35" : "#46372224";
+    c.fill();
   }
   // Compacted wheel ruts arc through the bowl with raised, damp edges.
   for (let lane = 0; lane < 5; lane++) {
@@ -567,30 +590,48 @@ function arena(c, g) {
     c.stroke();
   }
   if (muddy) {
-    for (let i = 0; i < 34; i++) {
-      const x = ARENA.left + 45 + ((i * 149) % 920),
-        y = ARENA.top + 34 + ((i * 97) % 470),
-        rx = 18 + (i % 5) * 12,
-        ry = 7 + (i % 4) * 7;
-      ellipse(c, x + 3, y + 3, rx + 5, ry + 3, "#211d1955");
-      ellipse(c, x, y, rx, ry, "#30271edb");
-      ellipse(
-        c,
-        x - rx * 0.15,
-        y - ry * 0.22,
-        rx * 0.55,
-        ry * 0.42,
-        "#57432e88",
+    // Wet clay is pressed into broken parallel grooves around the traffic line.
+    for (let lane = 0; lane < 9; lane++) {
+      c.beginPath();
+      c.ellipse(
+        600 + (lane - 4) * 9,
+        416 + ((lane % 3) - 1) * 5,
+        196 + lane * 7,
+        141 + lane * 5,
+        -0.12 + lane * 0.006,
+        0.18 + lane * 0.015,
+        Math.PI * 1.52,
       );
+      c.strokeStyle = lane % 2 ? "#211b1688" : "#49372288";
+      c.lineWidth = 2 + (lane % 3) * 2;
+      c.stroke();
+      c.beginPath();
+      c.ellipse(
+        600 + (lane - 4) * 9,
+        416 + ((lane % 3) - 1) * 5,
+        192 + lane * 7,
+        138 + lane * 5,
+        -0.12 + lane * 0.006,
+        0.18 + lane * 0.015,
+        Math.PI * 1.52,
+      );
+      c.strokeStyle = "#b0926740";
+      c.lineWidth = 1;
+      c.stroke();
     }
   }
-  for (let i = 0; i < 380; i++) {
-    const x = ARENA.left + ((i * 193.73) % (ARENA.right - ARENA.left)),
-      y = ARENA.top + ((i * 109.37) % (ARENA.bottom - ARENA.top)),
-      r = 1 + (i % 3);
-    c.fillStyle = i % 2 ? "#30261c55" : "#e4c18a77";
+  for (let i = 0; i < 360; i++) {
+    const x = ARENA.left + rand() * (ARENA.right - ARENA.left),
+      y = ARENA.top + rand() * (ARENA.bottom - ARENA.top),
+      w = 1 + rand() * 3,
+      h = 0.7 + rand() * 1.5;
+    c.fillStyle = i % 2 ? "#30251b77" : "#f0d29a99";
     c.beginPath();
-    c.arc(x, y, r, 0, TAU);
+    c.moveTo(x - w, y);
+    c.lineTo(x - w * 0.2, y - h);
+    c.lineTo(x + w, y - h * 0.3);
+    c.lineTo(x + w * 0.45, y + h);
+    c.closePath();
     c.fill();
   }
   c.restore();
