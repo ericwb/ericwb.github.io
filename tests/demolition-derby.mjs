@@ -94,9 +94,18 @@ assert(g.score >= 2000, "Winning and knockout bonuses missing");
 assert.equal(g.state, "finishing");
 assert.equal(g.winner, 0);
 const wreck = g.cars[1];
-ticks(g, 330);
-assert.equal(g.state, "over");
-assert(g.cars.includes(wreck), "Wreck disappeared");
+ticks(g, 180);
+assert(g.cars.includes(wreck), "Wreck disappeared before the round ended");
+const winningScore = g.score;
+ticks(g, 150);
+assert.equal(g.state, "countdown");
+assert.equal(g.round, 2);
+assert.equal(g.score, winningScore);
+assert.equal(g.cars[0].health, 100);
+assert.equal(g.cars[0].boost, 100);
+assert.equal(g.cars.length, 8);
+assert(g.cars.every((c) => c.alive));
+assert.equal(g.skids.length, 0);
 g = solo();
 Object.assign(g.cars[0], { x: ARENA.left + 31, y: 400, a: Math.PI, vx: -230 });
 step(g, 0.04);
@@ -226,7 +235,7 @@ assert.equal(
   9,
   "Every car should have a different body style",
 );
-for (const kind of ["sedan", "pickup", "van", "boxtruck"])
+for (const kind of ["sedan", "pickup", "van", "boxtruck", "schoolbus", "coupe"])
   assert(fleet.cars.some((c) => c.vehicle === kind));
 const sedan = { x: 500, y: 400, a: 0, vehicle: "sedan" },
   truck = { ...sedan, vehicle: "boxtruck" },
@@ -238,4 +247,20 @@ assert(
 );
 console.log(
   "PASS: nine distinct vehicle styles and matching vehicle-size collision bodies",
+);
+
+const smallFleet = createGame({ difficulty: "rookie" });
+assert(smallFleet.cars.some((c) => c.vehicle === "schoolbus"));
+assert(smallFleet.cars.some((c) => c.vehicle === "coupe"));
+const later = createGame({ difficulty: "brutal", round: 5 });
+assert.equal(later.cars.length, 10);
+assert.equal(new Set(later.cars.map((c) => c.vehicle)).size, 10);
+g = solo();
+g.cars[0].alive = false;
+g.cars[0].health = 0;
+step(g, 0.01);
+ticks(g, 330);
+assert.equal(g.state, "over", "A loss should still end the run");
+console.log(
+  "PASS: school buses/coupes, automatic next rounds, repaired cars, cumulative score, rotating fleets and loss ending",
 );

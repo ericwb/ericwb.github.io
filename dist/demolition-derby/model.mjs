@@ -13,6 +13,7 @@ export const VEHICLES = {
   hatchback: { length: 26, width: 16, label: "Hatchback" },
   muscle: { length: 32, width: 17, label: "Muscle car" },
   suv: { length: 32, width: 18, label: "SUV" },
+  schoolbus: { length: 47, width: 20, label: "School bus" },
 };
 export const dimensions = (c) => VEHICLES[c.vehicle] ?? VEHICLES.sedan;
 const configs = {
@@ -29,11 +30,16 @@ export function random(seed = 42) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-export function createGame({ difficulty = "normal", seed = 42 } = {}) {
+export function createGame({
+  difficulty = "normal",
+  seed = 42,
+  round = 1,
+} = {}) {
   if (!configs[difficulty]) difficulty = "normal";
   const rng = random(seed),
     g = {
       difficulty,
+      round,
       rng,
       fxRng: random(seed ^ 0x5eeda11),
       state: "countdown",
@@ -63,13 +69,25 @@ export function createGame({ difficulty = "normal", seed = 42 } = {}) {
     "#8aaca0",
     "#b08da3",
     "#9ba2a7",
+    "#b78c61",
   ];
-  for (let i = 0; i <= configs[difficulty].rivals; i++) {
-    const a =
-      Math.PI / 2 + (i * Math.PI * 2) / (configs[difficulty].rivals + 1);
+  const rivals = Math.min(9, configs[difficulty].rivals + round - 1),
+    roster = [
+      "pickup",
+      "schoolbus",
+      "coupe",
+      "van",
+      "boxtruck",
+      "wagon",
+      "hatchback",
+      "muscle",
+      "suv",
+    ];
+  for (let i = 0; i <= rivals; i++) {
+    const a = Math.PI / 2 + (i * Math.PI * 2) / (rivals + 1);
     g.cars.push({
       id: i,
-      vehicle: Object.keys(VEHICLES)[i],
+      vehicle: i === 0 ? "sedan" : roster[(i + round - 2) % roster.length],
       x: 600 + Math.cos(a) * 365,
       y: 413 + Math.sin(a) * 205,
       a: a + Math.PI,
@@ -77,7 +95,10 @@ export function createGame({ difficulty = "normal", seed = 42 } = {}) {
       vy: 0,
       health: 100,
       boost: 100,
-      color: palette[i],
+      color:
+        i !== 0 && roster[(i + round - 2) % roster.length] === "schoolbus"
+          ? "#d7ac4c"
+          : palette[i],
       alive: true,
       deadAge: 0,
       steer: 0,
@@ -94,6 +115,22 @@ export function createGame({ difficulty = "normal", seed = 42 } = {}) {
     });
   }
   return g;
+}
+function nextRound(g) {
+  const carry = {
+    score: g.score,
+    hits: g.hits,
+    kos: g.kos,
+    time: g.time,
+    elapsed: g.elapsed,
+  };
+  const next = createGame({
+    difficulty: g.difficulty,
+    seed: Math.floor(g.rng() * 0xffffffff),
+    round: g.round + 1,
+  });
+  Object.assign(g, next, carry);
+  emit(g, "round");
 }
 const emit = (g, type, data = {}) => g.events.push({ type, ...data });
 export function axes(c) {
@@ -480,8 +517,11 @@ export function step(g, dt, input = {}) {
     g.finishAge += dt;
     for (const c of g.cars) drive(g, c, dt, {});
     if (g.finishAge > 2.6) {
-      g.state = "over";
-      emit(g, "over");
+      if (g.winner === 0) nextRound(g);
+      else {
+        g.state = "over";
+        emit(g, "over");
+      }
     }
     return;
   }

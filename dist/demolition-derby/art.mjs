@@ -1,4 +1,4 @@
-import { W, H, ARENA, clamp, dimensions } from "./model.mjs?v=mixed-vehicles";
+import { W, H, ARENA, clamp, dimensions } from "./model.mjs?v=buses-rounds";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
@@ -170,7 +170,9 @@ function car(c, g, o) {
     top,
     front - rear,
     bottom - top,
-    ["van", "boxtruck", "wagon", "suv"].includes(o.vehicle) ? 2 : 6,
+    ["van", "boxtruck", "wagon", "suv", "schoolbus"].includes(o.vehicle)
+      ? 2
+      : 6,
     paint,
   );
   line(c, rear + 2, top + 2, front - 4, top + 2, "#f2e3b44d", 2);
@@ -180,7 +182,40 @@ function car(c, g, o) {
   // Each body style has its own roofline, cabin and cargo details.
   const type = o.vehicle ?? "sedan",
     roof = o.alive ? o.color : "#77796b";
-  if (type === "pickup") {
+  if (type === "schoolbus") {
+    rounded(
+      c,
+      rear + 2,
+      top + 1,
+      front - rear - 7,
+      bottom - top - 2,
+      4,
+      o.alive ? "#e1bb62" : "#8d8765",
+    );
+    for (const y of [-13, 13]) {
+      line(c, rear + 4, y, 17, y, "#4a4931", 2);
+      for (let x = rear + 5; x < 16; x += 6)
+        rounded(c, x, y > 0 ? 10 : -14, 4, 4, 1, "#243f41");
+    }
+    for (const x of [-23, -13, -3, 7]) line(c, x, -8, x, 8, "#a68a4955", 1);
+    rounded(c, 18, -12, 7, 24, 2, "#243f41");
+    line(c, 26, -11, 26, 11, "#6b613c", 1);
+    rounded(c, -6, -5, 7, 10, 1, "#c8b77f");
+    text(c, "SCHOOL", 7, 2, 5, "#534b2f", "center");
+    rounded(c, -27, -5, 5, 10, 1, "#6b6042");
+    c.fillStyle = "#b9634a";
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      c.lineTo(-3 + Math.cos(a) * 4, 19 + Math.sin(a) * 4);
+    }
+    c.closePath();
+    c.fill();
+    for (const y of [-10, 10]) {
+      ellipse(c, front - 3, y, 1.7, 1.7, "#f3e2aa");
+      ellipse(c, rear + 3, y, 1.7, 1.7, "#ad5b43");
+    }
+  } else if (type === "pickup") {
     rounded(c, rear + 3, -12, 23 - d[2] * 4, 24, 2, "#35483e");
     for (const y of [-8, -4, 0, 4, 8])
       line(c, rear + 5, y, -6, y, "#88917b55", 1);
@@ -257,6 +292,9 @@ function car(c, g, o) {
       rounded(c, 19, -5, 7, 10, 2, "#465649");
     }
     if (type === "coupe") {
+      rounded(c, 13, -10, front - 16, 20, 3, roof);
+      line(c, 14, -8, front - 4, -7, "#efdfb655", 1);
+      for (const y of [-13, 13]) line(c, -3, y, 7, y, "#e4d9af77", 1.4);
       line(c, -22, -15, -22, 15, "#203b3b", 3);
       rounded(c, -9, -8, 9, 16, 3, "#344f4b");
     }
@@ -295,6 +333,7 @@ function car(c, g, o) {
     rounded(c, rear, -15, front - rear, 30, 5, "#fff1c2");
     c.globalAlpha = 1;
   }
+  if (type === "schoolbus") c.translate(-17, 0);
   c.rotate(Math.PI / 2);
   text(
     c,
@@ -426,7 +465,7 @@ function drawHud(c, g) {
   );
   text(
     c,
-    `${Math.floor(g.elapsed / 60)}:${String(Math.floor(g.elapsed % 60)).padStart(2, "0")}  ·  ${g.difficulty.toUpperCase()}`,
+    `ROUND ${g.round} · ${Math.floor(g.elapsed / 60)}:${String(Math.floor(g.elapsed % 60)).padStart(2, "0")}  ·  ${g.difficulty.toUpperCase()}`,
     600,
     54,
     10,
@@ -470,7 +509,15 @@ function drawHud(c, g) {
   );
   if (g.state === "countdown") {
     rounded(c, 465, 292, 270, 170, 14, "#152629e8");
-    text(c, "ENGINES READY", 600, 335, 12, "#c2cda9", "center");
+    text(
+      c,
+      `ROUND ${g.round} · ENGINES READY`,
+      600,
+      335,
+      12,
+      "#c2cda9",
+      "center",
+    );
     text(
       c,
       String(Math.max(1, Math.ceil(g.countdown))),
@@ -485,7 +532,7 @@ function drawHud(c, g) {
     rounded(c, 345, 309, 510, 115, 12, "#152629ec");
     text(
       c,
-      g.winner === 0 ? "LAST CAR STANDING" : "YOU’RE WRECKED",
+      g.winner === 0 ? `ROUND ${g.round} WON` : "YOU’RE WRECKED",
       600,
       358,
       30,
@@ -495,7 +542,7 @@ function drawHud(c, g) {
     text(
       c,
       g.winner === 0
-        ? "THE ARENA IS YOURS."
+        ? `REPAIRS COMPLETE · ROUND ${g.round + 1} UP NEXT`
         : "THE NEXT ROUND IS ANOTHER CHANCE.",
       600,
       392,

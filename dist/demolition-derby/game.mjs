@@ -1,5 +1,5 @@
-import { createGame, step, W, H } from "./model.mjs?v=mixed-vehicles";
-import { render } from "./art.mjs?v=mixed-vehicles";
+import { createGame, step, W, H } from "./model.mjs?v=buses-rounds";
+import { render } from "./art.mjs?v=buses-rounds";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -71,7 +71,7 @@ function menu(kind) {
   $("pause").textContent = kind === "pause" ? "Resume" : "Pause";
   if (kind === "over")
     $("result").textContent =
-      `${game.score.toLocaleString()} points · ${game.hits} impacts · ${game.kos} knockouts · ${Math.floor(game.elapsed)} seconds`;
+      `Round ${game.round} · ${game.score.toLocaleString()} points · ${game.hits} impacts · ${game.kos} knockouts · ${Math.floor(game.elapsed)} seconds`;
 }
 function start() {
   audio.unlock();
@@ -199,13 +199,17 @@ function frame(now) {
       for (const e of game.events) audio.event(e);
       accumulator -= 1 / 120;
     }
-    if (game.state === "over" && seen !== "over") {
+    if (
+      (game.state === "over" ||
+        (game.state === "finishing" && game.winner === 0)) &&
+      seen !== game.state
+    ) {
       best = Math.max(best, game.score);
       try {
         localStorage.setItem("derby-best", String(best));
       } catch {}
       $("best").textContent = "BEST " + String(best).padStart(5, "0");
-      menu("over");
+      if (game.state === "over") menu("over");
     }
     seen = game.state;
     $("status").textContent =
