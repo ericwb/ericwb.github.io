@@ -896,6 +896,22 @@ function drive(g, c, dt, a) {
         duration: life,
         r: sliding ? 9 : 5,
       });
+      if (g.round === 5 && c.alive && speed > 55) {
+        const m = 0.45 + rng() * 0.5;
+        g.effects.push({
+          kind: "mud",
+          owner: c.id,
+          rng: rng(),
+          x: x - f.x * 5,
+          y: y - f.y * 5,
+          vx: -c.vx * m + (rng() - 0.5) * 65,
+          vy: -c.vy * m + (rng() - 0.5) * 65,
+          z: 2 + rng() * 8,
+          vz: 55 + rng() * 80,
+          life: 0.65 + rng() * 0.6,
+          r: 2 + rng() * 3,
+        });
+      }
       if (sliding || c.boosting)
         g.effects.push({
           kind: "dirt",
@@ -970,7 +986,36 @@ export function step(g, dt, input = {}) {
     e.y += e.vy * dt;
     e.vx *= Math.exp(-dt * 2);
     e.vy *= Math.exp(-dt * 2);
-    if (e.kind === "dirt") {
+    if (e.kind === "mud") {
+      e.vz -= 230 * dt;
+      e.z = Math.max(0, e.z + e.vz * dt);
+      if (e.z === 0) {
+        e.vz = 0;
+        e.vx *= 0.55;
+        e.vy *= 0.55;
+      }
+      for (const target of g.cars) {
+        if (!target.alive || target.id === e.owner) continue;
+        const dx = target.x - e.x,
+          dy = target.y - e.y;
+        if (dx * dx + dy * dy < Math.pow(dimensions(target).length * 0.72, 2)) {
+          target.mudSpots ??= [];
+          const f = axes(target);
+          target.mudSpots.push({
+            x:
+              ((dx * f.forward.x + dy * f.forward.y) /
+                dimensions(target).length) *
+              30,
+            y:
+              ((dx * f.side.x + dy * f.side.y) / dimensions(target).width) * 15,
+            r: 2 + e.rng * 3,
+          });
+          target.mudSpots = target.mudSpots.slice(-18);
+          e.life = 0;
+          break;
+        }
+      }
+    } else if (e.kind === "dirt") {
       e.vz -= 180 * dt;
       e.z = Math.max(0, e.z + e.vz * dt);
       if (e.z === 0 && e.vz < 0) e.vz *= -0.2;

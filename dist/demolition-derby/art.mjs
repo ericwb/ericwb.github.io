@@ -394,10 +394,11 @@ function arena(c, g) {
       c.fillRect(x, H - 38 + row * 10, 12, 5);
     }
   }
+  const muddy = g.round === 5;
   const fill = c.createLinearGradient(0, ARENA.top, 0, ARENA.bottom);
-  fill.addColorStop(0, "#947c59");
-  fill.addColorStop(0.55, "#ac9166");
-  fill.addColorStop(1, "#93764f");
+  fill.addColorStop(0, muddy ? "#51402d" : "#947c59");
+  fill.addColorStop(0.55, muddy ? "#705437" : "#ac9166");
+  fill.addColorStop(1, muddy ? "#493a2b" : "#93764f");
   rounded(
     c,
     ARENA.left,
@@ -407,6 +408,17 @@ function arena(c, g) {
     7,
     fill,
   );
+  if (muddy) {
+    for (let i = 0; i < 28; i++)
+      ellipse(
+        c,
+        ARENA.left + 65 + ((i * 157) % 900),
+        ARENA.top + 45 + ((i * 83) % 440),
+        25 + (i % 4) * 13,
+        9 + (i % 3) * 8,
+        i % 2 ? "#30291f66" : "#9a744433",
+      );
+  }
   c.save();
   c.beginPath();
   c.rect(
@@ -720,6 +732,10 @@ function car(c, g, o) {
         );
       c.restore();
     }
+  for (const m of o.mudSpots ?? []) {
+    ellipse(c, m.x, m.y, m.r * 1.4, m.r, "#35281ddd");
+    ellipse(c, m.x - 1, m.y - 1, m.r * 0.65, m.r * 0.45, "#59402acc");
+  }
   if (o.damageFlash > 0) {
     c.globalAlpha = (o.damageFlash / 0.16) * 0.5;
     rounded(c, rear, -15, front - rear, 30, 5, "#fff1c2");
@@ -851,6 +867,23 @@ export function render(c, g, { hud = true, shake = true } = {}) {
     if (e.kind === "dirt") {
       ellipse(c, e.x, e.y, 2, 1, "#45392122");
       rounded(c, e.x, e.y - e.z, 2.5, 2, 1, `rgba(99,73,43,${a})`);
+    } else if (e.kind === "mud") {
+      ellipse(
+        c,
+        e.x + e.vx * 0.02,
+        e.y + e.vy * 0.02,
+        3 + e.r,
+        2 + e.r * 0.6,
+        `rgba(58,39,22,${a})`,
+      );
+      ellipse(
+        c,
+        e.x,
+        e.y - e.z,
+        2 + e.r * 0.55,
+        2 + e.r * 0.45,
+        `rgba(83,57,31,${a})`,
+      );
     } else if (e.kind === "spark") {
       line(
         c,
