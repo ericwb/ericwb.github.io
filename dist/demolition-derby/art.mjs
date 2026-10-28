@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=faster-tow-rig";
+} from "./model.mjs?v=overhead-engine-fire";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
@@ -955,56 +955,84 @@ function car(c, g, o) {
     );
   }
   if (o.health < 65) {
-    for (let i = 0; i < 4; i++) {
-      const phase =
-        (g.time * (o.alive ? 0.8 : 1.2) + i * 0.25 + o.id * 0.17) % 1;
+    const engineX = o.x + Math.cos(o.a) * dimensions(o).length * 0.62,
+      engineY = o.y + Math.sin(o.a) * dimensions(o).length * 0.62;
+    c.save();
+    c.translate(engineX, engineY);
+    // Height is foreshortened from overhead: smoke swells around the engine.
+    for (let i = 0; i < 5; i++) {
+      const phase = (g.time * 0.6 + i * 0.2 + o.id * 0.13) % 1,
+        angle = i * 2.4 + o.id,
+        radius = 3 + phase * 13;
       ellipse(
         c,
-        o.x + Math.cos(o.a) * 20 + Math.sin(phase * 5 + i) * 9,
-        o.y + Math.sin(o.a) * 20 - phase * 50,
-        5 + phase * 12,
-        5 + phase * 11,
-        `rgba(45,49,44,${(1 - phase) * (o.alive ? 0.23 : 0.5)})`,
+        Math.cos(angle) * phase * 8,
+        Math.sin(angle) * phase * 8,
+        radius,
+        radius * 0.88,
+        `rgba(31,33,30,${(1 - phase) * (o.alive ? 0.16 : 0.26)})`,
       );
     }
     if (!o.alive || o.health < 24) {
-      c.save();
-      c.translate(o.x + Math.cos(o.a) * 19, o.y + Math.sin(o.a) * 19);
-      const flicker = (n) =>
-        Math.sin(g.time * (17 + n * 3) + o.id * 2.1 + n * 4);
-      const glow = c.createRadialGradient(0, -10, 2, 0, -10, 32);
-      glow.addColorStop(0, "#ffc45b66");
-      glow.addColorStop(1, "#ed4d1600");
-      ellipse(c, 0, -10, 14, 32, glow);
-      for (let n = 0; n < 4; n++) {
-        const sway = flicker(n) * 3,
-          x = (n - 1.5) * 3.3,
-          length = 13 + (n % 2) * 8 + flicker(n + 4) * 4;
-        c.fillStyle = n % 2 ? "#e54819" : "#ff8a24";
+      const t = g.time,
+        seed = o.id * 7.3;
+      const glow = c.createRadialGradient(0, 0, 2, 0, 0, 22);
+      glow.addColorStop(0, "#ffb12d55");
+      glow.addColorStop(1, "#fc591000");
+      ellipse(c, 0, 0, 22, 22, glow);
+      // Evolving closed contours show a plume seen down its vertical axis.
+      // There is no screen-space or vehicle-space flame direction.
+      const contour = (x, y, r, phase, color) => {
         c.beginPath();
-        c.moveTo(x - 2, 2);
-        c.quadraticCurveTo(x - 4 + sway, -length * 0.45, x + sway, -length);
-        c.quadraticCurveTo(x + 4 + sway, -length * 0.58, x + 2, 2);
+        for (let i = 0; i <= 48; i++) {
+          const a = (i * TAU) / 48,
+            wave =
+              1 +
+              0.18 * Math.sin(a * 5 + t * 7 + phase + seed) +
+              0.12 * Math.sin(a * 9 - t * 11 + phase * 2) +
+              0.07 * Math.sin(a * 13 + t * 17),
+            px = x + Math.cos(a) * r * wave,
+            py = y + Math.sin(a) * r * wave;
+          if (i) c.lineTo(px, py);
+          else c.moveTo(px, py);
+        }
         c.closePath();
+        c.fillStyle = color;
         c.fill();
-        c.fillStyle = n % 2 ? "#ffb43c" : "#ffe17b";
-        c.beginPath();
-        c.moveTo(x - 1, 1);
-        c.quadraticCurveTo(
-          x - 2 + sway * 0.5,
-          -length * 0.35,
-          x + sway * 0.5,
-          -length * 0.7,
-        );
-        c.quadraticCurveTo(x + 2, -length * 0.35, x + 1, 1);
-        c.closePath();
-        c.fill();
+      };
+      contour(0, 0, 11.5, 0, "#b7350de0");
+      contour(0, 0, 9.5, 1, "#f56512");
+      for (let i = 0; i < 5; i++) {
+        const phase = (t * (0.8 + i * 0.07) + i * 0.21) % 1,
+          a = i * 2.399 + seed + t * 0.3,
+          spread = phase * 7,
+          x = Math.cos(a) * spread,
+          y = Math.sin(a) * spread,
+          r = 2 + (1 - phase) * 3.4;
+        const color = c.createRadialGradient(x, y, 0, x, y, r * 1.4);
+        color.addColorStop(0, "#fff2b0");
+        color.addColorStop(0.35, "#ffd34e");
+        color.addColorStop(1, "#ff7b1600");
+        contour(x, y, r, i + 2, color);
       }
-      ellipse(c, 0, 0, 6, 4, "#fff0a0");
-      c.restore();
+      // Brief peripheral wisps separate and cool as the hot gas expands.
+      for (let i = 0; i < 4; i++) {
+        const phase = (t * 1.3 + i * 0.27) % 1,
+          a = i * 2.399 + seed + Math.sin(t * 1.1 + i) * 0.4;
+        c.globalAlpha = (1 - phase) * 0.7;
+        contour(
+          Math.cos(a) * (8 + phase * 7),
+          Math.sin(a) * (8 + phase * 7),
+          1.5 * (1 - phase) + 0.4,
+          i + 5,
+          "#ff9b2e",
+        );
+      }
     }
+    c.restore();
   }
 }
+
 export function render(c, g, { hud = true, shake = true } = {}) {
   c.save();
   if (shake && g.shake > 0)

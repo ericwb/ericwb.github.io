@@ -9,8 +9,8 @@ import {
   vehicleTuning,
   selectVehicle,
   beginRound,
-} from "./model.mjs?v=faster-tow-rig";
-import { render, renderVehiclePreview } from "./art.mjs?v=faster-tow-rig";
+} from "./model.mjs?v=overhead-engine-fire";
+import { render, renderVehiclePreview } from "./art.mjs?v=overhead-engine-fire";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
