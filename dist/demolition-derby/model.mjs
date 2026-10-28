@@ -66,6 +66,86 @@ export function trackAngle(c) {
   else s = c.x <= TRACK.x ? TRACK.x - c.x : L - (c.x - TRACK.x);
   return (s / L) * Math.PI * 2;
 }
+export const EVENTS = [
+  {
+    name: "FULL-SIZE AMERICAN DERBY",
+    mode: "derby",
+    roster: ["fullsedan", "fullwagon", "boxsedan", "woodwagon"],
+  },
+  {
+    name: "FULL-SIZE OVAL · FIVE LAPS",
+    mode: "race",
+    roster: ["fullsedan", "fullwagon", "boxsedan", "woodwagon"],
+  },
+  {
+    name: "COMPACT / MID-SIZE DERBY",
+    mode: "derby",
+    roster: ["coupe", "hatchback", "midsize"],
+  },
+  {
+    name: "FIGURE EIGHT · FIVE LAPS",
+    mode: "figure8",
+    roster: ["coupe", "hatchback", "midsize"],
+  },
+  {
+    name: "TRUCK & SUV DERBY",
+    mode: "derby",
+    roster: ["pickup", "suv", "longpickup", "shortsuv"],
+  },
+  {
+    name: "CHAIN GANG · TEAM DERBY",
+    mode: "team",
+    roster: ["fullsedan", "fullwagon", "boxsedan", "woodwagon"],
+  },
+  { name: "MINIVAN DERBY", mode: "derby", roster: ["minivan", "minivanlong"] },
+  {
+    name: "KING OF THE HILL · TRAILER RACE",
+    mode: "trailer",
+    roster: ["coupe", "hatchback", "midsize"],
+  },
+];
+export const player = (g) => g.cars[g.playerId ?? 0];
+export const isRace = (g) => ["race", "figure8", "trailer"].includes(g.mode);
+export function figurePoint(a, lane = 0) {
+  const dx = 420 * Math.cos(a),
+    dy = 350 * Math.cos(2 * a),
+    norm = Math.hypot(dx, dy) || 1;
+  return {
+    x: 600 + 420 * Math.sin(a) - (dy / norm) * lane,
+    y: 416 + 175 * Math.sin(2 * a) + (dx / norm) * lane,
+    a: Math.atan2(dy, dx),
+  };
+}
+const FIGURE = Array.from({ length: 240 }, (_, i) => ({
+  ...figurePoint((i * Math.PI * 2) / 240),
+  phase: (i * Math.PI * 2) / 240,
+}));
+export function figureNearest(c, ref = c.raceAngle ?? 0) {
+  let best = null,
+    score = Infinity;
+  for (let i = 0; i < FIGURE.length; i++) {
+    const a = FIGURE[i],
+      b = FIGURE[(i + 1) % FIGURE.length],
+      dx = b.x - a.x,
+      dy = b.y - a.y,
+      t = clamp(
+        ((c.x - a.x) * dx + (c.y - a.y) * dy) / (dx * dx + dy * dy),
+        0,
+        1,
+      ),
+      x = a.x + dx * t,
+      y = a.y + dy * t,
+      phase = ((i + t) * Math.PI * 2) / 240,
+      d = Math.hypot(x - c.x, y - c.y),
+      cost = d + Math.abs(wrap(phase - ref)) * 2;
+    if (Math.abs(wrap(phase - ref)) > 1.1) continue;
+    if (cost < score) {
+      score = cost;
+      best = { x, y, phase, d, a: Math.atan2(dy, dx) };
+    }
+  }
+  return best;
+}
 export const VEHICLES = {
   sedan: { length: 30, width: 16, label: "Sedan" },
   pickup: { length: 34, width: 18, label: "Pickup" },
@@ -78,6 +158,17 @@ export const VEHICLES = {
   suv: { length: 32, width: 18, label: "SUV" },
   schoolbus: { length: 47, width: 20, label: "School bus" },
 };
+Object.assign(VEHICLES, {
+  fullsedan: { length: 36, width: 18, label: "70s Full-size Sedan" },
+  boxsedan: { length: 35, width: 18, label: "80s Full-size Sedan" },
+  fullwagon: { length: 39, width: 18, label: "Full-size Wagon" },
+  woodwagon: { length: 39, width: 19, label: "Wood-panel Wagon" },
+  midsize: { length: 29, width: 16, label: "Mid-size Sedan" },
+  longpickup: { length: 38, width: 19, label: "Long-bed Pickup" },
+  shortsuv: { length: 30, width: 19, label: "Short-wheelbase SUV" },
+  minivan: { length: 33, width: 18, label: "Minivan" },
+  minivanlong: { length: 36, width: 18, label: "Extended Minivan" },
+});
 export const dimensions = (c) => VEHICLES[c.vehicle] ?? VEHICLES.sedan;
 const configs = {
   rookie: { rivals: 4, skill: 0.65, damage: 0.8 },
@@ -99,11 +190,16 @@ export function createGame({
   round = 1,
 } = {}) {
   if (!configs[difficulty]) difficulty = "normal";
+  round = clamp(Math.floor(round), 1, 8);
+  const event = EVENTS[round - 1];
   const rng = random(seed),
     g = {
       difficulty,
       round,
-      mode: round % 2 === 0 ? "race" : "derby",
+      mode: event.mode,
+      eventName: event.name,
+      playerId: 0,
+      rig: null,
       rng,
       fxRng: random(seed ^ 0x5eeda11),
       state: "countdown",
@@ -135,23 +231,21 @@ export function createGame({
     "#9ba2a7",
     "#b78c61",
   ];
-  const rivals = Math.min(9, configs[difficulty].rivals + round - 1),
-    roster = [
-      "pickup",
-      "schoolbus",
-      "coupe",
-      "van",
-      "boxtruck",
-      "wagon",
-      "hatchback",
-      "muscle",
-      "suv",
-    ];
+  const rivals =
+      event.mode === "team"
+        ? difficulty === "rookie"
+          ? 3
+          : difficulty === "normal"
+            ? 5
+            : 7
+        : configs[difficulty].rivals,
+    roster = event.roster;
   for (let i = 0; i <= rivals; i++) {
     const a = Math.PI / 2 + (i * Math.PI * 2) / (rivals + 1);
     g.cars.push({
       id: i,
-      vehicle: i === 0 ? "sedan" : roster[(i + round - 2) % roster.length],
+      vehicle: roster[i % roster.length],
+      team: event.mode === "team" ? Math.floor(i / 2) : i,
       x: 600 + Math.cos(a) * 365,
       y: 413 + Math.sin(a) * 205,
       a: a + Math.PI,
@@ -159,10 +253,7 @@ export function createGame({
       vy: 0,
       health: 100,
       boost: 100,
-      color:
-        i !== 0 && roster[(i + round - 2) % roster.length] === "schoolbus"
-          ? "#d7ac4c"
-          : palette[i],
+      color: event.mode === "team" ? palette[Math.floor(i / 2)] : palette[i],
       alive: true,
       deadAge: 0,
       steer: 0,
@@ -178,18 +269,57 @@ export function createGame({
       trail: 0,
     });
   }
-  if (g.mode === "race")
+  if (isRace(g))
     for (const c of g.cars) {
-      const angle = Math.PI / 2 - 0.12 - Math.floor(c.id / 2) * 0.24,
-        lane = c.id % 2 ? 32 : -32;
-      Object.assign(c, trackPoint(-0.12 - Math.floor(c.id / 2) * 0.24, lane));
-      c.raceAngle = trackAngle(c);
-      c.raceProgress = -0.12 - Math.floor(c.id / 2) * 0.24;
+      const phase = -0.14 - Math.floor(c.id / 2) * 0.32,
+        lane = c.id % 2 ? 34 : -34;
+      Object.assign(
+        c,
+        g.mode === "figure8"
+          ? figurePoint(phase, lane)
+          : trackPoint(phase, lane),
+      );
+      c.raceAngle =
+        g.mode === "figure8" ? figureNearest(c, phase).phase : trackAngle(c);
+      c.raceProgress = phase;
       c.laps = 0;
     }
+  if (g.mode === "team")
+    for (const c of g.cars) {
+      const t = Math.floor(c.id / 2),
+        count = g.cars.length / 2,
+        a = Math.PI / 2 + (t * Math.PI * 2) / count;
+      c.x = 600 + Math.cos(a) * 330 + Math.sin(a) * (c.id % 2 ? 40 : -40);
+      c.y = 416 + Math.sin(a) * 180 - Math.cos(a) * (c.id % 2 ? 40 : -40);
+      c.a = a + Math.PI;
+    }
+  if (g.mode === "trailer") {
+    g.rig = {
+      phase: 1.1,
+      speed: 95,
+      truck: {
+        ...g.cars[0],
+        vehicle: "longpickup",
+        id: 99,
+        color: "#c98f5b",
+        isRig: true,
+        x: 0,
+        y: 0,
+        a: 0,
+      },
+      bed: { x: 0, y: 0, a: 0, length: 67, width: 29 },
+    };
+    moveRig(g, 0, true);
+  }
   return g;
 }
 function nextRound(g) {
+  if (g.round >= 8) {
+    g.state = "complete";
+    g.score += 5000;
+    emit(g, "champion");
+    return;
+  }
   const carry = {
     score: g.score,
     hits: g.hits,
@@ -260,7 +390,7 @@ export function hurt(g, c, amount, n, attacker = null) {
     c.alive = false;
     c.deadAge = 0;
     emit(g, "wreck", { id: c.id, x: c.x, y: c.y });
-    if (c.lastAttacker === 0 && c.id !== 0) {
+    if (g.cars[c.lastAttacker]?.team === 0 && c.team !== 0) {
       g.kos++;
       g.score += 500;
     }
@@ -298,11 +428,15 @@ function escapeRun(g, c) {
   c.reverse = Math.hypot(c.vx, c.vy) < 65 ? 0.55 : 0;
 }
 export function raceInput(g, c) {
-  const angle = trackAngle(c),
+  if (g.mode === "trailer") return trailerInput(g, c);
+  const angle = g.mode === "figure8" ? figureNearest(c).phase : trackAngle(c),
     speed = Math.hypot(c.vx, c.vy),
     lead = 0.25 + speed * 0.00065,
     lane = ((c.id % 3) - 1) * 21;
-  const { x: tx, y: ty } = trackPoint(angle + lead, lane);
+  const { x: tx, y: ty } =
+    g.mode === "figure8"
+      ? figurePoint(angle + lead, lane)
+      : trackPoint(angle + lead, lane);
   let heading = Math.atan2(ty - c.y, tx - c.x);
   for (const other of g.cars) {
     if (other === c) continue;
@@ -360,8 +494,8 @@ function trackWalls(g, c) {
     emit(g, "impact", { power: impact / 300 });
   }
 }
-export function updateLap(c) {
-  const angle = trackAngle(c);
+export function updateLap(c, g) {
+  const angle = g?.mode === "figure8" ? figureNearest(c).phase : trackAngle(c);
   c.raceProgress += wrap(angle - c.raceAngle);
   c.raceAngle = angle;
   c.laps = Math.max(0, Math.floor(c.raceProgress / (Math.PI * 2)));
@@ -370,18 +504,20 @@ export function aiInput(g, c) {
   const cfg = configs[g.difficulty],
     dt = g.dt ?? 0;
   if (!c.alive) return {};
-  if (g.mode === "race") return raceInput(g, c);
+  if (isRace(g)) return raceInput(g, c);
+  if (g.mode === "team" && c.id % 2 === 1 && g.cars[c.id - 1].alive)
+    return followPartner(g, c, g.cars[c.id - 1]);
   c.breakAway = Math.max(0, (c.breakAway ?? 0) - dt);
   c.think -= dt;
-  const player = g.cars[0],
+  const human = player(g),
     quiet = g.playerQuiet ?? 0;
   // Assign pursuers when the player stays out of the fight, without redirecting every rival.
   const hunters = g.cars
-    .filter((o) => o.alive && o.id !== 0)
+    .filter((o) => o.alive && o.team !== human.team)
     .sort(
       (a, b) =>
-        Math.hypot(a.x - player.x, a.y - player.y) -
-        Math.hypot(b.x - player.x, b.y - player.y),
+        Math.hypot(a.x - human.x, a.y - human.y) -
+        Math.hypot(b.x - human.x, b.y - human.y),
     )
     .slice(
       0,
@@ -394,13 +530,18 @@ export function aiInput(g, c) {
         : 1,
     );
   const pursuePlayer =
-    c.id !== 0 && player.alive && quiet > 4 && hunters.includes(c);
+    c.id !== (g.playerId ?? 0) &&
+    human.alive &&
+    quiet > 4 &&
+    hunters.includes(c);
   if (
     c.think <= 0 ||
     !g.cars[c.target]?.alive ||
-    (pursuePlayer && c.target !== 0)
+    (pursuePlayer && c.target !== human.id)
   ) {
-    const candidates = g.cars.filter((o) => o.alive && o !== c);
+    const candidates = g.cars.filter(
+      (o) => o.alive && o !== c && (g.mode !== "team" || o.team !== c.team),
+    );
     let best = null,
       bestScore = Infinity;
     for (const o of candidates) {
@@ -421,7 +562,7 @@ export function aiInput(g, c) {
         crowd * 120 -
         (100 - o.health) * 0.5 -
         (o.id === c.target ? 75 : 0) -
-        (pursuePlayer && o.id === 0 ? 1600 : 0) +
+        (pursuePlayer && o.id === human.id ? 1600 : 0) +
         g.rng() * 25;
       if (score < bestScore) {
         best = o;
@@ -594,8 +735,10 @@ function drive(g, c, dt, a) {
         });
     }
   } else if (speed < 30) c.trackPoint = null;
-  if (g.mode === "race") {
-    trackWalls(g, c);
+  if (isRace(g)) {
+    if (c.onTrailer) return;
+    if (g.mode === "figure8") figureWalls(g, c);
+    else trackWalls(g, c);
     return;
   }
   const shape = dimensions(c);
@@ -627,7 +770,8 @@ function drive(g, c, dt, a) {
 export function step(g, dt, input = {}) {
   dt = clamp(dt, 0, 0.04);
   g.events = [];
-  if (g.state === "paused" || g.state === "over") return;
+  if (g.state === "paused" || g.state === "over" || g.state === "complete")
+    return;
   g.dt = dt;
   g.time += dt;
   g.shake *= Math.exp(-dt * 12);
@@ -662,7 +806,12 @@ export function step(g, dt, input = {}) {
   }
   if (g.state === "finishing") {
     g.finishAge += dt;
-    for (const c of g.cars) drive(g, c, dt, {});
+    if (g.rig) moveRig(g, dt);
+    for (const c of g.cars) {
+      if (c.onTrailer && g.rig) driveDeck(g, c, dt, { brake: true });
+      else drive(g, c, dt, {});
+    }
+    if (g.mode === "team") chains(g, dt);
     if (g.finishAge > 2.6) {
       if (g.winner === 0) nextRound(g);
       else {
@@ -674,8 +823,40 @@ export function step(g, dt, input = {}) {
   }
   g.elapsed += dt;
   g.playerQuiet = (g.playerQuiet ?? 0) + dt;
-  for (const c of g.cars)
-    drive(g, c, dt, c.alive ? (c.id === 0 ? input : aiInput(g, c)) : {});
+  if (g.mode === "trailer") moveRig(g, dt);
+  if (g.mode === "team" && !player(g).alive) {
+    const ally = g.cars.find((c) => c.team === 0 && c.alive);
+    if (ally) g.playerId = ally.id;
+  }
+  for (const c of g.cars) {
+    const a = c.alive
+      ? c.id === (g.playerId ?? 0)
+        ? input
+        : aiInput(g, c)
+      : {};
+    if (c.onTrailer && g.mode === "trailer") driveDeck(g, c, dt, a);
+    else drive(g, c, dt, a);
+  }
+  if (g.mode === "team") chains(g, dt);
+  if (g.mode === "trailer") {
+    boardTrailer(g, dt);
+    for (const c of g.cars) {
+      if (c.onTrailer) continue;
+      const n = contact(c, g.rig.truck);
+      if (n) {
+        c.x -= n.x * (n.depth + 0.1);
+        c.y -= n.y * (n.depth + 0.1);
+        const closing = Math.max(
+          0,
+          (c.vx - Math.cos(g.rig.truck.a) * g.rig.speed) * n.x +
+            (c.vy - Math.sin(g.rig.truck.a) * g.rig.speed) * n.y,
+        );
+        c.vx -= n.x * closing * 1.3;
+        c.vy -= n.y * closing * 1.3;
+        if (closing > 60) hurt(g, c, (closing - 40) * 0.045, n);
+      }
+    }
+  }
   for (let i = 0; i < g.cars.length; i++)
     for (let j = i + 1; j < g.cars.length; j++) {
       const a = g.cars[i],
@@ -709,7 +890,10 @@ export function step(g, dt, input = {}) {
           attackerB = b.alive ? b.id : null;
         hurt(g, a, damage, n, attackerB);
         hurt(g, b, damage, { x: -n.x, y: -n.y }, attackerA);
-        if (i === 0 || j === 0) {
+        if (
+          (a.team === 0 || b.team === 0) &&
+          (g.mode !== "team" || a.team !== b.team)
+        ) {
           g.hits++;
           g.score += Math.round(closing * 0.5);
         }
@@ -739,27 +923,231 @@ export function step(g, dt, input = {}) {
           });
       }
     }
+  if (g.rig) {
+    const b = g.rig.bed,
+      f = { x: Math.cos(b.a), y: Math.sin(b.a) };
+    for (const c of g.cars)
+      if (c.onTrailer) {
+        const dx = c.x - b.x,
+          dy = c.y - b.y;
+        c.deckU = dx * f.x + dy * f.y;
+        c.deckV = -dx * f.y + dy * f.x;
+        if (Math.abs(c.deckV) > b.width - dimensions(c).width - 2) c.parked = 0;
+        if (Math.abs(c.deckV) > b.width + 5) {
+          c.onTrailer = false;
+          c.parked = 0;
+        }
+      }
+  }
   const alive = g.cars.filter((c) => c.alive);
-  if (g.mode === "race") for (const c of alive) updateLap(c);
-  const finisher =
-    g.mode === "race"
-      ? alive
-          .filter((c) => c.laps >= TRACK.laps)
-          .sort((a, b) => b.raceProgress - a.raceProgress)[0]
-      : null;
-  if (
-    (g.mode === "race" ? !!finisher : alive.length <= 1) ||
-    !g.cars[0].alive
-  ) {
-    g.winner =
-      g.mode === "race"
-        ? (finisher?.id ?? null)
-        : alive.length === 1
-          ? alive[0].id
-          : null;
+  if (isRace(g) && g.mode !== "trailer") for (const c of alive) updateLap(c, g);
+  let winner = null,
+    ended = false;
+  if (g.mode === "trailer") {
+    const parked = alive.find((c) => (c.parked ?? 0) >= 1);
+    if (parked) {
+      winner = parked.id;
+      ended = true;
+    }
+  } else if (isRace(g)) {
+    const f = alive
+      .filter((c) => c.laps >= 5)
+      .sort((a, b) => b.raceProgress - a.raceProgress)[0];
+    if (f) {
+      winner = f.id;
+      ended = true;
+    }
+  } else if (g.mode === "team") {
+    const teams = new Set(alive.map((c) => c.team));
+    if (teams.size <= 1) {
+      winner = teams.has(0) ? 0 : (alive[0]?.id ?? null);
+      ended = true;
+    }
+    if (!alive.some((c) => c.team === 0)) ended = true;
+  } else if (alive.length <= 1) {
+    winner = alive[0]?.id ?? null;
+    ended = true;
+  }
+  if (g.mode !== "team" && !player(g).alive) ended = true;
+  if (ended) {
+    g.winner = winner;
     g.state = "finishing";
     g.finishAge = 0;
-    if (g.winner === 0) g.score += 1500 + Math.round(g.cars[0].health * 10);
+    if (
+      winner === 0 ||
+      (g.mode === "team" && alive.find((c) => c.id === winner)?.team === 0)
+    ) {
+      g.winner = 0;
+      g.score += 1500 + Math.round(player(g).health * 10);
+    }
     emit(g, g.winner === 0 ? "win" : "out");
   }
+}
+function figureWalls(g, c) {
+  const p = figureNearest(c),
+    dx = c.x - p.x,
+    dy = c.y - p.y,
+    d = Math.hypot(dx, dy),
+    n = d > 0.01 ? { x: dx / d, y: dy / d } : { x: 0, y: 1 },
+    f = axes(c),
+    shape = dimensions(c),
+    extent =
+      shape.length * Math.abs(n.x * f.forward.x + n.y * f.forward.y) +
+      shape.width * Math.abs(n.x * f.side.x + n.y * f.side.y),
+    limit = 70 - extent;
+  if (d > limit) {
+    c.x = p.x + n.x * limit;
+    c.y = p.y + n.y * limit;
+    const impact = Math.max(0, c.vx * n.x + c.vy * n.y);
+    c.vx -= n.x * impact * 1.25;
+    c.vy -= n.y * impact * 1.25;
+    if (impact > 75) hurt(g, c, (impact - 60) * 0.025, n);
+  }
+}
+function followPartner(g, c, leader) {
+  const f = axes(leader),
+    tx = clamp(leader.x - f.forward.x * 65 + f.side.x * 65, 145, 1055),
+    ty = clamp(leader.y - f.forward.y * 65 + f.side.y * 65, 195, 635),
+    error = wrap(Math.atan2(ty - c.y, tx - c.x) - c.a),
+    d = Math.hypot(tx - c.x, ty - c.y);
+  return {
+    throttle: d < 30 ? 0.1 : Math.abs(error) > 2 && d < 100 ? -0.7 : 0.9,
+    steer: clamp(error * 1.8, -1, 1),
+    brake: d < 20,
+    boost: d > 140 && Math.abs(error) < 0.15,
+  };
+}
+export function chains(g, dt) {
+  for (let k = 0; k < 3; k++)
+    for (let i = 0; i < g.cars.length; i += 2) {
+      const a = g.cars[i],
+        b = g.cars[i + 1];
+      if (!b) continue;
+      const da = dimensions(a),
+        db = dimensions(b),
+        ax = a.x - Math.cos(a.a) * da.length,
+        ay = a.y - Math.sin(a.a) * da.length,
+        bx = b.x - Math.cos(b.a) * db.length,
+        by = b.y - Math.sin(b.a) * db.length,
+        dx = bx - ax,
+        dy = by - ay,
+        d = Math.hypot(dx, dy);
+      if (d <= 92) continue;
+      const nx = dx / d,
+        ny = dy / d,
+        ma = a.alive ? 1 : 0.3,
+        mb = b.alive ? 1 : 0.3,
+        sum = ma + mb,
+        correction = (d - 92) * 0.7;
+      a.x += (nx * correction * ma) / sum;
+      a.y += (ny * correction * ma) / sum;
+      b.x -= (nx * correction * mb) / sum;
+      b.y -= (ny * correction * mb) / sum;
+      const separating = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (separating > 0) {
+        a.vx += (nx * separating * ma) / sum;
+        a.vy += (ny * separating * ma) / sum;
+        b.vx -= (nx * separating * mb) / sum;
+        b.vy -= (ny * separating * mb) / sum;
+      }
+    }
+}
+function moveRig(g, dt, initial = false) {
+  const r = g.rig;
+  r.phase +=
+    (r.speed / (4 * TRACK.halfStraight + 2 * Math.PI * TRACK.lineY)) *
+    Math.PI *
+    2 *
+    dt;
+  Object.assign(r.truck, trackPoint(r.phase));
+  const hitch = {
+    x: r.truck.x - Math.cos(r.truck.a) * 50,
+    y: r.truck.y - Math.sin(r.truck.a) * 50,
+  };
+  if (initial) r.bed.a = r.truck.a;
+  else r.bed.a += wrap(r.truck.a - r.bed.a) * Math.min(1, dt * 2);
+  r.bed.x = hitch.x - Math.cos(r.bed.a) * r.bed.length;
+  r.bed.y = hitch.y - Math.sin(r.bed.a) * r.bed.length;
+}
+function trailerInput(g, c) {
+  if (c.onTrailer)
+    return {
+      throttle: c.deckU < -5 ? 0.65 : 0,
+      brake: c.deckU >= -5,
+      steer: clamp(-(c.deckV ?? 0) * 0.06, -1, 1),
+    };
+  const b = g.rig.bed,
+    f = { x: Math.cos(b.a), y: Math.sin(b.a) },
+    dx = c.x - b.x,
+    dy = c.y - b.y,
+    u = dx * f.x + dy * f.y,
+    v = -dx * f.y + dy * f.x,
+    aligned = Math.abs(v) < 22 && Math.abs(wrap(c.a - b.a)) < 0.45 && u < -30;
+  const offset = aligned ? 0 : b.length + 70,
+    tx = b.x - f.x * offset,
+    ty = b.y - f.y * offset,
+    error = wrap(Math.atan2(ty - c.y, tx - c.x) - c.a),
+    speed = Math.hypot(c.vx, c.vy);
+  return {
+    throttle: Math.abs(error) > 1.7 ? 0.4 : 1,
+    steer: clamp(error * 2, -1, 1),
+    brake: Math.abs(error) > 0.7 && speed > 150,
+    boost: Math.abs(error) < 0.12 && Math.hypot(tx - c.x, ty - c.y) > 160,
+  };
+}
+function boardTrailer(g, dt) {
+  const b = g.rig.bed,
+    f = { x: Math.cos(b.a), y: Math.sin(b.a) };
+  for (const c of g.cars) {
+    if (!c.alive || c.onTrailer) continue;
+    const dx = c.x - b.x,
+      dy = c.y - b.y,
+      u = dx * f.x + dy * f.y,
+      v = -dx * f.y + dy * f.x,
+      relative = c.vx * f.x + c.vy * f.y - g.rig.speed;
+    if (
+      u > -b.length - 28 &&
+      u < -b.length + 12 &&
+      Math.abs(v) < b.width - dimensions(c).width + 6 &&
+      relative > 2 &&
+      Math.abs(wrap(c.a - b.a)) < 0.55
+    ) {
+      c.onTrailer = true;
+      c.deckU = u;
+      c.deckV = v;
+      c.deckSpeed = relative;
+      c.parked = 0;
+      emit(g, "beep");
+    }
+  }
+}
+function driveDeck(g, c, dt, a) {
+  const b = g.rig.bed;
+  c.deckSpeed =
+    (c.deckSpeed + (a.throttle ?? 0) * 150 * dt) *
+    Math.exp(-dt * (a.brake ? 8 : 2));
+  c.deckSpeed = clamp(c.deckSpeed, -60, 90);
+  c.deckU += c.deckSpeed * dt;
+  c.deckV += clamp(a.steer ?? 0, -1, 1) * 24 * dt;
+  c.a = b.a;
+  c.x = b.x + Math.cos(b.a) * c.deckU - Math.sin(b.a) * c.deckV;
+  c.y = b.y + Math.sin(b.a) * c.deckU + Math.cos(b.a) * c.deckV;
+  c.vx = Math.cos(b.a) * (g.rig.speed + c.deckSpeed);
+  c.vy = Math.sin(b.a) * (g.rig.speed + c.deckSpeed);
+  const shape = dimensions(c);
+  if (
+    Math.abs(c.deckV) > b.width + 5 ||
+    c.deckU < -b.length - shape.length ||
+    c.deckU > b.length - shape.length
+  ) {
+    c.onTrailer = false;
+    c.parked = 0;
+    return;
+  }
+  c.parked =
+    Math.abs(c.deckU) < b.length - shape.length - 4 &&
+    Math.abs(c.deckV) < b.width - shape.width - 2 &&
+    Math.abs(c.deckSpeed) < 12
+      ? (c.parked ?? 0) + dt
+      : 0;
 }

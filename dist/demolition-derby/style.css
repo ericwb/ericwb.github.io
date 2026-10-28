@@ -411,3 +411,18 @@ button {
     padding: 22px 20px;
   }
 }
+
+.tour-list {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.8;
+  margin: 12px 0;
+}
+.tour-list summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+.tour-list ol {
+  margin: 8px 0;
+  padding-left: 20px;
+}

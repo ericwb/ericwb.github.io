@@ -56,14 +56,14 @@ export class DerbyAudio {
     if (e.type === "wreck") this.crash(1.4);
     if (e.type === "beep") this.tone(430, 0.16, 0.035);
     if (e.type === "go") this.tone(860, 0.4, 0.04);
-    if (e.type === "win")
+    if (e.type === "win" || e.type === "champion")
       for (let i = 0; i < 4; i++)
         setTimeout(() => this.tone(440 * 2 ** (i / 4), 0.25, 0.04), i * 140);
   }
   update(g, active) {
     const c = this.ctx;
     if (!c) return;
-    const p = g.cars[0];
+    const p = g.cars[g.playerId ?? 0];
     if (!this.engine && c.state === "running") {
       const o = c.createOscillator(),
         f = c.createBiquadFilter(),

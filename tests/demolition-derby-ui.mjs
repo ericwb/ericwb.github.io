@@ -178,3 +178,29 @@ assert.equal(depth, 0, "Unbalanced Canvas state");
 console.log(
   "PASS: title/start/countdown, keyboard driving, handbrake/boost, touch cancellation, gamepad, pause/blur/finale, results/restart and Canvas state",
 );
+
+const { createGame } = await import("../dist/demolition-derby/model.mjs");
+Object.assign(app.snapshot, createGame({ round: 6 }));
+app.snapshot.state = "playing";
+app.snapshot.cars[0].alive = false;
+app.snapshot.cars[0].health = 0;
+key("ArrowUp");
+frames(6);
+key("ArrowUp", "keyup");
+assert.equal(app.snapshot.playerId, 1, "UI did not control surviving teammate");
+Object.assign(app.snapshot, createGame({ round: 8 }));
+app.snapshot.state = "finishing";
+app.snapshot.winner = 0;
+app.snapshot.finishAge = 2.5;
+frames(12);
+assert.equal(app.snapshot.state, "complete");
+assert(!node("overlay").hidden && !node("result").hidden);
+assert(node("title").innerHTML.includes("champion"));
+node("start").emit("click");
+assert.equal(app.snapshot.round, 1);
+assert.equal(app.snapshot.score, 0);
+assert.equal(app.snapshot.state, "countdown");
+assert.equal(depth, 0);
+console.log(
+  "PASS: team handoff, final champion screen and starting a fresh eight-event tour",
+);

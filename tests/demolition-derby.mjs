@@ -7,6 +7,11 @@ import {
   aiInput,
   ARENA,
   TRACK,
+  EVENTS,
+  figurePoint,
+  figureNearest,
+  chains,
+  player,
   trackPoint,
   trackAngle,
   updateLap,
@@ -20,6 +25,7 @@ function solo() {
   const g = createGame();
   g.state = "playing";
   g.cars = g.cars.slice(0, 2);
+  g.cars.forEach((c) => (c.vehicle = "sedan"));
   Object.assign(g.cars[0], { x: 350, y: 400, a: 0 });
   Object.assign(g.cars[1], { x: 1000, y: 200, a: Math.PI });
   return g;
@@ -108,7 +114,7 @@ assert.equal(g.round, 2);
 assert.equal(g.score, winningScore);
 assert.equal(g.cars[0].health, 100);
 assert.equal(g.cars[0].boost, 100);
-assert.equal(g.cars.length, 8);
+assert.equal(g.cars.length, 7);
 assert(g.cars.every((c) => c.alive));
 assert.equal(g.skids.length, 0);
 g = solo();
@@ -234,32 +240,24 @@ console.log(
   "PASS: front/rear impact damage, dust plumes, dirt particles and continuous tracks",
 );
 
-const fleet = createGame({ difficulty: "brutal" });
-assert.equal(
-  new Set(fleet.cars.map((c) => c.vehicle)).size,
-  9,
-  "Every car should have a different body style",
+for (let round = 1; round <= 8; round++) {
+  const fleet = createGame({ round, difficulty: "brutal" });
+  assert.equal(fleet.eventName, EVENTS[round - 1].name);
+  assert(
+    fleet.cars.every((c) => EVENTS[round - 1].roster.includes(c.vehicle)),
+    "Wrong vehicle class in event " + round,
+  );
+}
+assert.deepEqual(
+  createGame({ round: 1 }).cars.map((c) => [c.vehicle, c.color]),
+  createGame({ round: 2 }).cars.map((c) => [c.vehicle, c.color]),
+  "Oval must retain the full-size fleet",
 );
-for (const kind of ["sedan", "pickup", "van", "boxtruck", "schoolbus", "coupe"])
-  assert(fleet.cars.some((c) => c.vehicle === kind));
 const sedan = { x: 500, y: 400, a: 0, vehicle: "sedan" },
   truck = { ...sedan, vehicle: "boxtruck" },
   other = { x: 567, y: 400, a: 0 };
 assert.equal(contact(sedan, other), null);
-assert(
-  contact(truck, other),
-  "Truck collision body must match its longer silhouette",
-);
-console.log(
-  "PASS: nine distinct vehicle styles and matching vehicle-size collision bodies",
-);
-
-const smallFleet = createGame({ difficulty: "rookie" });
-assert(smallFleet.cars.some((c) => c.vehicle === "schoolbus"));
-assert(smallFleet.cars.some((c) => c.vehicle === "coupe"));
-const later = createGame({ difficulty: "brutal", round: 5 });
-assert.equal(later.cars.length, 10);
-assert.equal(new Set(later.cars.map((c) => c.vehicle)).size, 10);
+assert(contact(truck, other));
 g = solo();
 g.cars[0].alive = false;
 g.cars[0].health = 0;
@@ -267,7 +265,7 @@ step(g, 0.01);
 ticks(g, 330);
 assert.equal(g.state, "over", "A loss should still end the run");
 console.log(
-  "PASS: school buses/coupes, automatic next rounds, repaired cars, cumulative score, rotating fleets and loss ending",
+  "PASS: class-specific rosters, repaired cars, cumulative score and defeat handling",
 );
 
 g = createGame({ round: 2 });
@@ -360,4 +358,117 @@ for (const phase of [0.1, 0.8, 1.5, 2.7, 3.5, 4.6, 5.8]) {
 }
 console.log(
   "PASS: two straightaways, stadium geometry and continuous lap coordinates",
+);
+
+// A complete tour stops at event eight, preserving score between events.
+g = createGame();
+let total = 0;
+for (let round = 1; round <= 8; round++) {
+  assert.equal(g.round, round);
+  assert.equal(g.mode, EVENTS[round - 1].mode);
+  g.state = "finishing";
+  g.winner = 0;
+  g.finishAge = 2.6;
+  g.score += 100;
+  total += 100;
+  step(g, 0.02);
+  if (round < 8) {
+    assert.equal(g.state, "countdown");
+    assert.equal(g.score, total);
+  } else {
+    assert.equal(g.state, "complete");
+    assert.equal(g.round, 8);
+    assert.equal(g.score, total + 5000);
+    g.events = [];
+    const frozen = JSON.stringify(g);
+    ticks(g, 50);
+    assert.equal(JSON.stringify(g), frozen);
+  }
+}
+// Chains constrain real hitch positions, including a wrecked partner.
+g = createGame({ round: 6 });
+const chainA = g.cars[0],
+  chainB = g.cars[1];
+Object.assign(chainA, { x: 300, y: 400, a: 0, vx: -120 });
+Object.assign(chainB, { x: 700, y: 400, a: 0, vx: 120, alive: false });
+for (let i = 0; i < 5; i++) chains(g, 1 / 120);
+assert(
+  Math.hypot(chainB.x - 39 - (chainA.x - 36), chainB.y - chainA.y) < 94,
+  "Chain let the team separate",
+);
+g = createGame({ round: 6 });
+g.state = "playing";
+g.cars[0].alive = false;
+g.cars[0].health = 0;
+step(g, 1 / 120, { throttle: 1 });
+assert.equal(g.playerId, 1);
+assert.equal(
+  g.state,
+  "playing",
+  "A surviving teammate should keep the run alive",
+);
+for (const c of g.cars) if (c.team !== 0) c.alive = false;
+step(g, 1 / 120);
+assert.equal(g.winner, 0);
+assert.equal(g.state, "finishing");
+ticks(g, 330);
+assert.equal(g.round, 7);
+assert(g.cars.every((c) => c.vehicle.startsWith("minivan")));
+// Figure-eight progress follows the selected branch through a level crossing.
+g = createGame({ round: 4 });
+const f = g.cars[0];
+f.raceAngle = 0;
+f.raceProgress = 0;
+for (let i = 1; i <= 601; i++) {
+  Object.assign(f, figurePoint((i * Math.PI * 2) / 120));
+  updateLap(f, g);
+  if (i < 120) assert.equal(f.laps, 0);
+}
+assert.equal(f.laps, 5, "Five complete figure eights were not counted");
+for (const round of [4, 8]) {
+  g = createGame({ round });
+  for (let i = 0; i < 120 * 150 && g.state !== "finishing"; i++)
+    step(g, 1 / 120, aiInput(g, player(g)));
+  assert.equal(g.state, "finishing", "Special event never resolved: " + round);
+  assert(
+    g.winner !== null,
+    "Special event ended before anyone reached its objective",
+  );
+  if (round === 4) assert(g.cars[g.winner].laps >= 5);
+  else assert(g.cars[g.winner].parked >= 1);
+  console.log(
+    `Event ${round}: objective completed in ${Math.round(g.elapsed)}s`,
+  );
+}
+// Parking requires boarding the moving bed and settling, not merely touching it.
+g = createGame({ round: 8 });
+g.state = "playing";
+Object.assign(g.cars[0], {
+  onTrailer: true,
+  deckU: 0,
+  deckV: 0,
+  deckSpeed: 0,
+  parked: 0,
+});
+ticks(g, 140, { brake: true });
+assert.equal(g.winner, 0);
+assert.equal(g.state, "finishing");
+ticks(g, 330);
+assert.equal(g.state, "complete");
+assert.equal(g.round, 8);
+g = createGame({ round: 8 });
+g.state = "playing";
+Object.assign(g.cars[0], {
+  onTrailer: true,
+  deckU: 0,
+  deckV: 50,
+  deckSpeed: 0,
+  parked: 0,
+});
+step(g, 0.01);
+assert(!g.cars[0].onTrailer);
+assert.equal(g.cars[0].parked, 0);
+assert.equal(g.state, "playing");
+console.log(
+  "PASS: complete eight-event tour, hard end after finale, team constraints/control transfer, figure-eight circuits, moving trailer boarding/parking and falling off",
 );

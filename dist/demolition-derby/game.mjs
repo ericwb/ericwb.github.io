@@ -1,5 +1,5 @@
-import { createGame, step, W, H } from "./model.mjs?v=stadium-track";
-import { render } from "./art.mjs?v=stadium-track";
+import { createGame, step, W, H, player } from "./model.mjs?v=eight-event-tour";
+import { render } from "./art.mjs?v=eight-event-tour";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -37,7 +37,7 @@ function clear() {
 function menu(kind) {
   $("overlay").hidden = false;
   $("setup").hidden = kind === "pause";
-  $("result").hidden = kind !== "over";
+  $("result").hidden = !["over", "complete"].includes(kind);
   $("title").innerHTML =
     kind === "pause"
       ? "Pit <em>stop.</em>"
@@ -60,7 +60,7 @@ function menu(kind) {
       : kind === "over"
         ? game.winner === 0
           ? "Every other engine has gone quiet."
-          : game.cars[0].alive
+          : player(game).alive
             ? "A rival finished five laps first. Line up for another run."
             : "The gold car has run its last lap. Time for a fresh set of wheels."
         : "A dirt arena. A full tank. No clean exits. Be the last engine running.";
@@ -71,9 +71,16 @@ function menu(kind) {
         ? "One more round ↗"
         : "Enter the arena ↗";
   $("pause").textContent = kind === "pause" ? "Resume" : "Pause";
-  if (kind === "over")
+  if (kind === "over" || kind === "complete")
     $("result").textContent =
       `Round ${game.round} · ${game.score.toLocaleString()} points · ${game.hits} impacts · ${game.kos} knockouts · ${Math.floor(game.elapsed)} seconds`;
+  if (kind === "complete") {
+    $("title").innerHTML = "Tour <em>champion.</em>";
+    $("eyebrow").textContent = "ALL EIGHT EVENTS CONQUERED";
+    $("description").textContent =
+      "From the full-size bowl to the moving trailer. You won the entire tour.";
+    $("start").textContent = "Start a new tour ↗";
+  }
 }
 function start() {
   audio.unlock();
@@ -93,7 +100,7 @@ function start() {
   canvas.focus();
 }
 function pause() {
-  if (!started || game.state === "over") return;
+  if (!started || game.state === "over" || game.state === "complete") return;
   if (game.state === "paused") {
     start();
     return;
@@ -203,6 +210,7 @@ function frame(now) {
     }
     if (
       (game.state === "over" ||
+        game.state === "complete" ||
         (game.state === "finishing" && game.winner === 0)) &&
       seen !== game.state
     ) {
@@ -211,17 +219,23 @@ function frame(now) {
         localStorage.setItem("derby-best", String(best));
       } catch {}
       $("best").textContent = "BEST " + String(best).padStart(5, "0");
-      if (game.state === "over") menu("over");
+      if (game.state === "over" || game.state === "complete") menu(game.state);
     }
     seen = game.state;
     $("status").textContent =
-      game.mode === "race"
-        ? "Race clockwise for five laps. First running car to finish wins. Protect your engine."
-        : game.cars[0].health < 30
-          ? "Body damage critical. Protect your sides and pick your next hit."
-          : game.cars[0].boost < 10
-            ? "Boost recharging. Build speed before your next hit."
-            : "Gold #00 is you. Rear bumper tougher. Reverse to ram; protect your engine.";
+      game.mode === "trailer"
+        ? "Chase the flatbed. Climb the rear ramp, brake and hold on the deck."
+        : game.mode === "team"
+          ? "You and ALLY are chained together. Last surviving team wins. Control transfers if your car wrecks."
+          : game.mode === "figure8"
+            ? "Five full figure-eight laps. Watch the live crossing traffic."
+            : game.mode === "race"
+              ? "Race clockwise for five laps. First running car to finish wins. Protect your engine."
+              : player(game).health < 30
+                ? "Body damage critical. Protect your sides and pick your next hit."
+                : player(game).boost < 10
+                  ? "Boost recharging. Build speed before your next hit."
+                  : "Gold #00 is you. Rear bumper tougher. Reverse to ram; protect your engine.";
   }
   audio.update(game, started && game.state === "playing");
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);

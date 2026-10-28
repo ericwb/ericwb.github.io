@@ -6,7 +6,11 @@ import {
   clamp,
   dimensions,
   trackPoint,
-} from "./model.mjs?v=stadium-track";
+  figurePoint,
+  player,
+  isRace,
+  EVENTS,
+} from "./model.mjs?v=eight-event-tour";
 const TAU = Math.PI * 2;
 function rounded(c, x, y, w, h, r, color) {
   c.fillStyle = color;
@@ -108,8 +112,24 @@ function raceArena(c, g) {
   }
   drawSkids(c, g);
   c.restore();
-  text(c, "FIVE LAPS", 600, 402, 34, "#d7d1a9", "center");
-  text(c, "KEEP IT RUNNING", 600, 432, 13, "#c2c9a2", "center");
+  text(
+    c,
+    g.mode === "trailer" ? "KING OF THE HILL" : "FIVE LAPS",
+    600,
+    402,
+    g.mode === "trailer" ? 23 : 34,
+    "#d7d1a9",
+    "center",
+  );
+  text(
+    c,
+    g.mode === "trailer" ? "CLIMB ON · PARK · HOLD" : "KEEP IT RUNNING",
+    600,
+    432,
+    13,
+    "#c2c9a2",
+    "center",
+  );
   for (const x of [400, 800]) {
     rounded(c, x - 20, 400, 40, 22, 4, "#40533f");
     for (let i = 0; i < 4; i++)
@@ -146,8 +166,117 @@ function raceArena(c, g) {
     c.restore();
   }
 }
+function figureArena(c, g) {
+  c.fillStyle = "#243d34";
+  c.fillRect(0, 0, W, H);
+  const trace = () => {
+    c.beginPath();
+    for (let i = 0; i <= 240; i++) {
+      const p = figurePoint((i * TAU) / 240);
+      if (!i) c.moveTo(p.x, p.y);
+      else c.lineTo(p.x, p.y);
+    }
+    c.closePath();
+  };
+  trace();
+  c.strokeStyle = "#b49e79";
+  c.lineWidth = 148;
+  c.lineJoin = "round";
+  c.stroke();
+  trace();
+  c.strokeStyle = "#78786c";
+  c.lineWidth = 132;
+  c.stroke();
+  c.save();
+  trace();
+  c.strokeStyle = "#ead8a733";
+  c.lineWidth = 2;
+  c.setLineDash([12, 17]);
+  c.stroke();
+  c.restore();
+  drawSkids(c, g);
+  for (const x of [350, 850]) {
+    text(c, "FIGURE", x, 410, 18, "#b6c9a1", "center");
+    text(c, "EIGHT", x, 436, 18, "#b6c9a1", "center");
+  }
+  text(c, "LIVE CROSSING", 600, 155, 11, "#edc789", "center");
+  for (let i = 0; i < 8; i++)
+    rounded(c, 515 + i * 9, 305, 8, 9, 0, i % 2 ? "#e3d5b0" : "#263e33");
+}
+function drawChains(c, g) {
+  for (let i = 0; i < g.cars.length; i += 2) {
+    const a = g.cars[i],
+      b = g.cars[i + 1];
+    if (!b) continue;
+    const ax = a.x - Math.cos(a.a) * dimensions(a).length,
+      ay = a.y - Math.sin(a.a) * dimensions(a).length,
+      bx = b.x - Math.cos(b.a) * dimensions(b).length,
+      by = b.y - Math.sin(b.a) * dimensions(b).length,
+      d = Math.hypot(bx - ax, by - ay),
+      angle = Math.atan2(by - ay, bx - ax);
+    line(c, ax, ay, bx, by, "#152827", 4);
+    for (let t = 0; t <= 1; t += 8 / Math.max(8, d)) {
+      c.save();
+      c.translate(
+        ax + (bx - ax) * t,
+        ay +
+          (by - ay) * t +
+          Math.sin(t * Math.PI) * Math.max(0, (92 - d) * 0.2),
+      );
+      c.rotate(angle);
+      c.strokeStyle = "#bfc0a3";
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.ellipse(0, 0, 4, 2, 0, 0, TAU);
+      c.stroke();
+      c.restore();
+    }
+  }
+}
+function drawRig(c, g) {
+  const r = g.rig,
+    b = r.bed;
+  c.save();
+  c.translate(b.x, b.y);
+  c.rotate(b.a);
+  rounded(
+    c,
+    -b.length - 3,
+    -b.width - 3,
+    b.length * 2 + 6,
+    b.width * 2 + 6,
+    3,
+    "#192b2a",
+  );
+  rounded(c, -b.length, -b.width, b.length * 2, b.width * 2, 2, "#9c8861");
+  for (let x = -b.length + 5; x < b.length; x += 10)
+    line(c, x, -b.width + 3, x, b.width - 3, "#594e3c88", 1);
+  for (const y of [-b.width, b.width]) {
+    line(c, -b.length, y, b.length, y, "#d1c294", 3);
+    rounded(c, -20, y - 4, 30, 8, 2, "#1c2928");
+  }
+  rounded(c, -b.length - 20, -b.width + 2, 20, b.width * 2 - 4, 1, "#b19d70");
+  for (let x = -b.length - 18; x < -b.length; x += 5)
+    line(c, x, -b.width + 4, x, b.width - 4, "#725c42", 1);
+  text(c, "PARK HERE", 0, 4, 10, "#f2dfac", "center");
+  c.restore();
+  line(
+    c,
+    b.x + Math.cos(b.a) * b.length,
+    b.y + Math.sin(b.a) * b.length,
+    r.truck.x,
+    r.truck.y,
+    "#78816b",
+    4,
+  );
+  car(c, g, r.truck);
+}
 function arena(c, g) {
-  if (g.mode === "race") {
+  if (g.mode === "figure8") {
+    figureArena(c, g);
+    return;
+  }
+  if (g.mode === "race" || g.mode === "trailer") {
     raceArena(c, g);
     return;
   }
@@ -286,9 +415,30 @@ function car(c, g, o) {
   c.fillStyle = o.alive ? "#f3e2b95c" : "#c1baa133";
   c.fillRect(rear + 3, -3, front - rear - 6, 6);
   // Each body style has its own roofline, cabin and cargo details.
-  const type = o.vehicle ?? "sedan",
+  const type =
+      {
+        fullsedan: "sedan",
+        boxsedan: "sedan",
+        fullwagon: "wagon",
+        woodwagon: "wagon",
+        longpickup: "pickup",
+        shortsuv: "suv",
+        minivanlong: "minivan",
+      }[o.vehicle] ??
+      o.vehicle ??
+      "sedan",
     roof = o.alive ? o.color : "#77796b";
-  if (type === "schoolbus") {
+  if (type === "minivan") {
+    rounded(c, -25, -13, 43, 26, 6, roof);
+    rounded(c, 9, -12, 10, 24, 4, "#244249");
+    rounded(c, -26, -11, 9, 22, 3, "#263b3b");
+    for (const y of [-12, 9])
+      for (const x of [-15, -3]) rounded(c, x, y, 10, 3, 1, "#243f40");
+    line(c, -10, -14, 7, -14, "#d9e2b977", 1);
+    line(c, -10, 14, 7, 14, "#d9e2b977", 1);
+    line(c, -7, -13, -7, 13, "#243b3b55", 1);
+    rounded(c, -13, -8, 18, 16, 4, roof);
+  } else if (type === "schoolbus") {
     rounded(
       c,
       rear + 2,
@@ -409,6 +559,20 @@ function car(c, g, o) {
     line(c, 16, -12, 16, 12, "#30413a88", 1);
     line(c, -20, -13, -20, 13, "#25383188", 1);
   }
+  if (["fullsedan", "boxsedan", "fullwagon", "woodwagon"].includes(o.vehicle)) {
+    line(c, front, -12, front, 12, "#d4d4be", 2.5);
+    line(c, rear, -12, rear, 12, "#b8bfa9", 2);
+    line(c, front - 3, -7, front - 3, 7, "#233b36", 2);
+    for (const y of [-10, -6, 6, 10])
+      rounded(c, front - 3, y - 1, 2, 2, 1, "#f5e2ae");
+    if (o.vehicle === "woodwagon")
+      for (const y of [-14, 12])
+        rounded(c, rear + 5, y, front - rear - 17, 2, 0, "#815d3c");
+    if (o.vehicle === "boxsedan") {
+      line(c, 17, -10, front - 3, -10, "#eee2b499", 1);
+      line(c, 17, 10, front - 3, 10, "#eee2b499", 1);
+    }
+  }
   // Mirrors and door seams remain visible at gameplay scale.
   for (const y of [-1, 1]) {
     rounded(c, 6, y > 0 ? 15 : -18, 5, 3, 1, "#354d46");
@@ -443,7 +607,7 @@ function car(c, g, o) {
   c.rotate(Math.PI / 2);
   text(
     c,
-    o.id === 0 ? "00" : String(o.id).padStart(2, "0"),
+    o.isRig ? "TOW" : o.id === 0 ? "00" : String(o.id).padStart(2, "0"),
     0,
     4,
     11,
@@ -451,9 +615,21 @@ function car(c, g, o) {
     "center",
   );
   c.restore();
-  if (o.alive && o.id === 0) {
+  if (
+    o.alive &&
+    !o.isRig &&
+    (o.id === (g.playerId ?? 0) || (g.mode === "team" && o.team === 0))
+  ) {
     const y = o.y - 43 - Math.sin(g.time * 4) * 2;
-    text(c, "YOU", o.x, y, 10, "#fff0bd", "center");
+    text(
+      c,
+      o.id === (g.playerId ?? 0) ? "YOU" : "ALLY",
+      o.x,
+      y,
+      10,
+      "#fff0bd",
+      "center",
+    );
     c.fillStyle = "#fff0bd";
     c.beginPath();
     c.moveTo(o.x - 4, y + 4);
@@ -502,6 +678,8 @@ export function render(c, g, { hud = true, shake = true } = {}) {
       Math.cos(g.time * 93) * g.shake,
     );
   arena(c, g);
+  if (g.mode === "team") drawChains(c, g);
+  if (g.rig) drawRig(c, g);
   c.save();
   c.beginPath();
   c.rect(
@@ -555,23 +733,20 @@ export function render(c, g, { hud = true, shake = true } = {}) {
   if (hud) drawHud(c, g);
 }
 function drawHud(c, g) {
-  const p = g.cars[0],
+  const p = player(g),
     alive = g.cars.filter((o) => o.alive).length;
   rounded(c, 0, 0, W, 75, 0, "#152629");
   text(c, "LAST CAR STANDING", 26, 31, 20, "#ecdbad");
+  text(c, g.eventName ?? "DEMOLITION DERBY", 26, 52, 9, "#95ada9");
   text(
     c,
-    g.mode === "race" ? "SURVIVAL RACE · FIVE LAPS" : "DEMOLITION DERBY",
-    26,
-    52,
-    9,
-    "#95ada9",
-  );
-  text(
-    c,
-    g.mode === "race"
-      ? `LAP ${Math.min(5, (p.laps ?? 0) + 1)} / 5`
-      : `${alive} / ${g.cars.length} RUNNING`,
+    g.mode === "trailer"
+      ? `${Math.round((p.parked ?? 0) * 100)}% PARKED`
+      : g.mode === "team"
+        ? `${new Set(g.cars.filter((c) => c.alive).map((c) => c.team)).size} TEAMS`
+        : isRace(g)
+          ? `LAP ${Math.min(5, (p.laps ?? 0) + 1)} / 5`
+          : `${alive} / ${g.cars.length} RUNNING`,
     600,
     34,
     17,
@@ -580,7 +755,7 @@ function drawHud(c, g) {
   );
   text(
     c,
-    `${g.mode === "race" ? "P" + (g.cars.filter((c) => c.alive && c.raceProgress > p.raceProgress).length + 1) + " / " + g.cars.length + " · " : ""}ROUND ${g.round} · ${Math.floor(g.elapsed / 60)}:${String(Math.floor(g.elapsed % 60)).padStart(2, "0")}  ·  ${g.difficulty.toUpperCase()}`,
+    `${isRace(g) && g.mode !== "trailer" ? "P" + (g.cars.filter((c) => c.alive && c.raceProgress > p.raceProgress).length + 1) + " / " + g.cars.length + " · " : ""}ROUND ${g.round}/8 · ${Math.floor(g.elapsed / 60)}:${String(Math.floor(g.elapsed % 60)).padStart(2, "0")}  ·  ${g.difficulty.toUpperCase()}`,
     600,
     54,
     10,
@@ -626,7 +801,7 @@ function drawHud(c, g) {
     rounded(c, 465, 292, 270, 170, 14, "#152629e8");
     text(
       c,
-      `ROUND ${g.round} · ${g.mode === "race" ? "FIVE LAPS" : "DERBY"}`,
+      `ROUND ${g.round}/8 · ${isRace(g) ? (g.mode === "trailer" ? "PARK ON THE TRAILER" : "FIVE LAPS") : g.mode === "team" ? "CHAIN GANG" : "DERBY"}`,
       600,
       335,
       12,
@@ -649,7 +824,7 @@ function drawHud(c, g) {
       c,
       g.winner === 0
         ? `ROUND ${g.round} WON`
-        : g.cars[0].alive
+        : player(g).alive
           ? "OUTPACED"
           : "YOU’RE WRECKED",
       600,
@@ -661,7 +836,9 @@ function drawHud(c, g) {
     text(
       c,
       g.winner === 0
-        ? `REPAIRS COMPLETE · ROUND ${g.round + 1} UP NEXT`
+        ? g.round === 8
+          ? "EIGHT EVENTS · TOUR COMPLETE"
+          : `REPAIRS COMPLETE · ROUND ${g.round + 1} UP NEXT`
         : "THE NEXT ROUND IS ANOTHER CHANCE.",
       600,
       392,

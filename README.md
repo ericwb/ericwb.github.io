@@ -120,12 +120,21 @@ Cross the first fortress, fight through deep space, enter the second fortress, t
 
 New Canvas artwork and Web Audio; no ROM, original sprites or recordings. See `dist/zaxxon/credits.txt`. Run `node tests/zaxxon.mjs` and `node tests/zaxxon-ui.mjs`. Native Canvas renders were inspected; browser/audio playtesting was unavailable.
 
-## Last Car Standing — Demolition Derby
+## Last Car Standing — Eight-Event Tour
 
-Play `/demolition-derby/`, the eighth arcade game. An original overhead demolition derby: gold #00 is the player, with 4/6/8 rivals in Rookie/Derby/Brutal difficulty. Last running car wins the round. Winning automatically repairs the player’s car, carries the score forward and starts a new countdown. Round two is a clockwise five-lap survival race on a stadium track with two straightaways and two semicircular bends: the first still-running car to finish five laps wins. Odd rounds are derbies; even rounds are races. Winning either repairs the car and advances. Later rounds rotate the roster and add rivals up to ten total vehicles. Getting wrecked, or losing a race, ends the run.
+Play `/demolition-derby/`, the eighth arcade game. Win each event to repair, refill boost and advance with cumulative scoring. The tour ends after event eight; a defeat ends the run. Difficulty controls opponent skill, damage and field size.
 
-WASD/arrows: W/up accelerates, S/down brakes then reverses, A/D or left/right steers. Space is the handbrake, Shift is a rechargeable boost. P/Esc pauses. Touch controls and gamepads are supported: left stick steers, right/left triggers accelerate/brake-reverse, A slides and B boosts.
+1. Full-size American Derby — large 1960s–1980s inspired sedans and station wagons.
+2. Full-size Oval — the same fleet, five laps on two straightaways and two semicircular bends.
+3. Compact / Mid-Size Derby — coupes, hatchbacks and midsize sedans.
+4. Figure Eight — the compact fleet, five full circuits through a live crossing.
+5. Truck & SUV Derby — pickups and SUVs.
+6. Chain Gang / Team Derby — physically tethered pairs; a CPU teammate assists the player. Control transfers if the player car wrecks while its teammate survives. Last surviving team wins.
+7. Minivan Derby — minivans and extended minivans.
+8. King of the Hill Trailer Race — chase a moving flatbed, climb its rear ramp, then brake and hold a stable position on the deck for one second. First successful parked car wins the finale. This is the moving-flatbed challenge, not a last-trailer-attached demolition race.
 
-Ten body styles (sedan, pickup, school bus, van, wagon, coupe, box truck, hatchback, muscle car and SUV) with matching collision dimensions. Velocity-based driving, oriented rectangle collision detection, directional damage (front most vulnerable, rear strongest), damage-shaped bodywork, skid marks, boost exhaust, sparks, engine smoke, persistent wrecks and synthesized audio. Scoring rewards impacts and knockouts, with a last-car-standing bonus. Personal best stored locally. No dependencies or external game assets.
+WASD/arrows drive: W/up accelerates, S/down brakes then reverses, A/D or left/right steers. Space handbrake; Shift rechargeable boost; P/Esc pauses. Touch and gamepad are supported (left stick steering, triggers throttle/brake-reverse, A slides, B boosts). You and your teammate are gold. Front-end impacts hurt more than rear-end impacts.
 
-Run `node tests/demolition-derby.mjs` and `node tests/demolition-derby-ui.mjs`. Native Canvas gameplay renders inspected; browser/audio playtesting unavailable.
+Oriented vehicle collisions, class-specific silhouettes, physically constrained chains, an articulated moving trailer, dust/dirt, continuous tire marks, dents, sparks, smoke, persistent round wrecks and synthesized audio. Personal best stored locally. Procedural Canvas artwork; no game ROM or external game assets. See `dist/demolition-derby/credits.txt`.
+
+Run `node tests/demolition-derby.mjs` and `node tests/demolition-derby-ui.mjs`. Native Canvas renders of all eight events inspected; browser/audio playtesting unavailable.
