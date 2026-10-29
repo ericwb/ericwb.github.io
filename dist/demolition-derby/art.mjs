@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=circuit-tire-walls";
+} from "./model.mjs?v=rounded-figure-eight";
 const TAU = Math.PI * 2;
 // Animated heat field, viewed straight down into the engine fire.
 const fireFrames = new Map();
@@ -266,8 +266,28 @@ function figureArena(c, g) {
   dirtSurface(c, true);
   drawSkids(c, g);
   text(c, "LIVE CROSSING", 600, 155, 11, "#edc789", "center");
-  for (let i = 0; i < 8; i++)
-    rounded(c, 515 + i * 9, 305, 8, 9, 0, i % 2 ? "#e3d5b0" : "#263e33");
+  const start = figurePoint(0);
+  c.save();
+  c.translate(start.x, start.y);
+  c.rotate(start.a);
+  for (
+    let across = -TRACK.figureHalfWidth + 6;
+    across < TRACK.figureHalfWidth - 6;
+    across += 10
+  )
+    for (let row = 0; row < 2; row++)
+      rounded(
+        c,
+        -8 + row * 8,
+        across,
+        8,
+        Math.min(10, TRACK.figureHalfWidth - 6 - across),
+        0,
+        (Math.floor((across + TRACK.figureHalfWidth) / 10) + row) % 2
+          ? "#e3d5b0"
+          : "#263e33",
+      );
+  c.restore();
   arenaBoundary(c, g);
 }
 function drawChains(c, g) {

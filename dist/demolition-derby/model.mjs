@@ -109,13 +109,51 @@ export const EVENTS = [
 export const player = (g) => g.cars[g.playerId ?? 0];
 export const isRace = (g) => ["race", "figure8", "trailer"].includes(g.mode);
 export function figurePoint(a, lane = 0) {
-  const dx = 420 * Math.cos(a),
-    dy = 350 * Math.cos(2 * a),
-    norm = Math.hypot(dx, dy) || 1;
+  // Two circular end loops joined by tangent straights through the crossing.
+  const radius = 160,
+    offset = 255,
+    alpha = Math.acos(radius / offset),
+    run = Math.sqrt(offset * offset - radius * radius),
+    arc = radius * (Math.PI * 2 - 2 * alpha),
+    total = 4 * run + 2 * arc,
+    start = 3 * run + arc + radius * (Math.PI - alpha),
+    tx = offset - (radius * radius) / offset,
+    ty = radius * Math.sin(alpha);
+  let s = ((((a / (Math.PI * 2)) * total + start) % total) + total) % total,
+    x,
+    y,
+    heading;
+  if (s < run) {
+    const t = s / run;
+    x = 600 - tx * t;
+    y = 416 - ty * t;
+    heading = Math.atan2(-ty, -tx);
+  } else if ((s -= run) < arc) {
+    const angle = -alpha - s / radius;
+    x = 600 - offset + Math.cos(angle) * radius;
+    y = 416 + Math.sin(angle) * radius;
+    heading = angle - Math.PI / 2;
+  } else if ((s -= arc) < 2 * run) {
+    const t = s / (2 * run);
+    x = 600 - tx + 2 * tx * t;
+    y = 416 + ty - 2 * ty * t;
+    heading = Math.atan2(-ty, tx);
+  } else if ((s -= 2 * run) < arc) {
+    const angle = -Math.PI + alpha + s / radius;
+    x = 600 + offset + Math.cos(angle) * radius;
+    y = 416 + Math.sin(angle) * radius;
+    heading = angle + Math.PI / 2;
+  } else {
+    s -= arc;
+    const t = s / run;
+    x = 600 + tx * (1 - t);
+    y = 416 + ty * (1 - t);
+    heading = Math.atan2(-ty, -tx);
+  }
   return {
-    x: 600 + 420 * Math.sin(a) - (dy / norm) * lane,
-    y: 416 + 175 * Math.sin(2 * a) + (dx / norm) * lane,
-    a: Math.atan2(dy, dx),
+    x: x - Math.sin(heading) * lane,
+    y: y + Math.cos(heading) * lane,
+    a: heading,
   };
 }
 const FIGURE = Array.from({ length: 240 }, (_, i) => ({

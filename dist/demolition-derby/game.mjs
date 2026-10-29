@@ -9,8 +9,8 @@ import {
   vehicleTuning,
   selectVehicle,
   beginRound,
-} from "./model.mjs?v=circuit-tire-walls";
-import { render, renderVehiclePreview } from "./art.mjs?v=circuit-tire-walls";
+} from "./model.mjs?v=rounded-figure-eight";
+import { render, renderVehiclePreview } from "./art.mjs?v=rounded-figure-eight";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
