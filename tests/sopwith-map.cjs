@@ -17,3 +17,30 @@ game.start();cow=game.snapshot.cows[0];p=game.snapshot.player;Object.assign(p,{x
 game.start();cow=game.snapshot.cows[0];p=game.snapshot.player;Object.assign(p,{x:cow.x,y:cow.y-180,vx:0,vy:0,a:0,dir:1,ground:false,throttle:0,invulnerable:20});key('KeyB');step(.02);key('KeyB',false);step(1.5);assert(cow.dead);assert.equal(game.snapshot.score,-200);game.start();assert(game.snapshot.cows.every(c=>!c.dead));assert.equal(game.snapshot.score,0);assert.equal(depth,0);console.log('PASS: grazing cows, bullet and bomb penalties, fatal aircraft collision, safe overflight and mission reset');
 
 }
+
+// Bombs must hit the drawn roof/chimneys before reaching the terrain.
+for (const offset of [-15,17,32]) {
+ node('difficulty').value='practice';game.start();
+ const factory=game.snapshot.targets.find(t=>t.kind==='factory');
+ const bomb={x:factory.x+offset,y:factory.y-120,vx:0,vy:900,age:1,spin:0};
+ game.snapshot.bombs.push(bomb);step(.13);
+ assert(bomb.dead&&factory.dead,'Bomb tunneled through factory '+(offset<0?'roof':'chimney'));
+ assert(bomb.y<factory.y-35,'Factory impact should occur above the ground');
+}
+{
+ game.start();const factory=game.snapshot.targets.find(t=>t.kind==='factory');
+ const bomb={x:factory.x-15,y:factory.y-90,vx:0,vy:0,age:1,spin:0};game.snapshot.bombs.push(bomb);step(.02);
+ assert(!bomb.dead&&!factory.dead,'Open sky over the roof should remain clear');
+}
+{
+ game.start();const x=5000,y=game.groundHeight(x)-200;
+ const bird=(dx,group=null)=>({x:x+dx,y,vx:0,vy:0,phase:0,life:20,group,dx:0,dy:0});
+ const hit=bird(0),near=bird(45),far=bird(350),group={x:x+140,y,vx:0},flockBird=bird(140,group);
+ game.snapshot.flocks.push(group);game.snapshot.birds.push(hit,near,far,flockBird);
+ const bomb={x,y:y-40,vx:0,vy:700,age:1,spin:0};game.snapshot.bombs.push(bomb);step(.12);
+ assert(bomb.dead,'Falling bomb should detonate on a bird');
+ assert(!game.snapshot.birds.includes(hit)&&!game.snapshot.birds.includes(near),'Bomb blast should affect nearby birds');
+ assert(flockBird.scattered&&!flockBird.group,'Nearby flock should scatter outside the lethal blast');
+ assert(game.snapshot.birds.includes(far)&&!far.scattered,'Distant birds should be unaffected');
+}
+console.log('PASS: swept bomb collisions with factory roofs/chimneys, clear sky, bird hits, blast radius and scattering');
