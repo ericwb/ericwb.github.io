@@ -24,5 +24,7 @@ Source pack: SpaceSFX1.zip — laser4.ogg (Ark shot), laser2.ogg (surface beam).
 Local assets: assets/ark-laser.wav and assets/surface-laser.wav
 Converted to PCM WAV for browser compatibility; original timing and pitch preserved.
 
-Meteor destruction: explosion4.ogg from messersm's "Space Sound Effects" (same CC0 pack linked above).
+Mothership destruction: explosion4.ogg from messersm's "Space Sound Effects" (same CC0 pack linked above).
 Local asset: assets/meteor-explosion.wav. Converted to PCM WAV; original timing and pitch preserved.
+
+Small meteor destruction: explosion2.ogg from the same CC0 pack, converted to assets/meteor-pop.wav and played at lower volume.

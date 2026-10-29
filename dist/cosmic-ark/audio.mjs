@@ -65,20 +65,22 @@ export class SpaceAudio {
   loadEffects() {
     if (!this.ctx) return Promise.resolve({});
     this.effectLoading ??= Promise.all(
-      ["ark-laser", "surface-laser", "meteor-explosion"].map(async (name) => {
-        try {
-          const response = await fetch(
-            new URL(`./assets/${name}.wav`, import.meta.url),
-          );
-          if (!response.ok) return null;
-          return [
-            name,
-            await this.ctx.decodeAudioData(await response.arrayBuffer()),
-          ];
-        } catch {
-          return null;
-        }
-      }),
+      ["ark-laser", "surface-laser", "meteor-explosion", "meteor-pop"].map(
+        async (name) => {
+          try {
+            const response = await fetch(
+              new URL(`./assets/${name}.wav`, import.meta.url),
+            );
+            if (!response.ok) return null;
+            return [
+              name,
+              await this.ctx.decodeAudioData(await response.arrayBuffer()),
+            ];
+          } catch {
+            return null;
+          }
+        },
+      ),
     ).then(
       (entries) =>
         (this.effectBuffers = Object.fromEntries(entries.filter(Boolean))),
@@ -101,14 +103,22 @@ export class SpaceAudio {
         {
           shot: "ark-laser",
           laser: "surface-laser",
-          break: "meteor-explosion",
+          break: "meteor-pop",
+          arkHit: "meteor-explosion",
         }[event]
       ];
     if (!buffer) return;
     const source = c.createBufferSource(),
       gain = c.createGain();
     source.buffer = buffer;
-    gain.gain.value = event === "shot" ? 0.22 : event === "break" ? 0.34 : 0.32;
+    gain.gain.value =
+      event === "shot"
+        ? 0.22
+        : event === "break"
+          ? 0.18
+          : event === "arkHit"
+            ? 0.34
+            : 0.32;
     source.connect(gain);
     gain.connect(c.destination);
     source.start();
@@ -121,6 +131,7 @@ export class SpaceAudio {
     if (event === "shot") this.playEffect("shot");
     if (event === "break") this.playEffect("break");
     if (event === "laser") this.playEffect("laser");
+    if (event === "arkHit") this.playEffect("arkHit");
     if (event === "hit") {
       this.tone(100, 25, 0.6, "sawtooth", 0.12);
       this.tone(63, 22, 0.7, "triangle", 0.14);

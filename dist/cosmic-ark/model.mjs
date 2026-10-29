@@ -401,7 +401,7 @@ function destroyArk(g) {
   g.shots = [];
   g.meteors = [];
   g.flash = 0.8;
-  emit(g, "hit");
+  emit(g, "arkHit");
   emit(g, "over");
   burst(g, pose.x, pose.y, "#ffd19b", 100);
   for (let i = 0; i < 22; i++)

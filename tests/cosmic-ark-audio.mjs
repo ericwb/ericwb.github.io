@@ -59,7 +59,12 @@ console.log(
 // Both laser events play their own bundled recordings without an oscillator fallback.
 const sampleBytes = new Map(),
   sampleBuffers = new Map();
-for (const name of ["ark-laser", "surface-laser", "meteor-explosion"]) {
+for (const name of [
+  "ark-laser",
+  "surface-laser",
+  "meteor-pop",
+  "meteor-explosion",
+]) {
   const bytes = readFileSync(
     new URL(`../dist/cosmic-ark/assets/${name}.wav`, import.meta.url),
   );
@@ -100,15 +105,21 @@ await lasers.loadEffects();
 lasers.play("shot");
 lasers.play("laser");
 lasers.play("break");
-assert.deepEqual(played, ["ark-laser", "surface-laser", "meteor-explosion"]);
+lasers.play("arkHit");
+assert.deepEqual(played, [
+  "ark-laser",
+  "surface-laser",
+  "meteor-pop",
+  "meteor-explosion",
+]);
 await lasers.loadEffects();
-assert.equal(laserFetches, 3, "Laser samples should be cached");
+assert.equal(laserFetches, 4, "Laser samples should be cached");
 lasers.enabled = false;
 await lasers.playEffect("shot");
 lasers.enabled = true;
 lasers.ctx.state = "suspended";
 await lasers.playEffect("laser");
-assert.equal(played.length, 3);
+assert.equal(played.length, 4);
 console.log(
   "PASS: separate bundled laser and meteor explosion effects, event routing, preload caching and mute/pause guards",
 );
