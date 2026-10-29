@@ -225,6 +225,76 @@ export function random(seed = 42) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+function createTireWall() {
+  const wall = [];
+  let index = 0;
+  const add = (x, y, a) =>
+    wall.push({
+      x,
+      y,
+      a,
+      index: index++,
+      dx: 0,
+      dy: 0,
+      vx: 0,
+      vy: 0,
+      turn: 0,
+      spin: 0,
+      restX: 0,
+      restY: 0,
+    });
+  for (const y of [ARENA.top - 12, ARENA.bottom + 14])
+    for (let x = ARENA.left - 11; x <= ARENA.right + 12; x += 16.4)
+      add(x + Math.sin(index * 2.1) * 1.4, y + Math.sin(index * 4.7) * 2.2, 0);
+  for (const x of [ARENA.left - 13, ARENA.right + 13])
+    for (let y = ARENA.top + 6; y < ARENA.bottom; y += 16.1)
+      add(
+        x + Math.sin(index * 4.9) * 2,
+        y + Math.sin(index * 3.1) * 2,
+        Math.PI / 2,
+      );
+  return wall;
+}
+function hitTireWall(g, x, y, n, impact) {
+  for (const t of g.tireWall ?? []) {
+    const d = Math.hypot(t.x - x, t.y - y);
+    if (d > 65) continue;
+    const force = Math.pow(1 - d / 65, 2) * Math.min(220, impact),
+      twist = Math.sin(t.index * 4.1);
+    t.vx += n.x * force * 0.65 - n.y * force * 0.18 * twist;
+    t.vy += n.y * force * 0.65 + n.x * force * 0.18 * twist;
+    t.spin += force * 0.012 * twist;
+    t.restX = clamp(t.restX + n.x * force * 0.012, -4, 4);
+    t.restY = clamp(t.restY + n.y * force * 0.012, -4, 4);
+  }
+  g.wallMoving = true;
+}
+function updateTireWall(g, dt) {
+  if (!g.wallMoving) return;
+  g.wallMoving = false;
+  for (const t of g.tireWall ?? []) {
+    const ax = -55 * (t.dx - t.restX) - 9 * t.vx,
+      ay = -55 * (t.dy - t.restY) - 9 * t.vy;
+    t.vx += ax * dt;
+    t.vy += ay * dt;
+    t.dx = clamp(t.dx + t.vx * dt, -12, 12);
+    t.dy = clamp(t.dy + t.vy * dt, -12, 12);
+    t.turn += t.spin * dt;
+    t.spin *= Math.exp(-dt * 7);
+    if (
+      Math.hypot(t.vx, t.vy) > 0.15 ||
+      Math.hypot(t.dx - t.restX, t.dy - t.restY) > 0.05 ||
+      Math.abs(t.spin) > 0.02
+    )
+      g.wallMoving = true;
+    else {
+      t.dx = t.restX;
+      t.dy = t.restY;
+      t.vx = t.vy = t.spin = 0;
+    }
+  }
+  g.wallRevision++;
+}
 export function createGame({
   difficulty = "normal",
   seed = 42,
@@ -257,6 +327,9 @@ export function createGame({
       skids: [],
       events: [],
       contacts: {},
+      tireWall: createTireWall(),
+      wallMoving: false,
+      wallRevision: 0,
       winner: null,
       placement: null,
       qualified: false,
@@ -948,8 +1021,16 @@ function drive(g, c, dt, a) {
         n = { x: nx * sign, y: ny * sign },
         impact = Math.max(0, c.vx * n.x + c.vy * n.y);
       c[axis] = clamp(c[axis], min, max);
-      c.vx -= n.x * impact * 1.35;
-      c.vy -= n.y * impact * 1.35;
+      c.vx -= n.x * impact * 1.6;
+      c.vy -= n.y * impact * 1.6;
+      if (impact > 35)
+        hitTireWall(
+          g,
+          nx ? (sign < 0 ? ARENA.left : ARENA.right) : c.x,
+          ny ? (sign < 0 ? ARENA.top : ARENA.bottom) : c.y,
+          n,
+          impact,
+        );
       if (impact > 60 && c.alive) {
         hurt(g, c, (impact - 45) * 0.035, n);
         g.shake = Math.max(g.shake, impact * 0.015);
@@ -971,6 +1052,7 @@ export function step(g, dt, input = {}) {
   g.dt = dt;
   g.time += dt;
   updateDebris(g, dt);
+  updateTireWall(g, dt);
   for (const c of g.cars)
     if (c.finished) {
       c.finishAge = (c.finishAge ?? 0) + dt;

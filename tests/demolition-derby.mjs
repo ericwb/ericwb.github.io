@@ -759,3 +759,29 @@ for (let round = 1; round <= 8; round++) {
 console.log(
   "PASS: all eight garage rosters, frozen selection, legal choices, camper repositioning, next-round selection and distinct driving stats",
 );
+
+{
+  const g = solo(),
+    p = player(g);
+  p.x = ARENA.left + 31;
+  p.y = 400;
+  p.a = Math.PI;
+  p.vx = -220;
+  p.vy = 0;
+  step(g, 0.04);
+  assert(p.vx > 0, "Tire wall should rebound a car");
+  assert(
+    g.tireWall.some((t) => Math.hypot(t.vx, t.vy) > 1),
+    "Impact should move tire stacks",
+  );
+  assert(
+    !g.tireWall.some((t) => t.x > 1000 && Math.hypot(t.vx, t.vy) > 1),
+    "Opposite wall should stay still",
+  );
+  ticks(g, 40);
+  assert(
+    g.tireWall.some((t) => Math.hypot(t.dx, t.dy) > 1),
+    "Nearby tires should shuffle visibly",
+  );
+}
+console.log("PASS: tire wall rebound and localized stack movement");

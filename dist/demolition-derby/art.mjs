@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=dirt-to-tire-wall";
+} from "./model.mjs?v=reactive-tire-wall";
 const TAU = Math.PI * 2;
 // Animated heat field, viewed straight down into the engine fire.
 const fireFrames = new Map();
@@ -624,35 +624,25 @@ function tireStack(c, x, y, index, angle = 0) {
     c.restore();
   }
 }
-let tireBoundaryImage;
-function arenaBoundary(c) {
+let tireBoundaryImage,
+  tireBoundaryGame,
+  tireBoundaryRevision = -1;
+function arenaBoundary(c, g) {
   if (typeof OffscreenCanvas === "function") {
-    if (!tireBoundaryImage) {
-      tireBoundaryImage = new OffscreenCanvas(W, H);
-      drawArenaBoundary(tireBoundaryImage.getContext("2d"));
+    tireBoundaryImage ??= new OffscreenCanvas(W, H);
+    if (tireBoundaryGame !== g || tireBoundaryRevision !== g.wallRevision) {
+      const ctx = tireBoundaryImage.getContext("2d");
+      ctx.clearRect(0, 0, W, H);
+      drawArenaBoundary(ctx, g);
+      tireBoundaryGame = g;
+      tireBoundaryRevision = g.wallRevision;
     }
     c.drawImage(tireBoundaryImage, 0, 0);
-  } else drawArenaBoundary(c);
+  } else drawArenaBoundary(c, g);
 }
-function drawArenaBoundary(c) {
-  let index = 0;
-  for (const y of [ARENA.top - 12, ARENA.bottom + 14]) {
-    for (let x = ARENA.left - 11; x <= ARENA.right + 12; x += 16.4) {
-      const jitter = Math.sin(index * 4.7) * 2.2;
-      tireStack(c, x + Math.sin(index * 2.1) * 1.4, y + jitter, index++);
-    }
-  }
-  for (const x of [ARENA.left - 13, ARENA.right + 13]) {
-    for (let y = ARENA.top + 6; y < ARENA.bottom; y += 16.1) {
-      tireStack(
-        c,
-        x + Math.sin(index * 4.9) * 2,
-        y + Math.sin(index * 3.1) * 2,
-        index++,
-        Math.PI / 2,
-      );
-    }
-  }
+function drawArenaBoundary(c, g) {
+  for (const t of g.tireWall ?? [])
+    tireStack(c, t.x + t.dx, t.y + t.dy, t.index, t.a + t.turn);
 }
 function arena(c, g) {
   if (g.mode === "figure8") {
@@ -779,7 +769,7 @@ function arena(c, g) {
   }
   drawSkids(c, g);
   c.restore();
-  arenaBoundary(c);
+  arenaBoundary(c, g);
 }
 function bodyTone(hex, amount) {
   const n = parseInt(hex.slice(1), 16);
