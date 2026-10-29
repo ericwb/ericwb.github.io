@@ -2,9 +2,17 @@ COSMIC ARK — Little Arcade
 Independent fan remake inspired by Cosmic Ark, designed by Rob Fulop and published by Imagic for Atari 2600 in 1982. Not affiliated with the original creators or rights holders.
 Original manual consulted for the two gameplay phases, controls, energy, scoring, warning and cargo-loss rules:
 https://www.atariage.com/2600/manuals_old/cosmic_ark.html
-Asteroid textures were created with built-in image generation; the other artwork is newly drawn in Canvas. All game sounds are synthesized with Web Audio. No original ROM, sprites, recordings or game code are included.
+Asteroid textures were created with built-in image generation; the other artwork is newly drawn in Canvas. Other game sounds are synthesized with Web Audio. No original ROM, sprites or game code are included.
 DM Sans and Space Grotesk fonts are provided by Google Fonts under the SIL Open Font License; system fonts are used if unavailable.
 
 The red split-hull mothership redesign was guided by the user's screenshot of the original game; the artwork is newly drawn rather than an extracted sprite.
 
 Asteroid atlas: assets/asteroids.png. The complete generation prompt and mode are saved in assets/asteroids.prompt.txt.
+
+Warp sound: "Warp Engine Engage Sound" by bart
+https://opengameart.org/content/warp-engine-engage-sound
+License: CC0 1.0 (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+Source: warp engine engage_0-16bit.wav
+Local asset: assets/warp-engage.wav
+Adaptation: tempo-compressed to fit the three-second warp transition, with short fades. Pitch preserved.
