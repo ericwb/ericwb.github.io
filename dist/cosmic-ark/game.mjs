@@ -1,7 +1,7 @@
 import { highScore } from "../high-scores.mjs?v=browser-records";
-import { createGame, step, W, H } from "./model.mjs?v=sampled-laser-effects";
-import { render, loadArtAssets } from "./art.mjs?v=sampled-laser-effects";
-import { SpaceAudio } from "./audio.mjs?v=sampled-laser-effects";
+import { createGame, step, W, H } from "./model.mjs?v=sampled-meteor-explosions";
+import { render, loadArtAssets } from "./art.mjs?v=sampled-meteor-explosions";
+import { SpaceAudio } from "./audio.mjs?v=sampled-meteor-explosions";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),

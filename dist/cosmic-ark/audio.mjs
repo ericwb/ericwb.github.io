@@ -10,7 +10,7 @@ export class SpaceAudio {
     this.ctx ??= new AC();
     this.ctx.resume();
     this.loadWarp();
-    this.loadLasers();
+    this.loadEffects();
   }
   tone(freq, end, duration, type = "sine", volume = 0.1, delay = 0) {
     if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
@@ -62,10 +62,10 @@ export class SpaceAudio {
       gain.disconnect();
     };
   }
-  loadLasers() {
+  loadEffects() {
     if (!this.ctx) return Promise.resolve({});
-    this.laserLoading ??= Promise.all(
-      ["ark-laser", "surface-laser"].map(async (name) => {
+    this.effectLoading ??= Promise.all(
+      ["ark-laser", "surface-laser", "meteor-explosion"].map(async (name) => {
         try {
           const response = await fetch(
             new URL(`./assets/${name}.wav`, import.meta.url),
@@ -81,27 +81,34 @@ export class SpaceAudio {
       }),
     ).then(
       (entries) =>
-        (this.laserBuffers = Object.fromEntries(entries.filter(Boolean))),
+        (this.effectBuffers = Object.fromEntries(entries.filter(Boolean))),
     );
-    return this.laserLoading;
+    return this.effectLoading;
   }
-  async fireLaser(event) {
+  async playEffect(event) {
     if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
     const c = this.ctx,
       time = c.currentTime ?? 0,
-      buffers = this.laserBuffers ?? (await this.loadLasers());
+      buffers = this.effectBuffers ?? (await this.loadEffects());
     if (
       !this.enabled ||
       c.state !== "running" ||
       (c.currentTime ?? 0) - time > 0.2
     )
       return;
-    const buffer = buffers[event === "shot" ? "ark-laser" : "surface-laser"];
+    const buffer =
+      buffers[
+        {
+          shot: "ark-laser",
+          laser: "surface-laser",
+          break: "meteor-explosion",
+        }[event]
+      ];
     if (!buffer) return;
     const source = c.createBufferSource(),
       gain = c.createGain();
     source.buffer = buffer;
-    gain.gain.value = event === "shot" ? 0.22 : 0.32;
+    gain.gain.value = event === "shot" ? 0.22 : event === "break" ? 0.34 : 0.32;
     source.connect(gain);
     gain.connect(c.destination);
     source.start();
@@ -111,9 +118,9 @@ export class SpaceAudio {
     };
   }
   play(event) {
-    if (event === "shot") this.fireLaser("shot");
-    if (event === "break") this.tone(135, 30, 0.3, "triangle", 0.14);
-    if (event === "laser") this.fireLaser("laser");
+    if (event === "shot") this.playEffect("shot");
+    if (event === "break") this.playEffect("break");
+    if (event === "laser") this.playEffect("laser");
     if (event === "hit") {
       this.tone(100, 25, 0.6, "sawtooth", 0.12);
       this.tone(63, 22, 0.7, "triangle", 0.14);
