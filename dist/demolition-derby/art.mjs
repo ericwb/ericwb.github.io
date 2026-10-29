@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=uneven-tire-wall";
+} from "./model.mjs?v=dirt-to-tire-wall";
 const TAU = Math.PI * 2;
 // Animated heat field, viewed straight down into the engine fire.
 const fireFrames = new Map();
@@ -556,25 +556,6 @@ function drawRVs(c, g) {
     }
   }
 }
-function safetyFence(c, x, y, a, length) {
-  c.save();
-  c.translate(x, y);
-  c.rotate(a);
-  rounded(c, 0, -6, length, 15, 0, "#0d191b44");
-  for (let u = 0; u < length - 8; u += 8) {
-    line(c, u, -5, u + 8, 5, "#9ba99a46", 0.6);
-    line(c, u, 5, u + 8, -5, "#9ba99a46", 0.6);
-  }
-  for (const v of [-6, 6]) {
-    line(c, 0, v, length, v, "#46574f", 2);
-    line(c, 0, v - 1, length, v - 1, "#a3ad9677", 0.7);
-  }
-  for (let u = 0; u <= length; u += 64) {
-    rounded(c, u - 2, -9, 4, 18, 1, "#35483f");
-    line(c, u - 1, -8, u - 1, 7, "#b8bf9e", 1);
-  }
-  c.restore();
-}
 function tireStack(c, x, y, index, angle = 0) {
   const noise = (n) => {
     const v = Math.sin(index * 127.1 + n * 311.7) * 43758.5453;
@@ -654,10 +635,6 @@ function arenaBoundary(c) {
   } else drawArenaBoundary(c);
 }
 function drawArenaBoundary(c) {
-  safetyFence(c, 48, 119, 0, 1104);
-  safetyFence(c, 48, 715, 0, 1104);
-  safetyFence(c, 48, 119, Math.PI / 2, 596);
-  safetyFence(c, 1152, 119, Math.PI / 2, 596);
   let index = 0;
   for (const y of [ARENA.top - 12, ARENA.bottom + 14]) {
     for (let x = ARENA.left - 11; x <= ARENA.right + 12; x += 16.4) {
@@ -688,36 +665,34 @@ function arena(c, g) {
   }
   c.fillStyle = "#172427";
   c.fillRect(0, 0, W, H);
-  for (let row = 0; row < 3; row++) {
-    for (let i = 0; i < 64; i++) {
-      const x = 24 + i * 19,
-        y = 85 + row * 13;
-      c.fillStyle = (i * 7 + row) % 5 ? "#546160" : "#967f61";
-      c.fillRect(x, y, 12, 6);
-      c.fillRect(x, H - 38 + row * 10, 12, 5);
-    }
-  }
+  // The surface extends underneath the full tire piles; physics keeps the same play area.
+  const ground = {
+    left: ARENA.left - 26,
+    right: ARENA.right + 26,
+    top: ARENA.top - 26,
+    bottom: ARENA.bottom + 26,
+  };
   const muddy = g.round === 5;
-  const fill = c.createLinearGradient(0, ARENA.top, 0, ARENA.bottom);
+  const fill = c.createLinearGradient(0, ground.top, 0, ground.bottom);
   fill.addColorStop(0, muddy ? "#51402d" : "#947c59");
   fill.addColorStop(0.55, muddy ? "#705437" : "#ac9166");
   fill.addColorStop(1, muddy ? "#493a2b" : "#93764f");
   rounded(
     c,
-    ARENA.left,
-    ARENA.top,
-    ARENA.right - ARENA.left,
-    ARENA.bottom - ARENA.top,
+    ground.left,
+    ground.top,
+    ground.right - ground.left,
+    ground.bottom - ground.top,
     7,
     fill,
   );
   c.save();
   c.beginPath();
   c.rect(
-    ARENA.left,
-    ARENA.top,
-    ARENA.right - ARENA.left,
-    ARENA.bottom - ARENA.top,
+    ground.left,
+    ground.top,
+    ground.right - ground.left,
+    ground.bottom - ground.top,
   );
   c.clip();
   // Angular grit and fine sediment streaks break up the field without repeated blobs.
@@ -727,8 +702,8 @@ function arena(c, g) {
     return seed / 4294967296;
   };
   for (let i = 0; i < 1900; i++) {
-    const x = ARENA.left + rand() * (ARENA.right - ARENA.left),
-      y = ARENA.top + rand() * (ARENA.bottom - ARENA.top);
+    const x = ground.left + rand() * (ground.right - ground.left),
+      y = ground.top + rand() * (ground.bottom - ground.top);
     const len = 1 + rand() * (muddy ? 7 : 5),
       dy = (rand() - 0.5) * 2;
     line(
@@ -749,8 +724,8 @@ function arena(c, g) {
   }
   // Uneven clay shelves and shallow channels have jagged, blended edges.
   for (let i = 0; i < 22; i++) {
-    const x = ARENA.left + 35 + rand() * (ARENA.right - ARENA.left - 70),
-      y = ARENA.top + 25 + rand() * (ARENA.bottom - ARENA.top - 50),
+    const x = ground.left + 35 + rand() * (ground.right - ground.left - 70),
+      y = ground.top + 25 + rand() * (ground.bottom - ground.top - 50),
       w = 30 + rand() * 90,
       h = 7 + rand() * 14,
       phase = rand() * TAU;
@@ -768,8 +743,8 @@ function arena(c, g) {
     c.fill();
   }
   for (let i = 0; i < 360; i++) {
-    const x = ARENA.left + rand() * (ARENA.right - ARENA.left),
-      y = ARENA.top + rand() * (ARENA.bottom - ARENA.top),
+    const x = ground.left + rand() * (ground.right - ground.left),
+      y = ground.top + rand() * (ground.bottom - ground.top),
       w = 1 + rand() * 3,
       h = 0.7 + rand() * 1.5;
     c.fillStyle = i % 2 ? "#30251b77" : "#f0d29a99";
@@ -785,10 +760,10 @@ function arena(c, g) {
   c.save();
   c.beginPath();
   c.rect(
-    ARENA.left,
-    ARENA.top,
-    ARENA.right - ARENA.left,
-    ARENA.bottom - ARENA.top,
+    ground.left,
+    ground.top,
+    ground.right - ground.left,
+    ground.bottom - ground.top,
   );
   c.clip();
   for (let i = 0; i < 1700; i++) {

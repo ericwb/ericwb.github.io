@@ -9,8 +9,8 @@ import {
   vehicleTuning,
   selectVehicle,
   beginRound,
-} from "./model.mjs?v=uneven-tire-wall";
-import { render, renderVehiclePreview } from "./art.mjs?v=uneven-tire-wall";
+} from "./model.mjs?v=dirt-to-tire-wall";
+import { render, renderVehiclePreview } from "./art.mjs?v=dirt-to-tire-wall";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
