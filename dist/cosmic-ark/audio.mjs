@@ -29,76 +29,18 @@ export class SpaceAudio {
   }
   warp() {
     if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
-    const c = this.ctx,
-      t = c.currentTime,
-      duration = 2.9,
-      master = c.createGain();
-    master.gain.value = 0.65;
-    master.connect(c.destination);
-    // Detuned engine harmonics wind up together before the warp discharge.
-    for (const offset of [-1.7, 1.7]) {
-      const o = c.createOscillator(),
-        filter = c.createBiquadFilter(),
-        gain = c.createGain();
-      o.type = "sawtooth";
-      o.frequency.setValueAtTime(48 + offset, t);
-      o.frequency.exponentialRampToValueAtTime(125 + offset, t + 0.9);
-      o.frequency.exponentialRampToValueAtTime(650 + offset, t + 1.9);
-      o.frequency.exponentialRampToValueAtTime(170 + offset, t + 2.7);
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(150, t);
-      filter.frequency.exponentialRampToValueAtTime(1800, t + 1.85);
-      filter.frequency.exponentialRampToValueAtTime(200, t + 2.75);
-      filter.Q.value = 0.6;
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.04, t + 0.65);
-      gain.gain.linearRampToValueAtTime(0.065, t + 1.7);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 2.8);
-      o.connect(filter);
-      filter.connect(gain);
-      gain.connect(master);
-      o.start(t);
-      o.stop(t + duration);
-      o.onended = () => {
-        o.disconnect();
-        filter.disconnect();
-        gain.disconnect();
-      };
+    const c = this.ctx;
+    if (!this.warpBuffer) {
+      const channels = warpWave(c.sampleRate);
+      this.warpBuffer = c.createBuffer(2, channels[0].length, c.sampleRate);
+      for (let i = 0; i < 2; i++)
+        this.warpBuffer.getChannelData(i).set(channels[i]);
     }
-    // A filtered broadband rush supplies the accelerating spaceship whoosh.
-    const buffer = c.createBuffer(
-        1,
-        Math.ceil(c.sampleRate * duration),
-        c.sampleRate,
-      ),
-      samples = buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-    const source = c.createBufferSource(),
-      filter = c.createBiquadFilter(),
-      gain = c.createGain();
-    source.buffer = buffer;
-    filter.type = "bandpass";
-    filter.Q.value = 0.65;
-    filter.frequency.setValueAtTime(110, t);
-    filter.frequency.exponentialRampToValueAtTime(550, t + 1.25);
-    filter.frequency.exponentialRampToValueAtTime(4200, t + 2);
-    filter.frequency.exponentialRampToValueAtTime(450, t + 2.85);
-    gain.gain.setValueAtTime(0.001, t);
-    gain.gain.linearRampToValueAtTime(0.025, t + 0.7);
-    gain.gain.linearRampToValueAtTime(0.27, t + 1.9);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(master);
-    source.start(t);
-    source.stop(t + duration);
-    source.onended = () => {
-      source.disconnect();
-      filter.disconnect();
-      gain.disconnect();
-      master.disconnect();
-    };
-    this.tone(75, 25, 0.85, "sine", 0.15, 1.8);
+    const source = c.createBufferSource();
+    source.buffer = this.warpBuffer;
+    source.connect(c.destination);
+    source.start();
+    source.onended = () => source.disconnect();
   }
   play(event) {
     if (event === "shot") this.tone(700, 110, 0.16, "sawtooth", 0.055);
@@ -149,4 +91,80 @@ export class SpaceAudio {
     if (this.beamGain) this.beamGain.gain.value = 0;
     this.ctx?.suspend();
   }
+}
+
+// A brief charge, a bass-heavy jump, and a pitched rush receding into stereo echoes.
+export function warpWave(rate) {
+  const duration = 2.8,
+    n = Math.ceil(rate * duration),
+    dry = new Float32Array(n),
+    left = new Float32Array(n),
+    right = new Float32Array(n);
+  let seed = 0x51a7,
+    phase = 0,
+    sub = 0,
+    low = 0,
+    slow = 0;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed / 4294967296) * 2 - 1;
+  };
+  for (let i = 0; i < n; i++) {
+    const t = i / rate,
+      noise = random(),
+      u = t - 0.46;
+    let sample = 0;
+    if (t < 0.48) {
+      const e = Math.pow(Math.sin((Math.PI * t) / 0.48), 2),
+        f = 220 + 950 * Math.pow(t / 0.48, 3);
+      phase += (2 * Math.PI * f) / rate;
+      sample +=
+        e *
+        (Math.sin(phase) * 0.025 +
+          Math.sin(phase * 1.414) * 0.012 +
+          noise * 0.012);
+    }
+    if (u >= 0) {
+      // The jump is a single pressure pulse, with a descending bass body.
+      sub += (2 * Math.PI * (32 + 120 * Math.exp(-u * 17))) / rate;
+      sample +=
+        Math.sin(sub) * Math.exp(-u * 7) * 0.65 * (1 - Math.exp(-u * 600));
+      sample += noise * 0.19 * Math.exp(-u * 65);
+      // Swept, non-periodic air rush: opens sharply, then drops past the listener.
+      const sweep =
+        u < 0.11
+          ? 380 + 6500 * Math.pow(u / 0.11, 2)
+          : 120 + 6900 * Math.exp(-(u - 0.11) * 7);
+      const k = 1 - Math.exp((-2 * Math.PI * sweep) / rate);
+      low += k * (noise - low);
+      slow += (1 - Math.exp((-2 * Math.PI * 100) / rate)) * (noise - slow);
+      const envelope = (1 - Math.exp(-u * 55)) * Math.exp(-u * 3.6);
+      phase += (2 * Math.PI * (90 + 1100 * Math.exp(-u * 7))) / rate;
+      sample +=
+        envelope *
+        ((low - slow) * 0.62 +
+          Math.sin(phase + low * 2) * 0.055 +
+          Math.sin(phase * 1.27) * 0.025);
+    }
+    dry[i] = sample;
+  }
+  let peak = 0;
+  for (let i = 0; i < n; i++) {
+    const echo = (delay) =>
+      i >= Math.floor(delay * rate) ? dry[i - Math.floor(delay * rate)] : 0;
+    const fade = Math.min(1, (n - 1 - i) / (rate * 0.15));
+    left[i] =
+      (dry[i] + echo(0.17) * 0.25 + echo(0.39) * 0.1 + echo(0.66) * 0.045) *
+      fade;
+    right[i] =
+      (dry[i] + echo(0.21) * 0.25 + echo(0.46) * 0.1 + echo(0.73) * 0.045) *
+      fade;
+    peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]));
+  }
+  const scale = 0.48 / Math.max(0.48, peak);
+  for (let i = 0; i < n; i++) {
+    left[i] *= scale;
+    right[i] *= scale;
+  }
+  return [left, right];
 }
