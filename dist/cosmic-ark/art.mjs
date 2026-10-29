@@ -9,7 +9,7 @@ import {
   planetForLevel,
   speciesForPlanet,
   rescueRules,
-} from "./model.mjs?v=diverse-worlds";
+} from "./model.mjs?v=aquatic-rescues";
 function ellipse(c, x, y, rx, ry, color) {
   c.fillStyle = color;
   c.beginPath();
@@ -199,7 +199,117 @@ export function shuttle(c, x, y, t) {
   ellipse(c, 16, 15, 4, 3 + Math.cos(t * 20), "#ffca81");
   c.restore();
 }
+function aquaticCreature(c, b, g) {
+  const s = speciesForPlanet(g.level),
+    swish = Math.sin(g.time * 9 + b.id * 2),
+    dir = b.vx < 0 ? -1 : 1;
+  c.save();
+  c.translate(b.x, b.y);
+  c.scale(dir, 1);
+  c.rotate(Math.sin(g.time * 2 + b.id) * 0.06);
+  c.fillStyle = s.accent;
+  c.beginPath();
+  c.moveTo(-14, 0);
+  c.lineTo(-27, swish * 4 - 9);
+  c.quadraticCurveTo(-21, swish * 4, -27, swish * 4 + 9);
+  c.closePath();
+  c.fill();
+  ellipse(c, 0, 0, 19, 10, s.color);
+  ellipse(c, -1, -2, 15, 5, "#e9fff533");
+  c.fillStyle = s.accent;
+  c.beginPath();
+  c.moveTo(-6, -7);
+  c.lineTo(-11, -18 + swish * 2);
+  c.lineTo(7, -9);
+  c.closePath();
+  c.fill();
+  c.beginPath();
+  c.moveTo(-3, 4);
+  c.quadraticCurveTo(-14, 15 + swish * 3, -17, 10);
+  c.lineTo(3, 8);
+  c.closePath();
+  c.fill();
+  for (let i = 0; i < Math.min(3, s.eyes); i++) {
+    ellipse(c, 10 - i * 5, -3 + (i % 2) * 5, 3.1, 3.1, "#efffe8");
+    ellipse(c, 11 - i * 5, -3 + (i % 2) * 5, 1.6, 1.9, "#17373b");
+  }
+  for (let i = 0; i < 3; i++)
+    line(
+      c,
+      [
+        [2 - i * 3, 0],
+        [1 - i * 3, 5],
+      ],
+      s.accent,
+      1,
+    );
+  c.restore();
+  if (b.y > planetForLevel(g.level).water.surface)
+    for (let i = 0; i < 2; i++) {
+      const phase = (g.time * 0.65 + b.id * 0.3 + i * 0.5) % 1;
+      ellipse(
+        c,
+        b.x - 22 - b.vx * phase * 0.1,
+        b.y - 6 - phase * 22,
+        1.4,
+        1.4,
+        "#9de8ec77",
+      );
+    }
+}
+function waterHabitat(c, g, water) {
+  const grad = c.createLinearGradient(0, water.surface, 0, water.bottom);
+  grad.addColorStop(0, "#276a7f");
+  grad.addColorStop(0.4, "#174959");
+  grad.addColorStop(1, "#092c3c");
+  {
+    c.beginPath();
+    c.moveTo(water.left, GROUND);
+    c.quadraticCurveTo(
+      water.left + 4,
+      water.surface,
+      water.left + 30,
+      water.surface,
+    );
+    c.lineTo(water.right - 30, water.surface);
+    c.quadraticCurveTo(water.right, water.surface, water.right, GROUND);
+    c.lineTo(water.right, water.bottom);
+    c.lineTo(water.left, water.bottom);
+    c.closePath();
+    c.fillStyle = grad;
+    c.fill();
+  }
+  for (let i = 0; i < 18; i++) {
+    const x = water.left + 20 + (i * (water.right - water.left - 40)) / 18,
+      y = water.bottom - 5;
+    line(
+      c,
+      [
+        [x, y],
+        [x + Math.sin(g.time * 1.3 + i) * 5, y - 18 - (i % 4) * 5],
+      ],
+      "#4e9b7777",
+      2,
+    );
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = water.left + 30 + (i * (water.right - water.left - 60)) / 8;
+    line(
+      c,
+      [
+        [x, water.surface + Math.sin(g.time * 2 + i) * 1.3],
+        [x + 18, water.surface + Math.sin(g.time * 2 + i + 0.6) * 1.3],
+      ],
+      "#8ad5d799",
+      1.5,
+    );
+  }
+}
 export function creature(c, b, g) {
+  if (b.aquatic) {
+    aquaticCreature(c, b, g);
+    return;
+  }
   const s = speciesForPlanet(g.level),
     col = s.color,
     accent = s.accent,
@@ -771,6 +881,7 @@ export function render(c, g, { hud = true } = {}) {
   starfield(c, g, rescue);
   if (rescue) {
     drawPlanet(c, g, world);
+    if (world.water) waterHabitat(c, g, world.water);
     for (let side = 0; side < 2; side++) {
       const x = side ? 1135 : 65,
         y = side ? (g.turretYRight ?? 410) : (g.turretY ?? 410);
@@ -824,7 +935,10 @@ export function render(c, g, { hud = true } = {}) {
       const s = g.shuttle;
       if (s.beam) {
         const rules = rescueRules(g);
-        let end = Math.min(GROUND, s.y + rules.reach),
+        let end = Math.min(
+            world.water ? world.water.bottom : GROUND,
+            s.y + rules.reach,
+          ),
           grad = c.createLinearGradient(0, s.y, 0, end);
         grad.addColorStop(0, g.warning ? "#ffbe8170" : "#9affdf70");
         grad.addColorStop(1, "#9affdf08");

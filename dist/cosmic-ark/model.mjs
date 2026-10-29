@@ -143,6 +143,12 @@ export function planetForLevel(level) {
   });
   return {
     ...world,
+    water:
+      (level - 1) % 8 === 1
+        ? { left: 650, right: 1060, surface: 640, bottom: H }
+        : (level - 1) % 8 === 6
+          ? { left: 140, right: 1060, surface: 635, bottom: H }
+          : null,
     moons,
     seed: level * 197,
     atmosphere: 0.04 + worldNoise(level) * 0.09,
@@ -312,7 +318,13 @@ export function planet(g) {
     g.creatures = [0, 1].map((id) => ({
       id,
       x: 330 + id * 540,
-      y: GROUND - 17,
+      aquatic:
+        !!planetForLevel(g.level).water &&
+        ((g.level - 1) % 8 === 6 || id === 1),
+      y:
+        planetForLevel(g.level).water && ((g.level - 1) % 8 === 6 || id === 1)
+          ? planetForLevel(g.level).water.surface + 48 + id * 12
+          : GROUND - 17,
       vx: (id ? -1 : 1) * rescueRules(g).speed,
       vy: 0,
       lock: 0,
@@ -612,7 +624,7 @@ function stepCreatures(g, dt) {
       c.vy = 0;
       c.liftProgress = Math.min(1, (c.liftProgress || 0) + dt / rules.hoist);
       c.y = Math.min(
-        GROUND - 17,
+        c.aquatic ? H : GROUND - 17,
         s.y + c.liftGap * (1 - c.liftProgress) + 22 * c.liftProgress,
       );
       c.x = s.x + c.beamOffset * (1 - c.liftProgress);
@@ -624,6 +636,30 @@ function stepCreatures(g, dt) {
         burst(g, s.x, s.y, "#a5ffe2", 12);
       }
     } else {
+      if (c.aquatic) {
+        const water = planetForLevel(g.level).water;
+        c.state = c.y < water.surface + 20 ? "falling" : "swimming";
+        c.liftProgress = 0;
+        c.x += c.vx * dt;
+        if (c.x < water.left + 30 || c.x > water.right - 30) {
+          c.x = clamp(c.x, water.left + 30, water.right - 30);
+          c.vx *= -1;
+        }
+        if (c.y < water.surface + 20) {
+          c.vy += 230 * dt;
+          c.y += c.vy * dt;
+          continue;
+        }
+        const depth =
+          water.surface +
+          50 +
+          c.id * 13 +
+          Math.sin(g.time * 1.7 + c.id * 3) * 13;
+        c.vy += (depth - c.y) * 7 * dt;
+        c.vy *= Math.exp(-dt * 4);
+        c.y = clamp(c.y + c.vy * dt, water.surface + 22, water.bottom - 25);
+        continue;
+      }
       if (c.state === "lifting") {
         c.state = "falling";
         c.liftProgress = 0;
@@ -645,8 +681,10 @@ function stepCreatures(g, dt) {
       if (near && !held && c.y >= GROUND - 19)
         c.vx = (Math.sign(c.x - s.x) || c.escape) * rules.speed * 1.18;
       if (!held) c.x += c.vx * dt;
-      if (c.x < 155 || c.x > 1045) {
-        c.x = clamp(c.x, 155, 1045);
+      const shore = planetForLevel(g.level).water;
+      const rightEdge = shore ? shore.left - 30 : 1045;
+      if (c.x < 155 || c.x > rightEdge) {
+        c.x = clamp(c.x, 155, rightEdge);
         c.vx *= -1;
         c.escape = Math.sign(c.vx);
         c.decision = 0.4;
@@ -705,8 +743,14 @@ function stepSurfaceDefense(g, dt) {
         c.lock = 0;
         c.liftProgress = 0;
         c.vy = 0;
-        c.y = GROUND - 17;
-        c.x = 300 + g.random() * 600;
+        const water = planetForLevel(g.level).water;
+        c.y = c.aquatic ? water.surface + 55 : GROUND - 17;
+        c.x = c.aquatic
+          ? water.left + 40 + g.random() * (water.right - water.left - 80)
+          : water
+            ? 200 + g.random() * (water.left - 260)
+            : 300 + g.random() * 600;
+        if (c.aquatic) c.state = "swimming";
       }
       burst(g, s.x, s.y, "#ff957c");
       s.docked = true;

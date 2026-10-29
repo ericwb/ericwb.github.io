@@ -457,3 +457,38 @@ for (const difficulty of ["easy", "normal", "hard"]) {
 console.log(
   "Cosmic Ark passed: reliable tractor beam, synchronized flash-then-zap defenses, visible planetary asteroid, cargo persistence, fuel and scoring",
 );
+
+for (const level of [2, 7]) {
+  const g = createGame();
+  g.level = level;
+  planet(g);
+  const water = planetForLevel(level).water;
+  const swimmers = g.creatures.filter((c) => c.aquatic);
+  assert.equal(swimmers.length, level === 2 ? 1 : 2);
+  const fish = swimmers[0],
+    x = fish.x;
+  tick(g, idle, 0.3);
+  assert.notEqual(fish.x, x);
+  assert(fish.y > water.surface && fish.y < water.bottom);
+  g.shuttle.docked = false;
+  g.shuttle.x = fish.x;
+  g.shuttle.y = 500;
+  g.shuttle.inv = 10;
+  tick(g, { beam: true }, 0.45);
+  assert.equal(fish.state, "lifting");
+  const height = fish.y;
+  tick(g, idle, 0.01);
+  assert(
+    Math.abs(fish.y - height) < 4,
+    "Interrupted lift must return naturally without snapping",
+  );
+  tick(g, idle, 1.6);
+  assert(fish.y > water.surface, "Released creature should return to water");
+  g.shuttle.x = fish.x;
+  tick(g, { beam: true }, 1.5);
+  assert.equal(fish.state, "cargo");
+  assert(g.shuttle.cargo.includes(fish.id));
+}
+console.log(
+  "PASS: mixed shores and aquatic worlds, swimming, underwater beam capture and interrupted-lift recovery",
+);
