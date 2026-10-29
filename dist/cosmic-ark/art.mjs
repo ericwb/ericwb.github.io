@@ -9,7 +9,7 @@ import {
   planetForLevel,
   speciesForPlanet,
   rescueRules,
-} from "./model.mjs?v=aquatic-pairs-warp";
+} from "./model.mjs?v=ocean-and-biome-worlds";
 function ellipse(c, x, y, rx, ry, color) {
   c.fillStyle = color;
   c.beginPath();
@@ -262,23 +262,8 @@ function waterHabitat(c, g, water) {
   grad.addColorStop(0, "#276a7f");
   grad.addColorStop(0.4, "#174959");
   grad.addColorStop(1, "#092c3c");
-  {
-    c.beginPath();
-    c.moveTo(water.left, GROUND);
-    c.quadraticCurveTo(
-      water.left + 4,
-      water.surface,
-      water.left + 30,
-      water.surface,
-    );
-    c.lineTo(water.right - 30, water.surface);
-    c.quadraticCurveTo(water.right, water.surface, water.right, GROUND);
-    c.lineTo(water.right, water.bottom);
-    c.lineTo(water.left, water.bottom);
-    c.closePath();
-    c.fillStyle = grad;
-    c.fill();
-  }
+  c.fillStyle = grad;
+  c.fillRect(0, water.surface, W, H - water.surface);
   for (let i = 0; i < 18; i++) {
     const x = water.left + 20 + (i * (water.right - water.left - 40)) / 18,
       y = water.bottom - 5;
@@ -483,6 +468,72 @@ export function creature(c, b, g) {
         2,
         accent,
       );
+  if (s.habitat === "ice") {
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI * 2) / 16;
+      line(
+        c,
+        [
+          [Math.cos(a) * (w - 2), Math.sin(a) * h * 0.65],
+          [Math.cos(a) * (w + 1), Math.sin(a) * (h * 0.65 + 2)],
+        ],
+        "#f1ffff",
+        1.4,
+      );
+    }
+  } else if (s.habitat === "lava") {
+    line(
+      c,
+      [
+        [-w * 0.6, -h * 0.3],
+        [-3, 0],
+        [2, -h * 0.2],
+        [w * 0.65, 2],
+      ],
+      "#ffc25b",
+      1.4,
+    );
+    line(
+      c,
+      [
+        [2, -h * 0.2],
+        [0, 5],
+        [5, 9],
+      ],
+      s.accent,
+      1.3,
+    );
+  } else if (s.habitat === "forest") {
+    for (const side of [-1, 1]) {
+      poly(
+        [
+          [side * 4, -h + 1],
+          [side * 15, -h - 10],
+          [side * 12, -h + 1],
+        ],
+        s.accent,
+      );
+      line(
+        c,
+        [
+          [side * 6, -h],
+          [side * 12, -h - 7],
+        ],
+        "#b8d69b",
+        0.8,
+      );
+    }
+  } else if (s.habitat === "desert") {
+    for (const side of [-1, 1])
+      poly(
+        [
+          [side * 4, -h + 1],
+          [side * 11, -h - 10],
+          [side * 13, -h + 2],
+        ],
+        s.accent,
+      );
+  }
   const headY =
     s.kind === "longneck"
       ? -h - 20
@@ -681,6 +732,36 @@ function moon(c, m) {
 function drawPlanet(c, g, world) {
   const seed = world.seed;
   for (const m of world.moons) moon(c, m);
+  if (world.water) {
+    const horizon = world.water.surface - 95,
+      ocean = c.createLinearGradient(0, horizon, 0, world.water.surface);
+    ocean.addColorStop(0, world.far);
+    ocean.addColorStop(1, "#287489");
+    c.fillStyle = ocean;
+    c.fillRect(0, horizon, W, world.water.surface - horizon);
+    for (let row = 0; row < 18; row++) {
+      const depth = row / 18,
+        y = horizon + depth * depth * 95;
+      for (let x = -60; x < W; x += 84) {
+        const drift = Math.sin(g.time * 0.7 + row) * 8;
+        line(
+          c,
+          [
+            [x + drift, y + Math.sin(x * 0.03 + g.time + row) * 1.2],
+            [
+              x + 18 + depth * 35 + drift,
+              y + Math.sin(x * 0.03 + g.time + row + 0.8) * 1.2,
+            ],
+          ],
+          row % 3 ? "#a4e1db28" : "#102d4c33",
+          0.6 + depth,
+        );
+      }
+    }
+    waterHabitat(c, g, world.water);
+    return;
+  }
+
   for (let layer = 0; layer < 3; layer++) {
     c.fillStyle = [world.far, world.mid, world.near][layer];
     c.beginPath();
@@ -723,6 +804,45 @@ function drawPlanet(c, g, world) {
     c.closePath();
     c.fill();
   }
+  if (world.environment === "forest") {
+    for (let i = 0; i < 28; i++) {
+      const x = 20 + i * 44 + (rockHash(seed + i * 11) - 0.5) * 25,
+        y = 615 + rockHash(seed + i * 17) * 15,
+        h = 75 + rockHash(seed + i * 19) * 90;
+      line(
+        c,
+        [
+          [x, y],
+          [x - 2, y - h * 0.65],
+          [x + 3, y - h],
+        ],
+        "#183c30",
+        5,
+      );
+      for (let branch = 0; branch < 4; branch++) {
+        const side = branch % 2 ? -1 : 1,
+          cy = y - h * 0.4 - branch * h * 0.15,
+          cx = x + side * (14 + branch * 2);
+        line(
+          c,
+          [
+            [x, cy + 18],
+            [cx, cy],
+          ],
+          "#173d2d",
+          2,
+        );
+        ellipse(
+          c,
+          cx,
+          cy,
+          17 + branch * 2,
+          14,
+          branch % 2 ? "#28583e" : "#326847",
+        );
+      }
+    }
+  }
   // Recessed landscape features stay behind the creatures and the walking surface.
   for (let i = 0; i < 18; i++) {
     const x = 35 + rockHash(seed + i * 23) * 1130,
@@ -756,6 +876,32 @@ function drawPlanet(c, g, world) {
         world.edge,
         1,
       );
+    } else if (world.feature === "forest") {
+      const tall = size * 2.7;
+      line(
+        c,
+        [
+          [x, y],
+          [x + Math.sin(i) * 4, y - tall],
+        ],
+        "#233c2b",
+        size * 0.19,
+      );
+      for (let tier = 0; tier < 3; tier++) {
+        const cy = y - tall + tier * size * 0.6;
+        c.fillStyle = tier % 2 ? "#3e7752" : "#2b6045";
+        c.beginPath();
+        c.moveTo(x - size * (0.6 + tier * 0.15), cy + size * 0.7);
+        c.quadraticCurveTo(x - size, cy, x, cy - size * 0.4);
+        c.quadraticCurveTo(
+          x + size,
+          cy,
+          x + size * (0.6 + tier * 0.15),
+          cy + size * 0.7,
+        );
+        c.closePath();
+        c.fill();
+      }
     } else if (world.feature === "ferns") {
       line(
         c,
@@ -881,7 +1027,7 @@ export function render(c, g, { hud = true } = {}) {
   starfield(c, g, rescue);
   if (rescue) {
     drawPlanet(c, g, world);
-    if (world.water) waterHabitat(c, g, world.water);
+
     for (let side = 0; side < 2; side++) {
       const x = side ? 1135 : 65,
         y = side ? (g.turretYRight ?? 410) : (g.turretY ?? 410);

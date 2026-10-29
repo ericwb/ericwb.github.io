@@ -26,7 +26,7 @@ const WORLD_TYPES = [
     moonCount: 2,
   },
   {
-    name: "Verdant Basin",
+    name: "Verdant Ocean",
     terrain: "hills",
     feature: "ferns",
     skyTop: "#041d29",
@@ -78,20 +78,20 @@ const WORLD_TYPES = [
     moonCount: 1,
   },
   {
-    name: "Coral Mesa",
+    name: "Emerald Canopy",
     terrain: "mesas",
-    feature: "pillars",
-    skyTop: "#1e2039",
-    skyBottom: "#a67878",
-    far: "#916779",
-    mid: "#bd8d80",
-    near: "#80646f",
-    ground: "#594553",
-    edge: "#e7c1a2",
+    feature: "forest",
+    skyTop: "#061f21",
+    skyBottom: "#316753",
+    far: "#245a50",
+    mid: "#397459",
+    near: "#204c3d",
+    ground: "#15392e",
+    edge: "#98c883",
     moonCount: 0,
   },
   {
-    name: "Luminous Marsh",
+    name: "Luminous Sea",
     terrain: "hills",
     feature: "fungi",
     skyTop: "#04151f",
@@ -143,11 +143,21 @@ export function planetForLevel(level) {
   });
   return {
     ...world,
+    environment: [
+      "desert",
+      "ocean",
+      "ice",
+      "crystal",
+      "lava",
+      "forest",
+      "ocean",
+      "ridges",
+    ][(level - 1) % 8],
     water:
       (level - 1) % 8 === 1
-        ? { left: 140, right: 1060, surface: 640, bottom: H }
+        ? { left: 0, right: W, surface: 640, bottom: H }
         : (level - 1) % 8 === 6
-          ? { left: 140, right: 1060, surface: 635, bottom: H }
+          ? { left: 0, right: W, surface: 635, bottom: H }
           : null,
     moons,
     seed: level * 197,
@@ -173,9 +183,30 @@ export function speciesForPlanet(level) {
     arms = [2, 1, 4, 6, 0, 3, 2, 8][(index + cycle * 5) % 8],
     eyes = [2, 3, 1, 5, 4, 2, 6, 1][(index + cycle * 7) % 8];
   return {
+    habitat: planetForLevel(level).environment,
     kind: kinds[index],
-    color: `hsl(${hue} 58% 72%)`,
-    accent: `hsl(${(hue + 38) % 360} 65% 44%)`,
+    color:
+      [
+        "#d8ba83",
+        "#78d4c5",
+        "#d6f0f4",
+        null,
+        "#494443",
+        "#8ac475",
+        "#99c8ee",
+        null,
+      ][index] ?? `hsl(${hue} 58% 72%)`,
+    accent:
+      [
+        "#917041",
+        "#277a8a",
+        "#7ab7cf",
+        null,
+        "#ff893b",
+        "#427c42",
+        "#7062b8",
+        null,
+      ][index] ?? `hsl(${(hue + 38) % 360} 65% 44%)`,
     width: 14 + ((level * 3) % 7) + (eyes > 3 ? 3 : 0),
     height: 10 + ((level * 5) % 7) + (eyes > 3 ? 2 : 0),
     eyes,
@@ -638,8 +669,8 @@ function stepCreatures(g, dt) {
         c.state = c.y < water.surface + 20 ? "falling" : "swimming";
         c.liftProgress = 0;
         c.x += c.vx * dt;
-        if (c.x < water.left + 30 || c.x > water.right - 30) {
-          c.x = clamp(c.x, water.left + 30, water.right - 30);
+        if (c.x < 155 || c.x > 1045) {
+          c.x = clamp(c.x, 155, 1045);
           c.vx *= -1;
         }
         if (c.y < water.surface + 20) {
@@ -743,7 +774,7 @@ function stepSurfaceDefense(g, dt) {
         const water = planetForLevel(g.level).water;
         c.y = c.aquatic ? water.surface + 55 : GROUND - 17;
         c.x = c.aquatic
-          ? water.left + 40 + g.random() * (water.right - water.left - 80)
+          ? 155 + g.random() * 890
           : water
             ? 200 + g.random() * (water.left - 260)
             : 300 + g.random() * 600;

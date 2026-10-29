@@ -504,3 +504,24 @@ for (let level = 1; level <= 16; level++) {
   );
   assert.equal(g.creatures[0].aquatic, !!planetForLevel(level).water);
 }
+
+{
+  const worlds = Array.from({ length: 8 }, (_, i) => planetForLevel(i + 1));
+  for (const kind of ["ocean", "ice", "lava", "forest", "desert"])
+    assert(worlds.some((w) => w.environment === kind));
+  for (let level = 1; level <= 16; level++) {
+    const world = planetForLevel(level);
+    assert.equal(speciesForPlanet(level).habitat, world.environment);
+    if (world.water) {
+      assert.equal(world.water.left, 0);
+      assert.equal(
+        world.water.right,
+        1200,
+        "Ocean must fill the surface width",
+      );
+    }
+  }
+}
+console.log(
+  "PASS: full-width ocean worlds and environment-adapted ice, lava, forest and desert species",
+);
