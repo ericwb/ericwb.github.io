@@ -145,7 +145,7 @@ export function planetForLevel(level) {
     ...world,
     water:
       (level - 1) % 8 === 1
-        ? { left: 650, right: 1060, surface: 640, bottom: H }
+        ? { left: 140, right: 1060, surface: 640, bottom: H }
         : (level - 1) % 8 === 6
           ? { left: 140, right: 1060, surface: 635, bottom: H }
           : null,
@@ -318,13 +318,10 @@ export function planet(g) {
     g.creatures = [0, 1].map((id) => ({
       id,
       x: 330 + id * 540,
-      aquatic:
-        !!planetForLevel(g.level).water &&
-        ((g.level - 1) % 8 === 6 || id === 1),
-      y:
-        planetForLevel(g.level).water && ((g.level - 1) % 8 === 6 || id === 1)
-          ? planetForLevel(g.level).water.surface + 48 + id * 12
-          : GROUND - 17,
+      aquatic: !!planetForLevel(g.level).water,
+      y: planetForLevel(g.level).water
+        ? planetForLevel(g.level).water.surface + 48 + id * 12
+        : GROUND - 17,
       vx: (id ? -1 : 1) * rescueRules(g).speed,
       vy: 0,
       lock: 0,

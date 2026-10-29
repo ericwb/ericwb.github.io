@@ -9,7 +9,7 @@ import {
   planetForLevel,
   speciesForPlanet,
   rescueRules,
-} from "./model.mjs?v=aquatic-rescues";
+} from "./model.mjs?v=aquatic-pairs-warp";
 function ellipse(c, x, y, rx, ry, color) {
   c.fillStyle = color;
   c.beginPath();

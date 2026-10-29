@@ -464,7 +464,7 @@ for (const level of [2, 7]) {
   planet(g);
   const water = planetForLevel(level).water;
   const swimmers = g.creatures.filter((c) => c.aquatic);
-  assert.equal(swimmers.length, level === 2 ? 1 : 2);
+  assert.equal(swimmers.length, 2);
   const fish = swimmers[0],
     x = fish.x;
   tick(g, idle, 0.3);
@@ -490,5 +490,17 @@ for (const level of [2, 7]) {
   assert(g.shuttle.cargo.includes(fish.id));
 }
 console.log(
-  "PASS: mixed shores and aquatic worlds, swimming, underwater beam capture and interrupted-lift recovery",
+  "PASS: matching aquatic pairs, swimming, underwater beam capture and interrupted-lift recovery",
 );
+
+for (let level = 1; level <= 16; level++) {
+  const g = createGame();
+  g.level = level;
+  planet(g);
+  assert.equal(
+    g.creatures[0].aquatic,
+    g.creatures[1].aquatic,
+    "Planet must not mix aquatic and land species",
+  );
+  assert.equal(g.creatures[0].aquatic, !!planetForLevel(level).water);
+}

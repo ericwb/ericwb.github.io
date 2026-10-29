@@ -27,6 +27,79 @@ export class SpaceAudio {
     o.start(t);
     o.stop(t + duration + 0.02);
   }
+  warp() {
+    if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+    const c = this.ctx,
+      t = c.currentTime,
+      duration = 2.9,
+      master = c.createGain();
+    master.gain.value = 0.65;
+    master.connect(c.destination);
+    // Detuned engine harmonics wind up together before the warp discharge.
+    for (const offset of [-1.7, 1.7]) {
+      const o = c.createOscillator(),
+        filter = c.createBiquadFilter(),
+        gain = c.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(48 + offset, t);
+      o.frequency.exponentialRampToValueAtTime(125 + offset, t + 0.9);
+      o.frequency.exponentialRampToValueAtTime(650 + offset, t + 1.9);
+      o.frequency.exponentialRampToValueAtTime(170 + offset, t + 2.7);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(150, t);
+      filter.frequency.exponentialRampToValueAtTime(1800, t + 1.85);
+      filter.frequency.exponentialRampToValueAtTime(200, t + 2.75);
+      filter.Q.value = 0.6;
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.04, t + 0.65);
+      gain.gain.linearRampToValueAtTime(0.065, t + 1.7);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 2.8);
+      o.connect(filter);
+      filter.connect(gain);
+      gain.connect(master);
+      o.start(t);
+      o.stop(t + duration);
+      o.onended = () => {
+        o.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+      };
+    }
+    // A filtered broadband rush supplies the accelerating spaceship whoosh.
+    const buffer = c.createBuffer(
+        1,
+        Math.ceil(c.sampleRate * duration),
+        c.sampleRate,
+      ),
+      samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const source = c.createBufferSource(),
+      filter = c.createBiquadFilter(),
+      gain = c.createGain();
+    source.buffer = buffer;
+    filter.type = "bandpass";
+    filter.Q.value = 0.65;
+    filter.frequency.setValueAtTime(110, t);
+    filter.frequency.exponentialRampToValueAtTime(550, t + 1.25);
+    filter.frequency.exponentialRampToValueAtTime(4200, t + 2);
+    filter.frequency.exponentialRampToValueAtTime(450, t + 2.85);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.025, t + 0.7);
+    gain.gain.linearRampToValueAtTime(0.27, t + 1.9);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    source.start(t);
+    source.stop(t + duration);
+    source.onended = () => {
+      source.disconnect();
+      filter.disconnect();
+      gain.disconnect();
+      master.disconnect();
+    };
+    this.tone(75, 25, 0.85, "sine", 0.15, 1.8);
+  }
   play(event) {
     if (event === "shot") this.tone(700, 110, 0.16, "sawtooth", 0.055);
     if (event === "break") this.tone(135, 30, 0.3, "triangle", 0.14);
@@ -51,16 +124,7 @@ export class SpaceAudio {
         );
     if (event === "launch" || event === "arrival")
       this.tone(90, 380, 0.6, "sine", 0.08);
-    if (event === "complete")
-      for (let i = 0; i < 5; i++)
-        this.tone(
-          [261, 329, 392, 523, 659][i],
-          [261, 329, 392, 523, 659][i],
-          0.6,
-          "triangle",
-          0.09,
-          i * 0.13,
-        );
+    if (event === "complete") this.warp();
     if (event === "over") this.tone(160, 30, 1.5, "triangle", 0.12);
   }
   beam(active) {

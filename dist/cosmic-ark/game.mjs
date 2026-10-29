@@ -1,7 +1,7 @@
 import { highScore } from "../high-scores.mjs?v=browser-records";
-import { createGame, step, W, H } from "./model.mjs?v=aquatic-rescues";
-import { render, loadArtAssets } from "./art.mjs?v=aquatic-rescues";
-import { SpaceAudio } from "./audio.mjs?v=aquatic-rescues";
+import { createGame, step, W, H } from "./model.mjs?v=aquatic-pairs-warp";
+import { render, loadArtAssets } from "./art.mjs?v=aquatic-pairs-warp";
+import { SpaceAudio } from "./audio.mjs?v=aquatic-pairs-warp";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),
