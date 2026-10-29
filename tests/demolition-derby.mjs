@@ -785,3 +785,17 @@ console.log(
   );
 }
 console.log("PASS: tire wall rebound and localized stack movement");
+
+for (const round of [2, 4, 6, 8]) {
+  const g = createGame({ round });
+  assert(
+    g.tireWall.length > 100,
+    "Race circuit needs continuous tire boundaries",
+  );
+  if (g.mode === "figure8")
+    assert(
+      g.tireWall.every((t) => Math.hypot(t.x - 600, t.y - 416) > 125),
+      "Figure-eight crossing must stay clear of tire walls",
+    );
+}
+console.log("PASS: oval and figure-eight tire boundaries with open crossing");

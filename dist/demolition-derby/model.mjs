@@ -225,7 +225,7 @@ export function random(seed = 42) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-function createTireWall() {
+function createTireWall(mode) {
   const wall = [];
   let index = 0;
   const add = (x, y, a) =>
@@ -243,6 +243,43 @@ function createTireWall() {
       restX: 0,
       restY: 0,
     });
+  if (mode === "race" || mode === "trailer") {
+    for (const radius of [TRACK.outerY + 9, TRACK.innerY - 9]) {
+      const count = Math.ceil(
+        (4 * TRACK.halfStraight + 2 * Math.PI * radius) / 16.4,
+      );
+      for (let i = 0; i < count; i++) {
+        const p = trackPoint((i * Math.PI * 2) / count, radius - TRACK.lineY);
+        add(p.x + Math.sin(index * 2.1), p.y + Math.sin(index * 4.7), p.a);
+      }
+    }
+    return wall;
+  }
+  if (mode === "figure8") {
+    // Keep only the boundary of the combined road strips: the crossing remains open.
+    const road = Array.from({ length: 800 }, (_, i) =>
+      figurePoint((i * Math.PI * 2) / 800),
+    );
+    for (const side of [-1, 1])
+      for (let i = 0; i < 1600; i++) {
+        const p = figurePoint(
+          (i * Math.PI * 2) / 1600,
+          side * (TRACK.figureHalfWidth + 9),
+        );
+        if (
+          road.some(
+            (q) =>
+              (p.x - q.x) ** 2 + (p.y - q.y) ** 2 <
+              (TRACK.figureHalfWidth + 4) ** 2,
+          )
+        )
+          continue;
+        if (wall.some((q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < 16 ** 2))
+          continue;
+        add(p.x + Math.sin(index * 2.1), p.y + Math.sin(index * 4.7), p.a);
+      }
+    return wall;
+  }
   for (const y of [ARENA.top - 12, ARENA.bottom + 14])
     for (let x = ARENA.left - 11; x <= ARENA.right + 12; x += 16.4)
       add(x + Math.sin(index * 2.1) * 1.4, y + Math.sin(index * 4.7) * 2.2, 0);
@@ -327,7 +364,7 @@ export function createGame({
       skids: [],
       events: [],
       contacts: {},
-      tireWall: createTireWall(),
+      tireWall: createTireWall(event.mode),
       wallMoving: false,
       wallRevision: 0,
       winner: null,
@@ -699,8 +736,16 @@ function trackWalls(g, c) {
   c.y = TRACK.y + ny * radius;
   const sign = inner ? -1 : 1,
     impact = Math.max(0, (c.vx * nx + c.vy * ny) * sign);
-  c.vx -= nx * sign * impact * 1.2;
-  c.vy -= ny * sign * impact * 1.2;
+  c.vx -= nx * sign * impact * 1.6;
+  c.vy -= ny * sign * impact * 1.6;
+  if (impact > 35)
+    hitTireWall(
+      g,
+      qx + nx * (inner ? TRACK.innerY : TRACK.outerY),
+      TRACK.y + ny * (inner ? TRACK.innerY : TRACK.outerY),
+      { x: nx * sign, y: ny * sign },
+      impact,
+    );
   if (impact > 70 && c.alive) {
     hurt(g, c, (impact - 55) * 0.025, { x: nx * sign, y: ny * sign });
     emit(g, "impact", { power: impact / 300 });
@@ -1343,8 +1388,16 @@ function figureWalls(g, c) {
     c.x = p.x + n.x * limit;
     c.y = p.y + n.y * limit;
     const impact = Math.max(0, c.vx * n.x + c.vy * n.y);
-    c.vx -= n.x * impact * 1.25;
-    c.vy -= n.y * impact * 1.25;
+    c.vx -= n.x * impact * 1.6;
+    c.vy -= n.y * impact * 1.6;
+    if (impact > 35)
+      hitTireWall(
+        g,
+        p.x + n.x * TRACK.figureHalfWidth,
+        p.y + n.y * TRACK.figureHalfWidth,
+        n,
+        impact,
+      );
     if (impact > 75) hurt(g, c, (impact - 60) * 0.025, n);
   }
 }

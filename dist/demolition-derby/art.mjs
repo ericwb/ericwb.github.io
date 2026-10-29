@@ -10,7 +10,7 @@ import {
   player,
   isRace,
   EVENTS,
-} from "./model.mjs?v=reactive-tire-wall";
+} from "./model.mjs?v=circuit-tire-walls";
 const TAU = Math.PI * 2;
 // Animated heat field, viewed straight down into the engine fire.
 const fireFrames = new Map();
@@ -202,20 +202,6 @@ function raceArena(c, g) {
   stadium(c, TRACK.innerY);
   c.fillStyle = "#657252";
   c.fill();
-  for (let angle = 0; angle < TAU; angle += 0.08)
-    for (const radius of [TRACK.innerY, TRACK.outerY]) {
-      const pts = [
-        [angle, -5],
-        [angle + 0.08, -5],
-        [angle + 0.08, 5],
-        [angle, 5],
-      ].map(([a, edge]) => trackPoint(a, radius + edge - TRACK.lineY));
-      c.beginPath();
-      pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
-      c.closePath();
-      c.fillStyle = Math.round(angle / 0.08) % 2 ? "#c5a06b" : "#8d673e";
-      c.fill();
-    }
   c.save();
   c.beginPath();
   stadium(c, TRACK.outerY, false);
@@ -224,29 +210,6 @@ function raceArena(c, g) {
   dirtSurface(c);
   drawSkids(c, g);
   c.restore();
-  text(
-    c,
-    g.mode === "trailer" ? "KING OF THE HILL" : "FIVE LAPS",
-    600,
-    409,
-    23,
-    "#d7d1a9",
-    "center",
-  );
-  text(
-    c,
-    g.mode === "trailer" ? "CLIMB ON · PARK · HOLD" : "KEEP IT RUNNING",
-    600,
-    432,
-    13,
-    "#c2c9a2",
-    "center",
-  );
-  for (const x of [400, 800]) {
-    rounded(c, x - 20, 400, 40, 22, 4, "#40533f");
-    for (let i = 0; i < 4; i++)
-      ellipse(c, x - 14 + i * 9, 412, 6, 7, "#273c34");
-  }
   for (
     let y = TRACK.y + TRACK.innerY + 8;
     y < TRACK.y + TRACK.outerY - 6;
@@ -277,6 +240,7 @@ function raceArena(c, g) {
     c.stroke();
     c.restore();
   }
+  arenaBoundary(c, g);
 }
 function figureArena(c, g) {
   c.fillStyle = "#243d34";
@@ -301,21 +265,10 @@ function figureArena(c, g) {
   c.stroke();
   dirtSurface(c, true);
   drawSkids(c, g);
-  for (const x of [350, 850]) {
-    text(
-      c,
-      g.towing ? "TRUCK & RV" : "FIGURE",
-      x,
-      410,
-      g.towing ? 14 : 18,
-      "#b6c9a1",
-      "center",
-    );
-    text(c, "EIGHT", x, 436, 18, "#b6c9a1", "center");
-  }
   text(c, "LIVE CROSSING", 600, 155, 11, "#edc789", "center");
   for (let i = 0; i < 8; i++)
     rounded(c, 515 + i * 9, 305, 8, 9, 0, i % 2 ? "#e3d5b0" : "#263e33");
+  arenaBoundary(c, g);
 }
 function drawChains(c, g) {
   for (let i = 0; i < g.cars.length; i += 2) {
