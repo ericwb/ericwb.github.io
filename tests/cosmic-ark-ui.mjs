@@ -83,6 +83,7 @@ globalThis.Image = class {
     this.url = value;
   }
 };
+const records=new Map([["cosmic-ark-best","37"]]);globalThis.localStorage={getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v)};
 await import("../dist/cosmic-ark/game.mjs");
 assert.equal(
   node("start").disabled,
@@ -176,3 +177,8 @@ assert.equal(depth, 0);
 console.log(
   "Cosmic Ark UI passed: keyboard/touch, beam, pause, blur, results, restart and Canvas state",
 );
+
+assert(node('best').textContent.includes('37'),'Saved record appears on load');
+app.start();
+app.snapshot.score=60;frames(1);assert.equal(records.get('cosmic-ark-best'),'60');
+app.start();frames(1);assert.equal(records.get('cosmic-ark-best'),'60','Restart keeps saved high score');

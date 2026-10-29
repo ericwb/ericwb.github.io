@@ -1,3 +1,4 @@
+import { highScore } from "../high-scores.mjs?v=browser-records";
 import { createGame, step, W, H } from "./model.mjs?v=diverse-worlds";
 import { render, loadArtAssets } from "./art.mjs?v=diverse-worlds";
 import { SpaceAudio } from "./audio.mjs?v=diverse-worlds";
@@ -12,6 +13,10 @@ let g = createGame(),
   last = 0,
   acc = 0,
   overShown = false;
+const record = highScore(
+  "cosmic-ark-best",
+  (score) => ($("best").textContent = "BEST " + score.toLocaleString()),
+);
 // Load local textured sprites before the player can launch.
 if (typeof Image !== "undefined") {
   $("start").disabled = true;
@@ -146,6 +151,7 @@ function input() {
   };
 }
 function result() {
+  record.submit(g.score);
   overShown = true;
   clear();
   $("eyebrow").textContent = "SIGNAL LOST · MISSION COMPLETE";
@@ -194,6 +200,7 @@ function frame(now) {
     g.time += dt;
   }
   audio.beam(started && !paused && g.phase === "rescue" && g.shuttle.beam);
+  if (started) record.submit(g.score);
   render(ctx, g);
   if (g.phase === "over" && !overShown && !paused) {
     if (g.phaseTime > 1.8) result();

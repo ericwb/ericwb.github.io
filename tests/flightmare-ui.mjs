@@ -87,6 +87,7 @@ globalThis.ResizeObserver = class {
   observe() {}
 };
 globalThis.requestAnimationFrame = (f) => (raf = f);
+const records=new Map([["flightmare-best","37"]]);globalThis.localStorage={getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v)};
 await import("../dist/flightmare/game.mjs");
 const app = window.Flightmare;
 const frames = (n) => {
@@ -173,3 +174,8 @@ assert.equal(depth, 0, "Canvas state must balance");
 console.log(
   "Flightmare UI passed: map click/steering, engagement latch, independent flight axes, keyboard/touch, pause/blur, results/restart",
 );
+
+assert(node('best').textContent.includes('37'),'Saved record appears on load');
+app.start();
+app.snapshot.score=60;frames(1);assert.equal(records.get('flightmare-best'),'60');
+app.start();frames(1);assert.equal(records.get('flightmare-best'),'60','Restart keeps saved high score');

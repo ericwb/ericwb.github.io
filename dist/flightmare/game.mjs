@@ -1,3 +1,4 @@
+import { highScore } from "../high-scores.mjs?v=browser-records";
 import {
   createGame,
   step,
@@ -26,6 +27,10 @@ let g = createGame(),
   blockFire = false,
   lastNotice = "",
   hudClock = 0;
+const record = highScore(
+  "flightmare-best",
+  (score) => ($("best").textContent = "BEST " + score.toLocaleString()),
+);
 function resize() {
   const d = Math.min(window.devicePixelRatio || 1, 2),
     w = canvas.clientWidth || W;
@@ -267,6 +272,7 @@ function input() {
   };
 }
 function result() {
+  record.submit(g.score);
   overShown = true;
   $("pause").disabled = true;
   clear();
@@ -296,6 +302,7 @@ function frame(now) {
     }
   } else if (!started) g.time += dt;
   audio.update(g, started && !paused);
+  if (started) record.submit(g.score);
   render(ctx, g);
   hudClock += dt;
   if (hudClock > 0.2) {
