@@ -31,7 +31,7 @@ export class SpaceAudio {
   loadWarp() {
     if (!this.ctx) return Promise.resolve(null);
     this.warpLoading ??= fetch(
-      new URL("./assets/warp-engage.wav", import.meta.url),
+      new URL("./assets/warp-whoosh.mp3", import.meta.url),
     )
       .then((response) => {
         if (!response.ok) throw new Error("Warp audio unavailable");

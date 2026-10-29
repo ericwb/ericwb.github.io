@@ -9,10 +9,10 @@ The red split-hull mothership redesign was guided by the user's screenshot of th
 
 Asteroid atlas: assets/asteroids.png. The complete generation prompt and mode are saved in assets/asteroids.prompt.txt.
 
-Warp sound: "Warp Engine Engage Sound" by bart
-https://opengameart.org/content/warp-engine-engage-sound
-License: CC0 1.0 (public domain dedication)
-https://creativecommons.org/publicdomain/zero/1.0/
-Source: warp engine engage_0-16bit.wav
-Local asset: assets/warp-engage.wav
-Adaptation: tempo-compressed to fit the three-second warp transition, with short fades. Pitch preserved.
+Warp sound: "Scifi Anime Whoosh 97" by floraphonic
+https://pixabay.com/sound-effects/film-special-effects-scifi-anime-whoosh-97-183890/
+License: Pixabay Content License
+https://pixabay.com/service/license-summary/
+Source: floraphonic-scifi-anime-whoosh-97-183890.mp3 (provided by the user)
+Local asset: assets/warp-whoosh.mp3
+The supplied MP3 is used unchanged, at its original speed and pitch.
