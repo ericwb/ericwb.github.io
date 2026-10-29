@@ -1,7 +1,7 @@
 import { highScore } from "../high-scores.mjs?v=browser-records";
-import { createGame, step, W, H } from "./model.mjs?v=floraphonic-warp";
-import { render, loadArtAssets } from "./art.mjs?v=floraphonic-warp";
-import { SpaceAudio } from "./audio.mjs?v=floraphonic-warp";
+import { createGame, step, W, H } from "./model.mjs?v=sampled-laser-effects";
+import { render, loadArtAssets } from "./art.mjs?v=sampled-laser-effects";
+import { SpaceAudio } from "./audio.mjs?v=sampled-laser-effects";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),

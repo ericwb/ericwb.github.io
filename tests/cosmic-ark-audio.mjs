@@ -55,3 +55,59 @@ assert.equal(starts, 2);
 console.log(
   "PASS: bundled warp recording, decoding and cache reuse, sample playback, mute and pause guards",
 );
+
+// Both laser events play their own bundled recordings without an oscillator fallback.
+const sampleBytes = new Map(),
+  sampleBuffers = new Map();
+for (const name of ["ark-laser", "surface-laser"]) {
+  const bytes = readFileSync(
+    new URL(`../dist/cosmic-ark/assets/${name}.wav`, import.meta.url),
+  );
+  assert.equal(bytes.toString("ascii", 0, 4), "RIFF");
+  assert.equal(bytes.toString("ascii", 8, 12), "WAVE");
+  sampleBytes.set(name, bytes);
+  sampleBuffers.set(bytes.length, { name });
+}
+let laserFetches = 0;
+const played = [];
+globalThis.fetch = async (url) => {
+  const name = url.pathname.split("/").at(-1).replace(".wav", "");
+  const bytes = sampleBytes.get(name);
+  assert(bytes);
+  laserFetches++;
+  return {
+    ok: true,
+    arrayBuffer: async () =>
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+  };
+};
+const lasers = new SpaceAudio();
+lasers.ctx = {
+  state: "running",
+  currentTime: 0,
+  destination: {},
+  decodeAudioData: async (bytes) => sampleBuffers.get(bytes.byteLength),
+  createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
+  createBufferSource: () => ({
+    connect() {},
+    disconnect() {},
+    start() {
+      played.push(this.buffer.name);
+    },
+  }),
+};
+await lasers.loadLasers();
+lasers.play("shot");
+lasers.play("laser");
+assert.deepEqual(played, ["ark-laser", "surface-laser"]);
+await lasers.loadLasers();
+assert.equal(laserFetches, 2, "Laser samples should be cached");
+lasers.enabled = false;
+await lasers.fireLaser("shot");
+lasers.enabled = true;
+lasers.ctx.state = "suspended";
+await lasers.fireLaser("laser");
+assert.equal(played.length, 2);
+console.log(
+  "PASS: separate bundled Ark/surface laser effects, event routing, preload caching and mute/pause guards",
+);

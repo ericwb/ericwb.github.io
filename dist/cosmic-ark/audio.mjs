@@ -10,6 +10,7 @@ export class SpaceAudio {
     this.ctx ??= new AC();
     this.ctx.resume();
     this.loadWarp();
+    this.loadLasers();
   }
   tone(freq, end, duration, type = "sine", volume = 0.1, delay = 0) {
     if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
@@ -61,10 +62,58 @@ export class SpaceAudio {
       gain.disconnect();
     };
   }
+  loadLasers() {
+    if (!this.ctx) return Promise.resolve({});
+    this.laserLoading ??= Promise.all(
+      ["ark-laser", "surface-laser"].map(async (name) => {
+        try {
+          const response = await fetch(
+            new URL(`./assets/${name}.wav`, import.meta.url),
+          );
+          if (!response.ok) return null;
+          return [
+            name,
+            await this.ctx.decodeAudioData(await response.arrayBuffer()),
+          ];
+        } catch {
+          return null;
+        }
+      }),
+    ).then(
+      (entries) =>
+        (this.laserBuffers = Object.fromEntries(entries.filter(Boolean))),
+    );
+    return this.laserLoading;
+  }
+  async fireLaser(event) {
+    if (!this.enabled || !this.ctx || this.ctx.state !== "running") return;
+    const c = this.ctx,
+      time = c.currentTime ?? 0,
+      buffers = this.laserBuffers ?? (await this.loadLasers());
+    if (
+      !this.enabled ||
+      c.state !== "running" ||
+      (c.currentTime ?? 0) - time > 0.2
+    )
+      return;
+    const buffer = buffers[event === "shot" ? "ark-laser" : "surface-laser"];
+    if (!buffer) return;
+    const source = c.createBufferSource(),
+      gain = c.createGain();
+    source.buffer = buffer;
+    gain.gain.value = event === "shot" ? 0.22 : 0.32;
+    source.connect(gain);
+    gain.connect(c.destination);
+    source.start();
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+    };
+  }
   play(event) {
-    if (event === "shot") this.tone(700, 110, 0.16, "sawtooth", 0.055);
+    if (event === "shot") this.fireLaser("shot");
     if (event === "break") this.tone(135, 30, 0.3, "triangle", 0.14);
-    if (event === "laser") this.tone(1400, 140, 0.09, "sawtooth", 0.06);
+    if (event === "laser") this.fireLaser("laser");
     if (event === "hit") {
       this.tone(100, 25, 0.6, "sawtooth", 0.12);
       this.tone(63, 22, 0.7, "triangle", 0.14);

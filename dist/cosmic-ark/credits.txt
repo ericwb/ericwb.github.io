@@ -16,3 +16,10 @@ https://pixabay.com/service/license-summary/
 Source: floraphonic-scifi-anime-whoosh-97-183890.mp3 (provided by the user)
 Local asset: assets/warp-whoosh.mp3
 The supplied MP3 is used unchanged, at its original speed and pitch.
+
+Laser effects: "Space Sound Effects" by messersm
+https://opengameart.org/content/space-sound-effects
+License: CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+Source pack: SpaceSFX1.zip — laser4.ogg (Ark shot), laser2.ogg (surface beam).
+Local assets: assets/ark-laser.wav and assets/surface-laser.wav
+Converted to PCM WAV for browser compatibility; original timing and pitch preserved.
