@@ -49,6 +49,7 @@ function clear() {
     .forEach((b) => b.classList.remove("active"));
 }
 function menu(kind) {
+  $("pause").disabled = kind === "over" || kind === "complete";
   $("overlay").hidden = false;
   $("setup").hidden = kind === "pause";
   $("result").hidden = !["over", "complete"].includes(kind);
@@ -113,6 +114,7 @@ function updateVehicleChoice() {
   );
 }
 function showGarage() {
+  $("pause").disabled = true;
   clear();
   $("overlay").hidden = true;
   $("garage").hidden = false;
@@ -132,6 +134,7 @@ function showGarage() {
 }
 function launchVehicle() {
   if (!beginRound(game, $("vehicle-choice").value)) return false;
+  $("pause").disabled = false;
   clear();
   $("garage").hidden = true;
   accumulator = 0;
@@ -187,12 +190,14 @@ function testRound(round) {
   accumulator = 0;
   seen = game.state;
   $("overlay").hidden = true;
+  $("pause").disabled = false;
   $("pause").textContent = "Pause";
   canvas.focus();
   return true;
 }
 $("test-launch").onclick = () => testRound($("test-round").value);
 $("test-close").onclick = closeTester;
+$("pause").disabled = true;
 function start() {
   if (testOpen) closeTester();
   audio.unlock();
@@ -209,6 +214,7 @@ function start() {
   }
   accumulator = 0;
   $("overlay").hidden = true;
+  $("pause").disabled = game.state === "selecting";
   $("pause").textContent = "Pause";
   seen = game.state;
   if (game.state === "selecting") showGarage();

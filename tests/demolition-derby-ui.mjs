@@ -95,11 +95,14 @@ function startFromMenu() {
   if (app.snapshot.state === "selecting") {
     assert(!node("garage").hidden);
     assert(app.launchVehicle());
+    assert.equal(node("pause").disabled,false,"Starting the round must enable Pause");
   }
 }
+assert.equal(node("pause").disabled,true,"Pause must be disabled before starting");
 // Initial garage stays frozen, offers only legal vehicles and applies a choice.
 node("start").emit("click");
 assert.equal(app.snapshot.state, "selecting");
+assert.equal(node("pause").disabled,true,"Pause must stay disabled while choosing a car");
 assert(!node("garage").hidden);
 const selectionTime = app.snapshot.time;
 frames(15);
@@ -111,6 +114,7 @@ assert(node("vehicle-stats").innerHTML.includes("Durability"));
 node("vehicle-choice").value = "fullsedan";
 node("vehicle-choice").emit("change");
 assert(app.launchVehicle());
+    assert.equal(node("pause").disabled,false,"Starting the round must enable Pause");
 // Return to title flow for the existing control checks.
 app.snapshot.state = "over";
 frames(1);
@@ -193,6 +197,7 @@ assert.equal(app.snapshot.state, "selecting");
 assert(!node("garage").hidden);
 assert(node("garage-grid").textContent.includes("POSITION 1"));
 assert(app.launchVehicle());
+    assert.equal(node("pause").disabled,false,"Starting the round must enable Pause");
 assert.equal(app.snapshot.state, "countdown");
 assert(node("overlay").hidden, "Winning reopened the menu");
 assert.equal(app.snapshot.score, 1250);

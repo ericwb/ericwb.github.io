@@ -88,7 +88,9 @@ function key(code, type = "keydown") {
 frames(10);
 assert.equal(app.snapshot.time, 0);
 assert.equal(node("best").textContent, "BEST 800");
+assert.equal(node("pause").disabled,true,"Pause must be disabled on the title screen");
 node("start").emit("click");
+assert.equal(node("pause").disabled,false,"Starting must enable Pause");
 assert(node("overlay").hidden);
 app.snapshot.obstacles = [];
 app.snapshot.nextUfo = 9999;

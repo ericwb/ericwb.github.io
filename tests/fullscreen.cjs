@@ -189,6 +189,8 @@ function environment({
   for (const file of files) {
     const s = fs.readFileSync("dist/" + file, "utf8");
     assert(s.includes('id="fullscreen"'), file);
+    const pauseTag=s.match(/<button\b[^>]*id="pause"[^>]*>/)?.[0];
+    assert(/\bdisabled\b/.test(pauseTag),"Pause must initially be disabled: "+file);
     const header = s.match(
       /<header class="arcade-header">([\s\S]*?)<\/header>/,
     )?.[1];

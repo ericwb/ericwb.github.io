@@ -26,6 +26,7 @@ function resize() {
 new ResizeObserver(resize).observe(canvas);
 resize();
 function menu(kind) {
+  $("pause").disabled = kind === "over";
   $("overlay").hidden = false;
   $("setup").hidden = kind === "pause";
   $("result").hidden = kind !== "over";
@@ -65,6 +66,7 @@ function clear() {
     .querySelectorAll("[data-key]")
     .forEach((b) => b.classList.remove("active"));
 }
+$("pause").disabled = true;
 function start() {
   audio.unlock();
   clear();
@@ -79,6 +81,7 @@ function start() {
   }
   accumulator = 0;
   $("overlay").hidden = true;
+  $("pause").disabled = false;
   $("pause").textContent = "Pause";
   seen = game.state;
   canvas.focus();

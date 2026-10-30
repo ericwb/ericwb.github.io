@@ -71,6 +71,7 @@ function updateControls() {
     ? "P1: A / Space · P2: L / Enter · Shared city & score"
     : "A / S / D: left / center / right fire · P / Esc: pause";
 }
+$("pause").disabled = true;
 function start() {
   g = createGame({
     mode: $("mode").value,

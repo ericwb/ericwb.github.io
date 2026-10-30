@@ -205,7 +205,7 @@
 }
 </style></head>
   <body>
-    <header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Moon Patrol</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="true" type="button">Sound on</button><button id="pause" type="button">Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header>
+    <header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Moon Patrol</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="true" type="button">Sound on</button><button id="pause" type="button" disabled>Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header>
     <main>
       <section class="stage" id="stage">
         <canvas
@@ -279,7 +279,7 @@
         ><a href="credits.txt">Game notes & credits ↗</a>
       </footer>
     </main>
-    <script type="module" src="game.mjs?v=ufo-flybys"></script>
+    <script type="module" src="game.mjs?v=pause-availability"></script>
   <script id="arcade-screen-controls">
 (() => {
   function initialize() {

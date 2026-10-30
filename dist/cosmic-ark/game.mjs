@@ -60,6 +60,7 @@ function overlay(show) {
   $("overlay").hidden = !show;
   $("stage").classList.toggle("menu-open", show);
 }
+$("pause").disabled = true;
 function start() {
   g = createGame($("difficulty").value, Date.now() >>> 0);
   started = true;
@@ -70,6 +71,7 @@ function start() {
   overlay(false);
   audio.unlock();
   canvas.focus();
+  $("pause").disabled = false;
   $("pause").textContent = "Pause";
   $("status").textContent =
     "Meteor defense: tap a direction to fire. Release between shots.";
@@ -145,6 +147,7 @@ function input() {
   };
 }
 function result() {
+  $("pause").disabled = true;
   record.submit(g.score);
   overShown = true;
   clear();

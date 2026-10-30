@@ -1,5 +1,6 @@
 'use strict';
 const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),$=id=>document.getElementById(id),keys=new Set();let difficulty='normal';const CPU_LEVELS={easy:{reaction:[.2,.38],rest:[.7,1.2],accuracy:.75,think:[1.1,1.7],aim:25,jumpMiss:.22},normal:{reaction:[.09,.18],rest:[.35,.65],accuracy:.9,think:[.7,1.1],aim:14,jumpMiss:.13},hard:{reaction:[.025,.07],rest:[.12,.28],accuracy:.98,think:[.4,.7],aim:6,jumpMiss:.07}};let tug=null,claims=new Map(),dragonIn=0,mothIn=0,mosquitoIn=0,nextFlyIn=1;let weather={wait:25,left:0,intensity:0,time:0};let finale=null;let state='ready',remaining=90,t=0,flies=[],particles=[],frogs=[],duo=false,sound=true,audio,best=0;
+$('pause').disabled=true;
 try{best=+localStorage.getItem('pond-best')||0}catch{}$('best').textContent='BEST '+best;
 const rand=(a,b)=>a+Math.random()*(b-a),pads=[{x:220,y:450,r:140},{x:600,y:474,r:90},{x:980,y:450,r:140}];
 pads.forEach((p,i)=>Object.assign(p,{anchorX:p.x,anchorY:p.y,swayPhase:i*2.1,swayTime:0,swayTilt:0}));

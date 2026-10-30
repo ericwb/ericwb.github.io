@@ -33,6 +33,7 @@ function clear() {
     .forEach((b) => b.classList.remove("active"));
 }
 function menu(kind) {
+  $("pause").disabled = kind === "over";
   $("overlay").hidden = false;
   $("setup").hidden = kind === "pause";
   $("result").hidden = kind !== "over";
@@ -63,6 +64,7 @@ function menu(kind) {
       `${game.score.toLocaleString()} points · Sector ${String.fromCharCode(65 + game.checkpoint)} · Circuit ${game.round}`;
   $("pause").textContent = kind === "pause" ? "Resume" : "Pause";
 }
+$("pause").disabled = true;
 function start() {
   audio.unlock();
   clear();
@@ -76,6 +78,7 @@ function start() {
   }
   accumulator = 0;
   $("overlay").hidden = true;
+  $("pause").disabled = false;
   $("pause").textContent = "Pause";
   seen = game.state;
   canvas.focus();

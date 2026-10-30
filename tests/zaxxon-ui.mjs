@@ -83,7 +83,9 @@ function key(code, type = "keydown") {
 const initial = app.snapshot.time;
 frames(10);
 assert.equal(app.snapshot.time, initial, "Title screen advanced gameplay");
+assert.equal(node("pause").disabled,true,"Pause must be disabled on the title screen");
 node("start").emit("click");
+assert.equal(node("pause").disabled,false,"Starting must enable Pause");
 assert(node("overlay").hidden);
 let p = app.snapshot.player,
   x = p.x,

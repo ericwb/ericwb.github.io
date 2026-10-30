@@ -49,6 +49,7 @@ function overlay(show) {
   $("overlay").hidden = !show;
   $("stage").classList.toggle("menu-open", show);
 }
+$("pause").disabled = true;
 function start() {
   g = createGame($("difficulty").value, Date.now() >>> 0);
   started = true;

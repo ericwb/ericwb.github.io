@@ -100,7 +100,9 @@ function key(code, type = "keydown") {
   events[type]({ code, target: { tagName: "CANVAS" }, preventDefault() {} });
 }
 assert(!node("overlay").hidden);
+assert.equal(node("pause").disabled,true,"Pause must be disabled on the title screen");
 node("start").emit("click");
+assert.equal(node("pause").disabled,false,"Starting must enable Pause");
 assert(node("overlay").hidden);
 assert.equal(app.snapshot.phase, "map");
 const x = app.snapshot.player.x;
