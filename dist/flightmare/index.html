@@ -22,6 +22,8 @@
   overflow: hidden;
 }
 [data-arcade-fullscreen].arcade-is-fullscreen {
+  box-sizing: border-box;
+  padding: var(--arcade-tools-height, 54px) 0 0 !important;
   position: fixed !important;
   inset: 0 !important;
   z-index: 10000 !important;
@@ -64,28 +66,6 @@
   position: relative;
   z-index: 5;
 }
-.arcade-exit-fullscreen {
-  position: absolute;
-  z-index: 100;
-  right: 12px;
-  top: 8px;
-  padding: 7px 10px !important;
-  margin: 0 !important;
-  background: #101e30db !important;
-  color: #e6eddf !important;
-  border: 1px solid #dce7d55c !important;
-  border-radius: 7px;
-  font: 11px sans-serif;
-  cursor: pointer;
-  opacity: 0.8;
-}
-.arcade-exit-fullscreen:hover,
-.arcade-exit-fullscreen:focus-visible {
-  opacity: 1;
-}
-.arcade-exit-fullscreen[hidden] {
-  display: none !important;
-}
 @media (max-width: 700px) {
   .toolbar {
     flex-wrap: wrap;
@@ -97,22 +77,134 @@
     flex-wrap: wrap;
     gap: 4px;
   }
-  .arcade-exit-fullscreen {
-    font-size: 10px;
-    right: 6px;
-    top: 5px;
+}
+
+/* The same controls and order on every game, including fullscreen. */
+.arcade-header {
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #ffffff18;
+  box-sizing: border-box;
+}
+.arcade-header > .arcade-home {
+  color: #e6eddf;
+  text-decoration: none;
+  font:
+    600 11px "DM Sans",
+    sans-serif;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+}
+.arcade-header > .arcade-game-title {
+  color: #b9c9c0;
+  font:
+    600 12px "DM Sans",
+    sans-serif;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-align: center;
+}
+.arcade-game-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+}
+.arcade-game-tools > button {
+  display: inline-block !important;
+  box-sizing: border-box;
+  min-height: 38px;
+  margin: 0 !important;
+  padding: 9px 13px !important;
+  border: 1px solid #adbeae40 !important;
+  border-radius: 7px !important;
+  background: #1b2d32 !important;
+  color: #e6eddf !important;
+  font:
+    500 12px/18px "DM Sans",
+    sans-serif !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.arcade-game-tools > button:hover {
+  border-color: #c6df9c !important;
+  background: #2b403b !important;
+}
+.arcade-game-tools > button:focus-visible {
+  outline: 3px solid #d0ed8a;
+  outline-offset: 3px;
+}
+.arcade-game-tools > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.arcade-is-fullscreen > .arcade-game-tools {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 100;
+}
+.arcade-page-best {
+  color: #b9c9c0;
+  font:
+    12px "DM Sans",
+    sans-serif;
+  text-align: right;
+  margin: 12px 0;
+}
+@media (max-width: 900px) {
+  .arcade-header > .arcade-game-title {
+    display: none !important;
   }
+}
+@media (max-width: 600px) {
+  .arcade-header {
+    padding: 12px 16px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .arcade-header > .arcade-home {
+    flex: 1;
+  }
+  .arcade-header > .arcade-game-tools {
+    margin-left: auto;
+  }
+  .arcade-game-tools {
+    gap: 6px;
+  }
+  .arcade-game-tools > button {
+    font-size: 11px !important;
+    padding: 8px 10px !important;
+    min-height: 36px;
+  }
+  .arcade-is-fullscreen > .arcade-game-tools {
+    right: 8px;
+  }
+}
+.arcade-is-fullscreen > .hud {
+  top: calc(var(--arcade-tools-height, 54px) + 20px) !important;
+}
+.arcade-is-fullscreen > .notice {
+  top: calc(var(--arcade-tools-height, 54px) + 95px) !important;
+}
+.arcade-is-fullscreen > #weather-note {
+  top: calc(var(--arcade-tools-height, 54px) + 100px) !important;
+}
+.arcade-is-fullscreen > #predator-note {
+  top: calc(var(--arcade-tools-height, 54px) + 140px) !important;
 }
 </style></head>
   <body>
-    <header>
-      <a href="../">← LITTLE ARCADE</a><span>FLIGHTMARE / 2345</span>
-      <nav>
-        <button id="sound" aria-pressed="true">Sound on</button
-        ><button id="pause">Pause</button
-        ><button id="fullscreen">Full screen</button>
-      </nav>
-    </header>
+    <header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Flightmare</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="true" type="button">Sound on</button><button id="pause" type="button">Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header>
     <main>
       <div class="stage" id="stage">
         <canvas
@@ -259,13 +351,9 @@
     const ratio =
       Number.isFinite(originalRatio) && originalRatio > 0 ? originalRatio : 1.5;
     stage.dataset.arcadeFullscreen = "";
-    const exit = document.createElement("button");
-    exit.className = "arcade-exit-fullscreen";
-    exit.type = "button";
-    exit.textContent = "Exit full screen ⛶";
-    exit.setAttribute("aria-label", "Exit full screen");
-    exit.hidden = true;
-    stage.append(exit);
+    const tools = button.closest(".arcade-game-tools");
+    const toolsParent = tools.parentNode,
+      toolsNext = tools.nextSibling;
     const touch = document.querySelector(".touch-controls, .touch");
     const touchParent = touch?.parentNode,
       touchNext = touch?.nextSibling;
@@ -276,7 +364,9 @@
       document.fullscreenElement || document.webkitFullscreenElement;
     function resize() {
       if (!expanded) return;
-      let reserved = 0;
+      const toolsHeight = tools.getBoundingClientRect().height + 16;
+      stage.style.setProperty("--arcade-tools-height", `${toolsHeight}px`);
+      let reserved = toolsHeight;
       for (const item of stage.querySelectorAll(
         ".toolbar, .instruments, .touch, .touch-controls",
       ))
@@ -290,7 +380,9 @@
     function sync() {
       stage.classList.toggle("arcade-is-fullscreen", expanded);
       document.body.classList.toggle("arcade-fullscreen-open", expanded);
-      exit.hidden = !expanded;
+      if (expanded && tools.parentNode !== stage) stage.append(tools);
+      if (!expanded && tools.parentNode === stage)
+        toolsParent.insertBefore(tools, toolsNext);
       button.textContent = expanded ? "Exit full screen" : "Full screen";
       button.setAttribute("aria-label", button.textContent);
       button.setAttribute("aria-pressed", String(expanded));
@@ -352,7 +444,6 @@
       resize();
     }
     button.addEventListener("click", toggle);
-    exit.addEventListener("click", leave);
     document.addEventListener("fullscreenchange", nativeChanged);
     document.addEventListener("webkitfullscreenchange", nativeChanged);
     window.addEventListener("resize", resize);

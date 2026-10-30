@@ -46,17 +46,23 @@ function environment({
     body = node(),
     touch = node(),
     parent = node(),
+    tools = node(),
+    header = node(),
     root = node();
   canvas.getAttribute = (k) => (k === "width" ? "1200" : "800");
   touch.parentNode = parent;
   touch.nextSibling = null;
-  let exit;
+  tools.parentNode = header;
+  tools.nextSibling = null;
+  button.closest = () => tools;
+  header.insertBefore = (n) => {
+    n.parentNode = header;
+  };
   parent.insertBefore = (n) => {
     n.parentNode = parent;
   };
   stage.append = (n) => {
     n.parentNode = stage;
-    if (n !== touch) exit = n;
   };
   stage.querySelector = () => canvas;
   stage.querySelectorAll = () => (touch.parentNode === stage ? [touch] : []);
@@ -111,9 +117,8 @@ function environment({
     body,
     touch,
     parent,
-    get exit() {
-      return exit;
-    },
+    tools,
+    header,
     root,
     ready() {
       domAvailable = true;
@@ -130,13 +135,13 @@ function environment({
   await e.button.handlers.click();
   assert.equal(e.doc.fullscreenElement, e.root);
   assert.equal(e.button["aria-pressed"], "true");
-  assert(!e.exit.hidden);
+  assert.equal(e.tools.parentNode, e.stage);
   assert(e.canvas.focused);
   assert.equal(e.touch.parentNode, e.stage);
-  assert.equal(e.stage.style["--arcade-canvas-width"], "1257px");
-  await e.exit.handlers.click();
+  assert.equal(e.stage.style["--arcade-canvas-width"], "1158px");
+  await e.button.handlers.click();
   assert.equal(e.doc.fullscreenElement, null);
-  assert(e.exit.hidden);
+  assert.equal(e.tools.parentNode, e.header);
   assert.equal(e.touch.parentNode, e.parent);
   for (const config of [{}, { native: true, reject: true }]) {
     e = environment(config);
@@ -160,10 +165,10 @@ function environment({
   e.ready();
   await e.button.handlers.click();
   assert.equal(e.doc.fullscreenElement, e.root);
-  assert(!e.exit.hidden);
+  assert.equal(e.tools.parentNode, e.stage);
   e.doc.fullscreenElement = null;
   e.events.fullscreenchange();
-  assert(e.exit.hidden);
+  assert.equal(e.tools.parentNode, e.header);
   assert(
     !e.body.classList.contains("arcade-fullscreen-open"),
     "Browser Escape must restore page",
@@ -184,6 +189,30 @@ function environment({
   for (const file of files) {
     const s = fs.readFileSync("dist/" + file, "utf8");
     assert(s.includes('id="fullscreen"'), file);
+    const header = s.match(
+      /<header class="arcade-header">([\s\S]*?)<\/header>/,
+    )?.[1];
+    assert(header, "Missing common header: " + file);
+    assert.deepEqual(
+      [...header.matchAll(/<button\b[^>]*id="([^"]+)"/g)].map((m) => m[1]),
+      ["sound", "pause", "fullscreen"],
+      "Control order differs: " + file,
+    );
+    for (const id of ["sound", "pause", "fullscreen"])
+      assert.equal(
+        [...s.matchAll(new RegExp('id="' + id + '"', "g"))].length,
+        1,
+        "Duplicate control " + id + ": " + file,
+      );
+    assert(
+      /id="fullscreen"[^>]*>Full screen<\/button>/.test(header),
+      "Fullscreen must have a text label: " + file,
+    );
+    assert(
+      /id="pause"[^>]*>Pause<\/button>/.test(header),
+      "Pause must have the same label: " + file,
+    );
+
     assert(
       !/<script\b[^>]*src="[^"\s]*fullscreen\.js/.test(s),
       "Must not depend on the failed external download: " + file,
@@ -208,7 +237,7 @@ function environment({
     );
   }
   console.log(
-    "PASS: all nine self-contained game fullscreen controls, no external control downloads, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
+    "PASS: all nine self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
   );
 })().catch((e) => {
   console.error(e);

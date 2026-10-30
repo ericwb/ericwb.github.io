@@ -13,13 +13,9 @@
     const ratio =
       Number.isFinite(originalRatio) && originalRatio > 0 ? originalRatio : 1.5;
     stage.dataset.arcadeFullscreen = "";
-    const exit = document.createElement("button");
-    exit.className = "arcade-exit-fullscreen";
-    exit.type = "button";
-    exit.textContent = "Exit full screen ⛶";
-    exit.setAttribute("aria-label", "Exit full screen");
-    exit.hidden = true;
-    stage.append(exit);
+    const tools = button.closest(".arcade-game-tools");
+    const toolsParent = tools.parentNode,
+      toolsNext = tools.nextSibling;
     const touch = document.querySelector(".touch-controls, .touch");
     const touchParent = touch?.parentNode,
       touchNext = touch?.nextSibling;
@@ -30,7 +26,9 @@
       document.fullscreenElement || document.webkitFullscreenElement;
     function resize() {
       if (!expanded) return;
-      let reserved = 0;
+      const toolsHeight = tools.getBoundingClientRect().height + 16;
+      stage.style.setProperty("--arcade-tools-height", `${toolsHeight}px`);
+      let reserved = toolsHeight;
       for (const item of stage.querySelectorAll(
         ".toolbar, .instruments, .touch, .touch-controls",
       ))
@@ -44,7 +42,9 @@
     function sync() {
       stage.classList.toggle("arcade-is-fullscreen", expanded);
       document.body.classList.toggle("arcade-fullscreen-open", expanded);
-      exit.hidden = !expanded;
+      if (expanded && tools.parentNode !== stage) stage.append(tools);
+      if (!expanded && tools.parentNode === stage)
+        toolsParent.insertBefore(tools, toolsNext);
       button.textContent = expanded ? "Exit full screen" : "Full screen";
       button.setAttribute("aria-label", button.textContent);
       button.setAttribute("aria-pressed", String(expanded));
@@ -106,7 +106,6 @@
       resize();
     }
     button.addEventListener("click", toggle);
-    exit.addEventListener("click", leave);
     document.addEventListener("fullscreenchange", nativeChanged);
     document.addEventListener("webkitfullscreenchange", nativeChanged);
     window.addEventListener("resize", resize);
