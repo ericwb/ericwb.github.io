@@ -6,6 +6,17 @@
   const dots = carousel.querySelector('.carousel-dots');
   const position = carousel.querySelector('.carousel-position');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const selectionKey = 'little-arcade-selected-game';
+  // Store a game identity, so ordering and cache-version changes do not move it.
+  const gameId = card => card.getAttribute('href').split(/[?#]/)[0];
+  function savedSelection() {
+    try {
+      const id = localStorage.getItem(selectionKey);
+      const index = cards.findIndex(card => gameId(card) === id);
+      if (index !== -1) return index;
+    } catch {}
+    return selected;
+  }
   let selected = 0;
   let frame = 0;
   let navigationTarget = null;
@@ -31,11 +42,13 @@
   }
   refreshRecords();
   // Refresh after returning from a game, including browser back/forward caching.
-  window.addEventListener('pageshow', refreshRecords);
   window.addEventListener('focus', refreshRecords);
   window.addEventListener('storage', refreshRecords);
 
   const buttons = cards.map((card, index) => {
+    // Save before leaving, including clicks on an adjacent, uncentered card.
+    card.addEventListener('click', () => goTo(index, 'instant'));
+    card.addEventListener('auxclick', () => goTo(index, 'instant'));
     card.setAttribute('aria-roledescription', 'slide');
     card.setAttribute('aria-label', `${card.querySelector('h2').textContent}, ${index + 1} of ${cards.length}`);
     const button = document.createElement('button');
@@ -49,19 +62,20 @@
 
   function update(index) {
     selected = index;
+    try { localStorage.setItem(selectionKey, gameId(cards[index])); } catch {}
     cards.forEach((card, i) => card.classList.toggle('is-selected', i === index));
     buttons.forEach((button, i) => button.setAttribute('aria-current', String(i === index)));
     position.textContent = `${String(index + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`;
   }
 
-  function goTo(index) {
+  function goTo(index, behavior = reducedMotion.matches ? 'instant' : 'smooth') {
     const next = (index + cards.length) % cards.length;
     const card = cards[next];
     // Only scroll the shelf, preserving the page's vertical position.
     navigationTarget = Math.max(0, Math.min(shelf.scrollWidth - shelf.clientWidth,
       card.offsetLeft - (shelf.clientWidth - card.offsetWidth) / 2));
     shelf.scrollTo({left: navigationTarget,
-      behavior: reducedMotion.matches ? 'instant' : 'smooth'});
+      behavior});
     update(next);
   }
 
@@ -108,7 +122,11 @@
   });
   carousel.querySelector('#previous-game').addEventListener('click', () => goTo(selected - 1));
   carousel.querySelector('#next-game').addEventListener('click', () => goTo(selected + 1));
-  window.addEventListener('resize', () => goTo(selected));
+  window.addEventListener('resize', () => goTo(selected, 'instant'));
+  window.addEventListener('pageshow', () => {
+    refreshRecords();
+    goTo(savedSelection(), 'instant');
+  });
   controls.hidden = false;
-  update(0);
+  goTo(savedSelection(), 'instant');
 })();

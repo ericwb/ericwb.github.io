@@ -164,3 +164,5 @@ Fishing Derby has a shared black boot on the lakebed. Snag it near its top, then
 Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all nine pages embed the current controller and styles.
 
 Every game uses the same header controls, ordered **Sound on/off · Pause/Resume · Full screen** at the top right. In fullscreen, that same control group moves into the game view; the fullscreen button becomes **Exit full screen**, and all three controls stay available.
+
+The arcade carousel remembers the selected game in local storage (`little-arcade-selected-game`). Returning through LITTLE ARCADE or browser Back restores that card immediately; arrow navigation and swipes update the selection too. The stored game path ignores cache-version queries and survives reordering. Check with `node tests/arcade.mjs`.

@@ -1,0 +1,207 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+const script = fs.readFileSync("dist/arcade.js", "utf8");
+const html = fs.readFileSync("dist/index.html", "utf8");
+const markup = [...html.matchAll(/<a class="game-card\b[^\n]+<\/a>/g)].map(
+  (m) => m[0],
+);
+assert.equal(markup.length, 9);
+const key = "little-arcade-selected-game";
+function page(
+  saved = new Map(),
+  { blocked = false, reorder = false, version = "original" } = {},
+) {
+  const events = {},
+    docEvents = {},
+    frames = [];
+  function element() {
+    const handlers = {},
+      classes = new Set(),
+      attributes = {};
+    return {
+      handlers,
+      attributes,
+      textContent: "",
+      classList: {
+        toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+        contains: (name) => classes.has(name),
+      },
+      addEventListener: (name, fn) => (handlers[name] = fn),
+      setAttribute: (name, value) => (attributes[name] = value),
+      emit: (name, event = {}) => handlers[name]?.(event),
+    };
+  }
+  let shelf;
+  const cards = (reorder ? [...markup].reverse() : markup).map(
+    (source, index) => {
+      const c = element(),
+        title = source.match(/<h2>(.*?)<\/h2>/)[1].replace(/<[^>]+>/g, ""),
+        best = element();
+      const record = {
+        dataset: {
+          scoreKeys: source.match(/data-score-keys="([^"]+)"/)[1],
+          scoreUnit: source.match(/data-score-unit="([^"]*)"/)[1],
+        },
+        querySelector: () => best,
+      };
+      const href =
+        source.match(/href="([^"]+)"/)[1].split("?")[0] + "?v=" + version;
+      Object.assign(c, {
+        title,
+        href,
+        record,
+        best,
+        offsetLeft: 32 + index * 664,
+        offsetWidth: 640,
+        focusCount: 0,
+        getAttribute: (name) => (name === "href" ? href : c.attributes[name]),
+        querySelector: (selector) =>
+          selector === "h2" ? { textContent: title } : record,
+        focus() {
+          this.focusCount++;
+        },
+      });
+      return c;
+    },
+  );
+  shelf = element();
+  Object.assign(shelf, {
+    clientWidth: 1100,
+    scrollWidth: cards.at(-1).offsetLeft + 672,
+    scrollLeft: 0,
+    querySelectorAll: () => cards,
+    scrollTo(options) {
+      this.lastScroll = options;
+      this.scrollLeft = options.left;
+    },
+  });
+  const dots = element();
+  dots.children = [];
+  dots.append = (b) => dots.children.push(b);
+  const position = element(),
+    controls = element(),
+    previous = element(),
+    next = element();
+  const parts = {
+    ".games": shelf,
+    ".carousel-controls": controls,
+    ".carousel-dots": dots,
+    ".carousel-position": position,
+    "#previous-game": previous,
+    "#next-game": next,
+  };
+  const carousel = { querySelector: (selector) => parts[selector] };
+  vm.runInNewContext(script, {
+    document: {
+      activeElement: shelf,
+      querySelector: () => carousel,
+      createElement: element,
+      addEventListener: (name, fn) => (docEvents[name] = fn),
+    },
+    window: { addEventListener: (name, fn) => (events[name] = fn) },
+    matchMedia: () => ({ matches: false }),
+    localStorage: {
+      getItem: (name) => {
+        if (blocked) throw Error("Storage denied");
+        return saved.get(name) ?? null;
+      },
+      setItem: (name, value) => {
+        if (blocked) throw Error("Storage denied");
+        saved.set(name, value);
+      },
+    },
+    requestAnimationFrame: (fn) => {
+      frames.push(fn);
+      return frames.length;
+    },
+  });
+  return {
+    cards,
+    shelf,
+    dots,
+    position,
+    controls,
+    events,
+    previous,
+    next,
+    selected: () => cards.find((c) => c.classList.contains("is-selected")),
+    flush() {
+      while (frames.length) frames.shift()();
+    },
+    key(name) {
+      docEvents.keydown({
+        key: name,
+        target: { closest: () => null },
+        preventDefault() {},
+      });
+    },
+    target(index) {
+      return Math.max(
+        0,
+        Math.min(
+          shelf.scrollWidth - shelf.clientWidth,
+          cards[index].offsetLeft -
+            (shelf.clientWidth - cards[index].offsetWidth) / 2,
+        ),
+      );
+    },
+  };
+}
+const saved = new Map();
+let view = page(saved);
+assert.equal(view.selected().title, "Atlantis");
+assert.equal(view.controls.hidden, false);
+view.cards[6].emit("click");
+assert.equal(saved.get(key), "moon-patrol/");
+// Clicking LITTLE ARCADE creates a new page; it must center the game just opened.
+view = page(saved);
+assert.equal(view.selected().title, "Moon Patrol");
+assert.equal(view.shelf.scrollLeft, view.target(6));
+assert.equal(view.shelf.lastScroll.behavior, "instant");
+assert.equal(view.position.textContent, "07 / 09");
+assert(
+  view.cards.every((c) => c.focusCount === 0),
+  "Restoring selection must not steal keyboard focus",
+);
+view.key("ArrowRight");
+assert.equal(view.selected().title, "Sopwith");
+view.key("ArrowRight");
+assert.equal(view.selected().title, "Zaxxon");
+view.next.emit("click");
+assert.equal(view.selected().title, "Atlantis");
+view.dots.children[3].emit("click");
+assert.equal(saved.get(key), "flightmare/");
+view = page(saved);
+assert.equal(view.selected().title, "Flightmare");
+// Swipes update the saved selection as well.
+view.shelf.emit("wheel");
+view.shelf.scrollLeft = view.target(4);
+view.shelf.emit("scroll");
+view.flush();
+assert.equal(view.selected().title, "Frogs & Flies");
+assert.equal(saved.get(key), "frogs-and-flies.html");
+// The browser's back/forward cache may restore a document with a stale scroll offset.
+view.shelf.scrollLeft = 0;
+view.events.pageshow();
+assert.equal(view.shelf.scrollLeft, view.target(4));
+assert.equal(view.shelf.lastScroll.behavior, "instant");
+saved.set("fishing-derby-best", "99");
+view.events.pageshow();
+assert.equal(view.cards[2].best.textContent, "99 lb");
+view.events.resize();
+assert.equal(view.shelf.scrollLeft, view.target(4));
+view.cards[6].emit("auxclick");
+assert.equal(saved.get(key), "moon-patrol/");
+view = page(saved, { reorder: true, version: "new-cache-tag" });
+assert.equal(view.selected().title, "Moon Patrol");
+assert.equal(view.shelf.scrollLeft, view.target(2));
+view = page(new Map([[key, "removed-game/"]]));
+assert.equal(view.selected().title, "Atlantis");
+view = page(new Map(), { blocked: true });
+view.cards[2].emit("click");
+view.events.pageshow();
+assert.equal(view.selected().title, "Fishing Derby");
+console.log(
+  "PASS: game-click return, instant centering, keyboard/dots/arrows, swipes, back/forward cache, resize, stable identities across reorder/version changes, unavailable storage and score refresh.",
+);

@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check arcade gameplay
         run: |
+          node tests/arcade.mjs
           node tests/fullscreen.cjs
           node tests/moon-patrol.mjs
           node tests/moon-patrol-ui.mjs
