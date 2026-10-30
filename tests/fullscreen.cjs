@@ -184,13 +184,17 @@ function environment({
       "zaxxon",
       "demolition-derby",
       "moon-patrol",
+      "spy-hunter",
     ].map((g) => g + "/index.html"),
   ];
   for (const file of files) {
     const s = fs.readFileSync("dist/" + file, "utf8");
     assert(s.includes('id="fullscreen"'), file);
-    const pauseTag=s.match(/<button\b[^>]*id="pause"[^>]*>/)?.[0];
-    assert(/\bdisabled\b/.test(pauseTag),"Pause must initially be disabled: "+file);
+    const pauseTag = s.match(/<button\b[^>]*id="pause"[^>]*>/)?.[0];
+    assert(
+      /\bdisabled\b/.test(pauseTag),
+      "Pause must initially be disabled: " + file,
+    );
     const header = s.match(
       /<header class="arcade-header">([\s\S]*?)<\/header>/,
     )?.[1];
@@ -207,11 +211,11 @@ function environment({
         "Duplicate control " + id + ": " + file,
       );
     assert(
-      /id="fullscreen"[^>]*>Full screen<\/button>/.test(header),
+      /id="fullscreen"[^>]*>\s*Full screen\s*<\/button\s*>/.test(header),
       "Fullscreen must have a text label: " + file,
     );
     assert(
-      /id="pause"[^>]*>Pause<\/button>/.test(header),
+      /id="pause"[^>]*>\s*Pause\s*<\/button\s*>/.test(header),
       "Pause must have the same label: " + file,
     );
 
@@ -239,7 +243,7 @@ function environment({
     );
   }
   console.log(
-    "PASS: all nine self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
+    "PASS: all ten self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
   );
 })().catch((e) => {
   console.error(e);

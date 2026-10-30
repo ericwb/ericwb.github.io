@@ -146,7 +146,7 @@ Demolition Derby: finish in the top three to advance through the eight events. S
 Loose derby wheels now collide with cars and keep rolling after impacts. Round-six campers take four times the damage; previous placing determines the next race grid. Oval roads are 235 units wide and figure-eight roads 220.
 Arena rounds engage reverse faster, with stronger braking and reverse acceleration.
 
-All nine games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby records human catches, excluding CPU scores.
+All ten games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby records human catches, excluding CPU scores.
 
 
 ## Moon Patrol
@@ -157,12 +157,23 @@ Travel through A–Z, with section time bonuses at E/J/O/T/Z. Crashes return to 
 
 Checks: `node tests/moon-patrol.mjs` and `node tests/moon-patrol-ui.mjs`. These cover physics, both cannons, destructible targets, craters, retries, checkpoints, complete-course driving, input, pause, results and saved scores. Native Canvas gameplay previews were inspected; browser and audio playtesting remain unavailable.
 
-All nine games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
+All ten games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
 
 Fishing Derby has a shared black boot on the lakebed. Snag it near its top, then haul it up slowly; it scores no points and retains first-hook reel priority. Once tossed ashore, it returns on the other angler’s side after a delay. It is separate from the twelve fish and the shark ignores it.
 
-Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all nine pages embed the current controller and styles.
+Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all ten pages embed the current controller and styles.
 
 Every game uses the same header controls, ordered **Sound on/off · Pause/Resume · Full screen** at the top right. In fullscreen, that same control group moves into the game view; the fullscreen button becomes **Exit full screen**, and all three controls stay available.
 
 The arcade carousel remembers the selected game in local storage (`little-arcade-selected-game`). Returning through LITTLE ARCADE or browser Back restores that card immediately; arrow navigation and swipes update the selection too. The stored game path ignores cache-version queries and survives reordering. Check with `node tests/arcade.mjs`.
+
+
+## Spy Hunter
+
+Play `/spy-hunter/`, the tenth arcade game. An independent remake with a white interceptor, winding highways, civilian traffic, tire slashers, armed limousines, bulletproof rammers and helicopter bombs that leave craters. Destroying a civilian costs 150 points and stops scoring for five seconds. The first 90 seconds offer free replacement cars; afterward you have three reserves plus earned extras.
+
+Arrows/WASD steer and change speed, Space fires the twin machine guns, Z deploys oil (rear flame on water), X smoke, C a homing anti-air missile, and V calls the weapons truck. Enter the truck from its rear ramp to repair and rearm. Take the signed right branch into the boathouse for a speedboat route with barrel dumpers and torpedo boats; the dock returns you to the road. Practice/Agent/Veteran settings, touch/gamepad controls, pause, the standard header/fullscreen controls and local best scores are included. The arcade remains alphabetized and remembers the selected card.
+
+Original Canvas artwork and synthesized audio with an original quiet bass sequence. No ROM, game recordings, original sprites or Peter Gunn theme. Layout, damage, scoring and timings are modern adaptations. Original-manual references are in `dist/spy-hunter/credits.txt`.
+
+Checks: `node tests/spy-hunter.mjs`, `node tests/spy-hunter-ui.mjs`, `node tests/arcade.mjs`, `node tests/fullscreen.cjs`. Tests cover physical driving and weapon hits, civilian/armor rules, rear-only truck boarding/rearm, the branch/boat/return trip, free replacements and reserves, survival at all difficulties, UI controls and pause transitions, saved scores, and the arcade integration. Native Canvas highway, waterway and boathouse renders inspected; live browser/audio playtesting unavailable.

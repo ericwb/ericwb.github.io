@@ -14,6 +14,7 @@ const pages = [
     "zaxxon",
     "demolition-derby",
     "moon-patrol",
+    "spy-hunter",
   ].map((g) => g + "/index.html"),
 ];
 for (const page of pages) {

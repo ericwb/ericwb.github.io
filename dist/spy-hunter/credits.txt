@@ -1,0 +1,31 @@
+SPY HUNTER — LITTLE ARCADE
+
+An independent, modern browser remake inspired by Spy Hunter (Bally Midway, 1983).
+Original Canvas artwork, new JavaScript gameplay, and synthesized Web Audio.
+No ROM, original sprites, game recordings, or Peter Gunn music are included.
+The quiet bass accompaniment is an original note sequence.
+
+Primary rules reference: the original Spy Hunter manual, preserved at AtariAge:
+https://www.atariage.com/2600/manuals_old/spy_hunter.html
+Scanned manual:
+https://www.ataricompendium.com/archives/manuals/vcs/spy_hunter.pdf
+Arcade reference / original operator manual archive:
+https://www.arcade-museum.com/Videogame/spy-hunter
+https://www.arcade-museum.com/manuals-videogames/S/SpyHunter.pdf
+
+Features: scrolling highway, civilian traffic and scoring penalties, bulletproof
+armored cars to ram off road, tire slashers, armed limousines, helicopter bombs,
+road craters, oil, smoke, homing anti-air missiles, rear-ramp weapons truck
+boarding, and an optional boathouse branch leading to speedboat combat.
+
+Modern adaptations: continuous automatic cruising; keyboard/touch/gamepad
+bindings; 100-point armor; starter gadgets; a shared repair/rearm loadout;
+route layouts, weapon counts, timings and scoring. Three reserve cars after an
+initial 90-second free-replacement period; extra reserves at 10,000 and every
+20,000 points thereafter. Civilian destruction costs 150 points and suspends
+scoring for five seconds. The highway continues indefinitely.
+
+Controls: arrows/WASD steer and change speed. Space fires forward. Z oil
+(rear flame on water), X smoke, C anti-air missile, V weapons truck. P/Esc pause.
+Gamepad: left stick / D-pad, triggers for speed, A guns, X oil, B smoke,
+Y missile, left shoulder calls truck. Browser best score: spy-hunter-best.
