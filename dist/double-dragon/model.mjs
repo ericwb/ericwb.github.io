@@ -867,6 +867,7 @@ function updateActor(g, a, dt) {
           dir: 1,
           respawn: 0,
           falling: 0,
+          fallPit: null,
         });
         message(g, `${a.id ? "JIMMY" : "BILLY"} · BACK IN THE FIGHT`, 2);
       }
@@ -1122,6 +1123,7 @@ export function step(g, dt, inputs = [{}, {}]) {
     for (const [i, e] of g.enemies.entries()) enemyInput(g, e, dt, i);
   for (const a of [...g.players, ...g.enemies]) updateAttack(g, a, dt);
   for (const p of g.players) {
+    if (p.health <= 0) continue;
     p.x = clamp(
       p.x,
       g.camera + 45,
@@ -1142,6 +1144,10 @@ export function step(g, dt, inputs = [{}, {}]) {
         ) {
           hurt(g, a, 1000, a.dir, 80, null, true);
           a.falling = 1;
+          a.fallPit = { ...pit };
+          a.h = 0;
+          a.vh = 0;
+          a.vx = 0;
           g.events.push("fall");
         }
   updateItems(g, dt);

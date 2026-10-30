@@ -1,5 +1,5 @@
 import { W, H, YMIN, YMAX, MISSIONS, clamp } from "./model.mjs";
-import { ATLAS } from "./atlas.mjs";
+import { ATLAS } from "./atlas.mjs?v=grounded-motion";
 let assets = {},
   loading = null;
 export function setAssets(value) {
@@ -14,7 +14,10 @@ export function loadAssets() {
           const img = new Image();
           img.onload = () => resolve([name, img]);
           img.onerror = () => reject(new Error("Could not load " + name));
-          img.src = new URL("./assets/" + name + ".webp", import.meta.url).href;
+          img.src = new URL(
+            "./assets/" + name + ".webp?v=grounded-motion",
+            import.meta.url,
+          ).href;
         }),
     ),
   )
@@ -72,17 +75,28 @@ function background(c, g) {
   if (assets.stages) {
     const source = ATLAS.stages,
       sh = source.height / 4;
-    c.drawImage(
-      assets.stages,
-      0,
-      g.mission * sh,
-      source.width,
-      sh,
-      -g.camera * 0.22,
-      80,
-      2160,
-      720,
-    );
+    // Pavement and nearby buildings share world coordinates with the actors.
+    // Mirrored adjacent panels meet without exposing an empty edge.
+    const panelWidth = 2160,
+      first = Math.floor(g.camera / panelWidth);
+    for (let panel = first; panel * panelWidth - g.camera < W; panel++) {
+      const x = panel * panelWidth - g.camera;
+      c.save();
+      c.translate(x + (panel % 2 ? panelWidth : 0), 80);
+      c.scale(panel % 2 ? -1 : 1, 1);
+      c.drawImage(
+        assets.stages,
+        0,
+        g.mission * sh,
+        source.width,
+        sh,
+        0,
+        0,
+        panelWidth,
+        720,
+      );
+      c.restore();
+    }
   }
   if (g.mission === 1) {
     const pulse = 0.04 + Math.sin(g.time * 1.5) * 0.015;
@@ -162,7 +176,8 @@ function background(c, g) {
     c.fillRect(x - 160, 330, 320, 320);
   }
 }
-function pose(a) {
+export function pose(a) {
+  if (a.fallPit) return 7;
   if (a.health <= 0 || a.dead || a.down > 0) return 9;
   if (a.stun > 0 || a.grabbedBy !== null) return 8;
   const m = a.action;
@@ -177,7 +192,7 @@ function pose(a) {
   }
   if (a.grab !== null || a.carry !== null) return 3;
   if (a.h > 5) return 7;
-  if (a.moving) return [1, 0, 2, 0][Math.floor(a.walk * 8) % 4];
+  if (a.moving) return [1, 2][Math.floor(a.walk * 7) % 2];
   return 0;
 }
 function sheet(a) {
@@ -198,7 +213,7 @@ function sheet(a) {
   };
 }
 export function drawFighter(c, a, g) {
-  if (a.eliminated) return;
+  if (a.eliminated || (a.fallPit && a.falling <= 0)) return;
   const s = sheet(a),
     image = assets[s.name];
   if (!image) return;
@@ -214,15 +229,94 @@ export function drawFighter(c, a, g) {
   if (a.dead) c.globalAlpha = clamp((2.4 - a.deathAge) / 0.7, 0, 1);
   else if (a.invuln > 0 && a.health > 0 && Math.sin(g.time * 28) < 0)
     c.globalAlpha = 0.55;
-  if (a.falling > 0) {
-    c.globalAlpha *= a.falling;
-    c.translate(0, (1 - a.falling) * 150);
+  if (a.fallPit) {
+    c.beginPath();
+    const pit = a.fallPit,
+      px = pit.x - g.camera,
+      far = pit.y - pit.d / 2,
+      near = pit.y + pit.d / 2;
+    c.rect(0, 0, W, far);
+    c.moveTo(px - pit.w / 2, far);
+    c.lineTo(px + pit.w / 2, far);
+    c.lineTo(px + pit.w / 2 + 10, near);
+    c.lineTo(px - pit.w / 2 - 10, near);
+    c.closePath();
+    c.clip();
+    const t = 1 - a.falling;
+    c.translate(x, y + t * t * 330);
+    c.scale(1 - t * 0.22, 1 - t * 0.22);
+    c.translate(-x, -y);
   }
   c.translate(x, y);
   c.scale(a.dir, 1);
   if (a.thrownBy !== undefined && a.h > 10)
     c.rotate(Math.sin(a.age * 8) * 0.65);
   if (frame === 0) c.scale(1, 1 + Math.sin(g.time * 2 + a.id) * 0.008);
+  if (a.weapon && a.health > 0 && !a.fallPit) {
+    const hx = (f.hx - f.ax) * scale,
+      hy = (f.hy - f.ay) * scale;
+    const active = a.action && ["bat", "whip"].includes(a.action.kind);
+    c.save();
+    c.translate(hx, hy);
+    if (a.weapon.kind === "bat") {
+      c.rotate(active ? (frame === 3 ? -2.1 : 0.12) : -1.05);
+      line(c, 8, 0, 73, 0, "#583928", 11);
+      line(c, 10, -2, 71, -2, "#c4945a", 6);
+      line(c, -7, 0, 12, 0, "#c7baa3", 5);
+      oval(c, -8, 0, 3, 4, "#624830");
+    } else if (a.weapon.kind === "whip") {
+      const angle = active ? (frame === 3 ? -2.1 : 0) : -0.8;
+      const endX = Math.cos(angle) * 18,
+        endY = Math.sin(angle) * 18;
+      c.strokeStyle = "#b8a278";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(endX, endY);
+      if (active && frame === 4) c.bezierCurveTo(48, -22, 82, 23, 118, 1);
+      else
+        c.bezierCurveTo(
+          endX + 28,
+          endY + 25,
+          endX + 23,
+          endY + 111,
+          endX - 5,
+          endY + 87,
+        );
+      c.stroke();
+      line(
+        c,
+        -Math.cos(angle) * 6,
+        -Math.sin(angle) * 6,
+        endX,
+        endY,
+        "#5b3e2c",
+        6,
+      );
+      line(
+        c,
+        Math.cos(angle) * 8,
+        Math.sin(angle) * 8,
+        endX,
+        endY,
+        "#a57b50",
+        3,
+      );
+    } else if (a.weapon.kind === "knife") {
+      poly(
+        c,
+        [
+          [7, -2],
+          [37, -5],
+          [29, 4],
+          [7, 3],
+        ],
+        "#dce7df",
+        "#526977",
+      );
+      line(c, -8, 0, 8, 0, "#684c35", 5);
+    }
+    c.restore();
+  }
   c.drawImage(
     image,
     f.x,
@@ -234,45 +328,6 @@ export function drawFighter(c, a, g) {
     f.w * scale,
     f.h * scale,
   );
-  if (a.weapon && a.health > 0) {
-    const m = a.action,
-      active = m && ["bat", "whip"].includes(m.kind),
-      hx = active ? 102 : 45,
-      hy = active ? -126 : -122;
-    if (a.weapon.kind === "bat") {
-      c.save();
-      c.translate(hx, hy);
-      c.rotate(
-        active
-          ? -0.55 + Math.sin(clamp(m.age / m.duration, 0, 1) * Math.PI) * 1.1
-          : -1.2,
-      );
-      line(c, 0, 0, 62, 0, "#583928", 10);
-      line(c, 0, -2, 60, -2, "#c4945a", 5);
-      line(c, -9, 0, 8, 0, "#d5c6a2", 5);
-      c.restore();
-    } else if (a.weapon.kind === "whip") {
-      c.strokeStyle = "#b8a278";
-      c.lineWidth = 3;
-      c.beginPath();
-      c.moveTo(hx, hy);
-      if (active) c.bezierCurveTo(135, hy - 25, 155, hy + 25, 190, hy + 5);
-      else c.bezierCurveTo(80, hy + 10, 75, hy + 115, 38, hy + 90);
-      c.stroke();
-    } else if (a.weapon.kind === "knife") {
-      poly(
-        c,
-        [
-          [hx, hy],
-          [hx + 30, hy - 4],
-          [hx + 24, hy + 5],
-        ],
-        "#dce7df",
-        "#526977",
-      );
-      line(c, hx - 9, hy, hx, hy, "#684c35", 4);
-    }
-  }
   c.restore();
   if (!a.dead && a.stun > 0 && a.health > 0) {
     c.strokeStyle = "#f8d797";
@@ -579,7 +634,7 @@ export function render(c, g, best = 0) {
   background(c, g);
   const actors = [...g.players, ...g.enemies];
   for (const a of actors) {
-    if (a.eliminated || (a.dead && a.deathAge > 2.4)) continue;
+    if (a.eliminated || a.fallPit || (a.dead && a.deathAge > 2.4)) continue;
     oval(
       c,
       a.x - g.camera,

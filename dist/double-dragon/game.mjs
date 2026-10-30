@@ -1,5 +1,5 @@
-import { createGame, step, W, H, MISSIONS } from "./model.mjs?v=hd-brawler";
-import { render, loadAssets } from "./art.mjs?v=hd-brawler";
+import { createGame, step, W, H, MISSIONS } from "./model.mjs?v=grounded-motion";
+import { render, loadAssets } from "./art.mjs?v=grounded-motion";
 import { FightAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),
