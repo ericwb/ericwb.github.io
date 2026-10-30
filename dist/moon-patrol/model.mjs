@@ -51,6 +51,7 @@ function course(g) {
     });
   }
   g.nextUfo = 4;
+  g.airFireIn = 0;
 }
 export function createGame({ seed = 1982, difficulty = "beginner" } = {}) {
   const g = {
@@ -166,6 +167,7 @@ function respawn(g) {
   g.shots = [];
   g.wreck = [];
   g.nextUfo = 3;
+  g.airFireIn = 0;
   g.jumpHeld = false;
   // Rebuild the checkpoint's obstacles without allowing a fresh crater at the spawn.
   g.obstacles = g.obstacles.filter((o) => !o.bombCrater);
@@ -186,18 +188,22 @@ function segmentCircle(x0, y0, x1, y1, x, y, r) {
   return (x0 + dx * t - x) ** 2 + (y0 + dy * t - y) ** 2 < r * r;
 }
 function spawnUfos(g) {
-  const n = g.round > 1 || g.checkpoint > 9 ? 4 : 3,
-    formation = ++g.id;
+  const n = g.difficulty === "champion" ? 3 : 2,
+    formation = ++g.id,
+    flightSpeed = 85 + random(g) * 25;
   for (let i = 0; i < n; i++)
     g.ufos.push({
       id: ++g.id,
       formation,
-      offset: 690 + i * 100,
-      y: 190 + (i % 2) * 60,
-      baseY: 190 + (i % 2) * 60,
+      offset: 690 + i * 190,
+      y: 180 + i * 65,
+      baseY: 180 + i * 65,
       phase: random(g) * 6,
       alive: true,
-      fireIn: 2.4 + i * 0.6,
+      fireIn: 1.2 + i * 1.1,
+      cruise: flightSpeed,
+      shots: 0,
+      charge: 0,
       kind: (i + g.round) % 3 === 0 ? "crater" : "scout",
     });
   g.notice = "INCOMING · UFO FORMATION";
@@ -348,28 +354,52 @@ export function step(g, dt, input = {}) {
   }
   if (g.state !== "playing") return;
   g.nextUfo -= dt;
-  if (g.nextUfo <= 0) {
+  g.airFireIn = Math.max(0, (g.airFireIn ?? 0) - dt);
+  const hadUfos = g.ufos.some((u) => u.alive);
+  if (g.nextUfo <= 0 && !hadUfos) {
     spawnUfos(g);
-    g.nextUfo = Math.max(5, 12 - g.checkpoint * 0.12 - g.round * 0.5);
+    g.nextUfo = 10;
   }
   for (const u of g.ufos) {
     if (!u.alive) continue;
-    u.offset -= dt * (65 + g.round * 9);
-    u.y = u.baseY + Math.sin(g.time * 2 + u.phase) * 35;
+    // World-space flight: accelerating lets the buggy pass under the formation.
+    u.offset += dt * ((u.cruise ?? 100) - p.speed);
+    u.y = u.baseY + Math.sin(g.time * 1.5 + u.phase) * 25;
     u.fireIn -= dt;
-    if (u.fireIn <= 0 && u.offset > -180 && u.offset < 560) {
-      u.fireIn = (g.difficulty === "champion" ? 1.55 : 2.4) + random(g) * 0.6;
-      const ux = p.x + u.offset;
-      g.bombs.push({
-        x: ux,
-        y: u.y + 20,
-        vx: clamp((p.x - ux) * 0.17, -90, 60),
-        vy: 115 + g.round * 15,
-        crater: u.kind === "crater",
-      });
-      g.events.push("bomb");
+    const champion = g.difficulty === "champion";
+    const canAttack =
+      u.offset > 140 && u.offset < 550 && (u.shots ?? 0) < (champion ? 2 : 1);
+    if ((u.charge ?? 0) > 0) {
+      u.charge -= dt;
+      if (!canAttack) u.charge = 0;
+      else if (u.charge <= 0) {
+        g.bombs.push({
+          x: p.x + u.offset,
+          y: u.y + 20,
+          vx: 25 + random(g) * 25,
+          vy: 90 + Math.min(g.round, 5) * 7,
+          gravity: 55,
+          crater: u.kind === "crater",
+        });
+        u.shots = (u.shots ?? 0) + 1;
+        u.fireIn = champion ? 2.8 : 4;
+        g.airFireIn = champion ? 1.2 : 1.8;
+        g.events.push("bomb");
+      }
+    } else if (
+      canAttack &&
+      u.fireIn <= 0 &&
+      g.airFireIn <= 0 &&
+      !g.ufos.some((v) => v.charge > 0) &&
+      g.bombs.filter((b) => !b.dead && !b.ground).length < (champion ? 3 : 2)
+    ) {
+      u.charge = champion ? 0.5 : 0.7;
     }
-    if (u.offset < -330) u.alive = false;
+    if (u.offset < -250) {
+      u.alive = false;
+      for (const peer of g.ufos)
+        if (peer.formation === u.formation) peer.formationMissed = true;
+    }
     if (
       Math.abs(u.offset) < 65 &&
       Math.abs(u.y - (terrain(p.x) - 40 - p.y)) < 40
@@ -420,7 +450,7 @@ export function step(g, dt, input = {}) {
         const peers = g.ufos.filter((v) => v.formation === u.formation);
         if (
           peers.every((v) => !v.alive) &&
-          !peers.some((v) => v.offset < -330)
+          !peers.some((v) => v.formationMissed)
         ) {
           award(g, 500);
           g.notice = "FORMATION CLEARED · +500";
@@ -446,7 +476,7 @@ export function step(g, dt, input = {}) {
       by = b.y;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
-    if (!b.ground) b.vy += 85 * dt;
+    if (!b.ground) b.vy += (b.gravity ?? 85) * dt;
     if (segmentCircle(bx, by, b.x, b.y, p.x, terrain(p.x) - 32 - p.y, 35)) {
       b.dead = true;
       crash(g, "ENEMY FIRE");
@@ -473,7 +503,8 @@ export function step(g, dt, input = {}) {
   }
   g.shots = g.shots.filter((s) => s.life > 0);
   g.bombs = g.bombs.filter((b) => !b.dead && Math.abs(b.x - p.x) < 1300);
-  g.ufos = g.ufos.filter((u) => u.alive || (u.offset > -330 && u.offset < 900));
+  g.ufos = g.ufos.filter((u) => u.alive);
+  if (hadUfos && !g.ufos.length) g.nextUfo = 4 + random(g) * 3;
   if (g.state !== "playing") return;
   const cp = Math.min(25, Math.floor(p.x / 1000));
   if (cp > g.checkpoint) {

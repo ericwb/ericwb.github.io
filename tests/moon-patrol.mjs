@@ -157,3 +157,111 @@ assert(jumps > 10);
 console.log(
   "PASS: speed-dependent jumps, jump release, paired fire, UFOs, rocks, pits, bombs/craters, retries, pause, checkpoints, extra circuits, game over, seeded spacing and full-course driving.",
 );
+
+// Unshot formations must pass through, take turns attacking and leave a breather.
+for (const difficulty of ["practice", "beginner", "champion"]) {
+  const q = createGame({ seed: 96, difficulty });
+  q.obstacles = [];
+  q.player.invulnerable = 999;
+  q.nextUfo = 0;
+  const maxShips = difficulty === "champion" ? 3 : 2,
+    maxBombs = difficulty === "champion" ? 3 : 2;
+  let peak = 0,
+    previousShot = -100,
+    drops = 0,
+    departedAt = null,
+    priorAlive = 0,
+    waves = 0;
+  const observed = new Set(),
+    charges = new Map(),
+    bombs = new Set(),
+    shotCounts = new Map();
+  for (let i = 0; i < 120 * 38; i++) {
+    step(q, 1 / 120, { x: -1 });
+    const alive = q.ufos.filter((u) => u.alive);
+    peak = Math.max(peak, alive.length);
+    assert(
+      new Set(alive.map((u) => u.formation)).size <= 1,
+      "Formations must never overlap",
+    );
+    const sorted = [...alive].sort((a, b) => a.offset - b.offset);
+    for (let j = 1; j < sorted.length; j++)
+      assert(
+        sorted[j].offset - sorted[j - 1].offset >= 189,
+        "UFOs bunched up during their pass",
+      );
+    assert(
+      q.bombs.filter((b) => !b.ground).length <= maxBombs,
+      "Too many airborne bombs",
+    );
+    for (const u of alive) {
+      if (!observed.has(u.formation)) {
+        observed.add(u.formation);
+        waves++;
+        if (departedAt !== null)
+          assert(
+            q.time - departedAt >= 3.9,
+            "Next formation arrived without a breather",
+          );
+      }
+      if (u.charge > 0 && !charges.has(u.id)) charges.set(u.id, q.time);
+      if ((u.shots ?? 0) > (shotCounts.get(u.id) ?? 0)) {
+        assert(
+          q.time - charges.get(u.id) >=
+            (difficulty === "champion" ? 0.48 : 0.68),
+          "Bomb released without its warning",
+        );
+        charges.delete(u.id);
+        shotCounts.set(u.id, u.shots);
+      }
+    }
+    if (q.events.includes("bomb")) {
+      drops++;
+      assert(
+        q.time - previousShot >= (difficulty === "champion" ? 1.19 : 1.79),
+        "Overlapping UFO volleys",
+      );
+      previousShot = q.time;
+    }
+    for (const bomb of q.bombs) {
+      if (!bombs.has(bomb)) {
+        bombs.add(bomb);
+        const vx = bomb.vx;
+        assert(
+          vx >= 25 && vx <= 50,
+          "Bomb should drift forward rather than home toward buggy",
+        );
+      }
+    }
+    if (priorAlive && !alive.length) departedAt = q.time;
+    priorAlive = alive.length;
+  }
+  assert(
+    peak <= maxShips && waves >= 2 && drops >= 2,
+    "Fly-by attacks did not recur",
+  );
+}
+// Changing speed must change how quickly the same flight passes the buggy.
+const slowRun = createGame({ seed: 65 }),
+  fastRun = createGame({ seed: 65 });
+for (const q of [slowRun, fastRun]) {
+  q.obstacles = [];
+  q.player.invulnerable = 999;
+  q.nextUfo = 0;
+}
+step(slowRun, 1 / 120, { x: -1 });
+step(fastRun, 1 / 120, { x: 1 });
+const initial = slowRun.ufos[0].formation;
+tick(slowRun, 120 * 4, { x: -1 });
+tick(fastRun, 120 * 4, { x: 1 });
+assert(
+  slowRun.ufos.some((u) => u.formation === initial),
+  "Slow buggy should see a longer pass",
+);
+assert(
+  !fastRun.ufos.some((u) => u.formation === initial),
+  "Acceleration should let the buggy escape the pass",
+);
+console.log(
+  "PASS: spaced fly-bys, no stacked formations, bomb caps, staggered attacks, breathing room and speed-based evasion at all courses.",
+);

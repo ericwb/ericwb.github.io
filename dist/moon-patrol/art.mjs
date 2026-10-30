@@ -549,7 +549,23 @@ function ufo(c, u, g, cam) {
   glow.addColorStop(1, "#7bffc800");
   c.fillStyle = glow;
   c.fillRect(-50, -25, 100, 90);
-  ellipse(c, 0, 14, 22, 5, accent);
+  ellipse(
+    c,
+    0,
+    14,
+    22,
+    5,
+    u.charge > 0 && Math.sin(g.time * 26) > 0 ? "#fff3ca" : accent,
+  );
+  if (u.charge > 0) {
+    c.strokeStyle = "#ffbd8e";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-12, 22);
+    c.lineTo(0, 30);
+    c.lineTo(12, 22);
+    c.stroke();
+  }
   path(
     c,
     [

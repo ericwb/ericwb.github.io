@@ -1,5 +1,5 @@
-import { createGame, step, W, H } from "./model.mjs";
-import { render } from "./art.mjs";
+import { createGame, step, W, H } from "./model.mjs?v=ufo-flybys";
+import { render } from "./art.mjs?v=ufo-flybys";
 import { PatrolAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),
