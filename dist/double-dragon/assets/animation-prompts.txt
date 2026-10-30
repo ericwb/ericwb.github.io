@@ -1,0 +1,30 @@
+Double Dragon locomotion artwork — built-in OpenAI image-generation tool.
+
+Workspace sources:
+assets/locomotion-source.png — blue and red heroes walking/carrying; only the
+lower two rows are used for carrying, because the first walking pass did not
+produce sufficiently distinct passing poses.
+assets/walk-billy-source.png — the replacement blue hero walk cycle.
+assets/walk-jimmy-source.png — matched red/brown-haired partner cycle.
+Runtime: assets/motion.webp. Frame registration: motion.mjs.
+Packing script: scripts/prepare-double-dragon-motion.mjs.
+
+Final carry prompt specification:
+Transparent 4-row x 8-column sprite sheet matching the original project's
+painted martial-arts style. Lower rows: Billy in blue/red gloves and Jimmy in
+red/black gloves; eight walking phases, both elbows bent, forearms extended
+at waist level, empty palms up supporting an invisible box. Consistent scale,
+centered pelvis and baseline, no shadows, labels or background.
+
+Final Billy walk prompt specification:
+Transparent 2-row x 4-column sheet, eight full-body right-facing sprites of the
+same blond blue-vest/blue-jeans hero. Exact phases: left contact, weight/down,
+legs-close passing, lifted swing knee, right contact, opposite weight/down,
+legs-close passing, opposite lifted swing knee. Distinct narrow silhouettes
+in frames 3/4/7/8, fixed pelvis and baseline, restrained arm swing, no text,
+floor, shadows or background. Original fighter sheet used as style reference.
+
+Final Jimmy edit prompt specification:
+Use the Billy walk sheet as edit target; change only blue denim to deep red,
+blond hair to brown and red gloves to black. Preserve the eight poses,
+positions, scale, white shirt, black boots, skin, silhouette and transparency.

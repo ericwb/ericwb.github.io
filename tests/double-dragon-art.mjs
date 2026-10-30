@@ -11,9 +11,13 @@ import {
   pose,
   setAssets,
 } from "../dist/double-dragon/art.mjs";
+import { MOTION } from "../dist/double-dragon/motion.mjs";
 import { ATLAS } from "../dist/double-dragon/atlas.mjs";
 const assets = Object.fromEntries(
-  ["fighters", "companions", "stages"].map((name) => [name, { name }]),
+  ["fighters", "companions", "stages", "motion"].map((name) => [
+    name,
+    { name },
+  ]),
 );
 setAssets(assets);
 function canvas() {
@@ -21,7 +25,8 @@ function canvas() {
   const stack = [],
     images = [],
     segments = [],
-    clips = [];
+    clips = [],
+    boxes = [];
   let start;
   const point = (x, y) => [
     m[0] * x + m[2] * y + m[4],
@@ -75,6 +80,9 @@ function canvas() {
         if (start) segments.push([start, end]);
         start = end;
       },
+      roundRect(x, y, w, h) {
+        boxes.push([point(x, y), point(x + w, y + h)]);
+      },
       rect(...args) {
         clips.push(args);
       },
@@ -88,6 +96,7 @@ function canvas() {
     images,
     segments,
     clips,
+    boxes,
     balanced: () => assert.equal(stack.length, 0),
   };
 }
@@ -177,7 +186,12 @@ for (const kind of ["billy", "jimmy", "punk", "linda"])
         s = kind === "jimmy" ? "companions" : "fighters",
         row =
           kind === "jimmy" ? 0 : kind === "linda" ? 2 : kind === "punk" ? 1 : 0,
-        f = ATLAS[s].frames[row][frame],
+        f =
+          image.image === assets.motion
+            ? MOTION.frames
+                .flat()
+                .find((f) => f.x === image.args[0] && f.y === image.args[1])
+            : ATLAS[s].frames[row][frame],
         scale = image.args[6] / f.w;
       const hand = [
         image.origin[0] + dir * f.hx * scale,
@@ -233,4 +247,67 @@ for (const row of ATLAS.fighters.frames)
 }
 console.log(
   "PASS: world-speed scenery and continuous coverage, attached weapons across animation/facing, clean knockdown crops, airborne clipped hole falls, hidden body and respawn.",
+);
+
+{
+  const g = createGame(),
+    p = g.players[0],
+    x = p.x,
+    itemX = g.items[0].x;
+  for (let n = 0; n < 30; n++) step(g, 1 / 120, [{ x: 1 }]);
+  assert(p.x > x);
+  assert.equal(g.camera, p.x - x, "Camera must follow from the first step");
+  assert.equal(
+    g.items[0].x,
+    itemX,
+    "Ground objects must keep their world position",
+  );
+}
+for (const row of MOTION.frames) {
+  assert.equal(row.length, 8);
+  assert.equal(
+    new Set(row.map((f) => f.x + ":" + f.y)).size,
+    8,
+    "Walk/carry cycles require eight distinct source frames",
+  );
+}
+
+for (const kind of ["billy", "jimmy"])
+  for (const dir of [-1, 1])
+    for (let phase = 0; phase < 8; phase++) {
+      const g = createGame({ mode: "coop" }),
+        p = g.players[kind === "jimmy" ? 1 : 0];
+      Object.assign(p, {
+        x: 400,
+        y: 635,
+        dir,
+        invuln: 0,
+        carry: 500,
+        moving: true,
+        walk: phase / 12 + 0.001,
+      });
+      g.items = [
+        { id: 500, kind: "barrel", carriedBy: p.id, x: p.x, y: p.y, h: 90 },
+      ];
+      const c = canvas();
+      drawFighter(c.ctx, p, g);
+      assert.equal(
+        c.images.length,
+        2,
+        "Draw the carrier, then the hands overlapping the object",
+      );
+      assert(
+        c.boxes.length > 0,
+        "Carried barrel must be drawn with the carrier",
+      );
+      const headTop = c.images[0].origin[1],
+        barrelTop = Math.min(...c.boxes.map((b) => Math.min(b[0][1], b[1][1])));
+      assert(
+        barrelTop > headTop + 30,
+        "A carried object must stay below the face",
+      );
+      c.balanced();
+    }
+console.log(
+  "PASS: immediate camera following, eight registered hero movement frames, waist-height two-hand carrying and clear faces across both players/facings.",
 );

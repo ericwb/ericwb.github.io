@@ -37,3 +37,7 @@ One gamepad per player. Touch controls support both players.
 P/Escape pauses. Sound, pause and fullscreen use the shared arcade header.
 
 High score is stored in this browser under double-dragon-best.
+
+Updated hero animation sources and generation prompt specifications:
+assets/animation-prompts.txt
+Billy and Jimmy each use eight walk frames and an eight-frame carry cycle.

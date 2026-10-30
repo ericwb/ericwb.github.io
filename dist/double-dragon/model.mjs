@@ -213,7 +213,7 @@ export function createGame({
     };
   for (let i = 0; i < (mode === "coop" ? 2 : 1); i++)
     g.players.push(
-      fighter(i, i ? "jimmy" : "billy", 160 + i * 105, 635 + i * 28, {
+      fighter(i, i ? "jimmy" : "billy", 320 + i * 105, 635 + i * 28, {
         lives: config.lives,
         invuln: 2,
       }),
@@ -255,7 +255,7 @@ function prepareStage(g) {
   for (const [i, p] of g.players.entries()) {
     if (p.eliminated) continue;
     Object.assign(p, {
-      x: 160 + i * 105,
+      x: 320 + i * 105,
       y: 635 + i * 28,
       h: 0,
       vh: 0,
@@ -602,7 +602,8 @@ function playerInput(g, p, a, dt) {
         p.comboTime = 1;
         startMove(g, p, p.combo === 2 ? "uppercut" : "punch");
       }
-    } else if (kick) startMove(g, p, p.h > 0 || p.vh > 0 ? "jumpkick" : "kick");
+    } else if (kick && p.carry === null)
+      startMove(g, p, p.h > 0 || p.vh > 0 ? "jumpkick" : "kick");
   } else if (newJump && p.h <= 0 && !p.action) {
     p.vh = 490;
     g.events.push("jump");
@@ -889,9 +890,9 @@ function updateItems(g, dt) {
     if (item.carriedBy != null) {
       const p = g.players.find((p) => p.id === item.carriedBy);
       if (p) {
-        item.x = p.x + p.dir * 25;
+        item.x = p.x + p.dir * 50;
         item.y = p.y;
-        item.h = 145;
+        item.h = 90;
       }
       continue;
     }
@@ -1027,7 +1028,7 @@ function camera(g) {
   const min = Math.min(...live.map((p) => p.x)),
     max = Math.max(...live.map((p) => p.x)),
     target =
-      live.length > 1 ? Math.min((min + max) / 2 - 480, min - 90) : max - 400;
+      live.length > 1 ? Math.min((min + max) / 2 - 380, min - 260) : max - 320;
   g.camera = clamp(
     Math.max(g.camera, target),
     0,

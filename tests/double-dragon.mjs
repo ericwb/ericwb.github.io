@@ -248,7 +248,7 @@ for (const [dx, dy] of [
   g.state = "paused";
   advance(g, 1, { x: 1, punch: true });
   assert.equal(g.time, 0);
-  assert.equal(g.players[0].x, 160);
+  assert.equal(g.players[0].x, 320);
 }
 // Drive and fight the complete campaign without teleporting, altering health, or skipping waves.
 
@@ -269,13 +269,19 @@ for (const difficulty of ["easy", "normal", "hard"]) {
       const dx = e.x - p.x,
         dy = e.y - p.y;
       a = {
-        x: Math.abs(dx) > 95 ? Math.sign(dx) : 0,
+        x: Math.abs(dx) > 130 ? Math.sign(dx) : 0,
         y: Math.abs(dy) > 12 ? Math.sign(dy) : 0,
         kick: Math.abs(dx) < 160 && Math.abs(dy) < 30,
-        jump: frames % 140 === 0,
+        jump: p.h <= 0 && p.cool <= 0,
       };
       if (dx * p.dir < 0) a.x = Math.sign(dx);
     }
+    for (const pit of g.hazards)
+      if (
+        Math.abs(p.x - pit.x) < pit.w / 2 + 110 &&
+        Math.abs(p.y - pit.y) < pit.d / 2 + 50
+      )
+        a.y = p.y < pit.y ? -1 : 1;
     step(g, 1 / 120, [a]);
     frames++;
   }
@@ -291,4 +297,3 @@ for (const difficulty of ["easy", "normal", "hard"]) {
 console.log(
   "PASS: Double Dragon directional/depth combat, combos, elbow, flying kick, grabs/knees/throws, weapons, food, lives, timer, AI telegraphs, gun dodge, encounter gates, four missions, rescue, classic duel, pause and physically played full campaigns at all three difficulties.",
 );
-

@@ -1,5 +1,6 @@
 import { W, H, YMIN, YMAX, MISSIONS, clamp } from "./model.mjs";
-import { ATLAS } from "./atlas.mjs?v=grounded-motion";
+import { MOTION } from "./motion.mjs?v=fluid-carry";
+import { ATLAS } from "./atlas.mjs?v=fluid-carry";
 let assets = {},
   loading = null;
 export function setAssets(value) {
@@ -8,14 +9,14 @@ export function setAssets(value) {
 export function loadAssets() {
   if (loading) return loading;
   loading = Promise.all(
-    ["fighters", "companions", "stages"].map(
+    ["fighters", "companions", "stages", "motion"].map(
       (name) =>
         new Promise((resolve, reject) => {
           const img = new Image();
           img.onload = () => resolve([name, img]);
           img.onerror = () => reject(new Error("Could not load " + name));
           img.src = new URL(
-            "./assets/" + name + ".webp?v=grounded-motion",
+            "./assets/" + name + ".webp?v=fluid-carry",
             import.meta.url,
           ).href;
         }),
@@ -212,15 +213,46 @@ function sheet(a) {
     height: a.kind === "brute" ? 220 : a.kind === "linda" ? 170 : 174,
   };
 }
+export function visualFrame(a) {
+  const hero = ["billy", "jimmy"].includes(a.kind),
+    carry = hero && a.carry != null;
+  if (
+    hero &&
+    !a.fallPit &&
+    a.health > 0 &&
+    !a.down &&
+    !a.stun &&
+    (a.h < 5 || carry) &&
+    (!a.action || carry)
+  ) {
+    if (a.moving || carry) {
+      const row = (a.kind === "jimmy" ? 1 : 0) + (carry ? 2 : 0),
+        frame = a.moving ? Math.floor(a.walk * 12) % 8 : 0;
+      return {
+        name: "motion",
+        row,
+        height: 174,
+        base: 174,
+        frame: MOTION.frames[row][frame],
+      };
+    }
+  }
+  const s = sheet(a),
+    data = ATLAS[s.name];
+  return {
+    ...s,
+    base: data.frames[s.row][0].h,
+    frame: data.frames[s.row][pose(a)],
+  };
+}
 export function drawFighter(c, a, g) {
   if (a.eliminated || (a.fallPit && a.falling <= 0)) return;
-  const s = sheet(a),
+  const s = visualFrame(a),
     image = assets[s.name];
   if (!image) return;
   const frame = pose(a),
-    data = ATLAS[s.name],
-    f = data.frames[s.row][frame],
-    base = data.frames[s.row][0].h,
+    f = s.frame,
+    base = s.base,
     depth = 0.94 + ((a.y - YMIN) / (YMAX - YMIN)) * 0.1,
     scale = (s.height / base) * depth,
     x = a.x - g.camera,
@@ -260,10 +292,22 @@ export function drawFighter(c, a, g) {
     c.translate(hx, hy);
     if (a.weapon.kind === "bat") {
       c.rotate(active ? (frame === 3 ? -2.1 : 0.12) : -1.05);
-      line(c, 8, 0, 73, 0, "#583928", 11);
-      line(c, 10, -2, 71, -2, "#c4945a", 6);
-      line(c, -7, 0, 12, 0, "#c7baa3", 5);
+      const wood = c.createLinearGradient(0, -7, 0, 7);
+      wood.addColorStop(0, "#d8b47a");
+      wood.addColorStop(0.4, "#b2854d");
+      wood.addColorStop(1, "#694526");
+      c.fillStyle = wood;
+      c.beginPath();
+      c.moveTo(8, -2);
+      c.bezierCurveTo(30, -2, 41, -7, 66, -7);
+      c.bezierCurveTo(79, -7, 79, 7, 66, 7);
+      c.bezierCurveTo(41, 7, 30, 2, 8, 2);
+      c.closePath();
+      c.fill();
+      line(c, -7, 0, 12, 0, "#493b31", 4);
       oval(c, -8, 0, 3, 4, "#624830");
+      for (let wrap = -5; wrap < 12; wrap += 3)
+        line(c, wrap, -2, wrap + 1, 2, "#b4a58b", 1);
     } else if (a.weapon.kind === "whip") {
       const angle = active ? (frame === 3 ? -2.1 : 0) : -0.8;
       const endX = Math.cos(angle) * 18,
@@ -328,6 +372,34 @@ export function drawFighter(c, a, g) {
     f.w * scale,
     f.h * scale,
   );
+  if (a.carry != null && a.health > 0 && !a.fallPit) {
+    const item = g.items.find((i) => i.id === a.carry);
+    if (item) {
+      const hx = (f.hx - f.ax) * scale,
+        hy = (f.hy - f.ay) * scale;
+      c.save();
+      c.translate(hx - 8, hy + 2);
+      c.scale(0.6 * scale, 0.6 * scale);
+      drawItem(c, { ...item, x: 0, y: 0, h: 0 }, { camera: 0 });
+      c.restore();
+      // Forearms/palms overlap the lower rim, visibly supporting the weight.
+      const pw = 46,
+        ph = 22,
+        px = f.hx - 34,
+        py = f.hy - 11;
+      c.drawImage(
+        image,
+        f.x + px,
+        f.y + py,
+        pw,
+        ph,
+        (px - f.ax) * scale,
+        (py - f.ay) * scale,
+        pw * scale,
+        ph * scale,
+      );
+    }
+  }
   c.restore();
   if (!a.dead && a.stun > 0 && a.health > 0) {
     c.strokeStyle = "#f8d797";
@@ -657,7 +729,7 @@ export function render(c, g, best = 0) {
   const drawables = [
     ...actors.map((a) => ({ y: a.y, type: "actor", value: a })),
     ...g.items
-      .filter((i) => !i.dead)
+      .filter((i) => !i.dead && i.carriedBy == null)
       .map((i) => ({
         y: i.y + (i.carriedBy != null ? 4 : -2),
         type: "item",
