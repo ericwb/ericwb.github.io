@@ -67,6 +67,19 @@ assert(v.dead);
 assert.equal(g.kills, 1);
 assert.equal(g.player.oil, 2, "A held special key must consume one charge");
 g = quiet();
+spawnVehicle(g, "switchblade", {
+  x: g.player.x + 52,
+  z: -60,
+  speed: 340,
+  age: 2,
+  rammed: 999,
+});
+step(g, 1 / 120);
+assert(
+  g.player.health <= 42,
+  "Extended blades must reach the player alongside the hostile car",
+);
+g = quiet();
 const smoked = spawnVehicle(g, "enforcer", {
   x: g.player.x,
   z: -100,

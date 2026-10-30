@@ -696,7 +696,7 @@ export function step(g, dt, input = {}) {
     }
     v.blades = v.kind === "switchblade" && Math.abs(delta) < 140 && v.age > 1;
     if (
-      Math.abs(v.x - p.x) < v.width / 2 + 21 &&
+      Math.abs(v.x - p.x) < v.width / 2 + 21 + (v.blades ? 17 : 0) &&
       Math.abs(delta) < v.length / 2 + 40 &&
       v.contact <= 0
     ) {

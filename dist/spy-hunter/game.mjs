@@ -1,4 +1,4 @@
-import { createGame, step, W, H } from "./model.mjs";
+import { createGame, step, W, H } from "./model.mjs?v=interceptor-launch";
 import { render } from "./art.mjs";
 import { RoadAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
