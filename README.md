@@ -160,3 +160,5 @@ Checks: `node tests/moon-patrol.mjs` and `node tests/moon-patrol-ui.mjs`. These 
 All nine games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
 
 Fishing Derby has a shared black boot on the lakebed. Snag it near its top, then haul it up slowly; it scores no points and retains first-hook reel priority. Once tossed ashore, it returns on the other angler’s side after a delay. It is separate from the twelve fish and the shark ignores it.
+
+Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all nine pages embed the current controller and styles.

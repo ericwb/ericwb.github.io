@@ -184,16 +184,31 @@ function environment({
   for (const file of files) {
     const s = fs.readFileSync("dist/" + file, "utf8");
     assert(s.includes('id="fullscreen"'), file);
-    assert(s.includes("fullscreen.js?v=ready-document-fullscreen"), file);
     assert(
-      s.indexOf("fullscreen.js") < s.indexOf("<body>") ||
-        file === "frogs-and-flies.html",
-      "Fullscreen bootstrap must load from the head: " + file,
+      !/<script\b[^>]*src="[^"\s]*fullscreen\.js/.test(s),
+      "Must not depend on the failed external download: " + file,
     );
-    assert(s.includes("fullscreen.css"), file);
+    const embedded = s.match(
+      /<script id="arcade-screen-controls">\n([\s\S]*?)\n<\/script>/,
+    );
+    assert(embedded, "Missing in-page fullscreen controller: " + file);
+    assert.equal(
+      embedded[1],
+      script.trim(),
+      "Outdated embedded controller; run node scripts/sync-fullscreen.mjs: " +
+        file,
+    );
+    const styles = s.match(
+      /<style id="arcade-screen-styles">\n([\s\S]*?)\n<\/style>/,
+    );
+    assert.equal(
+      styles?.[1],
+      fs.readFileSync("dist/fullscreen.css", "utf8").trim(),
+      "In-page styles out of sync: " + file,
+    );
   }
   console.log(
-    "PASS: all nine game fullscreen controls, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
+    "PASS: all nine self-contained game fullscreen controls, no external control downloads, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
   );
 })().catch((e) => {
   console.error(e);

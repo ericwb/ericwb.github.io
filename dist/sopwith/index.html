@@ -1,1 +1,221 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="A modern browser reimagining of Sopwith: biplane dogfights, bombing runs, and a safe flight home."><title>Sopwith — Little Arcade</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="../fullscreen.css?v=ready-document-fullscreen"><script src="../fullscreen.js?v=ready-document-fullscreen" defer></script></head><body><header><a href="../" class="brand">✳ LITTLE ARCADE</a><a href="../" class="back">← All games</a></header><main><div class="intro"><div><p class="eyebrow">A DOS CLASSIC, BACK IN THE SKY</p><h1>Sopwith<span>✦</span></h1><p>Fly low. Aim true. Come home.</p></div><span class="edition">THE BIPLANE COLLECTION · 01</span></div><section class="game" aria-label="Sopwith game"><canvas id="flight" width="1200" height="620" tabindex="0" aria-label="Side-scrolling biplane flight arena"></canvas><div class="hud"><div class="score"><small>SORTIE SCORE</small><b id="score">0000</b></div><div class="mission"><small>ENEMY TARGETS</small><b id="targets">0 / 17</b></div><div class="lives"><small>AIRCRAFT</small><b id="lives">✈ ✈ ✈ ✈ ✈</b></div></div><div id="notice" class="notice" role="status" aria-live="polite"></div><div id="overlay" class="overlay"><div class="panel"><div class="eyebrow" id="panel-label">YOUR AIRCRAFT IS READY</div><h2 id="heading">The sky is yours.</h2><p id="message">Destroy all enemy ground targets and survive the dogfights. There are 7 enemy targets left of home and 10 to the right. Clear the battlefield and fly into the sunset.</p><div class="briefing"><span>01 <b>Throttle up & climb</b></span><span>02 <b>Bomb the marked targets</b></span><span>03 <b>Fly into the sunset</b></span></div><label for="difficulty">FLIGHT SCHOOL</label><select id="difficulty"><option value="practice">Practice · flight and bombing, no enemies</option><option value="easy">Cadet · a gentler first flight</option><option value="normal" selected>Pilot · enemy patrols</option><option value="hard">Ace · hostile skies</option></select><button id="start" class="primary">Start your engine ↗</button><p class="tip">↓ nose up · ↑ nose down · W / S throttle · R reverse · H home · Space fire · B bomb</p></div></div><div class="instruments"><div><small>FUEL</small><meter id="fuel" max="100" value="100"></meter></div><div><small>AIRFRAME</small><meter id="health" max="100" value="100"></meter></div><div><small>THROTTLE</small><b id="throttle">0%</b></div><div><small>ROUNDS</small><b id="ammo">160</b></div><div><small>BOMBS</small><b id="bombs">5</b></div><div><small>AIRSPEED</small><b id="speed">0</b></div></div></section><div class="toolbar"><span id="status">● READY ON THE FLIGHT LINE</span><div><span id="best" style="align-self:center;font-size:10px;color:#b9c7b9">BEST 0</span><button id="sound" aria-pressed="true">Sound on</button><button id="home" aria-pressed="false">Home · H</button><button id="pause">Pause Ⅱ</button><button id="fullscreen">Full screen ⛶</button></div></div><div class="touch" aria-label="Touch flight controls"><button data-key="ArrowDown">Pull up ↓</button><button data-key="ArrowUp">Push down ↑</button><button data-key="KeyW">Throttle +</button><button data-key="KeyS">Throttle −</button><button data-key="KeyR">Reverse</button><button data-key="Space">Fire</button><button data-key="KeyB">Bomb</button></div><section class="instructions"><div><span>01 / FLIGHT</span><h3>A little lift goes a long way.</h3><p>Hold <kbd>W</kbd> to accelerate, then <kbd>↓</kbd> to lift off. Pull back with <kbd>↓</kbd> to raise your nose; push forward with <kbd>↑</kbd> to lower it. <kbd>R</kbd> makes a quick turnaround. Damage slows your pitch response; repairs restore it. Fly above the screen and momentum carries you up, then a stall drops you back into view. Pull back to recover.</p></div><div><span>02 / COMBAT</span><h3>Lead the shot. Time the drop.</h3><p><kbd>Space</kbd> fires forward. <kbd>B</kbd> drops a bomb with your aircraft’s momentum. Red diamonds mark enemy buildings. Shoot falling bombs to detonate them in midair, but keep clear of the blast. Flying into a bomb destroys your plane. Shoot a flock to scatter its birds. Bird strikes and aircraft collisions cause engine fires and uncontrolled crashes. Your map shows both airfields, targets to the left and right, and the mountains at each end. Fatal gunfire knocks out your controls; the smoking wreck glides down to impact.</p></div><div><span>03 / HOME</span><h3>A runway when you need it.</h3><p>Four airfields use the original aircraft spawn positions. Flat-roof buildings with flags are hangar targets; they are not all aircraft bases. Enemy aircraft launch from marked airstrips. Avoid the grazing cows: hitting one costs 200 points. Land on your striped home runway: level wings, a gentle descent, and less than 150 airspeed. Press H for a home-base autopilot. Stop to repair, refuel, and reload five bombs. Mountains block both ends of the map. Ground crashes leave craters—choose a level stretch of runway. Destroy the last target to trigger an automatic victory flight into the sunset.</p></div></section><details class="field-guide"><summary>Pilot’s field guide · controls, scoring & tactics</summary><div class="guide-grid"><div><h3>Flight controls</h3><p>Arrows pitch; W/S throttle; R reverses. Original keys also work: comma pulls up, slash pushes down, period reverses, X/Z change throttle. Space fires, B bombs, H toggles the home autopilot, M toggles sound, Ctrl+R restarts.</p></div><div><h3>Resources & score</h3><p>Five aircraft and five bombs per load. Land and stop at home to repair and rearm. Enemy plane: 50 points. Building: 100. Fuel tank: 200. Friendly structures cost the same points when destroyed. Victory adds 25 per surviving aircraft. Hitting a cow costs 200.</p></div><div><h3>Stay alive</h3><p>Practice mode removes enemy attacks. Computer pilots break pursuit outside their territories. Scatter birds with gunfire, shoot bombs, and recover from high-altitude stalls. Burning aircraft lose control in this remake. Use the home autopilot near base with a clear approach; it can make mistakes.</p></div></div><a href="https://fragglet.github.io/sdl-sopwith-builds/tags/sdl-sopwith-2.9.0/doc/sopwith-emscripten.html" target="_blank" rel="noopener">Read the original manual →</a></details><footer>An independent reimagining of David L. Clark’s Sopwith. <a href="https://fragglet.github.io/sdl-sopwith/" target="_blank" rel="noopener">Discover the original →</a> <a href="map-credits.txt">Map credits</a></footer></main><script src="original-map.js"></script><script src="game.js?v=shared-fullscreen"></script></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="A modern browser reimagining of Sopwith: biplane dogfights, bombing runs, and a safe flight home."><title>Sopwith — Little Arcade</title><link rel="stylesheet" href="style.css"><style id="arcade-screen-styles">
+#fullscreen {
+  display: inline-block !important;
+  white-space: nowrap;
+}
+.arcade-fullscreen-open {
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 10000 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  aspect-ratio: auto !important;
+  background: #07101b !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen > canvas {
+  flex: none;
+  width: var(--arcade-canvas-width) !important;
+  height: auto !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
+  aspect-ratio: var(--arcade-aspect) !important;
+  object-fit: contain;
+  touch-action: none;
+}
+.arcade-is-fullscreen > .toolbar,
+.arcade-is-fullscreen > .instruments {
+  flex: none;
+  width: 100%;
+  max-width: var(--arcade-canvas-width);
+}
+.arcade-is-fullscreen > .touch,
+.arcade-is-fullscreen > .touch-controls {
+  flex: none;
+  margin: 6px 0;
+  max-width: 100%;
+  position: relative;
+  z-index: 5;
+}
+.arcade-exit-fullscreen {
+  position: absolute;
+  z-index: 100;
+  right: 12px;
+  top: 8px;
+  padding: 7px 10px !important;
+  margin: 0 !important;
+  background: #101e30db !important;
+  color: #e6eddf !important;
+  border: 1px solid #dce7d55c !important;
+  border-radius: 7px;
+  font: 11px sans-serif;
+  cursor: pointer;
+  opacity: 0.8;
+}
+.arcade-exit-fullscreen:hover,
+.arcade-exit-fullscreen:focus-visible {
+  opacity: 1;
+}
+.arcade-exit-fullscreen[hidden] {
+  display: none !important;
+}
+@media (max-width: 700px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .toolbar > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .arcade-exit-fullscreen {
+    font-size: 10px;
+    right: 6px;
+    top: 5px;
+  }
+}
+</style></head><body><header><a href="../" class="brand">✳ LITTLE ARCADE</a><a href="../" class="back">← All games</a></header><main><div class="intro"><div><p class="eyebrow">A DOS CLASSIC, BACK IN THE SKY</p><h1>Sopwith<span>✦</span></h1><p>Fly low. Aim true. Come home.</p></div><span class="edition">THE BIPLANE COLLECTION · 01</span></div><section class="game" aria-label="Sopwith game"><canvas id="flight" width="1200" height="620" tabindex="0" aria-label="Side-scrolling biplane flight arena"></canvas><div class="hud"><div class="score"><small>SORTIE SCORE</small><b id="score">0000</b></div><div class="mission"><small>ENEMY TARGETS</small><b id="targets">0 / 17</b></div><div class="lives"><small>AIRCRAFT</small><b id="lives">✈ ✈ ✈ ✈ ✈</b></div></div><div id="notice" class="notice" role="status" aria-live="polite"></div><div id="overlay" class="overlay"><div class="panel"><div class="eyebrow" id="panel-label">YOUR AIRCRAFT IS READY</div><h2 id="heading">The sky is yours.</h2><p id="message">Destroy all enemy ground targets and survive the dogfights. There are 7 enemy targets left of home and 10 to the right. Clear the battlefield and fly into the sunset.</p><div class="briefing"><span>01 <b>Throttle up & climb</b></span><span>02 <b>Bomb the marked targets</b></span><span>03 <b>Fly into the sunset</b></span></div><label for="difficulty">FLIGHT SCHOOL</label><select id="difficulty"><option value="practice">Practice · flight and bombing, no enemies</option><option value="easy">Cadet · a gentler first flight</option><option value="normal" selected>Pilot · enemy patrols</option><option value="hard">Ace · hostile skies</option></select><button id="start" class="primary">Start your engine ↗</button><p class="tip">↓ nose up · ↑ nose down · W / S throttle · R reverse · H home · Space fire · B bomb</p></div></div><div class="instruments"><div><small>FUEL</small><meter id="fuel" max="100" value="100"></meter></div><div><small>AIRFRAME</small><meter id="health" max="100" value="100"></meter></div><div><small>THROTTLE</small><b id="throttle">0%</b></div><div><small>ROUNDS</small><b id="ammo">160</b></div><div><small>BOMBS</small><b id="bombs">5</b></div><div><small>AIRSPEED</small><b id="speed">0</b></div></div></section><div class="toolbar"><span id="status">● READY ON THE FLIGHT LINE</span><div><span id="best" style="align-self:center;font-size:10px;color:#b9c7b9">BEST 0</span><button id="sound" aria-pressed="true">Sound on</button><button id="home" aria-pressed="false">Home · H</button><button id="pause">Pause Ⅱ</button><button id="fullscreen">Full screen ⛶</button></div></div><div class="touch" aria-label="Touch flight controls"><button data-key="ArrowDown">Pull up ↓</button><button data-key="ArrowUp">Push down ↑</button><button data-key="KeyW">Throttle +</button><button data-key="KeyS">Throttle −</button><button data-key="KeyR">Reverse</button><button data-key="Space">Fire</button><button data-key="KeyB">Bomb</button></div><section class="instructions"><div><span>01 / FLIGHT</span><h3>A little lift goes a long way.</h3><p>Hold <kbd>W</kbd> to accelerate, then <kbd>↓</kbd> to lift off. Pull back with <kbd>↓</kbd> to raise your nose; push forward with <kbd>↑</kbd> to lower it. <kbd>R</kbd> makes a quick turnaround. Damage slows your pitch response; repairs restore it. Fly above the screen and momentum carries you up, then a stall drops you back into view. Pull back to recover.</p></div><div><span>02 / COMBAT</span><h3>Lead the shot. Time the drop.</h3><p><kbd>Space</kbd> fires forward. <kbd>B</kbd> drops a bomb with your aircraft’s momentum. Red diamonds mark enemy buildings. Shoot falling bombs to detonate them in midair, but keep clear of the blast. Flying into a bomb destroys your plane. Shoot a flock to scatter its birds. Bird strikes and aircraft collisions cause engine fires and uncontrolled crashes. Your map shows both airfields, targets to the left and right, and the mountains at each end. Fatal gunfire knocks out your controls; the smoking wreck glides down to impact.</p></div><div><span>03 / HOME</span><h3>A runway when you need it.</h3><p>Four airfields use the original aircraft spawn positions. Flat-roof buildings with flags are hangar targets; they are not all aircraft bases. Enemy aircraft launch from marked airstrips. Avoid the grazing cows: hitting one costs 200 points. Land on your striped home runway: level wings, a gentle descent, and less than 150 airspeed. Press H for a home-base autopilot. Stop to repair, refuel, and reload five bombs. Mountains block both ends of the map. Ground crashes leave craters—choose a level stretch of runway. Destroy the last target to trigger an automatic victory flight into the sunset.</p></div></section><details class="field-guide"><summary>Pilot’s field guide · controls, scoring & tactics</summary><div class="guide-grid"><div><h3>Flight controls</h3><p>Arrows pitch; W/S throttle; R reverses. Original keys also work: comma pulls up, slash pushes down, period reverses, X/Z change throttle. Space fires, B bombs, H toggles the home autopilot, M toggles sound, Ctrl+R restarts.</p></div><div><h3>Resources & score</h3><p>Five aircraft and five bombs per load. Land and stop at home to repair and rearm. Enemy plane: 50 points. Building: 100. Fuel tank: 200. Friendly structures cost the same points when destroyed. Victory adds 25 per surviving aircraft. Hitting a cow costs 200.</p></div><div><h3>Stay alive</h3><p>Practice mode removes enemy attacks. Computer pilots break pursuit outside their territories. Scatter birds with gunfire, shoot bombs, and recover from high-altitude stalls. Burning aircraft lose control in this remake. Use the home autopilot near base with a clear approach; it can make mistakes.</p></div></div><a href="https://fragglet.github.io/sdl-sopwith-builds/tags/sdl-sopwith-2.9.0/doc/sopwith-emscripten.html" target="_blank" rel="noopener">Read the original manual →</a></details><footer>An independent reimagining of David L. Clark’s Sopwith. <a href="https://fragglet.github.io/sdl-sopwith/" target="_blank" rel="noopener">Discover the original →</a> <a href="map-credits.txt">Map credits</a></footer></main><script src="original-map.js"></script><script src="game.js?v=shared-fullscreen"></script><script id="arcade-screen-controls">
+(() => {
+  function initialize() {
+    const button = document.getElementById("fullscreen");
+    const stage =
+      document.getElementById("stage") ||
+      document.querySelector("section.game");
+    const canvas = stage?.querySelector("canvas");
+    if (!button || !stage || !canvas || button.dataset.fullscreenReady) return;
+    button.dataset.fullscreenReady = "true";
+    const originalRatio =
+      Number(canvas.getAttribute("width")) /
+      Number(canvas.getAttribute("height"));
+    const ratio =
+      Number.isFinite(originalRatio) && originalRatio > 0 ? originalRatio : 1.5;
+    stage.dataset.arcadeFullscreen = "";
+    const exit = document.createElement("button");
+    exit.className = "arcade-exit-fullscreen";
+    exit.type = "button";
+    exit.textContent = "Exit full screen ⛶";
+    exit.setAttribute("aria-label", "Exit full screen");
+    exit.hidden = true;
+    stage.append(exit);
+    const touch = document.querySelector(".touch-controls, .touch");
+    const touchParent = touch?.parentNode,
+      touchNext = touch?.nextSibling;
+    let expanded = false,
+      requesting = false,
+      nativeOwned = false;
+    const fullscreenElement = () =>
+      document.fullscreenElement || document.webkitFullscreenElement;
+    function resize() {
+      if (!expanded) return;
+      let reserved = 0;
+      for (const item of stage.querySelectorAll(
+        ".toolbar, .instruments, .touch, .touch-controls",
+      ))
+        reserved += item.getBoundingClientRect().height + 12;
+      stage.style.setProperty(
+        "--arcade-canvas-width",
+        `${Math.max(1, Math.min(window.innerWidth, (window.innerHeight - reserved) * ratio))}px`,
+      );
+      stage.style.setProperty("--arcade-aspect", String(ratio));
+    }
+    function sync() {
+      stage.classList.toggle("arcade-is-fullscreen", expanded);
+      document.body.classList.toggle("arcade-fullscreen-open", expanded);
+      exit.hidden = !expanded;
+      button.textContent = expanded ? "Exit full screen" : "Full screen";
+      button.setAttribute("aria-label", button.textContent);
+      button.setAttribute("aria-pressed", String(expanded));
+      if (
+        expanded &&
+        touch &&
+        matchMedia("(pointer: coarse)").matches &&
+        touch.parentNode !== stage
+      )
+        stage.append(touch);
+      if (!expanded && touch && touch.parentNode === stage)
+        touchParent.insertBefore(touch, touchNext);
+      resize();
+    }
+    async function leave() {
+      expanded = false;
+      sync();
+      if (nativeOwned && fullscreenElement()) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else await document.webkitExitFullscreen?.();
+        } catch {}
+      }
+      nativeOwned = false;
+      canvas.focus({ preventScroll: true });
+    }
+    async function toggle() {
+      if (expanded) {
+        await leave();
+        return;
+      }
+      // Expand immediately, even when the browser declines native fullscreen.
+      expanded = true;
+      sync();
+      requesting = true;
+      try {
+        // Fullscreen the document; the shared layout positions only the selected
+        // game over it. This avoids conflicting per-game :fullscreen styles.
+        const root = document.documentElement;
+        if (root.requestFullscreen) await root.requestFullscreen();
+        else if (root.webkitRequestFullscreen)
+          await root.webkitRequestFullscreen();
+        nativeOwned = !!fullscreenElement();
+      } catch {
+        nativeOwned = false;
+      } finally {
+        requesting = false;
+        resize();
+        canvas.focus({ preventScroll: true });
+      }
+    }
+    function nativeChanged() {
+      if (fullscreenElement()) nativeOwned = expanded;
+      else if (nativeOwned && !requesting) {
+        nativeOwned = false;
+        expanded = false;
+        sync();
+      }
+      resize();
+    }
+    button.addEventListener("click", toggle);
+    exit.addEventListener("click", leave);
+    document.addEventListener("fullscreenchange", nativeChanged);
+    document.addEventListener("webkitfullscreenchange", nativeChanged);
+    window.addEventListener("resize", resize);
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.code === "Escape" && expanded && !fullscreenElement()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          leave();
+        }
+      },
+      true,
+    );
+    sync();
+  }
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", initialize, { once: true });
+  else initialize();
+})();
+</script></body></html>

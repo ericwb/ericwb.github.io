@@ -13,7 +13,97 @@
     />
     <title>Flightmare — Little Arcade</title>
     <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="../fullscreen.css?v=ready-document-fullscreen"><script src="../fullscreen.js?v=ready-document-fullscreen" defer></script></head>
+  <style id="arcade-screen-styles">
+#fullscreen {
+  display: inline-block !important;
+  white-space: nowrap;
+}
+.arcade-fullscreen-open {
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 10000 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  aspect-ratio: auto !important;
+  background: #07101b !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen > canvas {
+  flex: none;
+  width: var(--arcade-canvas-width) !important;
+  height: auto !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
+  aspect-ratio: var(--arcade-aspect) !important;
+  object-fit: contain;
+  touch-action: none;
+}
+.arcade-is-fullscreen > .toolbar,
+.arcade-is-fullscreen > .instruments {
+  flex: none;
+  width: 100%;
+  max-width: var(--arcade-canvas-width);
+}
+.arcade-is-fullscreen > .touch,
+.arcade-is-fullscreen > .touch-controls {
+  flex: none;
+  margin: 6px 0;
+  max-width: 100%;
+  position: relative;
+  z-index: 5;
+}
+.arcade-exit-fullscreen {
+  position: absolute;
+  z-index: 100;
+  right: 12px;
+  top: 8px;
+  padding: 7px 10px !important;
+  margin: 0 !important;
+  background: #101e30db !important;
+  color: #e6eddf !important;
+  border: 1px solid #dce7d55c !important;
+  border-radius: 7px;
+  font: 11px sans-serif;
+  cursor: pointer;
+  opacity: 0.8;
+}
+.arcade-exit-fullscreen:hover,
+.arcade-exit-fullscreen:focus-visible {
+  opacity: 1;
+}
+.arcade-exit-fullscreen[hidden] {
+  display: none !important;
+}
+@media (max-width: 700px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .toolbar > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .arcade-exit-fullscreen {
+    font-size: 10px;
+    right: 6px;
+    top: 5px;
+  }
+}
+</style></head>
   <body>
     <header>
       <a href="../">← LITTLE ARCADE</a><span>FLIGHTMARE / 2345</span>
@@ -153,5 +243,135 @@
       </details>
     </main>
     <script type="module" src="game.mjs?v=shared-fullscreen"></script>
-  </body>
+  <script id="arcade-screen-controls">
+(() => {
+  function initialize() {
+    const button = document.getElementById("fullscreen");
+    const stage =
+      document.getElementById("stage") ||
+      document.querySelector("section.game");
+    const canvas = stage?.querySelector("canvas");
+    if (!button || !stage || !canvas || button.dataset.fullscreenReady) return;
+    button.dataset.fullscreenReady = "true";
+    const originalRatio =
+      Number(canvas.getAttribute("width")) /
+      Number(canvas.getAttribute("height"));
+    const ratio =
+      Number.isFinite(originalRatio) && originalRatio > 0 ? originalRatio : 1.5;
+    stage.dataset.arcadeFullscreen = "";
+    const exit = document.createElement("button");
+    exit.className = "arcade-exit-fullscreen";
+    exit.type = "button";
+    exit.textContent = "Exit full screen ⛶";
+    exit.setAttribute("aria-label", "Exit full screen");
+    exit.hidden = true;
+    stage.append(exit);
+    const touch = document.querySelector(".touch-controls, .touch");
+    const touchParent = touch?.parentNode,
+      touchNext = touch?.nextSibling;
+    let expanded = false,
+      requesting = false,
+      nativeOwned = false;
+    const fullscreenElement = () =>
+      document.fullscreenElement || document.webkitFullscreenElement;
+    function resize() {
+      if (!expanded) return;
+      let reserved = 0;
+      for (const item of stage.querySelectorAll(
+        ".toolbar, .instruments, .touch, .touch-controls",
+      ))
+        reserved += item.getBoundingClientRect().height + 12;
+      stage.style.setProperty(
+        "--arcade-canvas-width",
+        `${Math.max(1, Math.min(window.innerWidth, (window.innerHeight - reserved) * ratio))}px`,
+      );
+      stage.style.setProperty("--arcade-aspect", String(ratio));
+    }
+    function sync() {
+      stage.classList.toggle("arcade-is-fullscreen", expanded);
+      document.body.classList.toggle("arcade-fullscreen-open", expanded);
+      exit.hidden = !expanded;
+      button.textContent = expanded ? "Exit full screen" : "Full screen";
+      button.setAttribute("aria-label", button.textContent);
+      button.setAttribute("aria-pressed", String(expanded));
+      if (
+        expanded &&
+        touch &&
+        matchMedia("(pointer: coarse)").matches &&
+        touch.parentNode !== stage
+      )
+        stage.append(touch);
+      if (!expanded && touch && touch.parentNode === stage)
+        touchParent.insertBefore(touch, touchNext);
+      resize();
+    }
+    async function leave() {
+      expanded = false;
+      sync();
+      if (nativeOwned && fullscreenElement()) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else await document.webkitExitFullscreen?.();
+        } catch {}
+      }
+      nativeOwned = false;
+      canvas.focus({ preventScroll: true });
+    }
+    async function toggle() {
+      if (expanded) {
+        await leave();
+        return;
+      }
+      // Expand immediately, even when the browser declines native fullscreen.
+      expanded = true;
+      sync();
+      requesting = true;
+      try {
+        // Fullscreen the document; the shared layout positions only the selected
+        // game over it. This avoids conflicting per-game :fullscreen styles.
+        const root = document.documentElement;
+        if (root.requestFullscreen) await root.requestFullscreen();
+        else if (root.webkitRequestFullscreen)
+          await root.webkitRequestFullscreen();
+        nativeOwned = !!fullscreenElement();
+      } catch {
+        nativeOwned = false;
+      } finally {
+        requesting = false;
+        resize();
+        canvas.focus({ preventScroll: true });
+      }
+    }
+    function nativeChanged() {
+      if (fullscreenElement()) nativeOwned = expanded;
+      else if (nativeOwned && !requesting) {
+        nativeOwned = false;
+        expanded = false;
+        sync();
+      }
+      resize();
+    }
+    button.addEventListener("click", toggle);
+    exit.addEventListener("click", leave);
+    document.addEventListener("fullscreenchange", nativeChanged);
+    document.addEventListener("webkitfullscreenchange", nativeChanged);
+    window.addEventListener("resize", resize);
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.code === "Escape" && expanded && !fullscreenElement()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          leave();
+        }
+      },
+      true,
+    );
+    sync();
+  }
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", initialize, { once: true });
+  else initialize();
+})();
+</script></body>
 </html>
