@@ -488,7 +488,7 @@ function throwObject(g, p) {
   if (!it) return;
   p.carry = null;
   it.carriedBy = null;
-  it.h = 135;
+  it.h = Math.max(40, it.h);
   it.vh = 170;
   it.vx = p.dir * 390;
   it.thrown = true;
@@ -616,7 +616,9 @@ function playerInput(g, p, a, dt) {
   if (x && !p.action) p.dir = Math.sign(x);
   p.x += (x / len) * speed * factor * dt;
   p.y = clamp(p.y + (y / len) * 125 * factor * dt, YMIN, YMAX);
-  p.walk += Math.hypot(x, y) * dt * (p.action ? 0.25 : 1);
+  p.walk +=
+    (Math.hypot((x / len) * speed * factor, (y / len) * 125 * factor) * dt) /
+    175;
   p.moving = Math.abs(x) + Math.abs(y) > 0.05;
 }
 function enemyInput(g, e, dt, index) {
@@ -892,7 +894,7 @@ function updateItems(g, dt) {
       if (p) {
         item.x = p.x + p.dir * 50;
         item.y = p.y;
-        item.h = 90;
+        item.h = 65;
       }
       continue;
     }

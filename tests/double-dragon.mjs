@@ -297,3 +297,19 @@ for (const difficulty of ["easy", "normal", "hard"]) {
 console.log(
   "PASS: Double Dragon directional/depth combat, combos, elbow, flying kick, grabs/knees/throws, weapons, food, lives, timer, AI telegraphs, gun dodge, encounter gates, four missions, rescue, classic duel, pause and physically played full campaigns at all three difficulties.",
 );
+
+for (const carrying of [false, true]) {
+  const g = createGame(),
+    p = g.players[0],
+    x = p.x;
+  g.items = [];
+  if (carrying) {
+    g.items.push({ id: 999, kind: "crate", x: p.x, y: p.y, h: 0 });
+    pickup(g, p);
+  }
+  advance(g, 0.15, { x: 1 });
+  assert(
+    Math.abs(p.walk - (p.x - x) / 175) < 0.0001,
+    "Stride phase must follow distance, including slower carrying",
+  );
+}

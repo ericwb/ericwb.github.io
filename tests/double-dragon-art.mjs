@@ -8,6 +8,7 @@ import {
 import {
   render,
   drawFighter,
+  drawItem,
   pose,
   setAssets,
 } from "../dist/double-dragon/art.mjs";
@@ -310,4 +311,41 @@ for (const kind of ["billy", "jimmy"])
     }
 console.log(
   "PASS: immediate camera following, eight registered hero movement frames, waist-height two-hand carrying and clear faces across both players/facings.",
+);
+
+// Pickups must preserve the same geometry as their ground versions.
+for (const kind of ["barrel", "crate", "rock"])
+  for (const dir of [-1, 1]) {
+    const g = createGame(),
+      p = g.players[0];
+    Object.assign(p, { carry: 500, dir, invuln: 0 });
+    const item = { id: 500, kind, x: 0, y: 0, h: 0, carriedBy: p.id };
+    g.items = [item];
+    const ground = canvas(),
+      held = canvas();
+    drawItem(ground.ctx, item, g);
+    drawFighter(held.ctx, p, g);
+    const lengths = (c) =>
+      c.segments.map(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]));
+    const a = lengths(ground),
+      b = lengths(held);
+    assert.equal(a.length, b.length);
+    a.forEach((v, i) =>
+      assert(
+        Math.abs(v - b[i]) < 0.0001,
+        kind + " must not shrink when picked up",
+      ),
+    );
+    ground.boxes.forEach((box, i) => {
+      for (let axis = 0; axis < 2; axis++)
+        assert(
+          Math.abs(
+            Math.abs(box[1][axis] - box[0][axis]) -
+              Math.abs(held.boxes[i][1][axis] - held.boxes[i][0][axis]),
+          ) < 0.0001,
+        );
+    });
+  }
+console.log(
+  "PASS: pickup geometry retains its full ground size in both facing directions.",
 );

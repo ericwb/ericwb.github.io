@@ -1,5 +1,5 @@
-import { createGame, step, W, H, MISSIONS } from "./model.mjs?v=fluid-carry";
-import { render, loadAssets } from "./art.mjs?v=fluid-carry";
+import { createGame, step, W, H, MISSIONS } from "./model.mjs?v=steady-stride";
+import { render, loadAssets } from "./art.mjs?v=steady-stride";
 import { FightAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),

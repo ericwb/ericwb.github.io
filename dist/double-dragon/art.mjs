@@ -1,6 +1,6 @@
 import { W, H, YMIN, YMAX, MISSIONS, clamp } from "./model.mjs";
-import { MOTION } from "./motion.mjs?v=fluid-carry";
-import { ATLAS } from "./atlas.mjs?v=fluid-carry";
+import { MOTION } from "./motion.mjs?v=steady-stride";
+import { ATLAS } from "./atlas.mjs?v=steady-stride";
 let assets = {},
   loading = null;
 export function setAssets(value) {
@@ -16,7 +16,7 @@ export function loadAssets() {
           img.onload = () => resolve([name, img]);
           img.onerror = () => reject(new Error("Could not load " + name));
           img.src = new URL(
-            "./assets/" + name + ".webp?v=fluid-carry",
+            "./assets/" + name + ".webp?v=steady-stride",
             import.meta.url,
           ).href;
         }),
@@ -227,7 +227,9 @@ export function visualFrame(a) {
   ) {
     if (a.moving || carry) {
       const row = (a.kind === "jimmy" ? 1 : 0) + (carry ? 2 : 0),
-        frame = a.moving ? Math.floor(a.walk * 12) % 8 : 0;
+        frame = a.moving
+          ? [0, 1, 2, 1, 4, 5, 2, 5][Math.floor(a.walk * 12) % 8]
+          : 0;
       return {
         name: "motion",
         row,
@@ -378,8 +380,7 @@ export function drawFighter(c, a, g) {
       const hx = (f.hx - f.ax) * scale,
         hy = (f.hy - f.ay) * scale;
       c.save();
-      c.translate(hx - 8, hy + 2);
-      c.scale(0.6 * scale, 0.6 * scale);
+      c.translate(hx - 8, hy + 30);
       drawItem(c, { ...item, x: 0, y: 0, h: 0 }, { camera: 0 });
       c.restore();
       // Forearms/palms overlap the lower rim, visibly supporting the weight.
@@ -421,7 +422,7 @@ export function drawFighter(c, a, g) {
     );
   }
 }
-function drawItem(c, item, g) {
+export function drawItem(c, item, g) {
   const x = item.x - g.camera,
     y = item.y - item.h;
   if (item.kind === "food") {
