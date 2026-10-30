@@ -10,6 +10,31 @@
   let frame = 0;
   let navigationTarget = null;
 
+  function refreshRecords() {
+    for (const card of cards) {
+      const record = card.querySelector('.card-record');
+      let best = null;
+      try {
+        for (const key of record.dataset.scoreKeys.split(' ')) {
+          const raw = localStorage.getItem(key);
+          if (raw === null || raw.trim() === '') continue;
+          const score = Number(raw);
+          if (Number.isFinite(score) && score >= 0) {
+            best = Math.max(best ?? 0, Math.floor(score));
+          }
+        }
+      } catch {}
+      record.querySelector('strong').textContent = best === null
+        ? 'No score yet'
+        : best.toLocaleString() + record.dataset.scoreUnit;
+    }
+  }
+  refreshRecords();
+  // Refresh after returning from a game, including browser back/forward caching.
+  window.addEventListener('pageshow', refreshRecords);
+  window.addEventListener('focus', refreshRecords);
+  window.addEventListener('storage', refreshRecords);
+
   const buttons = cards.map((card, index) => {
     card.setAttribute('aria-roledescription', 'slide');
     card.setAttribute('aria-label', `${card.querySelector('h2').textContent}, ${index + 1} of ${cards.length}`);
