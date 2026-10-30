@@ -10,6 +10,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/cosmic-ark/index.html`: meteor defense and planetary creature rescue.
 - `dist/flightmare/index.html`: tactical interception and linked side/overhead combat.
 - `dist/atlantis/index.html`: three-cannon city defense against the Gorgon fleet.
+- `dist/double-dragon/index.html`: detailed street brawling, four missions and local two-player co-op.
 
 ## Play locally
 
@@ -146,7 +147,7 @@ Demolition Derby: finish in the top three to advance through the eight events. S
 Loose derby wheels now collide with cars and keep rolling after impacts. Round-six campers take four times the damage; previous placing determines the next race grid. Oval roads are 235 units wide and figure-eight roads 220.
 Arena rounds engage reverse faster, with stronger braking and reverse acceleration.
 
-All ten games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby records human catches, excluding CPU scores.
+All eleven games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby records human catches, excluding CPU scores.
 
 
 ## Moon Patrol
@@ -157,11 +158,11 @@ Travel through A–Z, with section time bonuses at E/J/O/T/Z. Crashes return to 
 
 Checks: `node tests/moon-patrol.mjs` and `node tests/moon-patrol-ui.mjs`. These cover physics, both cannons, destructible targets, craters, retries, checkpoints, complete-course driving, input, pause, results and saved scores. Native Canvas gameplay previews were inspected; browser and audio playtesting remain unavailable.
 
-All ten games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
+All eleven games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
 
 Fishing Derby has a shared black boot on the lakebed. Snag it near its top, then haul it up slowly; it scores no points and retains first-hook reel priority. Once tossed ashore, it returns on the other angler’s side after a delay. It is separate from the twelve fish and the shark ignores it.
 
-Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all ten pages embed the current controller and styles.
+Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all eleven pages embed the current controller and styles.
 
 Every game uses the same header controls, ordered **Sound on/off · Pause/Resume · Full screen** at the top right. In fullscreen, that same control group moves into the game view; the fullscreen button becomes **Exit full screen**, and all three controls stay available.
 
@@ -177,3 +178,14 @@ Arrows/WASD steer and change speed, Space fires the twin machine guns, Z deploys
 Original Canvas artwork and synthesized audio with an original quiet bass sequence. No ROM, game recordings, original sprites or Peter Gunn theme. Layout, damage, scoring and timings are modern adaptations. Original-manual references are in `dist/spy-hunter/credits.txt`.
 
 Checks: `node tests/spy-hunter.mjs`, `node tests/spy-hunter-ui.mjs`, `node tests/arcade.mjs`, `node tests/fullscreen.cjs`. Tests cover physical driving and weapon hits, civilian/armor rules, rear-only truck boarding/rearm, the branch/boat/return trip, free replacements and reserves, survival at all difficulties, UI controls and pause transitions, saved scores, and the arcade integration. Native Canvas highway, waterway and boathouse renders inspected; live browser/audio playtesting unavailable.
+
+
+## Double Dragon
+
+Play `/double-dragon/`, or choose Double Dragon in the alphabetized arcade. An independent remake of the 1987 Technos Japan arcade brawler, with new high-resolution animated sprite illustrations, four painted stage backdrops, Billy/Jimmy local co-op, street weapons, stagger grabs, knees, throws and enemy bosses. Clear encounters in the city, factory, forest and hideout, defeat Willy and rescue Marian. Classic co-op rules optionally enable friendly fire and the final duel; the default is cooperative throughout.
+
+Billy uses WASD + J punch/pick up/use, K kick, L/Space jump. Solo also accepts arrows + Z/X/C. Jimmy uses arrows + 1/2/3 (or numpad 1/2/0). Punch+Jump elbows backward; Jump+Kick gives a flying kick. Punch a staggered enemy at close range to grab, punch again to knee, or kick to throw. Two gamepads and separate touch pads are supported. Shared sound/pause/fullscreen controls and local high scores (`double-dragon-best`) match the other games.
+
+This is a new implementation with modernized layouts, timing, AI and scoring, not a ROM port. Original generated PNG artwork is preserved in `dist/double-dragon/assets/`; runtime assets use WebP. Run `node scripts/prepare-double-dragon-assets.mjs /path/to/@napi-rs/canvas/index.js` to rebuild sprite bounds and WebPs. Reference links and asset notes are in `dist/double-dragon/credits.txt`. Audio is original synthesis, including a new bass accompaniment.
+
+Checks: `node tests/double-dragon.mjs`, `node tests/double-dragon-ui.mjs`, and the shared arcade/fullscreen suites. Combat checks cover depth/facing, combos, jumping, grabbing and throwing, weapons, enemy telegraphs, lives, four mission transitions, rescue and the optional duel. UI checks cover solo/co-op input isolation, keyboard/touch/gamepads, pause and transitions, results/restart and saved scores. Native Canvas frames of all four stages were visually inspected. Live browser and audio playtesting remain unavailable.

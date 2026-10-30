@@ -1,0 +1,662 @@
+import { W, H, YMIN, YMAX, MISSIONS, clamp } from "./model.mjs";
+import { ATLAS } from "./atlas.mjs";
+let assets = {},
+  loading = null;
+export function setAssets(value) {
+  assets = value;
+}
+export function loadAssets() {
+  if (loading) return loading;
+  loading = Promise.all(
+    ["fighters", "companions", "stages"].map(
+      (name) =>
+        new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve([name, img]);
+          img.onerror = () => reject(new Error("Could not load " + name));
+          img.src = new URL("./assets/" + name + ".webp", import.meta.url).href;
+        }),
+    ),
+  )
+    .then((entries) => {
+      assets = Object.fromEntries(entries);
+      return assets;
+    })
+    .catch((error) => {
+      loading = null;
+      throw error;
+    });
+  return loading;
+}
+const TAU = Math.PI * 2;
+function oval(c, x, y, rx, ry, fill) {
+  c.fillStyle = fill;
+  c.beginPath();
+  c.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, TAU);
+  c.fill();
+}
+function line(c, x, y, xx, yy, color, w = 1) {
+  c.strokeStyle = color;
+  c.lineWidth = w;
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(xx, yy);
+  c.stroke();
+}
+function text(c, s, x, y, size = 14, color = "#f1dfae", align = "left") {
+  c.textAlign = align;
+  c.fillStyle = color;
+  c.font = `700 ${size}px "Outfit",sans-serif`;
+  c.fillText(s, x, y);
+}
+function poly(c, p, color, stroke) {
+  c.beginPath();
+  for (let i = 0; i < p.length; i++) i ? c.lineTo(...p[i]) : c.moveTo(...p[i]);
+  c.closePath();
+  c.fillStyle = color;
+  c.fill();
+  if (stroke) {
+    c.strokeStyle = stroke;
+    c.stroke();
+  }
+}
+function rect(c, x, y, w, h, r, fill) {
+  c.fillStyle = fill;
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  c.fill();
+}
+function background(c, g) {
+  c.fillStyle = "#222c35";
+  c.fillRect(0, 0, W, H);
+  if (assets.stages) {
+    const source = ATLAS.stages,
+      sh = source.height / 4;
+    c.drawImage(
+      assets.stages,
+      0,
+      g.mission * sh,
+      source.width,
+      sh,
+      -g.camera * 0.22,
+      80,
+      2160,
+      720,
+    );
+  }
+  if (g.mission === 1) {
+    const pulse = 0.04 + Math.sin(g.time * 1.5) * 0.015;
+    c.fillStyle = `rgba(221,142,63,${pulse})`;
+    c.fillRect(0, 100, W, 650);
+  }
+  if (g.mission === 2) {
+    c.fillStyle = "#cedbaa09";
+    for (let i = 0; i < 8; i++) {
+      const x = i * 180 - g.camera * 0.1 + Math.sin(g.time * 0.4 + i) * 20;
+      poly(
+        c,
+        [
+          [x, 90],
+          [x + 45, 90],
+          [x + 230, 740],
+          [x + 120, 740],
+        ],
+        "#f1deb307",
+      );
+    }
+  }
+  for (const pit of g.hazards) {
+    const x = pit.x - g.camera,
+      y = pit.y,
+      w = pit.w / 2,
+      d = pit.d / 2;
+    poly(
+      c,
+      [
+        [x - w, y - d],
+        [x + w, y - d],
+        [x + w + 10, y + d],
+        [x - w - 10, y + d],
+      ],
+      "#101b22",
+      "#8b8b75",
+    );
+    poly(
+      c,
+      [
+        [x - w + 5, y - d + 5],
+        [x + w - 5, y - d + 5],
+        [x + w - 15, y + d - 8],
+        [x - w + 15, y + d - 8],
+      ],
+      g.mission === 2 ? "#183e49" : "#050c15",
+    );
+    line(
+      c,
+      x - w - 6,
+      y - d - 3,
+      x + w + 6,
+      y - d - 3,
+      g.mission === 1 ? "#d9ae55" : "#9d9e82",
+      5,
+    );
+    for (let k = 0; k < 6; k++)
+      line(
+        c,
+        x - w + k * 28,
+        y - d - 5,
+        x - w + k * 28 + 10,
+        y - d + 3,
+        "#4a4b3d",
+        3,
+      );
+  }
+  if (["rescue", "won"].includes(g.state) && g.mission === 3) {
+    const x = MISSIONS[3].length - 180 - g.camera,
+      t = clamp(g.stateTime / 1.5, 0, 1);
+    rect(c, x - 70 * t, 335, 140 * t, 222, 4, "#0b1016");
+    const glow = c.createRadialGradient(x, 490, 10, x, 490, 150);
+    glow.addColorStop(0, "#f2c57720");
+    glow.addColorStop(1, "#f2c57700");
+    c.fillStyle = glow;
+    c.fillRect(x - 160, 330, 320, 320);
+  }
+}
+function pose(a) {
+  if (a.health <= 0 || a.dead || a.down > 0) return 9;
+  if (a.stun > 0 || a.grabbedBy !== null) return 8;
+  const m = a.action;
+  if (m) {
+    const t = m.age / m.duration;
+    if (m.kind === "gun") return t < 0.5 ? 5 : 6;
+    if (m.kind === "elbow") return 3;
+    if (m.kind === "knee") return 5;
+    if (m.kind === "throw") return t < 0.35 ? 3 : 4;
+    if (m.kind === "kick" || m.kind === "jumpkick") return t < 0.27 ? 5 : 6;
+    return t < 0.32 ? 3 : 4;
+  }
+  if (a.grab !== null || a.carry !== null) return 3;
+  if (a.h > 5) return 7;
+  if (a.moving) return [1, 0, 2, 0][Math.floor(a.walk * 8) % 4];
+  return 0;
+}
+function sheet(a) {
+  if (a.kind === "jimmy") return { name: "companions", row: 0, height: 174 };
+  if (a.kind === "willy") return { name: "companions", row: 1, height: 188 };
+  if (a.kind === "marian") return { name: "companions", row: 2, height: 166 };
+  return {
+    name: "fighters",
+    row:
+      a.kind === "linda"
+        ? 2
+        : a.kind === "brute"
+          ? 3
+          : ["billy", "jeff"].includes(a.kind)
+            ? 0
+            : 1,
+    height: a.kind === "brute" ? 220 : a.kind === "linda" ? 170 : 174,
+  };
+}
+export function drawFighter(c, a, g) {
+  if (a.eliminated) return;
+  const s = sheet(a),
+    image = assets[s.name];
+  if (!image) return;
+  const frame = pose(a),
+    data = ATLAS[s.name],
+    f = data.frames[s.row][frame],
+    base = data.frames[s.row][0].h,
+    depth = 0.94 + ((a.y - YMIN) / (YMAX - YMIN)) * 0.1,
+    scale = (s.height / base) * depth,
+    x = a.x - g.camera,
+    y = a.y - a.h;
+  c.save();
+  if (a.dead) c.globalAlpha = clamp((2.4 - a.deathAge) / 0.7, 0, 1);
+  else if (a.invuln > 0 && a.health > 0 && Math.sin(g.time * 28) < 0)
+    c.globalAlpha = 0.55;
+  if (a.falling > 0) {
+    c.globalAlpha *= a.falling;
+    c.translate(0, (1 - a.falling) * 150);
+  }
+  c.translate(x, y);
+  c.scale(a.dir, 1);
+  if (a.thrownBy !== undefined && a.h > 10)
+    c.rotate(Math.sin(a.age * 8) * 0.65);
+  if (frame === 0) c.scale(1, 1 + Math.sin(g.time * 2 + a.id) * 0.008);
+  c.drawImage(
+    image,
+    f.x,
+    f.y,
+    f.w,
+    f.h,
+    -f.ax * scale,
+    -f.ay * scale,
+    f.w * scale,
+    f.h * scale,
+  );
+  if (a.weapon && a.health > 0) {
+    const m = a.action,
+      active = m && ["bat", "whip"].includes(m.kind),
+      hx = active ? 102 : 45,
+      hy = active ? -126 : -122;
+    if (a.weapon.kind === "bat") {
+      c.save();
+      c.translate(hx, hy);
+      c.rotate(
+        active
+          ? -0.55 + Math.sin(clamp(m.age / m.duration, 0, 1) * Math.PI) * 1.1
+          : -1.2,
+      );
+      line(c, 0, 0, 62, 0, "#583928", 10);
+      line(c, 0, -2, 60, -2, "#c4945a", 5);
+      line(c, -9, 0, 8, 0, "#d5c6a2", 5);
+      c.restore();
+    } else if (a.weapon.kind === "whip") {
+      c.strokeStyle = "#b8a278";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(hx, hy);
+      if (active) c.bezierCurveTo(135, hy - 25, 155, hy + 25, 190, hy + 5);
+      else c.bezierCurveTo(80, hy + 10, 75, hy + 115, 38, hy + 90);
+      c.stroke();
+    } else if (a.weapon.kind === "knife") {
+      poly(
+        c,
+        [
+          [hx, hy],
+          [hx + 30, hy - 4],
+          [hx + 24, hy + 5],
+        ],
+        "#dce7df",
+        "#526977",
+      );
+      line(c, hx - 9, hy, hx, hy, "#684c35", 4);
+    }
+  }
+  c.restore();
+  if (!a.dead && a.stun > 0 && a.health > 0) {
+    c.strokeStyle = "#f8d797";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.ellipse(x, a.y - s.height - 12 - a.h, 19, 5, g.time * 5, 0, TAU);
+    c.stroke();
+  }
+  if (g.enemies.includes(a) && a.health > 0 && a.invuln > 0) {
+    rect(c, x - 30, a.y - s.height - 22 - a.h, 60, 5, 2, "#171e25");
+    rect(
+      c,
+      x - 30,
+      a.y - s.height - 22 - a.h,
+      (60 * a.health) / a.maxHealth,
+      5,
+      2,
+      "#e5bd78",
+    );
+  }
+}
+function drawItem(c, item, g) {
+  const x = item.x - g.camera,
+    y = item.y - item.h;
+  if (item.kind === "food") {
+    oval(c, x, y, 24, 10, "#f2e1b2");
+    poly(
+      c,
+      [
+        [x - 17, y - 4],
+        [x + 12, y - 5],
+        [x + 19, y + 2],
+        [x - 14, y + 5],
+      ],
+      "#cd8f4d",
+    );
+    line(c, x - 13, y - 3, x + 10, y - 4, "#e7c98c", 3);
+    return;
+  }
+  if (item.kind === "bat") {
+    c.save();
+    c.translate(x, y - 8);
+    c.rotate(-0.22);
+    line(c, -33, 0, 31, 0, "#654735", 11);
+    line(c, -32, -2, 30, -2, "#bd8a55", 6);
+    line(c, -38, 0, -23, 0, "#d2c29c", 5);
+    c.restore();
+    return;
+  }
+  if (item.kind === "knife") {
+    poly(
+      c,
+      [
+        [x - 7, y - 7],
+        [x + 33, y - 5],
+        [x + 13, y + 2],
+        [x - 7, y + 1],
+      ],
+      "#c6d9d9",
+      "#506675",
+    );
+    line(c, x - 23, y - 3, x - 8, y - 3, "#574039", 7);
+    return;
+  }
+  if (item.kind === "whip") {
+    c.strokeStyle = "#b19b75";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.ellipse(x, y - 8, 24, 11, 0, 0, TAU);
+    c.stroke();
+    line(c, x - 22, y - 5, x - 36, y - 21, "#5c4131", 5);
+    return;
+  }
+  if (item.kind === "rock") {
+    poly(
+      c,
+      [
+        [x - 32, y - 3],
+        [x - 36, y - 35],
+        [x - 12, y - 57],
+        [x + 24, y - 48],
+        [x + 38, y - 18],
+        [x + 24, y + 3],
+      ],
+      "#7f8b80",
+      "#b3b7a0",
+    );
+    poly(
+      c,
+      [
+        [x - 12, y - 57],
+        [x + 24, y - 48],
+        [x + 6, y - 21],
+        [x - 25, y - 25],
+      ],
+      "#a0aa96",
+    );
+    return;
+  }
+  if (item.kind === "crate") {
+    poly(
+      c,
+      [
+        [x - 33, y - 6],
+        [x - 33, y - 64],
+        [x + 24, y - 72],
+        [x + 37, y - 58],
+        [x + 37, y],
+        [x - 20, y + 6],
+      ],
+      "#765337",
+      "#c09b61",
+    );
+    poly(
+      c,
+      [
+        [x - 33, y - 64],
+        [x + 24, y - 72],
+        [x + 37, y - 58],
+        [x - 20, y - 50],
+      ],
+      "#b28b56",
+    );
+    line(c, -26 + x, y - 51, 29 + x, y - 9, "#d2ae73", 7);
+    line(c, -23 + x, y - 6, 25 + x, y - 49, "#c4a16a", 7);
+    for (let i = 0; i < 4; i++)
+      line(c, x - 24 + i * 15, y - 52, x - 24 + i * 15, y - 5, "#3f362e55");
+    return;
+  }
+  const fill = c.createLinearGradient(x - 30, y, x + 30, y);
+  fill.addColorStop(0, "#263b40");
+  fill.addColorStop(0.3, "#69807a");
+  fill.addColorStop(0.65, "#435b58");
+  fill.addColorStop(1, "#223336");
+  rect(c, x - 30, y - 67, 60, 66, 6, fill);
+  oval(c, x, y - 65, 30, 9, "#829187");
+  oval(c, x, y - 65, 23, 5, "#3d5451");
+  for (const yy of [-52, -16]) {
+    rect(c, x - 31, y + yy, 62, 6, 2, "#9b9e83");
+    line(c, x - 25, y + yy + 3, x + 24, y + yy + 3, "#c9c2a470");
+  }
+  line(c, x - 21, y - 40, x - 21, y - 26, "#92a18c66", 2);
+}
+function projectile(c, s, g) {
+  if (s.delay > 0) return;
+  const x = s.x - g.camera,
+    y = s.y - s.h;
+  oval(c, x, s.y + 4, 12, 4, "#0a11152d");
+  if (s.kind === "bullet") {
+    line(c, x - s.vx * 0.024, y, x, y, "#ffdb8b55", 7);
+    line(c, x - s.vx * 0.024, y, x, y, "#fff3b8", 2);
+  } else {
+    c.save();
+    c.translate(x, y);
+    c.rotate(g.time * 12);
+    poly(
+      c,
+      [
+        [-18, -2],
+        [22, -3],
+        [12, 4],
+        [-18, 3],
+      ],
+      "#e1e7dc",
+      "#41565b",
+    );
+    rect(c, -28, -3, 11, 6, 1, "#5c4036");
+    c.restore();
+  }
+}
+function hud(c, g, best) {
+  c.fillStyle = "#101a27f2";
+  c.fillRect(0, 0, W, 88);
+  line(c, 0, 88, W, 88, "#e0b97850");
+  for (let i = 0; i < 2; i++) {
+    const p = g.players[i],
+      x = i ? W - 290 : 28,
+      color = i ? "#e49a8b" : "#9fcce1";
+    if (!p) {
+      text(c, "2P CO-OP AVAILABLE", W - 28, 34, 13, "#8a9fa7", "right");
+      text(
+        c,
+        "Choose two players before starting",
+        W - 28,
+        58,
+        11,
+        "#7d9197",
+        "right",
+      );
+      continue;
+    }
+    text(c, i ? "JIMMY" : "BILLY", x, 26, 13, color);
+    text(
+      c,
+      String(p.score).padStart(6, "0"),
+      x + 222,
+      27,
+      15,
+      "#f4e3b8",
+      "right",
+    );
+    for (let k = 0; k < 12; k++)
+      rect(
+        c,
+        x + k * 18,
+        38,
+        15,
+        13,
+        2,
+        k < Math.ceil((p.health / 100) * 12)
+          ? p.health < 25
+            ? "#dc8b75"
+            : "#e3ca7c"
+          : "#34414b",
+      );
+    text(c, `LIVES ${Math.max(0, p.lives)}`, x, 72, 10, color);
+    text(
+      c,
+      p.eliminated
+        ? "OUT"
+        : p.weapon
+          ? p.weapon.kind.toUpperCase() + " " + p.weapon.uses
+          : p.carry !== null
+            ? "CARRYING"
+            : "BARE HANDS",
+      x + 222,
+      72,
+      10,
+      "#b3bdb4",
+      "right",
+    );
+  }
+  text(c, "DOUBLE DRAGON", W / 2, 27, 18, "#edc778", "center");
+  text(
+    c,
+    `TIME ${Math.ceil(g.missionTime)}`,
+    W / 2,
+    53,
+    14,
+    g.missionTime < 30 ? "#ed8e7b" : "#dce3c7",
+    "center",
+  );
+  text(c, `BEST ${best.toLocaleString()}`, W / 2, 73, 10, "#9fb4b6", "center");
+  c.fillStyle = "#101a27ee";
+  c.fillRect(0, H - 54, W, 54);
+  line(c, 0, H - 54, W, H - 54, "#e0b97830");
+  text(
+    c,
+    `MISSION ${g.mission + 1} / 4 · ${MISSIONS[g.mission].name.toUpperCase()}`,
+    27,
+    H - 22,
+    13,
+    "#c7d5c8",
+  );
+  text(
+    c,
+    `${g.score.toLocaleString()} PTS`,
+    W - 28,
+    H - 22,
+    16,
+    "#e8cb87",
+    "right",
+  );
+  const focus =
+    g.enemies.find((e) => e.id === g.focusEnemy && !e.dead) ||
+    g.enemies.find((e) => e.boss && !e.dead);
+  if (focus) {
+    const label =
+      focus.kind === "brute"
+        ? "ABOBO"
+        : focus.kind === "jeff"
+          ? "JEFF"
+          : focus.kind === "willy"
+            ? "WILLY"
+            : focus.kind === "linda"
+              ? "LINDA"
+              : "WILLIAMS";
+    rect(c, 434, 106, 332, 37, 6, "#111e29d9");
+    text(c, label, 445, 121, 10, "#e9c291");
+    rect(c, 445, 128, 310, 6, 2, "#4b4241");
+    rect(c, 445, 128, (310 * focus.health) / focus.maxHealth, 6, 2, "#dc9a77");
+  }
+  if (g.noticeTime > 0) {
+    const width = Math.min(800, g.notice.length * 8 + 44),
+      y = focus ? 157 : 112;
+    rect(c, (W - width) / 2, y, width, 35, 5, "#17232ddd");
+    text(c, g.notice, W / 2, y + 23, 13, "#f3dba4", "center");
+  }
+  if (g.state === "playing" && !g.activeWave && !g.duel && g.noticeTime <= 0) {
+    text(c, "GO →", W - 65, 350, 28, "#eacb83", "right");
+  }
+  if (g.state === "playing" && g.players.every((p) => p.health <= 0))
+    text(c, "GET READY", W / 2, 350, 27, "#f1d895", "center");
+}
+export function render(c, g, best = 0) {
+  c.save();
+  c.clearRect(0, 0, W, H);
+  c.save();
+  if (g.shake > 0)
+    c.translate(
+      Math.sin(g.time * 90) * g.shake * 5,
+      Math.cos(g.time * 73) * g.shake * 3,
+    );
+  background(c, g);
+  const actors = [...g.players, ...g.enemies];
+  for (const a of actors) {
+    if (a.eliminated || (a.dead && a.deathAge > 2.4)) continue;
+    oval(
+      c,
+      a.x - g.camera,
+      a.y + 5,
+      a.kind === "brute" ? 44 : 32,
+      a.kind === "brute" ? 13 : 9,
+      `rgba(10,19,25,${clamp(0.34 - a.h * 0.0012, 0.12, 0.34)})`,
+    );
+  }
+  for (const it of g.items)
+    if (!it.dead && it.carriedBy == null)
+      oval(
+        c,
+        it.x - g.camera,
+        it.y + 5,
+        ["bat", "whip", "knife"].includes(it.kind) ? 25 : 34,
+        7,
+        "#111c264d",
+      );
+  const drawables = [
+    ...actors.map((a) => ({ y: a.y, type: "actor", value: a })),
+    ...g.items
+      .filter((i) => !i.dead)
+      .map((i) => ({
+        y: i.y + (i.carriedBy != null ? 4 : -2),
+        type: "item",
+        value: i,
+      })),
+  ];
+  drawables.sort((a, b) => a.y - b.y);
+  for (const e of drawables)
+    e.type === "actor" ? drawFighter(c, e.value, g) : drawItem(c, e.value, g);
+  for (const s of g.projectiles) projectile(c, s, g);
+  for (const p of g.particles) {
+    c.globalAlpha = clamp(p.life * 2, 0, 1);
+    c.save();
+    c.translate(p.x - g.camera, p.y - p.h);
+    c.rotate(p.life * 13);
+    c.fillStyle = p.color;
+    c.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 0.55);
+    c.restore();
+  }
+  c.globalAlpha = 1;
+  for (const t of g.texts) {
+    c.globalAlpha = Math.min(1, t.life * 2);
+    text(c, t.text, t.x - g.camera, t.y - t.h, 19, t.color, "center");
+  }
+  c.globalAlpha = 1;
+  if (g.state === "rescue" || g.rescued) {
+    const t = clamp((g.stateTime - 1) / 3, 0, 1);
+    drawFighter(
+      c,
+      {
+        id: 99,
+        kind: "marian",
+        grabbedBy: null,
+        invuln: 0,
+        x: MISSIONS[3].length - 150 - t * 230,
+        y: 630,
+        h: 0,
+        dir: -1,
+        health: 100,
+        moving: t < 1,
+        walk: g.time,
+        action: t >= 1 ? { kind: "wave", age: 0, duration: 1 } : null,
+        carry: null,
+        grab: null,
+      },
+      g,
+    );
+  }
+  if (g.state === "stageclear") {
+    c.fillStyle = "#16222a44";
+    c.fillRect(0, 0, W, H);
+    text(c, "MISSION CLEAR", W / 2, 340, 46, "#f0d391", "center");
+  }
+  c.restore();
+  hud(c, g, best);
+  c.restore();
+}

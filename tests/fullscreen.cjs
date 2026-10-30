@@ -185,6 +185,7 @@ function environment({
       "demolition-derby",
       "moon-patrol",
       "spy-hunter",
+      "double-dragon",
     ].map((g) => g + "/index.html"),
   ];
   for (const file of files) {
@@ -243,7 +244,7 @@ function environment({
     );
   }
   console.log(
-    "PASS: all ten self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
+    "PASS: all eleven self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
   );
 })().catch((e) => {
   console.error(e);

@@ -1,0 +1,39 @@
+DOUBLE DRAGON — LITTLE ARCADE
+
+An independent browser remake of Technos Japan's 1987 arcade game,
+originally distributed by Taito. Double Dragon, its characters and names
+belong to their respective owners. This project is not affiliated with them.
+
+Recognizable structure: Billy and Jimmy Lee, Marian, the Black Warriors,
+four missions, punches/kicks/jump kicks/back elbows, three-hit combinations,
+stagger grabs, knees, throws, dropped weapons, Abobo, Jeff and Willy.
+Local co-op defaults to friendly fire off. Optional classic co-op enables
+friendly fire and a final brother-versus-brother showdown after the rescue.
+
+This is a new implementation, not a ROM port or emulator. Layouts, enemy
+waves, AI, movement, damage, timings, scoring and difficulty are adaptations.
+The new higher-resolution sprite illustrations and stage backdrops were
+created for this project with OpenAI image generation, then cropped into
+animation frames. Original generated PNGs remain alongside runtime WebPs.
+No original game sprite sheets, ROM, music recording or voice samples ship.
+The bass accompaniment and combat effects are original Web Audio synthesis.
+
+Reference material:
+Original Double Dragon arcade operating manual:
+https://arcarc.xmission.com/PDF_Arcade_Manuals_and_Schematics/Double_Dragon.pdf
+Game and character overview:
+https://www.arcade-museum.com/Videogame/double-dragon
+
+Controls
+Billy: WASD moves; J punch/pick up/use; K kick; L or Space jump.
+Solo alternative: arrows move; Z punch; X kick; C jump.
+Jimmy: arrows move; 1 punch; 2 kick; 3 jump (numpad 1/2/0 also work).
+Punch + Jump: backward elbow. Jump + Kick: flying kick.
+Punch near a staggered opponent: grab. Punch again: knee. Kick: throw.
+Punch near a weapon or heavy object: pick up. Punch again: use/throw.
+Kick crates open for food. Match your opponent's depth to land a hit.
+Standard gamepad: stick/D-pad moves; X punches; B kicks; A jumps; Y elbows.
+One gamepad per player. Touch controls support both players.
+P/Escape pauses. Sound, pause and fullscreen use the shared arcade header.
+
+High score is stored in this browser under double-dragon-best.
