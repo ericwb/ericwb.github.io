@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0d1426" />
+    <meta
+      name="description"
+      content="Moon Patrol reimagined: jump lunar craters, blast moon rocks and UFOs, and drive your six-wheel buggy through Sector Nine."
+    />
+    <title>Moon Patrol — Little Arcade</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="../fullscreen.css?v=all-games" />
+  </head>
+  <body>
+    <header>
+      <a href="../">← LITTLE ARCADE</a><span>MOON PATROL</span>
+      <nav>
+        <button id="sound" aria-pressed="true">Sound on</button
+        ><button id="pause">Pause</button
+        ><button id="fullscreen">Full screen</button>
+      </nav>
+    </header>
+    <main>
+      <section class="stage" id="stage">
+        <canvas
+          id="game"
+          width="1200"
+          height="760"
+          tabindex="0"
+          aria-label="Moon Patrol. Left and right control speed. Up or X jumps. Space or Z fires forward and upward. P pauses."
+        ></canvas>
+        <div id="overlay" class="overlay">
+          <div class="panel">
+            <p class="eyebrow" id="eyebrow">SMALL BUGGY. BIG MOON.</p>
+            <h1 id="title">Moon Patrol</h1>
+            <p id="description">
+              Six wheels. Two cannons. One very bumpy beat.<br />Bring your
+              patrol car through Sector Nine.
+            </p>
+            <div id="setup">
+              <label
+                >YOUR COURSE<select id="difficulty">
+                  <option value="practice">Practice · 5 patrol cars</option>
+                  <option value="beginner" selected>
+                    Beginner · 3 patrol cars
+                  </option>
+                  <option value="champion">Champion · Faster enemy fire</option>
+                </select></label
+              >
+              <div class="brief">
+                <p>
+                  <b>JUMP THE GAPS</b>Up / W / X jumps. Accelerate to clear wide
+                  craters. Release before jumping again.
+                </p>
+                <p>
+                  <b>FIRE BOTH CANNONS</b>Hold Space / Z to fire forward at
+                  rocks and tanks, and upward at UFOs.
+                </p>
+                <p>
+                  <b>WATCH THE SKY</b>Orange UFOs drop crater bombs. Shoot them
+                  before they tear up your route.
+                </p>
+                <p>
+                  <b>PATROL A TO Z</b>Reach lettered checkpoints. Fast section
+                  times earn bonuses. Finish Z to enter the next circuit.
+                </p>
+              </div>
+            </div>
+            <p id="result" hidden></p>
+            <button id="start" class="primary">Start your patrol ↗</button>
+            <p class="hint">
+              ← → / A D speed · ↑ / W / X jump · Space / Z fire · P / Esc pause
+            </p>
+            <p class="best" id="best">BEST 0</p>
+          </div>
+        </div>
+      </section>
+      <div class="touch" aria-label="Patrol controls">
+        <div>
+          <button data-key="left" aria-label="Slow down">← SLOW</button
+          ><button data-key="right" aria-label="Speed up">FAST →</button>
+        </div>
+        <div>
+          <button data-key="jump">JUMP ↑</button
+          ><button data-key="fire" class="fire">HOLD TO FIRE</button>
+        </div>
+      </div>
+      <p id="status" role="status">
+        Shoot rocks. Jump craters and mines. Keep the skies clear.
+      </p>
+      <footer>
+        <span>THE LUNAR ARCADE CLASSIC, REIMAGINED</span
+        ><a href="credits.txt">Game notes & credits ↗</a>
+      </footer>
+    </main>
+    <script type="module" src="game.mjs?v=shared-fullscreen"></script>
+  </body>
+  <script src="../fullscreen.js?v=all-games" defer></script>
+</html>

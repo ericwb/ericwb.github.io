@@ -123,13 +123,7 @@ $("sound").addEventListener("click", () => {
   else audio.pause();
   canvas.focus();
 });
-$("fullscreen").addEventListener("click", async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await $("stage").requestFullscreen();
-  } catch {}
-  canvas.focus();
-});
+
 window.addEventListener("keydown", (e) => {
   if (e.target?.tagName === "SELECT") return;
   if (controls.has(e.code) && started) {

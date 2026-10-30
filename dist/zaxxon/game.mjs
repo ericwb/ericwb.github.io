@@ -102,10 +102,7 @@ $("sound").onclick = () => {
   $("sound").textContent = audio.muted ? "Sound off" : "Sound on";
   $("sound").setAttribute("aria-pressed", String(!audio.muted));
 };
-$("fullscreen").onclick = () => {
-  if (document.fullscreenElement) document.exitFullscreen?.();
-  else $("stage").requestFullscreen?.();
-};
+
 const accepted = new Set([
   "ArrowLeft",
   "ArrowRight",

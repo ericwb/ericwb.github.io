@@ -114,13 +114,7 @@ $("sound").addEventListener("click", () => {
   else audio.pause();
   canvas.focus();
 });
-$("fullscreen").addEventListener("click", async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await $("stage").requestFullscreen();
-  } catch {}
-  canvas.focus();
-});
+
 const controlled = new Set([
   "KeyR",
   "KeyW",

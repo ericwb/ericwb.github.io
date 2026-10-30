@@ -1,0 +1,89 @@
+#fullscreen {
+  display: inline-block !important;
+  white-space: nowrap;
+}
+.arcade-fullscreen-open {
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 10000 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  aspect-ratio: auto !important;
+  background: #07101b !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen > canvas {
+  flex: none;
+  width: var(--arcade-canvas-width) !important;
+  height: auto !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
+  aspect-ratio: var(--arcade-aspect) !important;
+  object-fit: contain;
+  touch-action: none;
+}
+.arcade-is-fullscreen > .toolbar,
+.arcade-is-fullscreen > .instruments {
+  flex: none;
+  width: 100%;
+  max-width: var(--arcade-canvas-width);
+}
+.arcade-is-fullscreen > .touch,
+.arcade-is-fullscreen > .touch-controls {
+  flex: none;
+  margin: 6px 0;
+  max-width: 100%;
+  position: relative;
+  z-index: 5;
+}
+.arcade-exit-fullscreen {
+  position: absolute;
+  z-index: 100;
+  right: 12px;
+  top: 8px;
+  padding: 7px 10px !important;
+  margin: 0 !important;
+  background: #101e30db !important;
+  color: #e6eddf !important;
+  border: 1px solid #dce7d55c !important;
+  border-radius: 7px;
+  font: 11px sans-serif;
+  cursor: pointer;
+  opacity: 0.8;
+}
+.arcade-exit-fullscreen:hover,
+.arcade-exit-fullscreen:focus-visible {
+  opacity: 1;
+}
+.arcade-exit-fullscreen[hidden] {
+  display: none !important;
+}
+@media (max-width: 700px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .toolbar > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .arcade-exit-fullscreen {
+    font-size: 10px;
+    right: 6px;
+    top: 5px;
+  }
+}

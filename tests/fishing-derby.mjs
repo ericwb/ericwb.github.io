@@ -34,3 +34,14 @@ for(const weight of [2,4,6]){
  assert.equal(angler.caught,1,'A struggling fish could not be landed');assert.equal(angler.score,weight);
 }
 console.log('PASS: hooked fish tug sideways, resist reeling in bursts, stay attached and land at every weight');
+
+// A lakebed boot is a shared, scoreless catch, with normal first-hook reel priority.
+{
+ const q=quiet(),p=q.players[0],b=q.boot;
+ Object.assign(p,{x:b.x,y:b.y-42});step(q,.001);assert(p.boot);assert.equal(b.state,'hooked');assert.equal(p.fish,null);assert.equal(priority(q),p);
+ const start=p.y;const fish=q.fish[0];fish.state='free';hookFish(q,q.players[1],fish);ticks(q,120,[{reel:true},{reel:true}]);assert(p.y<start-80);assert(!q.players[1].reeling,'A boot must retain first-hook reel priority');assert.equal(p.score,0);
+ for(let i=0;i<120*8&&p.boot;i++)step(q,1/120,[{reel:true},{}]);assert(!p.boot);assert.equal(p.caught,0);assert.equal(p.score,0);assert.equal(b.state,'tossed');assert.equal(priority(q),q.players[1]);
+ ticks(q,120*24);assert.equal(b.state,'free');assert(b.x>=q.players[1].minX&&b.x<=q.players[1].maxX,'Boot must return on the other reachable side');
+ Object.assign(q.players[1],{fish:null,x:b.x,y:b.y-42});step(q,.001);assert(q.players[1].boot,'Second player cannot snag the boot');const frozen=JSON.stringify(b);q.state='paused';ticks(q,20);assert.equal(JSON.stringify(b),frozen);
+}
+console.log('PASS: reachable lakebed boot, snagging, slow haul, shared reel priority, no score/catch credit, toss and alternating return, pause.');

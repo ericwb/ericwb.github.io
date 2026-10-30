@@ -1,0 +1,18 @@
+MOON PATROL — LITTLE ARCADE
+
+Independent browser remake inspired by Moon Patrol (Irem / Williams, 1982).
+Original Canvas artwork, game code, and synthesized Web Audio. No ROM, original
+sprites, music, or recordings are included. Not affiliated with the original publishers.
+
+Reference: original Atarisoft Moon Patrol instruction manual (TI-99/4A, 1984):
+https://4apedia.com/manuals/Moon%20Patrol%20Manual.pdf
+Used to guide speed control, jumping, paired forward/upward fire, A–Z course,
+section time bonuses, checkpoint retries, crater-making UFOs, and extra cars.
+
+This is a modern adaptation, not a timing-accurate port. New course layouts,
+physics, artwork, controls, scoring details, difficulty and circuit progression.
+Three cars (five in Practice); extra cars at 10,000 and every 20,000 after.
+Mines must be jumped. Rocks and tanks can be shot. UFO bombs can be intercepted.
+Every letter is a retry point. E, J, O, T, Z give section bonuses; Z gives 5,000.
+Hold fire: Space/Z or gamepad B/X. Jump: Up/W/X or gamepad A. A/D or left/right
+control speed. Touch controls, pause, fullscreen and local best scores included.
