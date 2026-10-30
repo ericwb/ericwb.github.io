@@ -2,7 +2,12 @@ const fs = require("node:fs"),
   vm = require("node:vm"),
   assert = require("node:assert/strict");
 const script = fs.readFileSync("dist/fullscreen.js", "utf8");
-function environment({ native = false, reject = false, coarse = false } = {}) {
+function environment({
+  native = false,
+  reject = false,
+  coarse = false,
+  loading = false,
+} = {}) {
   const events = {},
     winEvents = {};
   function node() {
@@ -40,7 +45,8 @@ function environment({ native = false, reject = false, coarse = false } = {}) {
     stage = node(),
     body = node(),
     touch = node(),
-    parent = node();
+    parent = node(),
+    root = node();
   canvas.getAttribute = (k) => (k === "width" ? "1200" : "800");
   touch.parentNode = parent;
   touch.nextSibling = null;
@@ -54,10 +60,19 @@ function environment({ native = false, reject = false, coarse = false } = {}) {
   };
   stage.querySelector = () => canvas;
   stage.querySelectorAll = () => (touch.parentNode === stage ? [touch] : []);
+  let domAvailable = !loading;
   const doc = {
     body,
+    documentElement: root,
+    readyState: loading ? "loading" : "complete",
     getElementById: (id) =>
-      id === "fullscreen" ? button : id === "stage" ? stage : null,
+      !domAvailable
+        ? null
+        : id === "fullscreen"
+          ? button
+          : id === "stage"
+            ? stage
+            : null,
     querySelector: () => touch,
     createElement: node,
     addEventListener: (k, fn) => (events[k] = fn),
@@ -69,9 +84,9 @@ function environment({ native = false, reject = false, coarse = false } = {}) {
     dispatchEvent: (e) => winEvents[e.type]?.(e),
   };
   if (native) {
-    stage.requestFullscreen = async () => {
+    root.requestFullscreen = async () => {
       if (reject) throw Error("not allowed");
-      doc.fullscreenElement = stage;
+      doc.fullscreenElement = root;
       events.fullscreenchange();
     };
     doc.exitFullscreen = async () => {
@@ -96,7 +111,15 @@ function environment({ native = false, reject = false, coarse = false } = {}) {
     body,
     touch,
     parent,
-    exit,
+    get exit() {
+      return exit;
+    },
+    root,
+    ready() {
+      domAvailable = true;
+      doc.readyState = "interactive";
+      events.DOMContentLoaded();
+    },
     events,
     winEvents,
     doc,
@@ -105,7 +128,7 @@ function environment({ native = false, reject = false, coarse = false } = {}) {
 (async () => {
   let e = environment({ native: true, coarse: true });
   await e.button.handlers.click();
-  assert.equal(e.doc.fullscreenElement, e.stage);
+  assert.equal(e.doc.fullscreenElement, e.root);
   assert.equal(e.button["aria-pressed"], "true");
   assert(!e.exit.hidden);
   assert(e.canvas.focused);
@@ -128,6 +151,23 @@ function environment({ native = false, reject = false, coarse = false } = {}) {
     assert(!e.stage.classList.contains("arcade-is-fullscreen"));
     assert.equal(e.button["aria-pressed"], "false");
   }
+  e = environment({ native: true, loading: true });
+  assert.equal(
+    e.button.handlers.click,
+    undefined,
+    "Handler must wait for DOM readiness",
+  );
+  e.ready();
+  await e.button.handlers.click();
+  assert.equal(e.doc.fullscreenElement, e.root);
+  assert(!e.exit.hidden);
+  e.doc.fullscreenElement = null;
+  e.events.fullscreenchange();
+  assert(e.exit.hidden);
+  assert(
+    !e.body.classList.contains("arcade-fullscreen-open"),
+    "Browser Escape must restore page",
+  );
   const files = [
     "frogs-and-flies.html",
     ...[
@@ -144,11 +184,16 @@ function environment({ native = false, reject = false, coarse = false } = {}) {
   for (const file of files) {
     const s = fs.readFileSync("dist/" + file, "utf8");
     assert(s.includes('id="fullscreen"'), file);
-    assert(s.includes("fullscreen.js"), file);
+    assert(s.includes("fullscreen.js?v=ready-document-fullscreen"), file);
+    assert(
+      s.indexOf("fullscreen.js") < s.indexOf("<body>") ||
+        file === "frogs-and-flies.html",
+      "Fullscreen bootstrap must load from the head: " + file,
+    );
     assert(s.includes("fullscreen.css"), file);
   }
   console.log(
-    "PASS: all nine game fullscreen controls, native entry/exit, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
+    "PASS: all nine game fullscreen controls, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
   );
 })().catch((e) => {
   console.error(e);
