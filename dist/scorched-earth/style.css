@@ -666,3 +666,52 @@ dd {
   margin-left: auto;
   font-weight: 600;
 }
+
+.tank-selection {
+  display: grid;
+  grid-template-columns: 145px 1fr;
+  gap: 8px 14px;
+  margin: 15px 0;
+  padding: 12px;
+  border: 1px solid #d6dfd326;
+  border-radius: 7px;
+  background: #142329;
+}
+#tank-preview {
+  width: 145px;
+  height: 80px;
+  align-self: center;
+  aspect-ratio: 2;
+  object-fit: contain;
+}
+.tank-selection label {
+  display: grid;
+  gap: 5px;
+  font-size: 10px;
+  color: #bfcac8;
+}
+.tank-selection select {
+  padding: 6px 8px;
+  min-width: 0;
+  width: 100%;
+  font-size: 11px;
+}
+#tank-player-label {
+  margin-bottom: 7px;
+}
+#tank-description {
+  grid-column: 1/-1;
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.5;
+}
+@media (max-width: 420px) {
+  .tank-selection {
+    grid-template-columns: 105px 1fr;
+    gap: 8px;
+  }
+  #tank-preview {
+    width: 105px;
+    height: 70px;
+  }
+}

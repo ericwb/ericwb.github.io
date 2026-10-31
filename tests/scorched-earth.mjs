@@ -407,6 +407,34 @@ assert.deepEqual(
   assert.equal(g.phase, "aim");
   assert.equal(t.shield, 100);
 }
+// Chassis choice survives round resets; only fixed emplacements lose fuel mobility.
+{
+  const g = createGame({
+    players: 4,
+    humans: 3,
+    cash: 50000,
+    tankTypes: ["classic", "emplacement", "invalid"],
+  });
+  assert.deepEqual(
+    g.tanks.map((t) => t.tankType),
+    ["classic", "emplacement", "battle", "emplacement"],
+  );
+  assert(buy(g, g.tanks[0], "fuel"));
+  const cash = g.tanks[1].cash;
+  assert(!buy(g, g.tanks[1], "fuel"));
+  assert.equal(g.tanks[1].cash, cash);
+  beginRound(g);
+  assert.equal(g.tanks[0].tankType, "classic");
+  assert.equal(g.tanks[1].tankType, "emplacement");
+  g.active = 1;
+  g.phase = "aim";
+  g.tanks[1].inventory.fuel = 2;
+  const x = g.tanks[1].x;
+  assert(!moveTank(g, 1));
+  assert.equal(g.tanks[1].x, x);
+  assert.equal(g.tanks[1].inventory.fuel, 2);
+  assert(g.tanks.every((t) => t.energy === 100 && maxPower(t) === 1000));
+}
 // Tosser learns from actual misses, not the wind-aware aiming solver.
 {
   const first = (wind, shots = 0) => {

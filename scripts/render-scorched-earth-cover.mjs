@@ -13,6 +13,7 @@ setCanvasFactory(createCanvas);
 const game = createGame({
   players: 4,
   humans: 4,
+  tankTypes: ["battle", "classic", "destroyer", "emplacement"],
   seed: 4917,
   landscape: "desert",
   wind: 40,

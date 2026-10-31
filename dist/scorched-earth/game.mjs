@@ -19,7 +19,7 @@ import {
   standings,
   W,
   H,
-} from "./model.mjs?v=scorch-ai";
+} from "./model.mjs?v=scorch-garage";
 import {
   ITEMS,
   WEAPONS,
@@ -27,8 +27,10 @@ import {
   SHIELDS,
   GUIDES,
   BRAIN_DESCRIPTIONS,
-} from "./catalog.mjs?v=scorch-ai";
-import { render } from "./art.mjs?v=scorch-tanks";
+  TANK_TYPES,
+  COLORS,
+} from "./catalog.mjs?v=scorch-garage";
+import { render, tank as drawTank } from "./art.mjs?v=scorch-garage";
 import { ArtilleryAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),
@@ -54,7 +56,8 @@ let g = null,
   speed = 1,
   autoFast = true,
   inventoryKey = "",
-  returnPanel = "";
+  returnPanel = "",
+  selectedTanks = Array(10).fill("battle");
 preview.tanks.forEach((t, i) => {
   t.name = ["You", "CPU 1", "CPU 2", "CPU 3"][i];
   t.power = 520;
@@ -198,6 +201,63 @@ function closePanel() {
   $("overlay").hidden = true;
   canvas.focus({ preventScroll: true });
 }
+function renderTankSelection() {
+  const count = Math.min(
+    Number($("humans").value) || 1,
+    Number($("players").value) || 2,
+  );
+  const player = Math.max(
+    0,
+    Math.min(count - 1, Number($("tank-player").value) || 0),
+  );
+  options(
+    $("tank-player"),
+    Array.from({ length: count }, (_, i) => [
+      i,
+      count === 1 ? "You" : `Player ${i + 1}`,
+    ]),
+    player,
+  );
+  $("tank-player-label").hidden = count === 1;
+  $("tank-type").value = selectedTanks[player];
+  const kind =
+    TANK_TYPES.find((t) => t.id === selectedTanks[player]) || TANK_TYPES[0];
+  $("tank-description").textContent = kind.description;
+  const picture = $("tank-preview"),
+    p = picture.getContext("2d");
+  p.clearRect(0, 0, picture.width, picture.height);
+  p.save();
+  p.translate(picture.width / 2, picture.height - 18);
+  p.scale(6, 6);
+  drawTank(
+    p,
+    {
+      id: player,
+      alive: true,
+      x: 0,
+      y: 0,
+      angle: 32,
+      recoil: 0,
+      energy: 100,
+      color: COLORS[player],
+      tankType: kind.id,
+    },
+    { time: 0 },
+    false,
+  );
+  p.restore();
+  picture.setAttribute(
+    "aria-label",
+    `${count === 1 ? "Your" : `Player ${player + 1}'s`} ${kind.name}`,
+  );
+}
+$("tank-player").addEventListener("change", renderTankSelection);
+$("tank-type").addEventListener("change", () => {
+  const value = $("tank-type").value;
+  if (TANK_TYPES.some((t) => t.id === value))
+    selectedTanks[Number($("tank-player").value) || 0] = value;
+  renderTankSelection();
+});
 function readSetup() {
   const config = {};
   for (const id of [
@@ -216,6 +276,7 @@ function readSetup() {
     config[id] = $(id).value;
   for (const id of ["changingWind", "traces", "tunneling"])
     config[id] = $(id).checked;
+  config.tankTypes = [...selectedTanks];
   return config;
 }
 export function startGame(config = readSetup()) {
@@ -261,7 +322,8 @@ function renderShop() {
           i.id === "baby" ||
           own >= 99 ||
           t.cash < cost ||
-          (i.permanent && t.auto);
+          (i.permanent && t.auto) ||
+          (i.id === "fuel" && t.tankType === "emplacement");
       return `<div class="shop-row"><div><strong>${i.name}</strong><p>${i.description}</p></div><span class="stock">${own === Infinity ? "∞" : own} owned</span><span class="price">${i.id === "baby" ? "Free" : money(cost)}<small>${i.permanent ? "all remaining rounds" : `${i.bundle} per bundle`}</small></span><div class="buy-actions"><button data-buy="${i.id}" ${disabled ? "disabled" : ""} aria-label="Buy ${i.name}">Buy</button>${own > 0 && i.id !== "baby" && !i.permanent ? `<button data-sell="${i.id}" class="sell" aria-label="Sell one ${i.name}">−</button>` : ""}</div></div>`;
     })
     .join("");
@@ -381,7 +443,10 @@ function sync() {
   for (const id of ["shield-type", "energize", "guidance", "target", "charge"])
     $(id).disabled = !manage;
   for (const id of ["move-left", "move-right"])
-    $(id).disabled = !aim || !(t.fuel > 0 || t.inventory.fuel > 0);
+    $(id).disabled =
+      !aim ||
+      t.tankType === "emplacement" ||
+      !(t.fuel > 0 || t.inventory.fuel > 0);
   $("retreat").disabled = !aim;
   $("inventory-summary").textContent =
     `${t.inventory.battery} batteries · ${t.inventory.parachute} parachutes · ${t.inventory.fuel} fuel cans`;
@@ -655,7 +720,8 @@ document.addEventListener("keydown", (e) => {
     if (key === "g") cycleGear("guide");
     if (key === "-" && manager().inventory.trigger)
       manager().trigger = !manager().trigger;
-    if (key === "f") moveMode = !moveMode;
+    if (key === "f" && manager().tankType !== "emplacement")
+      moveMode = !moveMode;
     if (key === "t") $("equipment-details").open = !$("equipment-details").open;
     if (key === "i") $("weapon").focus();
     if (key === "r") confirmRetreat();
@@ -680,15 +746,23 @@ document.addEventListener("visibilitychange", () => {
 $("players").addEventListener("change", () => {
   if (Number($("humans").value) > Number($("players").value))
     $("humans").value = $("players").value;
+  renderTankSelection();
 });
 $("humans").addEventListener("change", () => {
   if (Number($("humans").value) > Number($("players").value))
     $("players").value = $("humans").value;
+  renderTankSelection();
 });
 try {
   const saved = JSON.parse(
     localStorage.getItem("scorched-earth-settings") || "null",
   );
+  if (Array.isArray(saved?.tankTypes))
+    selectedTanks = selectedTanks.map((v, i) =>
+      TANK_TYPES.some((t) => t.id === saved.tankTypes[i])
+        ? saved.tankTypes[i]
+        : v,
+    );
   if (saved)
     for (const [k, v] of Object.entries(saved)) {
       if (!$(k)) continue;
@@ -713,6 +787,7 @@ function describeBrain() {
 }
 $("brain").addEventListener("change", describeBrain);
 describeBrain();
+renderTankSelection();
 function frame(now) {
   if (lastTime === null) lastTime = now;
   const elapsed = Math.min(0.1, (now - lastTime) / 1000);

@@ -6,7 +6,7 @@ import {
   groundAt,
   occupied,
   clamp,
-} from "./model.mjs?v=scorch-ai";
+} from "./model.mjs?v=scorch-garage";
 const TAU = Math.PI * 2;
 const palettes = {
   desert: {
@@ -256,7 +256,8 @@ function sky(c, g) {
 export function tank(c, t, g, showName = true) {
   if (!t.alive) return;
   const x = t.x,
-    y = t.y;
+    y = t.y,
+    type = t.tankType || "battle";
   ellipse(c, x, y + 1, 11, 2, "#10181970");
   if (t.chute) {
     const cy = y - 37;
@@ -280,144 +281,179 @@ export function tank(c, t, g, showName = true) {
   const rgb = t.color.match(/[0-9a-f]{2}/gi).map((v) => parseInt(v, 16));
   const paint = (light = 1) =>
     `rgb(${rgb.map((v, i) => Math.round(Math.min(255, (v * 0.44 + [69, 75, 65][i] * 0.56) * light))).join(",")})`;
-  const metal = c.createLinearGradient(0, -6, 0, 0);
-  metal.addColorStop(0, "#61655d");
-  metal.addColorStop(0.35, "#222927");
-  metal.addColorStop(1, "#101717");
-  c.lineWidth = 0.35;
-  // The far track is visible above the near tread, behind the hull.
-  path(
-    c,
-    [
-      [-10, -5.3],
-      [-8.5, -7],
-      [8, -7],
-      [10.4, -5.1],
-      [9, -2],
-      [-9, -2],
-    ],
-    "#333c36",
-    "#111917",
-  );
-  c.fillStyle = metal;
-  c.beginPath();
-  c.roundRect(-10.7, -5.1, 21.4, 5.2, 2.3);
-  c.fill();
-  c.strokeStyle = "#111816";
-  c.stroke();
-  // Six separate rubber-rimmed road wheels, hub caps and suspension arms.
-  for (let i = 0; i < 6; i++) {
-    const wx = -7.5 + i * 3;
-    line(c, wx - 0.7, -4.4, wx, -2.5, "#a5a593", 0.48);
-    ellipse(c, wx, -2.5, 1.45, 1.65, "#111817");
-    ellipse(c, wx, -2.55, 1.13, 1.27, "#74796c");
-    ellipse(c, wx, -2.45, 0.83, 0.97, paint(0.78));
-    ellipse(c, wx, -2.5, 0.3, 0.35, "#a8aa94");
-  }
-  for (const side of [-1, 1]) {
-    ellipse(c, side * 9, -3.1, 1.15, 1.25, "#181e1b");
-    ellipse(c, side * 9, -3.1, 0.7, 0.8, "#808273");
-    ellipse(c, side * 9, -3.1, 0.25, 0.3, "#252e26");
-  }
-  // Individual steel shoes wrap around the sprockets, rather than zigzag wheels.
-  for (let i = -8.5; i < 9; i += 1.35) {
-    line(c, i, -0.35, i + 0.8, -0.35, "#8b8875", 0.38);
-    line(c, i, -4.85, i + 0.75, -4.85, "#7d806e", 0.3);
-  }
-  for (const side of [-1, 1])
-    for (let i = 0; i < 4; i++) {
-      const a = -1.1 + i * 0.7;
-      line(
-        c,
-        side * (9.1 + Math.cos(a) * 1.3),
-        -2.6 + Math.sin(a) * 1.9,
-        side * (9.1 + Math.cos(a) * 1.7),
-        -2.6 + Math.sin(a) * 2.1,
-        "#858371",
-        0.3,
-      );
-    }
-  c.save();
-  c.scale(t.angle > 90 ? -1 : 1, 1);
-  const armor = c.createLinearGradient(0, -8, 0, -3.6);
-  armor.addColorStop(0, paint(1.26));
-  armor.addColorStop(0.3, paint());
-  armor.addColorStop(1, paint(0.62));
-  c.lineWidth = 0.28;
-  path(
-    c,
-    [
-      [-10, -5.7],
-      [-8.5, -7.3],
-      [6.2, -7.3],
-      [10.5, -5.4],
-      [9.5, -3.9],
-      [-9.5, -3.9],
-    ],
-    armor,
-    "#202b24",
-  );
-  // Sloped glacis, engine deck and fender overhang.
-  path(
-    c,
-    [
-      [-8.5, -7.3],
-      [-6.6, -8.1],
-      [5.6, -8.1],
-      [10.5, -5.4],
-      [6.2, -7.3],
-    ],
-    paint(1.32),
-  );
-  path(
-    c,
-    [
-      [6.2, -7.3],
-      [10.5, -5.4],
-      [9.5, -3.9],
-      [7.7, -4.2],
-    ],
-    paint(0.85),
-  );
-  line(c, -10.5, -5.25, 10, -5.25, paint(1.6), 0.3);
-  // Segmented side skirts with hinges, bolts, scratches and a recognition panel.
-  for (let i = 0; i < 5; i++) {
-    const sx = -8.7 + i * 3.2;
+  if (type !== "emplacement") {
+    const metal = c.createLinearGradient(0, -6, 0, 0);
+    metal.addColorStop(0, "#61655d");
+    metal.addColorStop(0.35, "#222927");
+    metal.addColorStop(1, "#101717");
+    c.lineWidth = 0.35;
+    // The far track is visible above the near tread, behind the hull.
     path(
       c,
       [
-        [sx, -5.6],
-        [sx + 2.9, -5.6],
-        [sx + 2.5, -3.65],
-        [sx, -3.8],
+        [-10, -5.3],
+        [-8.5, -7],
+        [8, -7],
+        [10.4, -5.1],
+        [9, -2],
+        [-9, -2],
       ],
-      paint(i % 2 ? 0.92 : 0.99),
-      "#29342b",
+      "#333c36",
+      "#111917",
     );
-    ellipse(c, sx + 0.4, -5.25, 0.14, 0.14, "#c6bd9b");
-    line(c, sx + 0.6, -4.2, sx + 1.2, -4.35, "#c1b18a65", 0.16);
+    c.fillStyle = metal;
+    c.beginPath();
+    c.roundRect(-10.7, -5.1, 21.4, 5.2, 2.3);
+    c.fill();
+    c.strokeStyle = "#111816";
+    c.stroke();
+    // Six separate rubber-rimmed road wheels, hub caps and suspension arms.
+    for (let i = 0; i < 6; i++) {
+      const wx = -7.5 + i * 3;
+      line(c, wx - 0.7, -4.4, wx, -2.5, "#a5a593", 0.48);
+      ellipse(c, wx, -2.5, 1.45, 1.65, "#111817");
+      ellipse(c, wx, -2.55, 1.13, 1.27, "#74796c");
+      ellipse(c, wx, -2.45, 0.83, 0.97, paint(0.78));
+      ellipse(c, wx, -2.5, 0.3, 0.35, "#a8aa94");
+    }
+    for (const side of [-1, 1]) {
+      ellipse(c, side * 9, -3.1, 1.15, 1.25, "#181e1b");
+      ellipse(c, side * 9, -3.1, 0.7, 0.8, "#808273");
+      ellipse(c, side * 9, -3.1, 0.25, 0.3, "#252e26");
+    }
+    // Individual steel shoes wrap around the sprockets, rather than zigzag wheels.
+    for (let i = -8.5; i < 9; i += 1.35) {
+      line(c, i, -0.35, i + 0.8, -0.35, "#8b8875", 0.38);
+      line(c, i, -4.85, i + 0.75, -4.85, "#7d806e", 0.3);
+    }
+    for (const side of [-1, 1])
+      for (let i = 0; i < 4; i++) {
+        const a = -1.1 + i * 0.7;
+        line(
+          c,
+          side * (9.1 + Math.cos(a) * 1.3),
+          -2.6 + Math.sin(a) * 1.9,
+          side * (9.1 + Math.cos(a) * 1.7),
+          -2.6 + Math.sin(a) * 2.1,
+          "#858371",
+          0.3,
+        );
+      }
+    c.save();
+    c.scale(t.angle > 90 ? -1 : 1, 1);
+    const armor = c.createLinearGradient(0, -8, 0, -3.6);
+    armor.addColorStop(0, paint(1.26));
+    armor.addColorStop(0.3, paint());
+    armor.addColorStop(1, paint(0.62));
+    c.lineWidth = 0.28;
+    path(
+      c,
+      [
+        [-10, -5.7],
+        [-8.5, -7.3],
+        [6.2, -7.3],
+        [10.5, -5.4],
+        [9.5, -3.9],
+        [-9.5, -3.9],
+      ],
+      armor,
+      "#202b24",
+    );
+    // Sloped glacis, engine deck and fender overhang.
+    path(
+      c,
+      [
+        [-8.5, -7.3],
+        [-6.6, -8.1],
+        [5.6, -8.1],
+        [10.5, -5.4],
+        [6.2, -7.3],
+      ],
+      paint(1.32),
+    );
+    path(
+      c,
+      [
+        [6.2, -7.3],
+        [10.5, -5.4],
+        [9.5, -3.9],
+        [7.7, -4.2],
+      ],
+      paint(0.85),
+    );
+    line(c, -10.5, -5.25, 10, -5.25, paint(1.6), 0.3);
+    // Segmented side skirts with hinges, bolts, scratches and a recognition panel.
+    for (let i = 0; i < (type === "classic" ? 0 : 5); i++) {
+      const sx = -8.7 + i * 3.2;
+      path(
+        c,
+        [
+          [sx, -5.6],
+          [sx + 2.9, -5.6],
+          [sx + 2.5, -3.65],
+          [sx, -3.8],
+        ],
+        paint(i % 2 ? 0.92 : 0.99),
+        "#29342b",
+      );
+      ellipse(c, sx + 0.4, -5.25, 0.14, 0.14, "#c6bd9b");
+      line(c, sx + 0.6, -4.2, sx + 1.2, -4.35, "#c1b18a65", 0.16);
+    }
+    c.fillStyle = t.color;
+    c.fillRect(-2.4, -5.35, 2.6, 1.35);
+    line(c, -1.1, -5.3, -1.1, -4.1, "#e1ddbd", 0.4);
+    for (let i = 0; i < 5; i++)
+      line(c, -7.6 + i * 0.55, -7.55, -7.2 + i * 0.55, -7.15, "#26312a", 0.25);
+    // Stowage box, exhaust and a restrained whip antenna.
+    path(
+      c,
+      [
+        [-9, -7.1],
+        [-9, -8.3],
+        [-6.9, -8.3],
+        [-6.7, -7.3],
+      ],
+      paint(0.7),
+      "#253027",
+    );
+    line(c, -10, -5.9, -9, -5.9, "#101816", 0.8);
+    line(c, -4.1, -9.3, -4.5, -15, "#252f29", 0.22);
+    line(c, -4.5, -15, -4.4, -16.4, "#b4b6a0", 0.17);
+    c.restore();
+  } else {
+    const concrete = c.createLinearGradient(0, -7, 0, 0);
+    concrete.addColorStop(0, "#a4a491");
+    concrete.addColorStop(1, "#535e55");
+    c.lineWidth = 0.3;
+    path(
+      c,
+      [
+        [-10, 0],
+        [-8, -5.7],
+        [-5.5, -7],
+        [5.5, -7],
+        [8, -5.7],
+        [10, 0],
+      ],
+      concrete,
+      "#29352d",
+    );
+    path(
+      c,
+      [
+        [-8, -5.7],
+        [-5.5, -7],
+        [5.5, -7],
+        [8, -5.7],
+      ],
+      "#b6b49e",
+    );
+    for (let i = -7; i < 8; i += 2.5)
+      line(c, i, -4.8, i + 0.7, -0.5, "#36473c70", 0.25);
+    line(c, -9, -0.7, 9, -0.7, "#29382e", 0.7);
+    c.fillStyle = t.color;
+    c.fillRect(-2, -4.3, 4, 1.3);
   }
-  c.fillStyle = t.color;
-  c.fillRect(-2.4, -5.35, 2.6, 1.35);
-  line(c, -1.1, -5.3, -1.1, -4.1, "#e1ddbd", 0.4);
-  for (let i = 0; i < 5; i++)
-    line(c, -7.6 + i * 0.55, -7.55, -7.2 + i * 0.55, -7.15, "#26312a", 0.25);
-  // Stowage box, exhaust and a restrained whip antenna.
-  path(
-    c,
-    [
-      [-9, -7.1],
-      [-9, -8.3],
-      [-6.9, -8.3],
-      [-6.7, -7.3],
-    ],
-    paint(0.7),
-    "#253027",
-  );
-  line(c, -10, -5.9, -9, -5.9, "#101816", 0.8);
-  line(c, -4.1, -9.3, -4.5, -15, "#252f29", 0.22);
-  line(c, -4.5, -15, -4.4, -16.4, "#b4b6a0", 0.17);
-  c.restore();
   // The gun rotates about the real firing pivot; a shaded round tube with
   // a thicker mantlet, thermal sleeve and dark open muzzle.
   c.save();
@@ -440,57 +476,168 @@ export function tank(c, t, g, showName = true) {
   c.restore();
   c.save();
   c.scale(t.angle > 90 ? -1 : 1, 1);
-  // A faceted cast turret with a visible roof plane, cupola and optics.
-  ellipse(c, 0, -7.1, 4.4, 0.4, "#202d24");
-  const turret = c.createLinearGradient(0, -11, 0, -7);
-  turret.addColorStop(0, paint(1.38));
-  turret.addColorStop(0.35, paint(1.07));
-  turret.addColorStop(1, paint(0.68));
-  path(
-    c,
-    [
-      [-5, -8],
-      [-4.6, -10.1],
-      [-1.8, -11.1],
-      [2.9, -10.8],
-      [4.9, -8.6],
-      [3.5, -7.2],
-      [-3.9, -7.2],
-    ],
-    turret,
-    "#263229",
-  );
-  path(
-    c,
-    [
-      [-4.6, -10.1],
-      [-1.8, -11.1],
-      [2.9, -10.8],
-      [3.8, -9.9],
-      [-1, -10.1],
-    ],
-    paint(1.5),
-  );
-  path(
-    c,
-    [
-      [2.9, -9.7],
-      [4.6, -9],
-      [4.6, -7.5],
-      [3.3, -7.3],
-    ],
-    paint(0.8),
-  );
-  line(c, -4.1, -8.5, 1.9, -8.5, paint(0.58), 0.22);
-  ellipse(c, -1.4, -11.1, 1.8, 0.62, paint(0.7));
-  ellipse(c, -1.4, -11.4, 1.65, 0.48, paint(1.38));
-  c.fillStyle = "#172728";
-  c.fillRect(0.8, -11.55, 0.9, 0.7);
-  line(c, 0.9, -11.45, 1.5, -11.45, "#9eccc5", 0.2);
-  c.fillStyle = t.color;
-  c.fillRect(-3.6, -9.4, 1, 0.85);
-  for (const xx of [-3.5, -0.5, 1.5])
-    ellipse(c, xx, -7.9, 0.15, 0.15, "#b4b39a");
+  if (type === "classic") {
+    const cast = c.createRadialGradient(-1, -10.7, 0.3, 0, -8, 5.5);
+    cast.addColorStop(0, paint(1.55));
+    cast.addColorStop(0.55, paint());
+    cast.addColorStop(1, paint(0.55));
+    c.beginPath();
+    c.moveTo(-5.6, -7.5);
+    c.quadraticCurveTo(-5.6, -11.6, -0.5, -11.9);
+    c.quadraticCurveTo(4.5, -11.6, 4.6, -7.7);
+    c.lineTo(2.8, -7.2);
+    c.lineTo(-4.3, -7.2);
+    c.closePath();
+    c.fillStyle = cast;
+    c.fill();
+    path(
+      c,
+      [
+        [2.8, -9.5],
+        [4.7, -9.1],
+        [4.7, -7.2],
+        [2.8, -7.2],
+      ],
+      paint(0.85),
+      "#28372c",
+    );
+    ellipse(c, -1.4, -11.5, 1.6, 0.6, paint(0.7));
+    ellipse(c, -1.4, -11.8, 1.5, 0.4, paint(1.4));
+    c.fillStyle = t.color;
+    c.fillRect(-3.4, -9.2, 1.3, 1);
+    for (const xx of [-3, -1, 1]) ellipse(c, xx, -7.4, 0.14, 0.14, "#c3c1a1");
+  } else if (type === "destroyer") {
+    path(
+      c,
+      [
+        [-7, -7.1],
+        [-5.5, -10],
+        [1.8, -10],
+        [5.6, -7.3],
+        [4.8, -5.8],
+        [-6, -5.8],
+      ],
+      paint(0.92),
+      "#24342a",
+    );
+    path(
+      c,
+      [
+        [-5.5, -10],
+        [-3.7, -11],
+        [1, -11],
+        [1.8, -10],
+      ],
+      paint(1.5),
+    );
+    path(
+      c,
+      [
+        [1, -11],
+        [1.8, -10],
+        [5.6, -7.3],
+        [4.8, -5.8],
+        [3.1, -7.2],
+      ],
+      paint(1.18),
+    );
+    c.fillStyle = "#17241d";
+    c.fillRect(-3.5, -9.4, 2.5, 0.7);
+    line(c, -3.3, -9.3, -1.3, -9.3, "#8ca9a1", 0.2);
+    c.fillStyle = t.color;
+    c.fillRect(-5.8, -7.9, 1.3, 1);
+    for (let i = 0; i < 3; i++)
+      line(c, -5 + i, -6.9, -4.5 + i, -6.9, "#c4bd9c", 0.15);
+  } else if (type === "emplacement") {
+    ellipse(c, 0, -6.4, 3.9, 0.6, "#26372c");
+    path(
+      c,
+      [
+        [-3.8, -6.5],
+        [-3.2, -10.7],
+        [1.8, -11.3],
+        [4.6, -8.2],
+        [3.7, -6.5],
+      ],
+      paint(),
+      "#24332a",
+    );
+    path(
+      c,
+      [
+        [-3.2, -10.7],
+        [-2, -11.8],
+        [1, -11.8],
+        [1.8, -11.3],
+      ],
+      paint(1.5),
+    );
+    path(
+      c,
+      [
+        [1.8, -11.3],
+        [4.6, -8.2],
+        [3.7, -6.5],
+        [2.5, -8.3],
+      ],
+      paint(0.7),
+    );
+    line(c, -2.8, -8.3, 1.4, -8.3, paint(1.5), 0.3);
+    c.fillStyle = t.color;
+    c.fillRect(-2.8, -9.7, 1.3, 1);
+  } else {
+    // A faceted cast turret with a visible roof plane, cupola and optics.
+    ellipse(c, 0, -7.1, 4.4, 0.4, "#202d24");
+    const turret = c.createLinearGradient(0, -11, 0, -7);
+    turret.addColorStop(0, paint(1.38));
+    turret.addColorStop(0.35, paint(1.07));
+    turret.addColorStop(1, paint(0.68));
+    path(
+      c,
+      [
+        [-5, -8],
+        [-4.6, -10.1],
+        [-1.8, -11.1],
+        [2.9, -10.8],
+        [4.9, -8.6],
+        [3.5, -7.2],
+        [-3.9, -7.2],
+      ],
+      turret,
+      "#263229",
+    );
+    path(
+      c,
+      [
+        [-4.6, -10.1],
+        [-1.8, -11.1],
+        [2.9, -10.8],
+        [3.8, -9.9],
+        [-1, -10.1],
+      ],
+      paint(1.5),
+    );
+    path(
+      c,
+      [
+        [2.9, -9.7],
+        [4.6, -9],
+        [4.6, -7.5],
+        [3.3, -7.3],
+      ],
+      paint(0.8),
+    );
+    line(c, -4.1, -8.5, 1.9, -8.5, paint(0.58), 0.22);
+    ellipse(c, -1.4, -11.1, 1.8, 0.62, paint(0.7));
+    ellipse(c, -1.4, -11.4, 1.65, 0.48, paint(1.38));
+    c.fillStyle = "#172728";
+    c.fillRect(0.8, -11.55, 0.9, 0.7);
+    line(c, 0.9, -11.45, 1.5, -11.45, "#9eccc5", 0.2);
+    c.fillStyle = t.color;
+    c.fillRect(-3.6, -9.4, 1, 0.85);
+    for (const xx of [-3.5, -0.5, 1.5])
+      ellipse(c, xx, -7.9, 0.15, 0.15, "#b4b39a");
+  }
   c.restore();
   // Fine, fixed paint wear breaks up pristine armor without flickering.
   c.save();

@@ -106,7 +106,17 @@ globalThis.document = {
 };
 globalThis.window = { addEventListener: (k, f) => (winEvents[k] = f) };
 globalThis.requestAnimationFrame = (f) => (raf = f);
-const storage = new Map([["scorched-earth-best", "1200"]]);
+const storage = new Map([
+  ["scorched-earth-best", "1200"],
+  [
+    "scorched-earth-settings",
+    JSON.stringify({
+      players: 3,
+      humans: 2,
+      tankTypes: ["classic", "destroyer", "invalid"],
+    }),
+  ],
+]);
 globalThis.localStorage = {
   getItem: (k) => storage.get(k) || null,
   setItem: (k, v) => storage.set(k, String(v)),
@@ -125,6 +135,33 @@ assert.equal(app.game, null);
 tick();
 assert($("best").textContent.includes("1,200"));
 assert.equal($("pause").disabled, true);
+assert.equal($("tank-type").value, "classic", "Saved chassis is restored");
+assert.equal($("tank-player-label").hidden, false);
+$("tank-player").value = "1";
+$("tank-player").emit("change");
+assert.equal($("tank-type").value, "destroyer");
+$("tank-type").value = "emplacement";
+$("tank-type").emit("change");
+assert($("tank-description").textContent.includes("cannot buy or use fuel"));
+$("tank-player").value = "0";
+$("tank-player").emit("change");
+assert.equal(
+  $("tank-type").value,
+  "classic",
+  "Each human retains their own selection",
+);
+$("humans").value = "1";
+$("humans").emit("change");
+assert($("tank-player-label").hidden);
+$("humans").value = "2";
+$("humans").emit("change");
+click("start");
+assert.equal(app.game.tanks[0].tankType, "classic");
+assert.equal(app.game.tanks[1].tankType, "emplacement");
+assert.equal(
+  JSON.parse(storage.get("scorched-earth-settings")).tankTypes[1],
+  "emplacement",
+);
 app.start({ players: 2, humans: 2, rounds: 2, cash: 50000, seed: 9, wind: 0 });
 assert.equal(app.panel, "shop");
 assert.equal(app.game.shopIndex, 0);

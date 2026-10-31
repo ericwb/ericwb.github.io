@@ -494,3 +494,30 @@ export const BRAIN_DESCRIPTIONS = {
   Unknown:
     "Each CPU receives a hidden, randomly selected personality. Not a higher skill level.",
 };
+
+export const TANK_TYPES = [
+  {
+    id: "battle",
+    name: "Battle tank",
+    description:
+      "Faceted turret and armored side skirts. Mobile; standard energy and arsenal.",
+  },
+  {
+    id: "classic",
+    name: "Classic tank",
+    description:
+      "Rounded cast turret and exposed tracks. Mobile; standard energy and arsenal.",
+  },
+  {
+    id: "destroyer",
+    name: "Tank destroyer",
+    description:
+      "Low armored casemate and compact profile. Mobile; standard energy and arsenal.",
+  },
+  {
+    id: "emplacement",
+    name: "Gun emplacement",
+    description:
+      "Fixed fortified gun. Standard energy and arsenal, but cannot buy or use fuel.",
+  },
+];

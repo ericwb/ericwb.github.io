@@ -1,4 +1,11 @@
-import { CATALOG, WEAPONS, SHIELDS, COLORS, BRAINS } from "./catalog.mjs?v=scorch-ai";
+import {
+  CATALOG,
+  WEAPONS,
+  SHIELDS,
+  COLORS,
+  BRAINS,
+  TANK_TYPES,
+} from "./catalog.mjs?v=scorch-garage";
 export const W = 640,
   H = 360,
   TOP = 18;
@@ -44,6 +51,11 @@ export function createGame(options = {}) {
     config[k] = clamp(Number(config[k]) || 0, a, b);
   config.humans = Math.min(config.players, config.humans);
   if (!BRAINS.includes(config.brain)) config.brain = "Tosser";
+  config.tankTypes = Array.from({ length: 10 }, (_, id) =>
+    TANK_TYPES.some((t) => t.id === options.tankTypes?.[id])
+      ? options.tankTypes[id]
+      : "battle",
+  );
   const g = {
     config,
     seed: (options.seed ?? Date.now()) >>> 0 || 173,
@@ -84,6 +96,10 @@ export function createGame(options = {}) {
         : `CPU ${id - config.humans + 1}`,
     human: id < config.humans,
     color: COLORS[id],
+    tankType:
+      id < config.humans
+        ? config.tankTypes[id]
+        : TANK_TYPES[id % TANK_TYPES.length].id,
     brain:
       config.brain === "Unknown"
         ? BRAINS[Math.floor(random(g) * 7)]
@@ -271,7 +287,8 @@ function message(g, text) {
   if (g.messages.length > 4) g.messages.shift();
 }
 export function buy(g, t, id) {
-  if (g.phase !== "shop") return false;
+  if (g.phase !== "shop" || (id === "fuel" && t.tankType === "emplacement"))
+    return false;
   const item = CATALOG[id];
   if (!item || id === "baby" || (item.permanent && t.auto)) return false;
   const count = Math.min(item.bundle, 99 - t.inventory[id]);
@@ -403,7 +420,8 @@ export function adjust(g, angle = 0, power = 0) {
 }
 export function moveTank(g, dir) {
   const t = current(g);
-  if (g.phase !== "aim" || !t.alive || !dir) return false;
+  if (g.phase !== "aim" || !t.alive || !dir || t.tankType === "emplacement")
+    return false;
   const x = clamp(t.x + Math.sign(dir) * 2, 12, W - 12),
     y = groundAt(g, x, t.y - 8),
     cost = 1 + Math.max(0, t.y - y) * 0.3;
