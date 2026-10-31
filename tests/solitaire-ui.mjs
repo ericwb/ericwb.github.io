@@ -23,10 +23,12 @@ globalThis.setInterval = () => 0;
 const oldRandom = Math.random;
 Math.random = () => 1 / 2 ** 32; // Seed 1 has A♦ face-up in column 2.
 await import('../dist/solitaire/game.mjs');
+assert.doesNotMatch(elements.get('waste').innerHTML, />WASTE</);
 elements.get('start').click();
 Math.random = oldRandom;
+assert.doesNotMatch(elements.get('waste').innerHTML, />WASTE</);
 assert.match(elements.get('tableau').innerHTML, /aria-label="A♦"/);
-assert.match(elements.get('tableau').innerHTML, /style="top:0px;z-index:1"[\s\S]*style="top:15px;z-index:2"/);
+assert.match(elements.get('tableau').innerHTML, /style="top:0px;z-index:1"[\s\S]*style="top:18px;z-index:2"/);
 const card = () => ({
   dataset: { type: 'tableau', pile: '1', index: '1' },
   getAttribute(name) { return name === 'aria-label' ? 'A♦' : null; },

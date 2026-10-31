@@ -12,3 +12,13 @@
 .ace-pip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:clamp(32px,4.5vw,54px);line-height:1}
 .court-art{position:absolute;inset:12% 17%;width:66%;height:76%;border:1px solid currentColor}
 @media(max-width:720px){.card-corner{top:3px;left:3px}.card-corner.opposite{bottom:3px;right:3px}.court-art{inset:15% 18%;width:64%;height:70%}}
+
+/* Fill the felt with a tighter, larger seven-column layout. */
+:root{--card-w:clamp(48px,11vw,144px);--gap:clamp(6px,1.1vw,16px)}
+.top-piles,.tableau{width:max-content;min-width:0;margin-left:auto;margin-right:auto;justify-content:flex-start}
+.top-piles{gap:clamp(25px,6vw,88px)}
+.column{min-height:calc(var(--card-h) + 220px)}
+.card-corner{font-size:clamp(11px,1.55vw,22px)}
+.face-pip{font-size:clamp(13px,2.2vw,30px)}
+.ace-pip{font-size:clamp(32px,5.2vw,66px)}
+.arcade-is-fullscreen .board{padding:22px max(20px,calc((100vw - 1180px)/2))}

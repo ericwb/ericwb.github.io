@@ -42,7 +42,7 @@ function render() {
   $("hint").disabled = !game || paused || game.won;
   if (!game) {
     $("stock").innerHTML = slot("stock", 0, "DECK");
-    $("waste").innerHTML = slot("waste", 0, "WASTE");
+    $("waste").innerHTML = slot("waste", 0);
     $("foundations").innerHTML = SUITS.map((s, i) =>
       slot("foundation", i, s),
     ).join("");
@@ -59,7 +59,7 @@ function render() {
       : slot("stock", 0, "");
   $("waste").innerHTML = game.waste.length
     ? card(game.waste.at(-1), { type: "waste" }, 0)
-    : slot("waste", 0, "WASTE");
+    : slot("waste", 0);
   $("foundations").innerHTML = game.foundations
     .map(
       (pile, i) =>
@@ -75,7 +75,7 @@ function render() {
                 .map((c, j) => {
                   const y = pile
                     .slice(0, j)
-                    .reduce((v, o) => v + (o.up ? 28 : 15), 0);
+                    .reduce((v, o) => v + (o.up ? 34 : 18), 0);
                   return c.up
                     ? card(
                         c.id,
