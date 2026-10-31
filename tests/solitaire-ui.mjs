@@ -11,8 +11,19 @@ function element(id) {
     click() { listeners.click?.({ target: this }); },
   };
 }
-for (const id of ['best','score','moves','time','pause','undo','hint','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','start','overlay','mode','draw-mode','board','new-game','sound'])
+for (const id of ['best','score','moves','time','pause','undo','hint','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','start','overlay','mode','draw-mode','board','new-game','sound','stage','actions'])
   elements.set(id, element(id));
+const stage = elements.get('stage'), actions = elements.get('actions');
+const actionsHome = { insertBefore(node) { node.parentNode = this; } };
+actions.parentNode = actionsHome;
+actions.nextSibling = {};
+let fullscreen = false, fullscreenObserver;
+stage.classList = { contains() { return fullscreen; } };
+stage.append = (node) => { node.parentNode = stage; };
+globalThis.MutationObserver = class {
+  constructor(callback) { fullscreenObserver = callback; }
+  observe() {}
+};
 globalThis.document = {
   getElementById(id) { return elements.get(id); },
   addEventListener() {},
@@ -23,6 +34,12 @@ globalThis.setInterval = () => 0;
 const oldRandom = Math.random;
 Math.random = () => 1 / 2 ** 32; // Seed 1 has A♦ face-up in column 2.
 await import('../dist/solitaire/game.mjs');
+fullscreen = true;
+fullscreenObserver();
+assert.equal(actions.parentNode, stage, 'game actions must enter the fullscreen stage');
+fullscreen = false;
+fullscreenObserver();
+assert.equal(actions.parentNode, actionsHome, 'game actions return below the stage');
 assert.doesNotMatch(elements.get('waste').innerHTML, />WASTE</);
 elements.get('start').click();
 Math.random = oldRandom;
@@ -53,4 +70,4 @@ for (let i = 0; i < 21; i++)
 assert.match(elements.get('stock').innerHTML, /stock-count">1</);
 assert.doesNotMatch(elements.get('stock').innerHTML, /deck-depth/);
 assert.match(elements.get('waste').innerHTML, /--deck-depth:11px;--deck-side:3px/);
-console.log('PASS: double-click foundation move and stock/waste depth.');
+console.log('PASS: fullscreen actions, double-click foundation move and stock/waste depth.');

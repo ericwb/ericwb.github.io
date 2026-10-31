@@ -13,6 +13,17 @@ import {
 } from "./engine.mjs";
 import { face } from "./cards.mjs";
 const $ = (id) => document.getElementById(id);
+const stage = $("stage"),
+  actions = $("actions"),
+  actionsParent = actions.parentNode,
+  actionsNext = actions.nextSibling;
+new MutationObserver(() => {
+  if (stage.classList.contains("arcade-is-fullscreen")) {
+    if (actions.parentNode !== stage) stage.append(actions);
+  } else if (actions.parentNode === stage) {
+    actionsParent.insertBefore(actions, actionsNext);
+  }
+}).observe(stage, { attributes: true, attributeFilter: ["class"] });
 let game = null,
   selected = null,
   paused = false,

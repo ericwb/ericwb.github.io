@@ -32,3 +32,8 @@
 
 /* Override the shared fullscreen shell color so the entire viewport remains felt. */
 #stage.arcade-is-fullscreen{background:#145441!important}
+
+/* Keep game actions inside the browser's fullscreen element. */
+#stage.arcade-is-fullscreen>.board{bottom:78px}
+#stage.arcade-is-fullscreen>.actions{position:absolute;left:20px;right:20px;bottom:8px;z-index:11;margin:0;padding:8px 12px;background:#0d3a30f2;border:1px solid #d6d0bf33;border-radius:9px}
+@media(max-width:720px){#stage.arcade-is-fullscreen>.board{bottom:128px}#stage.arcade-is-fullscreen>.actions{left:8px;right:8px;bottom:6px;padding:7px}}
