@@ -829,6 +829,10 @@ function updateAttack(g, a, dt) {
 }
 function updateActor(g, a, dt) {
   a.age += dt;
+  a.gaitBlend = Math.max(
+    0,
+    Math.min(1, (a.gaitBlend || 0) + (a.moving ? 1 : -1) * dt * 8),
+  );
   if (a.falling > 0) a.falling = Math.max(0, a.falling - dt);
   a.cool = Math.max(0, a.cool - dt);
   a.stun = Math.max(0, a.stun - dt);

@@ -1,3 +1,4 @@
+import { gaitPose } from "../dist/double-dragon/gait.mjs";
 import assert from "node:assert/strict";
 import {
   createGame,
@@ -52,6 +53,17 @@ function canvas() {
         m[1] *= x;
         m[2] *= y;
         m[3] *= y;
+      },
+      transform(a, b, c, d, e, f) {
+        const [aa, bb, cc, dd, ee, ff] = m;
+        m = [
+          aa * a + cc * b,
+          bb * a + dd * b,
+          aa * c + cc * d,
+          bb * c + dd * d,
+          aa * e + cc * f + ee,
+          bb * e + dd * f + ff,
+        ];
       },
       rotate(a) {
         const [aa, b, c, d] = m,
@@ -183,7 +195,7 @@ for (const kind of ["billy", "jimmy", "punk", "linda"])
       const c = canvas();
       drawFighter(c.ctx, a, g);
       c.balanced();
-      const image = c.images[0],
+      const image = c.images.find((i) => i.args[4] < 0),
         s = kind === "jimmy" ? "companions" : "fighters",
         row =
           kind === "jimmy" ? 0 : kind === "linda" ? 2 : kind === "punk" ? 1 : 0,
@@ -192,7 +204,9 @@ for (const kind of ["billy", "jimmy", "punk", "linda"])
             ? MOTION.frames
                 .flat()
                 .find((f) => f.x === image.args[0] && f.y === image.args[1])
-            : ATLAS[s].frames[row][frame],
+            : ATLAS[s].frames[row].find(
+                (f) => f.x === image.args[0] && f.y === image.args[1],
+              ),
         scale = image.args[6] / f.w;
       const hand = [
         image.origin[0] + dir * f.hx * scale,
@@ -293,15 +307,15 @@ for (const kind of ["billy", "jimmy"])
       const c = canvas();
       drawFighter(c.ctx, p, g);
       assert.equal(
-        c.images.length,
-        2,
+        c.images.at(-1).args[2],
+        46,
         "Draw the carrier, then the hands overlapping the object",
       );
       assert(
         c.boxes.length > 0,
         "Carried barrel must be drawn with the carrier",
       );
-      const headTop = c.images[0].origin[1],
+      const headTop = c.images.find((i) => i.args[4] < 0).origin[1],
         barrelTop = Math.min(...c.boxes.map((b) => Math.min(b[0][1], b[1][1])));
       assert(
         barrelTop > headTop + 30,
@@ -318,7 +332,7 @@ for (const kind of ["barrel", "crate", "rock"])
   for (const dir of [-1, 1]) {
     const g = createGame(),
       p = g.players[0];
-    Object.assign(p, { carry: 500, dir, invuln: 0 });
+    Object.assign(p, { carry: 500, dir, invuln: 0, h: 10 });
     const item = { id: 500, kind, x: 0, y: 0, h: 0, carriedBy: p.id };
     g.items = [item];
     const ground = canvas(),
@@ -348,4 +362,33 @@ for (const kind of ["barrel", "crate", "rock"])
   }
 console.log(
   "PASS: pickup geometry retains its full ground size in both facing directions.",
+);
+
+for (let leg = 0; leg < 2; leg++) {
+  const offset = leg * 0.5,
+    dist = (0.2 - offset + 1) * 140;
+  const a = gaitPose(dist).legs[leg],
+    b = gaitPose(dist + 1).legs[leg];
+  assert(a.stance && b.stance);
+  assert(
+    Math.abs(a.foot[0] + dist - b.foot[0] - (dist + 1)) < 1e-8,
+    "Planted feet must stay still in world coordinates",
+  );
+  assert(Math.abs(a.foot[1]) < 1e-8);
+}
+for (let d = 0; d < 140; d += 0.05) {
+  const a = gaitPose(d),
+    b = gaitPose(d + 0.05);
+  a.legs.forEach((l, i) => {
+    assert(l.foot[1] >= -11 && l.foot[1] <= 0);
+    assert(
+      Math.hypot(l.foot[0] - b.legs[i].foot[0], l.foot[1] - b.legs[i].foot[1]) <
+        0.3,
+      "Gait must stay continuous through toe-off, landing and the cycle seam",
+    );
+    assert(l.knee.every(Number.isFinite));
+  });
+}
+console.log(
+  "PASS: alternating planted feet, low swing clearance and continuous joint motion across complete gait cycles.",
 );
