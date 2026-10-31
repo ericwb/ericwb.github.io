@@ -21,7 +21,7 @@ import {
   H,
 } from "./model.mjs?v=scorch-launch";
 import { ITEMS, WEAPONS, CATALOG, SHIELDS, GUIDES } from "./catalog.mjs";
-import { render } from "./art.mjs?v=scorch-launch";
+import { render } from "./art.mjs?v=scorch-tanks";
 import { ArtilleryAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),
