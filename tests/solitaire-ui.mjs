@@ -45,5 +45,12 @@ assert.equal(elements.get('moves').textContent, 1);
 assert.equal(elements.get('score').textContent, '15');
 boardClick({ target: { dataset: { deal: '' }, closest() { return this; } } });
 assert.match(elements.get('stock').innerHTML, /stock-count">23</);
-assert.match(elements.get('waste').innerHTML, /--deck-depth:2px/);
+assert.doesNotMatch(elements.get('waste').innerHTML, /deck-depth/);
+boardClick({ target: { dataset: { deal: '' }, closest() { return this; } } });
+assert.match(elements.get('waste').innerHTML, /--deck-depth:1px;--deck-side:1px/);
+for (let i = 0; i < 21; i++)
+  boardClick({ target: { dataset: { deal: '' }, closest() { return this; } } });
+assert.match(elements.get('stock').innerHTML, /stock-count">1</);
+assert.doesNotMatch(elements.get('stock').innerHTML, /deck-depth/);
+assert.match(elements.get('waste').innerHTML, /--deck-depth:11px;--deck-side:3px/);
 console.log('PASS: double-click foundation move and stock/waste depth.');

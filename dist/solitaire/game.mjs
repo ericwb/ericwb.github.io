@@ -33,8 +33,10 @@ function slot(type, index, text = "") {
   return `<button class="slot" data-dest="${type}" data-pile="${index}" aria-label="Empty ${type} ${index + 1}">${text}</button>`;
 }
 function deckDepth(count) {
-  const depth = Math.min(12, Math.max(2, Math.ceil(count / 2)));
-  return `<span class="deck-depth" style="--deck-depth:${depth}px" aria-hidden="true"></span>`;
+  if (count < 2) return "";
+  const depth = Math.min(12, Math.ceil((count - 1) / 2));
+  const side = Math.min(3, Math.ceil(depth / 4));
+  return `<span class="deck-depth" style="--deck-depth:${depth}px;--deck-side:${side}px" aria-hidden="true"></span>`;
 }
 function render() {
   $("score").textContent = game?.score.toLocaleString() || "0";
