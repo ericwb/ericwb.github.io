@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+
+const elements = new Map();
+function element(id) {
+  const listeners = {};
+  return {
+    id, listeners, dataset: {}, innerHTML: '', textContent: '', hidden: false,
+    disabled: false, value: id === 'draw-mode' ? '1' : '',
+    addEventListener(type, listener) { listeners[type] = listener; },
+    setAttribute() {},
+    click() { listeners.click?.({ target: this }); },
+  };
+}
+for (const id of ['best','score','moves','time','pause','undo','hint','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','start','overlay','mode','draw-mode','board','new-game','sound'])
+  elements.set(id, element(id));
+globalThis.document = {
+  getElementById(id) { return elements.get(id); },
+  addEventListener() {},
+};
+globalThis.window = {};
+globalThis.localStorage = { getItem() { return null; }, setItem() {} };
+globalThis.setInterval = () => 0;
+const oldRandom = Math.random;
+Math.random = () => 1 / 2 ** 32; // Seed 1 has A♦ face-up in column 2.
+await import('../dist/solitaire/game.mjs');
+elements.get('start').click();
+Math.random = oldRandom;
+assert.match(elements.get('tableau').innerHTML, /aria-label="A♦"/);
+const card = () => ({
+  dataset: { type: 'tableau', pile: '1', index: '1' },
+  getAttribute(name) { return name === 'aria-label' ? 'A♦' : null; },
+  closest() { return this; },
+});
+const boardClick = elements.get('board').listeners.click;
+boardClick({ target: card() });
+assert.equal(elements.get('message').textContent, 'Selected A♦. Choose a destination.');
+boardClick({ target: card() }); // A fresh card element after the first click redraws the board.
+assert.match(elements.get('foundations').innerHTML, /aria-label="A♦"/);
+assert.equal(elements.get('moves').textContent, 1);
+assert.equal(elements.get('score').textContent, '15');
+console.log('PASS: two clicks on a redrawn Ace move it to its foundation.');

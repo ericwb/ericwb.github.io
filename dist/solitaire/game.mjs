@@ -20,7 +20,8 @@ let game = null,
   best = 0,
   sound = true,
   audio = null,
-  dragged = null;
+  dragged = null,
+  lastCardClick = null;
 try {
   best = Number(localStorage.getItem("solitaire-best")) || 0;
 } catch {}
@@ -119,6 +120,7 @@ function score() {
 }
 function afterMove() {
   selected = null;
+  lastCardClick = null;
   score();
   tone(720);
   render();
@@ -147,6 +149,7 @@ function start() {
   paused = false;
   seconds = 0;
   selected = null;
+  lastCardClick = null;
   $("overlay").hidden = true;
   $("pause").textContent = "Pause";
   message("Select a face-up card, then choose where it goes.");
@@ -214,6 +217,7 @@ $("board").addEventListener("click", (e) => {
   const el = e.target.closest("[data-deal],[data-type],[data-dest]");
   if (!el) return;
   if (el.dataset.deal !== undefined) {
+    lastCardClick = null;
     if (deal(game)) {
       selected = null;
       render();
@@ -226,15 +230,25 @@ $("board").addEventListener("click", (e) => {
     }
     return;
   }
+  const from = source(el);
+  if (from) {
+    const cardKey = `${from.type}:${from.index}:${index(el)}:${el.getAttribute("aria-label")}`;
+    const now = performance.now();
+    if (
+      lastCardClick?.key === cardKey &&
+      now - lastCardClick.at < 500
+    ) {
+      lastCardClick = null;
+      if (targetFoundation(game, from, index(el))) {
+        afterMove();
+        return;
+      }
+    } else lastCardClick = { key: cardKey, at: now };
+  } else lastCardClick = null;
   const to = destination(el);
   if (selected && to && attempt(to)) return;
-  if (source(el)) choose(el);
+  if (from) choose(el);
   else if (to && selected) attempt(to);
-});
-$("board").addEventListener("dblclick", (e) => {
-  if (!game || paused) return;
-  const el = e.target.closest("[data-type]");
-  if (el && targetFoundation(game, source(el), index(el))) afterMove();
 });
 $("board").addEventListener("dragstart", (e) => {
   if (!game || paused) return;
@@ -257,6 +271,7 @@ $("board").addEventListener("dragend", () => (dragged = null));
 $("new-game").addEventListener("click", () => {
   game = null;
   selected = null;
+  lastCardClick = null;
   paused = false;
   showPanel(
     "Make your move.",
@@ -273,6 +288,7 @@ $("pause").addEventListener("click", togglePause);
 $("undo").addEventListener("click", () => {
   if (!paused && undo(game)) {
     selected = null;
+    lastCardClick = null;
     render();
     message("Last move undone.");
     tone(350);

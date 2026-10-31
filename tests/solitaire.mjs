@@ -11,6 +11,14 @@ const g=newGame({seed:4});g.stock=[];g.waste=[];g.foundations=[[],[],[],[]];g.ta
 g.tableau[0]=[{id:24,up:false},{id:13,up:true}]; // Q♥ covered, A♥ visible
 assert(canMove(g,{type:'tableau',index:0},1,{type:'foundation',index:1}));assert(!canMove(g,{type:'tableau',index:0},1,{type:'foundation',index:0}));
 assert(targetFoundation(g,{type:'tableau',index:0},1));assert(g.tableau[0][0].up);assert.equal(g.score,15);assert(undo(g));assert.equal(g.tableau[0][0].up,false);assert.equal(g.score,0);
+g.tableau[0]=[{id:13,up:true}];g.tableau[1]=[{id:14,up:true}];
+assert(!targetFoundation(g,{type:'tableau',index:1},0),'Two cannot enter an empty foundation');
+assert(targetFoundation(g,{type:'tableau',index:0},0),'Ace enters the foundation');
+assert(targetFoundation(g,{type:'tableau',index:1},0),'Two follows Ace by suit');
+assert.deepEqual(g.foundations[1],[13,14]);
+g.waste=[15];
+assert(targetFoundation(g,{type:'waste',index:0},0),'Top waste card follows into foundation');
+assert.deepEqual(g.foundations[1],[13,14,15]);
 // Tableau builds downward in alternating colors, and empty columns take Kings only.
 g.tableau[0]=[{id:12,up:true}];g.tableau[1]=[{id:24,up:true}];g.tableau[2]=[]; // K♠, Q♥
 assert(canMove(g,{type:'tableau',index:1},0,{type:'tableau',index:0}));assert(move(g,{type:'tableau',index:1},0,{type:'tableau',index:0}));assert.equal(g.tableau[0].length,2);assert(!canMove(g,{type:'tableau',index:0},1,{type:'tableau',index:2}));assert(canMove(g,{type:'tableau',index:0},0,{type:'tableau',index:2}));assert(undo(g));
