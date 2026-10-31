@@ -1,4 +1,4 @@
-import { CATALOG, WEAPONS, SHIELDS, COLORS, BRAINS } from "./catalog.mjs";
+import { CATALOG, WEAPONS, SHIELDS, COLORS, BRAINS } from "./catalog.mjs?v=scorch-ai";
 export const W = 640,
   H = 360,
   TOP = 18;
@@ -234,6 +234,7 @@ export function beginRound(g) {
       shieldType: "none",
       guide: "none",
       shotCount: 0,
+      tossAim: null,
       angle: x < W / 2 ? 45 : 135,
       power: 200,
       fuel: 0,
@@ -1143,7 +1144,14 @@ export function step(g, dt) {
     return;
   }
   if (!["flight", "settle"].includes(g.phase)) return;
-  for (const p of [...g.projectiles]) updateShell(g, p, dt);
+  for (const p of [...g.projectiles]) {
+    updateShell(g, p, dt);
+    const aim = g.tanks[p.owner]?.tossAim;
+    if (aim?.shot === g.shot && !p.warheadRadius && !aim.observed) {
+      aim.landing = { x: p.x, y: p.y };
+      if (p.dead || p.rolling) aim.observed = true;
+    }
+  }
   g.projectiles = g.projectiles.filter((p) => !p.dead);
   for (const b of g.burrowers) {
     b.age += dt;
@@ -1292,6 +1300,53 @@ export function solveAim(
   }
   return best;
 }
+function toss(g, t, target) {
+  let aim = t.tossAim;
+  const dir = Math.sign(target.x - t.x) || 1;
+  if (
+    !aim ||
+    aim.target !== target.id ||
+    Math.hypot(t.x - aim.x, t.y - aim.y) > 12 ||
+    Math.hypot(target.x - aim.tx, target.y - aim.ty) > 12
+  ) {
+    const elevation = between(g, 25, 75);
+    aim = t.tossAim = {
+      target: target.id,
+      x: t.x,
+      y: t.y,
+      tx: target.x,
+      ty: target.y,
+      angle: dir > 0 ? elevation : 180 - elevation,
+      power: between(g, 150, Math.max(150, maxPower(t) * 0.85)),
+      increment: 150,
+      sign: 0,
+    };
+  } else if (aim.landing) {
+    // Learn only from the previous shell's observed miss. No wind, gravity,
+    // hidden simulation or accumulating global shot-count accuracy bonus.
+    const miss = (target.x - aim.landing.x) * dir;
+    const sign = Math.sign(miss);
+    if (aim.sign && aim.sign !== sign)
+      aim.increment = Math.max(3, aim.increment * 0.5);
+    else aim.increment = Math.max(18, aim.increment * 0.92);
+    aim.power +=
+      sign * Math.min(aim.increment, Math.max(3, Math.abs(miss) * 0.55));
+    const elevation = Math.min(aim.angle, 180 - aim.angle);
+    if (
+      miss > 30 &&
+      (aim.power > maxPower(t) || Math.abs(aim.landing.x - t.x) < 25)
+    ) {
+      const raised = elevation >= 78 ? 35 : elevation + 8;
+      aim.angle = dir > 0 ? raised : 180 - raised;
+      aim.increment = 150;
+      aim.sign = 0;
+    } else aim.sign = sign;
+  }
+  t.angle = aim.angle;
+  t.power = aim.power = clamp(aim.power, 1, maxPower(t));
+  aim.landing = null;
+  aim.observed = false;
+}
 export function computerTurn(g, t = current(g)) {
   if (g.phase !== "aim" || !t.alive) return;
   const enemies = g.tanks.filter((o) => o.alive && o !== t);
@@ -1300,6 +1355,8 @@ export function computerTurn(g, t = current(g)) {
     return;
   }
   let target = enemies[Math.floor(random(g) * enemies.length)];
+  if (t.brain === "Tosser" && t.tossAim)
+    target = enemies.find((o) => o.id === t.tossAim.target) || target;
   if (t.brain === "Cyborg")
     target = enemies.sort(
       (a, b) =>
@@ -1320,19 +1377,22 @@ export function computerTurn(g, t = current(g)) {
   if (t.brain === "Moron") {
     t.angle = between(g, 5, 175);
     t.power = between(g, 100, maxPower(t));
+  } else if (t.brain === "Tosser") {
+    toss(g, t, target);
   } else {
     const plan = solveAim(g, t, target, {
         ignoreDrag: ["Spoiler", "Cyborg"].includes(t.brain),
-        low: t.brain === "Shooter",
+        low:
+          t.brain === "Shooter" ||
+          (t.brain === "Poolshark" &&
+            !["rubber", "spring", "padded"].includes(g.config.walls)),
       }),
       error =
-        t.brain === "Tosser"
-          ? Math.max(1.5, 60 * Math.pow(0.55, t.shotCount))
-          : t.brain === "Chooser"
-            ? 8
-            : ["Spoiler", "Cyborg", "Poolshark"].includes(t.brain)
-              ? 1
-              : 12;
+        t.brain === "Chooser"
+          ? 8
+          : ["Spoiler", "Cyborg", "Poolshark"].includes(t.brain)
+            ? 1
+            : 12;
     t.angle = plan.angle;
     t.power = clamp(plan.power + between(g, -error, error), 0, maxPower(t));
   }
@@ -1356,4 +1416,5 @@ export function computerTurn(g, t = current(g)) {
     ? available[Math.floor(random(g) * Math.min(3, available.length))]
     : "baby";
   fire(g);
+  if (t.brain === "Tosser" && t.tossAim) t.tossAim.shot = g.shot;
 }

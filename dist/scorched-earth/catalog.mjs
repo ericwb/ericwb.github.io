@@ -477,3 +477,20 @@ export const BRAINS = [
   "Cyborg",
   "Unknown",
 ];
+
+export const BRAIN_DESCRIPTIONS = {
+  Moron: "Beginner: random angle and power. No aiming corrections.",
+  Shooter:
+    "Direct-fire specialist. Dangerous with a clear shot; struggles behind hills.",
+  Poolshark:
+    "Like Shooter, but attempts bank shots when rebounding walls are enabled.",
+  Tosser:
+    "Trial and error: starts with a rough guess, keeps its target, and adjusts from observed misses. Does not calculate wind compensation.",
+  Chooser: "Adaptive opponent: chooses suitable firing angles for the terrain.",
+  Spoiler:
+    "Expert: calculates wind and gravity for accurate shots, but ignores air viscosity.",
+  Cyborg:
+    "Expert aim with aggressive targeting of weakened tanks, leaders and attackers.",
+  Unknown:
+    "Each CPU receives a hidden, randomly selected personality. Not a higher skill level.",
+};

@@ -19,8 +19,15 @@ import {
   standings,
   W,
   H,
-} from "./model.mjs?v=scorch-launch";
-import { ITEMS, WEAPONS, CATALOG, SHIELDS, GUIDES } from "./catalog.mjs";
+} from "./model.mjs?v=scorch-ai";
+import {
+  ITEMS,
+  WEAPONS,
+  CATALOG,
+  SHIELDS,
+  GUIDES,
+  BRAIN_DESCRIPTIONS,
+} from "./catalog.mjs?v=scorch-ai";
 import { render } from "./art.mjs?v=scorch-tanks";
 import { ArtilleryAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
@@ -700,6 +707,12 @@ try {
 } catch {}
 $("game-speed").value = String(speed);
 $("auto-fast").checked = autoFast;
+function describeBrain() {
+  $("brain-description").textContent =
+    BRAIN_DESCRIPTIONS[$("brain").value] || "";
+}
+$("brain").addEventListener("change", describeBrain);
+describeBrain();
 function frame(now) {
   if (lastTime === null) lastTime = now;
   const elapsed = Math.min(0.1, (now - lastTime) / 1000);

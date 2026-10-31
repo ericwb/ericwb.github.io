@@ -6,7 +6,7 @@ import {
   groundAt,
   occupied,
   clamp,
-} from "./model.mjs?v=scorch-launch";
+} from "./model.mjs?v=scorch-ai";
 const TAU = Math.PI * 2;
 const palettes = {
   desert: {

@@ -407,6 +407,69 @@ assert.deepEqual(
   assert.equal(g.phase, "aim");
   assert.equal(t.shield, 100);
 }
+// Tosser learns from actual misses, not the wind-aware aiming solver.
+{
+  const first = (wind, shots = 0) => {
+    const g = flat({ brain: "Tosser" });
+    g.active = 0;
+    g.wind = wind;
+    const t = g.tanks[0];
+    t.shotCount = shots;
+    computerTurn(g, t);
+    return { g, t };
+  };
+  const a = first(-200),
+    b = first(200),
+    veteran = first(-200, 50);
+  assert.equal(a.t.angle, b.t.angle);
+  assert.equal(
+    a.t.power,
+    b.t.power,
+    "Tosser's opening guess cannot compensate for unseen wind",
+  );
+  assert.equal(
+    a.t.power,
+    veteran.t.power,
+    "Past shots against other targets cannot grant perfect aim",
+  );
+  const g = a.g,
+    t = a.t;
+  until(g, (z) => z.phase !== "flight" && z.phase !== "settle");
+  assert(t.tossAim.landing, "Tosser records the actual shell endpoint");
+  assert(t.tossAim.observed, "A resolved shell produces an observation");
+  const target = g.tanks[1],
+    dir = Math.sign(target.x - t.x);
+  // Controlled observations isolate the response to short/long shots.
+  t.alive = true;
+  target.alive = true;
+  g.phase = "aim";
+  g.active = 0;
+  Object.assign(t.tossAim, {
+    x: t.x,
+    y: t.y,
+    tx: target.x,
+    ty: target.y,
+    power: 450,
+    increment: 150,
+    sign: 0,
+    landing: { x: target.x - dir * 100, y: target.y },
+  });
+  computerTurn(g, t);
+  assert(t.power > 450, "A short shot increases power");
+  const previous = t.power,
+    increment = t.tossAim.increment;
+  g.phase = "aim";
+  g.active = 0;
+  t.tossAim.landing = { x: target.x + dir * 100, y: target.y };
+  computerTurn(g, t);
+  assert(t.power < previous, "An overshoot decreases power");
+  assert(
+    t.tossAim.increment < increment,
+    "Bracketing a target narrows the correction",
+  );
+  beginRound(g);
+  assert.equal(t.tossAim, null, "A fresh landscape resets learned aim");
+}
 // Play actual ballistic matches, including the between-round economy, with no
 // artificial damage or forced victories. The human test driver uses the same aim solver.
 for (const options of [
