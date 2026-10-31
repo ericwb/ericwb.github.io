@@ -26,6 +26,7 @@ await import('../dist/solitaire/game.mjs');
 elements.get('start').click();
 Math.random = oldRandom;
 assert.match(elements.get('tableau').innerHTML, /aria-label="A♦"/);
+assert.match(elements.get('tableau').innerHTML, /style="top:0px;z-index:1"[\s\S]*style="top:15px;z-index:2"/);
 const card = () => ({
   dataset: { type: 'tableau', pile: '1', index: '1' },
   getAttribute(name) { return name === 'aria-label' ? 'A♦' : null; },

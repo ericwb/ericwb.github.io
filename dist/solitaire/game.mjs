@@ -81,9 +81,9 @@ function render() {
                         c.id,
                         { type: "tableau", index: i },
                         j,
-                        `style="top:${y}px" data-dest="tableau"`,
+                        `style="top:${y}px;z-index:${j + 1}" data-dest="tableau"`,
                       )
-                    : `<div class="card back" style="top:${y}px" aria-label="Face-down card"></div>`;
+                    : `<div class="card back" style="top:${y}px;z-index:${j + 1}" aria-label="Face-down card"></div>`;
                 })
                 .join("")
             : slot("tableau", i, "K")
