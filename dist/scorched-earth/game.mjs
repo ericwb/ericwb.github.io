@@ -19,7 +19,7 @@ import {
   standings,
   W,
   H,
-} from "./model.mjs?v=scorch-garage";
+} from "./model.mjs?v=scorch-landscape";
 import {
   ITEMS,
   WEAPONS,
@@ -29,8 +29,8 @@ import {
   BRAIN_DESCRIPTIONS,
   TANK_TYPES,
   COLORS,
-} from "./catalog.mjs?v=scorch-garage";
-import { render, tank as drawTank } from "./art.mjs?v=scorch-garage";
+} from "./catalog.mjs?v=scorch-landscape";
+import { render, tank as drawTank } from "./art.mjs?v=scorch-landscape";
 import { ArtilleryAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),

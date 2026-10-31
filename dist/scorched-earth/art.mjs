@@ -6,7 +6,7 @@ import {
   groundAt,
   occupied,
   clamp,
-} from "./model.mjs?v=scorch-garage";
+} from "./model.mjs?v=scorch-landscape";
 const TAU = Math.PI * 2;
 const palettes = {
   desert: {
@@ -84,33 +84,53 @@ function terrain(g) {
           base = g.surface[x | 0],
           depth = y - base,
           coarse = noise(x * 0.055, y * 0.024, g.landSeed),
-          grain = hash(xx, yy, g.landSeed) * 0.13,
-          stratum =
-            Math.sin(
-              y * 0.23 +
-                Math.sin(x * 0.025) * 1.2 +
-                noise(x * 0.02, y * 0.01, 7) * 3,
-            ) * 0.035,
-          cracks = noise(x * 0.16 + y * 0.04, y * 0.055, g.landSeed + 3),
+          grain = hash(xx, yy, g.landSeed) * 0.15,
+          seam = Math.sin(
+            y * 0.31 +
+              Math.sin(x * 0.02) * 2 +
+              noise(x * 0.014, y * 0.01, g.landSeed + 91) * 4,
+          ),
+          strata = seam > 0.94 ? -0.09 : seam < -0.95 ? 0.07 : 0,
+          fractures = noise(x * 0.11 - y * 0.015, y * 0.09, g.landSeed + 3),
           ridge = noise(x * 0.018 - y * 0.009, y * 0.025, 21),
+          pebbles = hash(xx >> 2, yy >> 2, g.landSeed + 75),
           light = clamp(
-            0.24 +
-              coarse * 0.45 +
+            0.38 +
+              coarse * 0.26 +
               grain +
-              stratum * 2.5 +
-              (ridge - 0.5) * 0.42 -
-              (Math.abs(cracks - 0.48) < 0.025 ? 0.11 : 0),
+              strata +
+              (ridge - 0.5) * 0.18 -
+              (Math.abs(fractures - 0.52) < 0.012 ? 0.19 : 0) +
+              (pebbles > 0.984 ? 0.19 : pebbles < 0.014 ? -0.12 : 0),
             0.05,
             0.95,
           ),
           i = (yy * W * 2 + xx) * 4;
         for (let ch = 0; ch < 3; ch++)
           rgb[i + ch] = p.rock[ch] + (p.light[ch] - p.rock[ch]) * light;
-        if (depth < 4 && g.theme === "alpine") {
+        const cap =
+          depth <
+          (g.theme === "alpine"
+            ? 3 + noise(x * 0.08, y * 0.12, g.landSeed + 4) * 3
+            : 1.4);
+        if (cap && g.theme === "alpine") {
           for (let ch = 0; ch < 3; ch++)
-            rgb[i + ch] = [201, 216, 220][ch] + grain * 90;
-        } else if (depth < 2) {
-          for (let ch = 0; ch < 3; ch++) rgb[i + ch] *= 1.2;
+            rgb[i + ch] = [209, 218, 214][ch] + grain * 35;
+        } else if (cap && g.theme === "night") {
+          for (let ch = 0; ch < 3; ch++)
+            rgb[i + ch] = [63, 91, 62][ch] + grain * 32;
+        } else if (cap && g.theme === "desert") {
+          for (let ch = 0; ch < 3; ch++)
+            rgb[i + ch] = [180, 141, 102][ch] + grain * 30;
+        } else if (
+          g.theme === "volcanic" &&
+          fractures > 0.86 &&
+          fractures < 0.875 &&
+          depth > 3 &&
+          depth < 55
+        ) {
+          rgb[i] = Math.min(255, rgb[i] + 23);
+          rgb[i + 1] = Math.min(255, rgb[i + 1] + 7);
         }
         rgb[i + 3] = 255;
       }
@@ -120,14 +140,34 @@ function terrain(g) {
   if (cached.version !== g.terrainVersion) {
     const d = cached.image.data;
     d.set(cached.rgb);
+    const exposed = new Int16Array(W);
+    for (let x = 0; x < W; x++) exposed[x] = groundAt(g, x);
     for (let y = 0; y < H * 2; y++)
       for (let x = 0; x < W * 2; x++) {
         const at = (y * W * 2 + x) * 4;
         if (!g.terrain[(y >> 1) * W + (x >> 1)]) d[at + 3] = 0;
-        else if (y > 1 && !g.terrain[((y >> 1) - 1) * W + (x >> 1)]) {
-          d[at] = Math.min(255, d[at] * 1.25);
-          d[at + 1] = Math.min(255, d[at + 1] * 1.25);
-          d[at + 2] = Math.min(255, d[at + 2] * 1.2);
+        else {
+          const xx = x >> 1,
+            yy = y >> 1,
+            depth = yy - exposed[xx];
+          if (depth < 3 && g.theme === "alpine") {
+            d[at] = 209;
+            d[at + 1] = 218;
+            d[at + 2] = 214;
+          } else if (depth < 2 && g.theme === "night") {
+            d[at] = 65;
+            d[at + 1] = 91;
+            d[at + 2] = 62;
+          } else if (depth < 1) {
+            d[at] = Math.min(255, d[at] * 1.16);
+            d[at + 1] = Math.min(255, d[at + 1] * 1.13);
+            d[at + 2] = Math.min(255, d[at + 2] * 1.1);
+          }
+          if (xx > 0 && yy > exposed[xx] && !g.terrain[yy * W + xx - 1]) {
+            d[at] *= 0.84;
+            d[at + 1] *= 0.84;
+            d[at + 2] *= 0.84;
+          }
         }
       }
     cached.ctx.putImageData(cached.image, 0, 0);
@@ -205,51 +245,97 @@ function sky(c, g) {
   if (g.theme === "night") {
     ellipse(c, sunX - 6, sunY - 4, 11, 11, "#263349");
   }
+  // Three distant ridges share one terrain vocabulary, but atmospheric
+  // perspective reduces contrast and detail with distance.
   for (let band = 0; band < 3; band++) {
-    const points = [[0, H]];
-    for (let x = 0; x <= W; x += 3) {
+    const heights = [];
+    for (let x = 0; x <= W; x += 2) {
       const n = noise(x * 0.009, band * 7, g.landSeed + 17),
-        j = noise(x * 0.04, band * 8, g.landSeed + 65),
-        h = 155 + band * 32 + n * 66 + j * 12;
-      points.push([x, h]);
+        j = noise(x * 0.04, band * 8, g.landSeed + 65);
+      heights.push([x, 155 + band * 32 + n * 66 + j * 12]);
     }
-    points.push([W, H]);
-    path(c, points, p.back[band]);
-    if (g.theme === "alpine" && band < 2) {
-      for (let x = 3; x < W; x += 7) {
-        const n = noise(x * 0.009, band * 7, g.landSeed + 17),
-          j = noise(x * 0.04, band * 8, g.landSeed + 65),
-          y = 155 + band * 32 + n * 66 + j * 12;
-        if (n < 0.35)
-          path(
-            c,
-            [
-              [x, y],
-              [x + 6, y + 1],
-              [x + 2, y + 8],
-            ],
-            "#c7d8df42",
-          );
-      }
+    const shape = [[0, H], ...heights, [W, H]];
+    const shade = c.createLinearGradient(0, 130 + band * 34, 0, H);
+    shade.addColorStop(0, p.back[band]);
+    shade.addColorStop(
+      1,
+      g.theme === "night"
+        ? ["#182835", "#213b3c", "#263e38"][band]
+        : g.theme === "alpine"
+          ? ["#5c778c", "#627c86", "#6a8389"][band]
+          : g.theme === "volcanic"
+            ? ["#3b303e", "#4c3541", "#624348"][band]
+            : ["#596272", "#6c6470", "#806964"][band],
+    );
+    path(c, shape, shade);
+    c.save();
+    c.beginPath();
+    heights.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.lineTo(W, H);
+    c.lineTo(0, H);
+    c.clip();
+    // Lighting follows the same slopes as the silhouettes. Short broken
+    // contours read as erosion rather than repeating geometric marks.
+    for (let i = 5; i < heights.length - 5; i += 4) {
+      const [x, y] = heights[i],
+        flank = heights[i + 2][1] - heights[i - 2][1],
+        length = 7 + hash(i, band, g.landSeed) * 15;
+      if (hash(i, band + 8, g.landSeed) < 0.43) continue;
+      line(
+        c,
+        x,
+        y + 2,
+        x + Math.sign(flank || 1) * length,
+        y + 5 + length * 0.42,
+        g.theme === "alpine"
+          ? "#dce7e61c"
+          : g.theme === "night"
+            ? "#95aeba14"
+            : "#e7c6aa19",
+        0.55,
+      );
+      if (g.theme === "alpine" && band < 2 && y < 205 && flank < 0)
+        line(
+          c,
+          x,
+          y + 1,
+          x + length * 0.35,
+          y + length * 0.56,
+          "#e4edf236",
+          1.4,
+        );
+    }
+    c.restore();
+    // Pale haze settles into the valleys, separating the near landscape.
+    if (band === 2) {
+      const haze = c.createLinearGradient(0, 195, 0, 335);
+      haze.addColorStop(0, "#f7dcc000");
+      haze.addColorStop(1, g.theme === "night" ? "#85ad9e0a" : "#f7dcc014");
+      c.fillStyle = haze;
+      c.fillRect(0, 195, W, 140);
     }
   }
-  // Thin wind-stretched clouds, kept well behind the destructible battlefield.
-  for (let i = 0; i < 8; i++) {
+  // Broken, thin cloud bands drift with wind without becoming oval objects.
+  for (let i = 0; i < 7; i++) {
     const x =
         ((hash(i, 5, g.landSeed) * 900 + g.time * g.wind * 0.002) % 850) - 100,
-      y = 45 + hash(i, 8, g.landSeed) * 75,
-      w = 50 + hash(i, 2, 9) * 110;
+      y = 49 + hash(i, 8, g.landSeed) * 66,
+      width = 42 + hash(i, 2, 9) * 100;
     c.save();
-    c.globalAlpha = g.theme === "night" ? 0.035 : 0.08;
-    for (let j = 0; j < 4; j++)
-      ellipse(
+    c.globalAlpha = g.theme === "night" ? 0.09 : 0.15;
+    for (let j = 0; j < 4; j++) {
+      const yy = y + j * 1.25,
+        w = width * (1 - j * 0.17);
+      line(
         c,
-        x + j * 18,
-        y + Math.sin(j) * 3,
-        w * (1 - j * 0.18),
-        2 + j,
-        "#fff0df",
+        x + j * 8,
+        yy,
+        x + w,
+        yy + Math.sin(j * 2) * 0.7,
+        "#eee5d8",
+        j === 1 ? 0.85 : 0.45,
       );
+    }
     c.restore();
   }
 }

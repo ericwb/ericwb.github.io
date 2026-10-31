@@ -5,7 +5,7 @@ import {
   COLORS,
   BRAINS,
   TANK_TYPES,
-} from "./catalog.mjs?v=scorch-garage";
+} from "./catalog.mjs?v=scorch-landscape";
 export const W = 640,
   H = 360,
   TOP = 18;
