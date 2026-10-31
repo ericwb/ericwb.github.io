@@ -26,6 +26,8 @@ await import('../dist/solitaire/game.mjs');
 assert.doesNotMatch(elements.get('waste').innerHTML, />WASTE</);
 elements.get('start').click();
 Math.random = oldRandom;
+assert.match(elements.get('stock').innerHTML, /--deck-depth:12px/);
+assert.doesNotMatch(elements.get('waste').innerHTML, /deck-depth/);
 assert.doesNotMatch(elements.get('waste').innerHTML, />WASTE</);
 assert.match(elements.get('tableau').innerHTML, /aria-label="A♦"/);
 assert.match(elements.get('tableau').innerHTML, /style="top:0px;z-index:1"[\s\S]*style="top:18px;z-index:2"/);
@@ -41,4 +43,7 @@ boardClick({ target: card() }); // A fresh card element after the first click re
 assert.match(elements.get('foundations').innerHTML, /aria-label="A♦"/);
 assert.equal(elements.get('moves').textContent, 1);
 assert.equal(elements.get('score').textContent, '15');
-console.log('PASS: two clicks on a redrawn Ace move it to its foundation.');
+boardClick({ target: { dataset: { deal: '' }, closest() { return this; } } });
+assert.match(elements.get('stock').innerHTML, /stock-count">23</);
+assert.match(elements.get('waste').innerHTML, /--deck-depth:2px/);
+console.log('PASS: double-click foundation move and stock/waste depth.');

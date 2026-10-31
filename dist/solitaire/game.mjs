@@ -32,6 +32,10 @@ function card(id, source, index, extra = "") {
 function slot(type, index, text = "") {
   return `<button class="slot" data-dest="${type}" data-pile="${index}" aria-label="Empty ${type} ${index + 1}">${text}</button>`;
 }
+function deckDepth(count) {
+  const depth = Math.min(12, Math.max(2, Math.ceil(count / 2)));
+  return `<span class="deck-depth" style="--deck-depth:${depth}px" aria-hidden="true"></span>`;
+}
 function render() {
   $("score").textContent = game?.score.toLocaleString() || "0";
   $("moves").textContent = game?.moves || "0";
@@ -53,12 +57,13 @@ function render() {
     return;
   }
   $("stock").innerHTML = game.stock.length
-    ? `<button class="card back" data-deal aria-label="Draw from stock"></button><span class="stock-count">${game.stock.length}</span>`
+    ? `${deckDepth(game.stock.length)}<button class="card back" data-deal aria-label="Draw from stock"></button><span class="stock-count">${game.stock.length}</span>`
     : game.waste.length
       ? '<button class="slot label" data-deal>RECYCLE</button>'
       : slot("stock", 0, "");
   $("waste").innerHTML = game.waste.length
-    ? card(game.waste.at(-1), { type: "waste" }, 0)
+    ? deckDepth(game.waste.length) +
+      card(game.waste.at(-1), { type: "waste" }, 0)
     : slot("waste", 0);
   $("foundations").innerHTML = game.foundations
     .map(
