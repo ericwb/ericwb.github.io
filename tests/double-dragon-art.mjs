@@ -1,4 +1,4 @@
-import { gaitPose } from "../dist/double-dragon/gait.mjs";
+import { gaitPose, walkingMesh } from "../dist/double-dragon/gait.mjs";
 import assert from "node:assert/strict";
 import {
   createGame,
@@ -195,7 +195,7 @@ for (const kind of ["billy", "jimmy", "punk", "linda"])
       const c = canvas();
       drawFighter(c.ctx, a, g);
       c.balanced();
-      const image = c.images.find((i) => i.args[4] < 0),
+      const image = c.images.findLast((i) => i.args[4] < 0 && i.args[2] !== 46),
         s = kind === "jimmy" ? "companions" : "fighters",
         row =
           kind === "jimmy" ? 0 : kind === "linda" ? 2 : kind === "punk" ? 1 : 0,
@@ -315,7 +315,9 @@ for (const kind of ["billy", "jimmy"])
         c.boxes.length > 0,
         "Carried barrel must be drawn with the carrier",
       );
-      const headTop = c.images.find((i) => i.args[4] < 0).origin[1],
+      const headTop = c.images.findLast(
+          (i) => i.args[4] < 0 && i.args[2] !== 46,
+        ).origin[1],
         barrelTop = Math.min(...c.boxes.map((b) => Math.min(b[0][1], b[1][1])));
       assert(
         barrelTop > headTop + 30,
@@ -391,4 +393,48 @@ for (let d = 0; d < 140; d += 0.05) {
 }
 console.log(
   "PASS: alternating planted feet, low swing clearance and continuous joint motion across complete gait cycles.",
+);
+
+// The torso and thighs share fixed pelvis vertices in every frame; starting,
+// stopping, carrying and the crossing step must never pull those roots apart.
+for (const carrying of [false, true])
+  for (const blend of [0, 0.25, 0.5, 0.75, 1])
+    for (let distance = 0; distance < 140; distance += 0.5) {
+      const mesh = walkingMesh(distance, blend, carrying);
+      assert.deepEqual(
+        mesh[0].target[0][1],
+        mesh[1].target[0][0],
+        "Both thighs must share the same crotch attachment",
+      );
+      for (const leg of mesh) {
+        assert.deepEqual(
+          leg.target[0],
+          leg.source[0],
+          "Thigh roots must stay attached to the original pelvis",
+        );
+        assert(leg.target.flat(2).every(Number.isFinite));
+        if (!blend)
+          assert.deepEqual(
+            leg.target,
+            leg.source,
+            "Standing must preserve the complete original body geometry",
+          );
+        const bootShift = leg.target[2][0].map(
+          (v, i) => v - leg.source[2][0][i],
+        );
+        for (const row of [2, 3])
+          for (const side of [0, 1])
+            for (let axis = 0; axis < 2; axis++)
+              assert(
+                Math.abs(
+                  leg.target[row][side][axis] -
+                    leg.source[row][side][axis] -
+                    bootShift[axis],
+                ) < 1e-8,
+                "Boots must move rigidly without separating from the ankle",
+              );
+      }
+    }
+console.log(
+  "PASS: fixed shared pelvis, continuous thigh attachment, intact standing body and rigid boots.",
 );

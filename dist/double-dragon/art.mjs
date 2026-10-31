@@ -1,7 +1,7 @@
-import { drawWalkingLegs } from "./gait.mjs?v=planted-gait";
+import { drawWalkingBody } from "./gait.mjs?v=connected-hips";
 import { W, H, YMIN, YMAX, MISSIONS, clamp } from "./model.mjs";
-import { MOTION } from "./motion.mjs?v=planted-gait";
-import { ATLAS } from "./atlas.mjs?v=planted-gait";
+import { MOTION } from "./motion.mjs?v=connected-hips";
+import { ATLAS } from "./atlas.mjs?v=connected-hips";
 let assets = {},
   loading = null;
 export function setAssets(value) {
@@ -17,7 +17,7 @@ export function loadAssets() {
           img.onload = () => resolve([name, img]);
           img.onerror = () => reject(new Error("Could not load " + name));
           img.src = new URL(
-            "./assets/" + name + ".webp?v=planted-gait",
+            "./assets/" + name + ".webp?v=connected-hips",
             import.meta.url,
           ).href;
         }),
@@ -295,18 +295,8 @@ export function drawFighter(c, a, g) {
   c.scale(a.dir, 1);
   if (a.thrownBy !== undefined && a.h > 10)
     c.rotate(Math.sin(a.age * 8) * 0.65);
-  if (s.rig) {
-    const bob = drawWalkingLegs(
-      c,
-      assets.motion,
-      a.kind === "jimmy" ? 1 : 0,
-      (a.walk * 175) / depth,
-      a.gaitBlend ?? (a.moving ? 1 : 0),
-      depth,
-    );
-    c.translate(0, bob * 0.6);
-  }
-  if (frame === 0) c.scale(1, 1 + Math.sin(g.time * 2 + a.id) * 0.008);
+  if (!s.rig && frame === 0)
+    c.scale(1, 1 + Math.sin(g.time * 2 + a.id) * 0.008);
   if (a.weapon && a.health > 0 && !a.fallPit) {
     const hx = (f.hx - f.ax) * scale,
       hy = (f.hy - f.ay) * scale;
@@ -384,29 +374,30 @@ export function drawFighter(c, a, g) {
     }
     c.restore();
   }
-  c.save();
   if (s.rig) {
-    c.beginPath();
-    c.rect(
-      -150 * depth,
-      -240 * depth,
-      300 * depth,
-      (a.carry != null ? 160 : 155) * depth,
+    drawWalkingBody(
+      c,
+      image,
+      f,
+      scale,
+      depth,
+      (a.walk * 175) / depth,
+      a.gaitBlend ?? (a.moving ? 1 : 0),
+      a.carry != null,
     );
-    c.clip();
+  } else {
+    c.drawImage(
+      image,
+      f.x,
+      f.y,
+      f.w,
+      f.h,
+      -f.ax * scale,
+      -f.ay * scale,
+      f.w * scale,
+      f.h * scale,
+    );
   }
-  c.drawImage(
-    image,
-    f.x,
-    f.y,
-    f.w,
-    f.h,
-    -f.ax * scale,
-    -f.ay * scale,
-    f.w * scale,
-    f.h * scale,
-  );
-  c.restore();
   if (a.carry != null && a.health > 0 && !a.fallPit) {
     const item = g.items.find((i) => i.id === a.carry);
     if (item) {

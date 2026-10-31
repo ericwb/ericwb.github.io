@@ -1,5 +1,5 @@
-import { createGame, step, W, H, MISSIONS } from "./model.mjs?v=planted-gait";
-import { render, loadAssets } from "./art.mjs?v=planted-gait";
+import { createGame, step, W, H, MISSIONS } from "./model.mjs?v=connected-hips";
+import { render, loadAssets } from "./art.mjs?v=connected-hips";
 import { FightAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),

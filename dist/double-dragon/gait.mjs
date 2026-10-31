@@ -1,6 +1,5 @@
 // Continuous two-leg gait. A support foot moves backward relative to the body
 // at exactly the body's travel speed, then swings forward with low clearance.
-import { MOTION } from "./motion.mjs?v=planted-gait";
 const TAU = Math.PI * 2;
 export function gaitPose(distance, blend = 1) {
   const phase = (((distance / 140) % 1) + 1) % 1,
@@ -28,159 +27,211 @@ export function gaitPose(distance, blend = 1) {
   });
   return { legs, bob };
 }
-function rawPoint(f, [x, y]) {
-  return [f.x + (x - 250) * 0.4 + f.ax, f.y + (y - 465) * 0.4 + f.ay];
-}
-function bone(c, image, f, polygon, from, to, a, b) {
-  const s = rawPoint(f, from),
-    e = rawPoint(f, to),
-    sx = e[0] - s[0],
-    sy = e[1] - s[1],
-    sl = Math.hypot(sx, sy),
-    dx = b[0] - a[0],
-    dy = b[1] - a[1],
-    dl = Math.hypot(dx, dy),
-    along = dl / sl;
-  const ux = sx / sl,
-    uy = sy / sl,
-    vx = dx / dl,
-    vy = dy / dl;
-  const m = [
-    along * vx * ux + vy * uy,
-    along * vy * ux - vx * uy,
-    along * vx * uy - vy * ux,
-    along * vy * uy + vx * ux,
+// Deform the lower half of the SAME sprite used for the torso. The pelvis
+// remains one rigid piece; separate leg motion begins below the crotch.
+// No independent thigh cutouts or artwork from a different pose are composited.
+export function walkingMesh(distance, blend = 1, carrying = false) {
+  const pose = gaitPose(distance, 1);
+  const roots = carrying
+    ? [
+        [
+          [-33, -82],
+          [-1, -74],
+        ],
+        [
+          [-1, -74],
+          [18, -82],
+        ],
+      ]
+    : [
+        [
+          [-36, -84],
+          [-2, -74],
+        ],
+        [
+          [-2, -74],
+          [18, -84],
+        ],
+      ];
+  const knees = [
+    [
+      [-51, -49],
+      [-20, -40],
+    ],
+    [
+      [12, -58],
+      [43, -52],
+    ],
   ];
-  const tx = a[0] - m[0] * s[0] - m[2] * s[1],
-    ty = a[1] - m[1] * s[0] - m[3] * s[1];
+  const ankles = [
+    [
+      [-61, -31],
+      [-27, -23],
+    ],
+    [
+      [12, -31],
+      [46, -29],
+    ],
+  ];
+  const soles = [
+    [
+      [-80, 10],
+      [0, 10],
+    ],
+    [
+      [0, 10],
+      [80, 10],
+    ],
+  ];
+  return roots.map((root, i) => {
+    const source = [root, knees[i], ankles[i], soles[i]],
+      hip = [(root[0][0] + root[1][0]) / 2, (root[0][1] + root[1][1]) / 2],
+      ankle = [
+        (ankles[i][0][0] + ankles[i][1][0]) / 2,
+        (ankles[i][0][1] + ankles[i][1][1]) / 2,
+      ],
+      dx = (pose.legs[i].foot[0] - ankle[0]) * blend,
+      dy = pose.legs[i].foot[1] * blend,
+      targetAnkle = [ankle[0] + dx, ankle[1] + dy],
+      originalKnee = [
+        (knees[i][0][0] + knees[i][1][0]) / 2,
+        (knees[i][0][1] + knees[i][1][1]) / 2,
+      ],
+      knee = [
+        originalKnee[0] * (1 - blend) +
+          ((hip[0] + targetAnkle[0]) / 2 + 5) * blend,
+        originalKnee[1] * (1 - blend) + ((hip[1] + targetAnkle[1]) / 2) * blend,
+      ],
+      angle =
+        Math.atan2(targetAnkle[1] - hip[1], targetAnkle[0] - hip[0]) -
+        Math.atan2(ankle[1] - hip[1], ankle[0] - hip[0]);
+    return {
+      source,
+      target: [
+        root,
+        knees[i].map(([x, y]) => [
+          knee[0] +
+            (x - originalKnee[0]) * Math.cos(angle) -
+            (y - originalKnee[1]) * Math.sin(angle),
+          knee[1] +
+            (x - originalKnee[0]) * Math.sin(angle) +
+            (y - originalKnee[1]) * Math.cos(angle),
+        ]),
+        ankles[i].map(([x, y]) => [x + dx, y + dy]),
+        soles[i].map(([x, y]) => [x + dx, y + dy]),
+      ],
+    };
+  });
+}
+function triangle(c, image, f, scale, source, target) {
+  const [a, b, d] = source,
+    [u, v, w] = target,
+    sx = b[0] - a[0],
+    sy = b[1] - a[1],
+    tx = d[0] - a[0],
+    ty = d[1] - a[1],
+    det = sx * ty - tx * sy,
+    vx = v[0] - u[0],
+    vy = v[1] - u[1],
+    wx = w[0] - u[0],
+    wy = w[1] - u[1],
+    aa = (vx * ty - wx * sy) / det,
+    bb = (vy * ty - wy * sy) / det,
+    cc = (wx * sx - vx * tx) / det,
+    dd = (wy * sx - vy * tx) / det;
   c.save();
   c.beginPath();
-  polygon.forEach((p, i) => {
-    const q = rawPoint(f, p),
-      x = m[0] * q[0] + m[2] * q[1] + tx,
-      y = m[1] * q[0] + m[3] * q[1] + ty;
-    i ? c.lineTo(x, y) : c.moveTo(x, y);
+  // Small overlap avoids antialiasing cracks along shared triangle edges.
+  const cx = (u[0] + v[0] + w[0]) / 3,
+    cy = (u[1] + v[1] + w[1]) / 3;
+  target.forEach(([x, y], i) => {
+    const length = Math.hypot(x - cx, y - cy),
+      px = x + ((x - cx) / length) * 0.35,
+      py = y + ((y - cy) / length) * 0.35;
+    i ? c.lineTo(px, py) : c.moveTo(px, py);
   });
   c.closePath();
   c.clip();
-  c.transform(...m, tx, ty);
-  c.drawImage(image, f.x, f.y, f.w, f.h, f.x, f.y, f.w, f.h);
+  c.transform(
+    aa,
+    bb,
+    cc,
+    dd,
+    u[0] - aa * a[0] - cc * a[1],
+    u[1] - bb * a[0] - dd * a[1],
+  );
+  c.drawImage(
+    image,
+    f.x,
+    f.y,
+    f.w,
+    f.h,
+    -f.ax * scale,
+    -f.ay * scale,
+    f.w * scale,
+    f.h * scale,
+  );
   c.restore();
 }
-export function drawWalkingLegs(c, image, row, distance, blend, scale) {
-  const f = MOTION.frames[row][0],
-    boot = MOTION.frames[row][2],
-    pose = gaitPose(distance, blend);
+export function drawWalkingBody(
+  c,
+  image,
+  f,
+  spriteScale,
+  depth,
+  distance,
+  blend,
+  carrying,
+) {
+  const mesh = walkingMesh(distance, blend, carrying),
+    // All points are in the same 174px character coordinate space.
+    localScale = spriteScale / depth;
   c.save();
-  c.scale(scale, scale);
-  for (let i = 0; i < 2; i++) {
-    const l = pose.legs[i];
-    c.save();
-    c.lineCap = "round";
-    c.lineJoin = "round";
-    c.strokeStyle = row ? "#8d2028" : "#154e7a";
-    c.lineWidth = 18;
-    c.beginPath();
-    c.moveTo(...l.hip);
-    c.lineTo(...l.knee);
-    c.lineTo(...l.ankle);
-    c.stroke();
-    c.restore();
-    // A registered, flat-soled boot moves as a rigid piece, independent of shin rotation.
-    const ox = boot.x + (1012 - 1047) * 0.4 + boot.ax,
-      oy = boot.y + (390 - 465) * 0.4 + boot.ay;
-    c.save();
-    c.translate(l.ankle[0] - ox, l.ankle[1] - oy);
-    c.beginPath();
-    c.rect(
-      boot.x + (976 - 1047) * 0.4 + boot.ax,
-      boot.y + (378 - 465) * 0.4 + boot.ay,
-      43,
-      36,
-    );
-    c.clip();
-    c.drawImage(
-      image,
-      boot.x,
-      boot.y,
-      boot.w,
-      boot.h,
-      boot.x,
-      boot.y,
-      boot.w,
-      boot.h,
-    );
-    c.restore();
-    if (!i) {
-      bone(
-        c,
-        image,
-        f,
-        [
-          [128, 308],
-          [178, 338],
-          [132, 381],
-          [100, 397],
-          [78, 370],
-        ],
-        [150, 330],
-        [109, 383],
-        l.knee,
-        l.ankle,
-      );
-      bone(
-        c,
-        image,
-        f,
-        [
-          [190, 235],
-          [235, 245],
-          [190, 315],
-          [164, 353],
-          [117, 324],
-          [174, 280],
-        ],
-        [215, 252],
-        [150, 330],
-        l.hip,
-        l.knee,
-      );
-    } else {
-      bone(
-        c,
-        image,
-        f,
-        [
-          [273, 309],
-          [325, 308],
-          [350, 381],
-          [305, 400],
-          [288, 357],
-        ],
-        [298, 324],
-        [329, 382],
-        l.knee,
-        l.ankle,
-      );
-      bone(
-        c,
-        image,
-        f,
-        [
-          [218, 230],
-          [273, 240],
-          [324, 302],
-          [330, 340],
-          [278, 344],
-          [245, 298],
-        ],
-        [249, 252],
-        [298, 324],
-        l.hip,
-        l.knee,
-      );
+  c.scale(depth, depth);
+  for (let leg = 0; leg < 2; leg++) {
+    for (let row = 0; row < 3; row++) {
+      const { source: ss, target: tt } = mesh[leg],
+        source = [ss[row][0], ss[row][1], ss[row + 1][1], ss[row + 1][0]],
+        target = [tt[row][0], tt[row][1], tt[row + 1][1], tt[row + 1][0]];
+      for (const indices of [
+        [0, 1, 2],
+        [0, 2, 3],
+      ])
+        triangle(
+          c,
+          image,
+          f,
+          localScale,
+          indices.map((i) => source[i]),
+          indices.map((i) => target[i]),
+        );
     }
   }
+  // Shared boundary with both thighs: the pelvis is never cut off horizontally.
+  const left = mesh[0].source[0],
+    right = mesh[1].source[0];
+  c.save();
+  c.beginPath();
+  c.moveTo(-150, -250);
+  c.lineTo(150, -250);
+  c.lineTo(150, right[1][1]);
+  c.lineTo(...right[1]);
+  c.lineTo(...right[0]);
+  c.lineTo(...left[0]);
+  c.lineTo(-150, left[0][1]);
+  c.closePath();
+  c.clip();
+  c.drawImage(
+    image,
+    f.x,
+    f.y,
+    f.w,
+    f.h,
+    -f.ax * localScale,
+    -f.ay * localScale,
+    f.w * localScale,
+    f.h * localScale,
+  );
   c.restore();
-  return pose.bob * scale;
+  c.restore();
 }
