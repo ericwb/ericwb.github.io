@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Scorched Earth — Field notes</title>
+    <link rel="stylesheet" href="style.css?v=scorch-speed" />
+    <style>
+      article {
+        max-width: 760px;
+        margin: 45px auto;
+        padding: 0 24px 50px;
+        line-height: 1.8;
+      }
+      article h1 {
+        font-size: 45px;
+        margin-top: 25px;
+      }
+      article h2 {
+        font-size: 20px;
+        margin-top: 32px;
+      }
+      article p,
+      article li {
+        color: #bfcac8;
+      }
+      article a {
+        color: #edbf70;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 13px;
+      }
+      td,
+      th {
+        text-align: left;
+        padding: 10px 0;
+        border-bottom: 1px solid #ffffff20;
+      }
+      th {
+        color: #edbf70;
+      }
+    </style>
+  </head>
+  <body>
+    <article>
+      <a href="./">← BACK TO SCORCHED EARTH</a>
+      <h1>Field notes.</h1>
+      <p>
+        A new browser implementation of the sequential artillery battles in
+        Wendell Hicken’s <em>Scorched Earth 1.5</em>. The terrain, tanks,
+        interface, and audio are newly created.
+      </p>
+      <h2>The rules that matter</h2>
+      <ul>
+        <li>
+          Two to ten tanks take turns. Any number can be human players sharing
+          the screen. One survivor wins the round; the most round victories wins
+          the match, with score breaking ties.
+        </li>
+        <li>
+          Set your turret’s angle and firing power. Wind, gravity, the landscape
+          and optional walls affect the shot. There is no automatic trajectory
+          preview.
+        </li>
+        <li>
+          Tanks begin a round with 100 energy. Maximum firing power is ten times
+          remaining energy. Each battery restores 10 energy.
+        </li>
+        <li>
+          Shots remove or add real terrain. Unsupported earth settles by
+          default. Tanks fall when their support is destroyed; deployed
+          parachutes consume one chute and prevent fall damage.
+        </li>
+        <li>
+          Baby Missiles are unlimited. Other ammunition, batteries, shields and
+          guidance must be bought and used. Unused inventory and cash survive
+          between rounds.
+        </li>
+        <li>
+          The shop uses the manual’s weapon names, bundle prices and quantities.
+          Standard scoring awards enemy body damage ×30, shield damage ×2, 500
+          for a kill, and 5,000 for surviving. Self-destruction costs 1,500.
+          Cash cannot go below zero. Unspent cash earns 5% interest between
+          rounds.
+        </li>
+      </ul>
+      <h2>Original keyboard controls</h2>
+      <table>
+        <tr>
+          <th>Key</th>
+          <th>Action</th>
+        </tr>
+        <tr>
+          <td>← / →</td>
+          <td>Rotate turret counterclockwise / clockwise.</td>
+        </tr>
+        <tr>
+          <td>↑ / ↓</td>
+          <td>Increase / decrease power.</td>
+        </tr>
+        <tr>
+          <td>Shift + arrows / Alt + arrows</td>
+          <td>Slow adjustment / one-unit adjustment.</td>
+        </tr>
+        <tr>
+          <td>Page Up / Page Down</td>
+          <td>Rapid power adjustment.</td>
+        </tr>
+        <tr>
+          <td>Tab / Shift+Tab</td>
+          <td>Next / previous weapon in stock.</td>
+        </tr>
+        <tr>
+          <td>Space / Enter</td>
+          <td>Fire.</td>
+        </tr>
+        <tr>
+          <td>B / P</td>
+          <td>Use a battery / toggle parachutes.</td>
+        </tr>
+        <tr>
+          <td>S / E / G</td>
+          <td>Select shield / energize shield / select guidance.</td>
+        </tr>
+        <tr>
+          <td>F, then ← / →</td>
+          <td>Drive using purchased fuel. F returns to aiming.</td>
+        </tr>
+        <tr>
+          <td>T / I / Minus</td>
+          <td>Equipment / weapon selection / contact triggers.</td>
+        </tr>
+        <tr>
+          <td>R / F1 / Escape</td>
+          <td>Retreat confirmation / field guide / pause.</td>
+        </tr>
+      </table>
+      <p>
+        Mouse and touch controls provide the same actions. A selected guidance
+        system can target an enemy through the target selector or a click on its
+        tank. Sliders keep ordinary browser keyboard behavior while focused;
+        click the battlefield to resume game shortcuts.
+      </p>
+      <h2>Battle speed</h2>
+      <p>
+        Game speed can be set to 1×, 2×, 4×, 8× or 16× below the firing
+        controls. Automatic fast-forward is on by default: when every human tank
+        is out, the remaining CPU battle runs at 16×. The next round restores
+        your chosen speed. You can disable automatic fast-forward to watch at
+        your selected speed. These preferences are saved in this browser.
+      </p>
+      <p>
+        Clicking another window does not pause the battle. Held keys are
+        released when focus leaves the game. Use the Pause button or Escape to
+        pause explicitly. Browsers can still throttle or suspend fully hidden
+        tabs.
+      </p>
+      <h2>Special ammunition</h2>
+      <p>
+        MIRVs divide into five warheads at their apex; Death’s Heads divide into
+        nine. An impact before splitting fizzles. Leap Frogs bounce three times
+        with decreasing blast size. Rollers seek low ground; diggers excavate
+        without direct tank damage; sandhogs burrow and detonate underground.
+        Napalm flows and burns, while dirt ammunition buries opponents. Riot
+        charges clear a wedge in the direction of your turret. Lasers and plasma
+        consume the number of batteries selected in Equipment.
+      </p>
+      <p>
+        Absorbing shields fizzle direct hits. Force shields reflect shells.
+        Magnetic shields push approaching shells upward; Super Mags combine
+        defenses and resist lasers. Your own shield does not save you from your
+        own explosive shell. Batteries, shields and guidance are activated
+        through Equipment.
+      </p>
+      <h2>Accuracy and differences</h2>
+      <p>
+        The reference is the original author’s DOS 1.5 manual, cross-checked
+        with published reverse-engineering findings. This is a new
+        implementation, not an emulator or a claim of executable-level parity.
+        The manual’s sequential play, economic catalog and distinctive weapon
+        rules are the baseline.
+      </p>
+      <p>
+        Projectile speed is slowed for readable browser animation while gravity
+        and wind are scaled with it to preserve the documented ballistic
+        relationship. New terrain generation, collision shapes, terrain
+        rendering, tank-fall animation, AI aiming, shield capacities and some
+        special-weapon spreads are reconstructions. Explosions use an enlarged
+        display scale. Timing and random sequences do not match the DOS
+        executable.
+      </p>
+      <p>
+        This version concentrates on sequential, individual-tank battles. The
+        original’s synchronous/simultaneous modes, teams, dynamic market,
+        save-game files, scanned mountain assets and hostile sky options are not
+        included. All eight named CPU personalities are available, with
+        reconstructed rather than byte-identical strategies. Local high scores
+        and settings are stored in this browser.
+      </p>
+      <h2>References and credits</h2>
+      <ul>
+        <li>
+          <a href="https://www.whicken.com/scorch/"
+            >Wendell Hicken’s official Scorched Earth site</a
+          >
+          — original game and the 1.5 shareware archive containing SCORCH.DOC.
+          Controls: pp. 9–18; equipment: pp. 23–32; configuration: pp. 38–50.
+        </li>
+        <li>
+          <a
+            href="https://github.com/vgrichina/scorched-earth/blob/main/REVERSE.md"
+            >Vladimir Grichina’s public reverse-engineering notes</a
+          >
+          — ballistic constants, direct versus area damage, Leap Frog sequence,
+          and corrected Standard scoring. Consult the latest corrections; the
+          document also retains superseded findings. Used as a behavior
+          reference; no implementation code or assets copied.
+        </li>
+      </ul>
+      <p>
+        Scorched Earth and its original artwork, software, and identity belong
+        to their respective owners. This is an independent tribute made for
+        Little Arcade. No original binary, sprites, mountain files or recorded
+        audio are redistributed.
+      </p>
+    </article>
+  </body>
+</html>

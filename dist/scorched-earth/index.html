@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="A modern browser remake of Scorched Earth's turn-based artillery battles. Aim, fire, reshape the mountains, and buy the original arsenal between rounds."><title>Scorched Earth — Little Arcade</title><link rel="stylesheet" href="style.css?v=scorch-speed"><style id="arcade-screen-styles">
+#fullscreen {
+  display: inline-block !important;
+  white-space: nowrap;
+}
+.arcade-fullscreen-open {
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen {
+  box-sizing: border-box;
+  padding: var(--arcade-tools-height, 54px) 0 0 !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 10000 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  aspect-ratio: auto !important;
+  background: #07101b !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen > canvas {
+  flex: none;
+  width: var(--arcade-canvas-width) !important;
+  height: auto !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
+  aspect-ratio: var(--arcade-aspect) !important;
+  object-fit: contain;
+  touch-action: none;
+}
+.arcade-is-fullscreen > .toolbar,
+.arcade-is-fullscreen > .instruments {
+  flex: none;
+  width: 100%;
+  max-width: var(--arcade-canvas-width);
+}
+.arcade-is-fullscreen > .touch,
+.arcade-is-fullscreen > .touch-controls {
+  flex: none;
+  margin: 6px 0;
+  max-width: 100%;
+  position: relative;
+  z-index: 5;
+}
+@media (max-width: 700px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .toolbar > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+
+/* The same controls and order on every game, including fullscreen. */
+.arcade-header {
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #ffffff18;
+  box-sizing: border-box;
+}
+.arcade-header > .arcade-home {
+  color: #e6eddf;
+  text-decoration: none;
+  font:
+    600 11px "DM Sans",
+    sans-serif;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+}
+.arcade-header > .arcade-game-title {
+  color: #b9c9c0;
+  font:
+    600 12px "DM Sans",
+    sans-serif;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-align: center;
+}
+.arcade-game-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+}
+.arcade-game-tools > button {
+  display: inline-block !important;
+  box-sizing: border-box;
+  min-height: 38px;
+  margin: 0 !important;
+  padding: 9px 13px !important;
+  border: 1px solid #adbeae40 !important;
+  border-radius: 7px !important;
+  background: #1b2d32 !important;
+  color: #e6eddf !important;
+  font:
+    500 12px/18px "DM Sans",
+    sans-serif !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.arcade-game-tools > button:hover {
+  border-color: #c6df9c !important;
+  background: #2b403b !important;
+}
+.arcade-game-tools > button:focus-visible {
+  outline: 3px solid #d0ed8a;
+  outline-offset: 3px;
+}
+.arcade-game-tools > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.arcade-is-fullscreen > .arcade-game-tools {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 100;
+}
+.arcade-page-best {
+  color: #b9c9c0;
+  font:
+    12px "DM Sans",
+    sans-serif;
+  text-align: right;
+  margin: 12px 0;
+}
+@media (max-width: 900px) {
+  .arcade-header > .arcade-game-title {
+    display: none !important;
+  }
+}
+@media (max-width: 600px) {
+  .arcade-header {
+    padding: 12px 16px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .arcade-header > .arcade-home {
+    flex: 1;
+  }
+  .arcade-header > .arcade-game-tools {
+    margin-left: auto;
+  }
+  .arcade-game-tools {
+    gap: 6px;
+  }
+  .arcade-game-tools > button {
+    font-size: 11px !important;
+    padding: 8px 10px !important;
+    min-height: 36px;
+  }
+  .arcade-is-fullscreen > .arcade-game-tools {
+    right: 8px;
+  }
+}
+.arcade-is-fullscreen > .hud {
+  top: calc(var(--arcade-tools-height, 54px) + 20px) !important;
+}
+.arcade-is-fullscreen > .notice {
+  top: calc(var(--arcade-tools-height, 54px) + 95px) !important;
+}
+.arcade-is-fullscreen > #weather-note {
+  top: calc(var(--arcade-tools-height, 54px) + 100px) !important;
+}
+.arcade-is-fullscreen > #predator-note {
+  top: calc(var(--arcade-tools-height, 54px) + 140px) !important;
+}
+</style></head><body>
+<header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Scorched Earth</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" type="button" aria-pressed="true">Sound on</button><button id="pause" type="button" disabled>Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header>
+<main><section id="stage" class="stage"><canvas id="game" width="1280" height="720" tabindex="0" aria-label="Scorched Earth battlefield. Left and right rotate the turret; up and down set power. Tab changes weapon. Space fires. Escape pauses."></canvas>
+<div id="overlay" class="overlay"><section class="panel" id="panel" role="dialog" aria-labelledby="panel-title"><p id="eyebrow" class="eyebrow">THE MOTHER OF ALL GAMES · REIMAGINED</p><h1 id="panel-title">Scorched<br>Earth<span>.</span></h1><p id="panel-intro" class="intro">One mountain range. An outrageous arsenal.<br>Only one tank left standing.</p>
+<div id="setup"><div class="settings-grid"><label>Tanks<select id="players"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label><label>Human players<select id="humans"><option value="1">1 · vs CPU</option><option value="2">2 · hotseat</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label><label>Rounds<select id="rounds"><option>3</option><option>5</option><option selected>10</option><option>20</option></select></label><label>CPU personality<select id="brain"><option>Moron</option><option>Shooter</option><option>Poolshark</option><option selected>Tosser</option><option>Chooser</option><option>Spoiler</option><option>Cyborg</option><option>Unknown</option></select></label></div>
+<details class="advanced"><summary>Battlefield & economy</summary><div class="settings-grid"><label>Starting cash<select id="cash"><option value="0">$0 · original default</option><option value="20000">$20,000</option><option value="50000">$50,000</option><option value="100000">$100,000</option></select></label><label>Landscape<select id="landscape"><option value="random">Random</option><option value="desert">Desert sunset</option><option value="alpine">Alpine</option><option value="night">Starry night</option><option value="volcanic">Volcanic dusk</option></select></label><label>Maximum wind<select id="wind"><option value="0">Calm</option><option value="100">100</option><option value="200" selected>200 · original default</option><option value="500">500</option></select></label><label>Gravity<select id="gravity"><option value=".1">0.1 · light</option><option value=".2" selected>0.2 · original default</option><option value=".4">0.4 · heavy</option><option value="1">1.0 · extreme</option></select></label><label>Walls<select id="walls"><option value="none">None</option><option value="concrete">Concrete</option><option value="padded">Padded</option><option value="rubber">Rubber</option><option value="spring">Spring</option><option value="wrap">Wraparound</option></select></label><label>Air viscosity<select id="viscosity"><option value="0">0 · none</option><option value="5">5</option><option value="10">10</option><option value="20">20</option></select></label><label>Suspended dirt<select id="suspend"><option value="0">0% · dirt falls</option><option value="50">50%</option><option value="100">100% · stays suspended</option></select></label></div><div class="checks"><label><input type="checkbox" id="changingWind"> Changing wind</label><label><input type="checkbox" id="traces"> Keep shot traces</label><label><input type="checkbox" id="tunneling" checked> Shells tunnel into dirt</label></div></details>
+<p class="small">← → angle · ↑ ↓ power · Tab weapon · Space fire<br>Shift for fine aim · Page Up / Down for large power changes</p></div>
+<div id="shop" hidden><div class="shop-heading"><strong id="shop-wallet"></strong><div class="tabs" role="group" aria-label="Shop category"><button id="shop-weapons" class="selected">Weapons</button><button id="shop-equipment">Equipment</button></div></div><p class="small">Prices are per bundle. Stock survives between rounds. Unspent cash earns 5% interest.</p><div class="shop-list" id="shop-list"></div><p id="shop-note" class="small" role="status"></p></div>
+<div id="results" hidden></div>
+<div id="help" hidden><dl><dt>Aim & fire</dt><dd>← / → rotate the turret. ↑ / ↓ change power. Shift slows adjustments; Alt changes by one per press. Page Up / Down changes power rapidly. Space or Enter fires. There is no free trajectory preview.</dd><dt>Weapons</dt><dd>Tab / Shift+Tab cycle your stock. Baby Missiles are unlimited. MIRVs split at their apex; rollers travel downhill; dirt weapons bury tanks; riot charges dig you out.</dd><dt>Tank controls</dt><dd>B uses a battery (+10 energy). P toggles parachutes. S selects a shield; E energizes it. G selects guidance. Choose a target in Equipment, or click a tank. F toggles fuel movement; then use ← / →. Minus toggles contact triggers. T opens Equipment; I selects your weapon.</dd><dt>Survive & buy</dt><dd>Damage lowers your maximum firing power. Activated parachutes prevent falling damage. Shields must be energized. Buy equipment between rounds; ammunition and cash carry over. The most round victories wins, with score breaking ties.</dd><dt>Pause & controls</dt><dd>Escape pauses. Switching windows keeps the battle running. Set Game speed from 1× to 16×; automatic fast-forward runs at 16× after all human tanks are eliminated. Your selected speed returns next round. The shared header contains sound, pause, and fullscreen. All firing and equipment controls also work with mouse or touch.</dd></dl><p class="small">Based on the DOS 1.5 manual. New graphics and implementation; reconstructed physics and damage values. <a href="notes.html" target="_blank" rel="noopener">Rules, accuracy notes & sources ↗</a></p></div>
+<div id="confirmation" hidden><p>Retreating forfeits this round without awarding an opponent a kill.</p></div>
+<div class="panel-actions"><button id="start" class="primary">Start battle <span>↗</span></button><button id="secondary" hidden>Cancel</button></div><p id="panel-hint" class="small">Classic sequential turns · 2–10 tanks · Local multiplayer</p></section></div>
+<div class="toolbar" id="toolbar" hidden><div class="turn-heading"><span id="turn-name">Your turn</span><span id="turn-stats"></span><button id="help-button" class="quiet" title="Controls and field guide">?</button></div><div class="aim-controls"><label class="aim-field"><span>ANGLE <output id="angle-value">45° →</output></span><input id="angle" type="range" min="0" max="180" value="45" step="1" aria-label="Turret rotation"></label><label class="aim-field"><span>POWER <output id="power-value">200 / 1000</output></span><input id="power" type="range" min="0" max="1000" value="200" step="1" aria-label="Firing power"></label><label class="weapon-field"><span>WEAPON</span><select id="weapon" aria-label="Selected weapon"></select></label><button id="fire" class="primary fire">FIRE <kbd>Space</kbd></button></div>
+<details id="equipment-details"><summary>Equipment <span id="inventory-summary"></span></summary><div class="equipment-grid"><button id="battery">Battery</button><button id="parachute">Parachutes</button><label>Shield<select id="shield-type"><option value="none">None</option></select></label><button id="energize">Energize</button><label>Guidance<select id="guidance"><option value="none">None</option></select></label><label>Target<select id="target"></select></label><label>Batteries per energy shot<select id="charge"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></label><button id="trigger">Contact triggers</button><div class="movement"><button id="move-left" aria-label="Move tank left using fuel">← Drive</button><button id="move-right" aria-label="Move tank right using fuel">Drive →</button></div><button id="retreat" class="quiet">Retreat…</button></div></details>
+<div class="playback"><label>Game speed <select id="game-speed" aria-label="Game speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option></select></label><label class="auto-fast"><input id="auto-fast" type="checkbox" checked> Fast-forward when humans are out</label><span id="speed-status" role="status"></span></div>
+</div></section>
+<div class="below"><p id="status" role="status">Set angle and power. Watch the wind. Leave no tank standing.</p><p id="best" class="arcade-page-best">BEST 0</p></div><footer><a href="notes.html">Field notes & original rules ↗</a><span>A tribute to Wendell Hicken’s DOS classic.</span></footer></main><script type="module" src="game.mjs?v=scorch-speed"></script><script id="arcade-screen-controls">
+(() => {
+  function initialize() {
+    const button = document.getElementById("fullscreen");
+    const stage =
+      document.getElementById("stage") ||
+      document.querySelector("section.game");
+    const canvas = stage?.querySelector("canvas");
+    if (!button || !stage || !canvas || button.dataset.fullscreenReady) return;
+    button.dataset.fullscreenReady = "true";
+    const originalRatio =
+      Number(canvas.getAttribute("width")) /
+      Number(canvas.getAttribute("height"));
+    const ratio =
+      Number.isFinite(originalRatio) && originalRatio > 0 ? originalRatio : 1.5;
+    stage.dataset.arcadeFullscreen = "";
+    const tools = button.closest(".arcade-game-tools");
+    const toolsParent = tools.parentNode,
+      toolsNext = tools.nextSibling;
+    const touch = document.querySelector(".touch-controls, .touch");
+    const touchParent = touch?.parentNode,
+      touchNext = touch?.nextSibling;
+    let expanded = false,
+      requesting = false,
+      nativeOwned = false;
+    const fullscreenElement = () =>
+      document.fullscreenElement || document.webkitFullscreenElement;
+    function resize() {
+      if (!expanded) return;
+      const toolsHeight = tools.getBoundingClientRect().height + 16;
+      stage.style.setProperty("--arcade-tools-height", `${toolsHeight}px`);
+      let reserved = toolsHeight;
+      for (const item of stage.querySelectorAll(
+        ".toolbar, .instruments, .touch, .touch-controls",
+      ))
+        reserved += item.getBoundingClientRect().height + 12;
+      stage.style.setProperty(
+        "--arcade-canvas-width",
+        `${Math.max(1, Math.min(window.innerWidth, (window.innerHeight - reserved) * ratio))}px`,
+      );
+      stage.style.setProperty("--arcade-aspect", String(ratio));
+    }
+    function sync() {
+      stage.classList.toggle("arcade-is-fullscreen", expanded);
+      document.body.classList.toggle("arcade-fullscreen-open", expanded);
+      if (expanded && tools.parentNode !== stage) stage.append(tools);
+      if (!expanded && tools.parentNode === stage)
+        toolsParent.insertBefore(tools, toolsNext);
+      button.textContent = expanded ? "Exit full screen" : "Full screen";
+      button.setAttribute("aria-label", button.textContent);
+      button.setAttribute("aria-pressed", String(expanded));
+      if (
+        expanded &&
+        touch &&
+        matchMedia("(pointer: coarse)").matches &&
+        touch.parentNode !== stage
+      )
+        stage.append(touch);
+      if (!expanded && touch && touch.parentNode === stage)
+        touchParent.insertBefore(touch, touchNext);
+      resize();
+    }
+    async function leave() {
+      expanded = false;
+      sync();
+      if (nativeOwned && fullscreenElement()) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else await document.webkitExitFullscreen?.();
+        } catch {}
+      }
+      nativeOwned = false;
+      canvas.focus({ preventScroll: true });
+    }
+    async function toggle() {
+      if (expanded) {
+        await leave();
+        return;
+      }
+      // Expand immediately, even when the browser declines native fullscreen.
+      expanded = true;
+      sync();
+      requesting = true;
+      try {
+        // Fullscreen the document; the shared layout positions only the selected
+        // game over it. This avoids conflicting per-game :fullscreen styles.
+        const root = document.documentElement;
+        if (root.requestFullscreen) await root.requestFullscreen();
+        else if (root.webkitRequestFullscreen)
+          await root.webkitRequestFullscreen();
+        nativeOwned = !!fullscreenElement();
+      } catch {
+        nativeOwned = false;
+      } finally {
+        requesting = false;
+        resize();
+        canvas.focus({ preventScroll: true });
+      }
+    }
+    function nativeChanged() {
+      if (fullscreenElement()) nativeOwned = expanded;
+      else if (nativeOwned && !requesting) {
+        nativeOwned = false;
+        expanded = false;
+        sync();
+      }
+      resize();
+    }
+    button.addEventListener("click", toggle);
+    document.addEventListener("fullscreenchange", nativeChanged);
+    document.addEventListener("webkitfullscreenchange", nativeChanged);
+    window.addEventListener("resize", resize);
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.code === "Escape" && expanded && !fullscreenElement()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          leave();
+        }
+      },
+      true,
+    );
+    sync();
+  }
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", initialize, { once: true });
+  else initialize();
+})();
+</script></body></html>

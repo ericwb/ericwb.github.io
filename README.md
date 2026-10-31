@@ -11,6 +11,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/flightmare/index.html`: tactical interception and linked side/overhead combat.
 - `dist/atlantis/index.html`: three-cannon city defense against the Gorgon fleet.
 - `dist/double-dragon/index.html`: detailed street brawling, four missions and local two-player co-op.
+- `dist/scorched-earth/index.html`: sequential tank artillery, destructible mountains, weapon shopping and local multiplayer.
 
 ## Play locally
 
@@ -147,7 +148,7 @@ Demolition Derby: finish in the top three to advance through the eight events. S
 Loose derby wheels now collide with cars and keep rolling after impacts. Round-six campers take four times the damage; previous placing determines the next race grid. Oval roads are 235 units wide and figure-eight roads 220.
 Arena rounds engage reverse faster, with stronger braking and reverse acceleration.
 
-All eleven games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby records human catches, excluding CPU scores.
+All twelve games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby records human catches, excluding CPU scores.
 
 
 ## Moon Patrol
@@ -158,11 +159,11 @@ Travel through A–Z, with section time bonuses at E/J/O/T/Z. Crashes return to 
 
 Checks: `node tests/moon-patrol.mjs` and `node tests/moon-patrol-ui.mjs`. These cover physics, both cannons, destructible targets, craters, retries, checkpoints, complete-course driving, input, pause, results and saved scores. Native Canvas gameplay previews were inspected; browser and audio playtesting remain unavailable.
 
-All eleven games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
+All twelve games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
 
 Fishing Derby has a shared black boot on the lakebed. Snag it near its top, then haul it up slowly; it scores no points and retains first-hook reel priority. Once tossed ashore, it returns on the other angler’s side after a delay. It is separate from the twelve fish and the shark ignores it.
 
-Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all eleven pages embed the current controller and styles.
+Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all twelve pages embed the current controller and styles.
 
 Every game uses the same header controls, ordered **Sound on/off · Pause/Resume · Full screen** at the top right. In fullscreen, that same control group moves into the game view; the fullscreen button becomes **Exit full screen**, and all three controls stay available.
 
@@ -197,3 +198,15 @@ Double Dragon now follows the solo hero from the first step. Carried objects are
 Double Dragon pickup rendering preserves ground-object dimensions while held. The grip is lower to keep full-size objects clear of the face. Walk playback uses lower passing poses, steadier body registration and distance-based stride timing, including slower carrying; throw release retains the carried object height.
 
 Hero locomotion now uses continuous textured leg joints and rigid boots, a longer distance-based stride, low foot clearance, and gradual start/stop blending. During support, the foot moves backward relative to the body at the same speed as forward travel, keeping it planted in world space. The torso retains a stable guard/carry pose; attack and airborne sprites remain separate. The graphics suite checks foot contact and continuity at toe-off, landing and cycle boundaries.
+
+## Scorched Earth
+
+Play `/scorched-earth/`, the twelfth game in the arcade. This independent browser implementation follows the sequential artillery battles in Wendell Hicken’s DOS 1.5 game: two to ten tanks, manual angle and power, wind, energy-limited firing power, destructible and falling terrain, round victories, Standard scoring, interest and shopping between rounds. Any number of tanks can be human players sharing the screen. Default matches start with no cash and unlimited Baby Missiles; starting cash and battlefield conditions are configurable.
+
+The catalog includes 33 weapons with the original manual’s names, bundle prices and quantities, plus batteries, parachutes, shields, guidance, fuel, contact triggers and Auto Defense. MIRVs split at their apex, Leap Frogs bounce, rollers follow slopes, napalm flows, dirt weapons bury tanks and riot charges excavate. New procedural terrain, detailed tanks, lighting, debris and synthesized audio provide the visual update. The arcade card is captured from the actual game renderer.
+
+Left/right rotate the turret; up/down adjust power; Shift slows adjustment and Alt changes one unit. Page Up/Down make large power changes. Tab/Shift+Tab cycle weapons; Space/Enter fires. B uses a battery, P toggles parachutes, S selects a shield, E energizes it, G selects guidance, and F toggles fuel movement. T opens Equipment, R confirms retreat, F1 opens help and Escape pauses. All actions also have on-screen controls. Shared header buttons, fullscreen, browser settings and the `scorched-earth-best` record integrate with the arcade.
+
+The original author’s manual and public reverse-engineering notes informed the rules. This is not executable-level emulation: timing, terrain generation, AI, shield capacities and some weapon spreads are reconstructed. Teams, simultaneous modes, dynamic markets and DOS save files are omitted. Detailed references and differences are in `dist/scorched-earth/notes.html`. No original game code, binary or graphical/audio assets are redistributed.
+
+Checks: `node tests/scorched-earth.mjs` covers terrain, all weapons, equipment, economic rules, turn order, wall behavior and complete multi-round CPU matches. `node tests/scorched-earth-ui.mjs` covers shopping, hotseat input, aiming, pause, equipment, retreat, results and records. The shared arcade/fullscreen suites include this game. Speed is selectable from 1× to 16×; automatic 16× fast-forward starts after all human tanks are eliminated and ends at the round results. The next round restores the selected speed. Speed preferences persist in local storage. Switching windows clears held keys without pausing; Pause/Escape remain explicit. Hidden tabs remain subject to browser throttling. UI regression checks include these behaviors and unchanged aiming sensitivity. Rebuild the cover with `node scripts/render-scorched-earth-cover.mjs /path/to/@napi-rs/canvas/index.js`.
