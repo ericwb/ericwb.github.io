@@ -1,0 +1,323 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Play Klondike Solitaire at Little Arcade: draw one or three, move cards, undo and chase your best score."><title>Solitaire — Little Arcade</title><link rel="stylesheet" href="style.css?v=solitaire-deck"><style id="arcade-screen-styles">
+#fullscreen {
+  display: inline-block !important;
+  white-space: nowrap;
+}
+.arcade-fullscreen-open {
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen {
+  box-sizing: border-box;
+  padding: var(--arcade-tools-height, 54px) 0 0 !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 10000 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  aspect-ratio: auto !important;
+  background: #07101b !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen > canvas {
+  flex: none;
+  width: var(--arcade-canvas-width) !important;
+  height: auto !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
+  aspect-ratio: var(--arcade-aspect) !important;
+  object-fit: contain;
+  touch-action: none;
+}
+.arcade-is-fullscreen > .toolbar,
+.arcade-is-fullscreen > .instruments {
+  flex: none;
+  width: 100%;
+  max-width: var(--arcade-canvas-width);
+}
+.arcade-is-fullscreen > .touch,
+.arcade-is-fullscreen > .touch-controls {
+  flex: none;
+  margin: 6px 0;
+  max-width: 100%;
+  position: relative;
+  z-index: 5;
+}
+@media (max-width: 700px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .toolbar > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+
+/* The same controls and order on every game, including fullscreen. */
+.arcade-header {
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #ffffff18;
+  box-sizing: border-box;
+}
+.arcade-header > .arcade-home {
+  color: #e6eddf;
+  text-decoration: none;
+  font:
+    600 11px "DM Sans",
+    sans-serif;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+}
+.arcade-header > .arcade-game-title {
+  color: #b9c9c0;
+  font:
+    600 12px "DM Sans",
+    sans-serif;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-align: center;
+}
+.arcade-game-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+}
+.arcade-game-tools > button {
+  display: inline-block !important;
+  box-sizing: border-box;
+  min-height: 38px;
+  margin: 0 !important;
+  padding: 9px 13px !important;
+  border: 1px solid #adbeae40 !important;
+  border-radius: 7px !important;
+  background: #1b2d32 !important;
+  color: #e6eddf !important;
+  font:
+    500 12px/18px "DM Sans",
+    sans-serif !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.arcade-game-tools > button:hover {
+  border-color: #c6df9c !important;
+  background: #2b403b !important;
+}
+.arcade-game-tools > button:focus-visible {
+  outline: 3px solid #d0ed8a;
+  outline-offset: 3px;
+}
+.arcade-game-tools > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.arcade-is-fullscreen > .arcade-game-tools {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 100;
+}
+.arcade-page-best {
+  color: #b9c9c0;
+  font:
+    12px "DM Sans",
+    sans-serif;
+  text-align: right;
+  margin: 12px 0;
+}
+@media (max-width: 900px) {
+  .arcade-header > .arcade-game-title {
+    display: none !important;
+  }
+}
+@media (max-width: 600px) {
+  .arcade-header {
+    padding: 12px 16px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .arcade-header > .arcade-home {
+    flex: 1;
+  }
+  .arcade-header > .arcade-game-tools {
+    margin-left: auto;
+  }
+  .arcade-game-tools {
+    gap: 6px;
+  }
+  .arcade-game-tools > button {
+    font-size: 11px !important;
+    padding: 8px 10px !important;
+    min-height: 36px;
+  }
+  .arcade-is-fullscreen > .arcade-game-tools {
+    right: 8px;
+  }
+}
+.arcade-is-fullscreen > .hud {
+  top: calc(var(--arcade-tools-height, 54px) + 20px) !important;
+}
+.arcade-is-fullscreen > .notice {
+  top: calc(var(--arcade-tools-height, 54px) + 95px) !important;
+}
+.arcade-is-fullscreen > #weather-note {
+  top: calc(var(--arcade-tools-height, 54px) + 100px) !important;
+}
+.arcade-is-fullscreen > #predator-note {
+  top: calc(var(--arcade-tools-height, 54px) + 140px) !important;
+}
+</style></head><body>
+<header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Solitaire</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" type="button" aria-pressed="true">Sound on</button><button id="pause" type="button" disabled>Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header>
+<main><div class="topline"><div><span class="kicker">A LITTLE PATIENCE GOES A LONG WAY</span><h1>Solitaire<span>.</span></h1></div><div class="stats"><div><small>SCORE</small><strong id="score">0</strong></div><div><small>TIME</small><strong id="time">0:00</strong></div><div><small>MOVES</small><strong id="moves">0</strong></div></div></div>
+<section id="stage" class="stage"><canvas id="felt" width="1200" height="800" aria-hidden="true"></canvas><div class="board" id="board"><div class="top-piles"><div class="draw-piles"><div class="pile" id="stock"></div><div class="pile" id="waste"></div></div><div class="foundations" id="foundations"></div></div><div class="tableau" id="tableau"></div></div><div class="overlay" id="overlay"><div class="panel"><span class="kicker" id="overlay-kicker">52 CARDS. ONE QUIET CHALLENGE.</span><h2 id="overlay-title">Make your move.</h2><p id="overlay-copy">Build each suit from Ace to King. Stack alternating colors in descending order. Clear all four foundations to win.</p><div class="mode" id="mode"><label for="draw-mode">DRAW RULE</label><select id="draw-mode"><option value="1">Draw one · relaxed</option><option value="3">Draw three · classic challenge</option></select></div><button class="gold" id="start">Deal a new game ↗</button><p id="overlay-tip">Click a card, then its destination. Double-click a card to send it to a foundation. Drag cards with a mouse.</p></div></div></section>
+<div class="actions"><button id="new-game">New game</button><button id="undo" disabled>↶ Undo</button><button id="hint" disabled>Hint</button><span id="message" role="status">Choose draw one or draw three to start.</span><span class="best" id="best">BEST 0</span></div><p class="help">Move face-up sequences between columns. Only Kings can fill empty columns. Click the stock to draw; click an empty stock to recycle the waste. Keyboard: N new game, U undo, H hint, P pause.</p></main><script type="module" src="game.mjs?v=solitaire-deck"></script><script id="arcade-screen-controls">
+(() => {
+  function initialize() {
+    const button = document.getElementById("fullscreen");
+    const stage =
+      document.getElementById("stage") ||
+      document.querySelector("section.game");
+    const canvas = stage?.querySelector("canvas");
+    if (!button || !stage || !canvas || button.dataset.fullscreenReady) return;
+    button.dataset.fullscreenReady = "true";
+    const originalRatio =
+      Number(canvas.getAttribute("width")) /
+      Number(canvas.getAttribute("height"));
+    const ratio =
+      Number.isFinite(originalRatio) && originalRatio > 0 ? originalRatio : 1.5;
+    stage.dataset.arcadeFullscreen = "";
+    const tools = button.closest(".arcade-game-tools");
+    const toolsParent = tools.parentNode,
+      toolsNext = tools.nextSibling;
+    const touch = document.querySelector(".touch-controls, .touch");
+    const touchParent = touch?.parentNode,
+      touchNext = touch?.nextSibling;
+    let expanded = false,
+      requesting = false,
+      nativeOwned = false;
+    const fullscreenElement = () =>
+      document.fullscreenElement || document.webkitFullscreenElement;
+    function resize() {
+      if (!expanded) return;
+      const toolsHeight = tools.getBoundingClientRect().height + 16;
+      stage.style.setProperty("--arcade-tools-height", `${toolsHeight}px`);
+      let reserved = toolsHeight;
+      for (const item of stage.querySelectorAll(
+        ".toolbar, .instruments, .touch, .touch-controls",
+      ))
+        reserved += item.getBoundingClientRect().height + 12;
+      stage.style.setProperty(
+        "--arcade-canvas-width",
+        `${Math.max(1, Math.min(window.innerWidth, (window.innerHeight - reserved) * ratio))}px`,
+      );
+      stage.style.setProperty("--arcade-aspect", String(ratio));
+    }
+    function sync() {
+      stage.classList.toggle("arcade-is-fullscreen", expanded);
+      document.body.classList.toggle("arcade-fullscreen-open", expanded);
+      if (expanded && tools.parentNode !== stage) stage.append(tools);
+      if (!expanded && tools.parentNode === stage)
+        toolsParent.insertBefore(tools, toolsNext);
+      button.textContent = expanded ? "Exit full screen" : "Full screen";
+      button.setAttribute("aria-label", button.textContent);
+      button.setAttribute("aria-pressed", String(expanded));
+      if (
+        expanded &&
+        touch &&
+        matchMedia("(pointer: coarse)").matches &&
+        touch.parentNode !== stage
+      )
+        stage.append(touch);
+      if (!expanded && touch && touch.parentNode === stage)
+        touchParent.insertBefore(touch, touchNext);
+      resize();
+    }
+    async function leave() {
+      expanded = false;
+      sync();
+      if (nativeOwned && fullscreenElement()) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else await document.webkitExitFullscreen?.();
+        } catch {}
+      }
+      nativeOwned = false;
+      canvas.focus({ preventScroll: true });
+    }
+    async function toggle() {
+      if (expanded) {
+        await leave();
+        return;
+      }
+      // Expand immediately, even when the browser declines native fullscreen.
+      expanded = true;
+      sync();
+      requesting = true;
+      try {
+        // Fullscreen the document; the shared layout positions only the selected
+        // game over it. This avoids conflicting per-game :fullscreen styles.
+        const root = document.documentElement;
+        if (root.requestFullscreen) await root.requestFullscreen();
+        else if (root.webkitRequestFullscreen)
+          await root.webkitRequestFullscreen();
+        nativeOwned = !!fullscreenElement();
+      } catch {
+        nativeOwned = false;
+      } finally {
+        requesting = false;
+        resize();
+        canvas.focus({ preventScroll: true });
+      }
+    }
+    function nativeChanged() {
+      if (fullscreenElement()) nativeOwned = expanded;
+      else if (nativeOwned && !requesting) {
+        nativeOwned = false;
+        expanded = false;
+        sync();
+      }
+      resize();
+    }
+    button.addEventListener("click", toggle);
+    document.addEventListener("fullscreenchange", nativeChanged);
+    document.addEventListener("webkitfullscreenchange", nativeChanged);
+    window.addEventListener("resize", resize);
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.code === "Escape" && expanded && !fullscreenElement()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          leave();
+        }
+      },
+      true,
+    );
+    sync();
+  }
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", initialize, { once: true });
+  else initialize();
+})();
+</script></body></html>

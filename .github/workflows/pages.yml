@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check arcade gameplay
         run: |
+          node tests/solitaire.mjs
           node tests/scorched-earth.mjs
           node tests/scorched-earth-ui.mjs
           node tests/double-dragon-art.mjs

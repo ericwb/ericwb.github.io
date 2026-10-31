@@ -148,7 +148,7 @@ Demolition Derby: finish in the top three to advance through the eight events. S
 Loose derby wheels now collide with cars and keep rolling after impacts. Round-six campers take four times the damage; previous placing determines the next race grid. Oval roads are 235 units wide and figure-eight roads 220.
 Arena rounds engage reverse faster, with stronger braking and reverse acceleration.
 
-All twelve games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby records human catches, excluding CPU scores.
+All thirteen games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby records human catches, excluding CPU scores.
 
 
 ## Moon Patrol
@@ -159,11 +159,11 @@ Travel through A–Z, with section time bonuses at E/J/O/T/Z. Crashes return to 
 
 Checks: `node tests/moon-patrol.mjs` and `node tests/moon-patrol-ui.mjs`. These cover physics, both cannons, destructible targets, craters, retries, checkpoints, complete-course driving, input, pause, results and saved scores. Native Canvas gameplay previews were inspected; browser and audio playtesting remain unavailable.
 
-All twelve games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
+All thirteen games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
 
 Fishing Derby has a shared black boot on the lakebed. Snag it near its top, then haul it up slowly; it scores no points and retains first-hook reel priority. Once tossed ashore, it returns on the other angler’s side after a delay. It is separate from the twelve fish and the shark ignores it.
 
-Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all twelve pages embed the current controller and styles.
+Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all thirteen pages embed the current controller and styles.
 
 Every game uses the same header controls, ordered **Sound on/off · Pause/Resume · Full screen** at the top right. In fullscreen, that same control group moves into the game view; the fullscreen button becomes **Exit full screen**, and all three controls stay available.
 
@@ -214,3 +214,9 @@ Checks: `node tests/scorched-earth.mjs` covers terrain, all weapons, equipment, 
 Scorched Earth setup offers individual human tank choices with a live preview: battle tank, classic tank, tank destroyer or fixed gun emplacement. Choices persist across rounds and visits. Mobile types share combat stats; emplacements cannot buy/use fuel but still fall with collapsing terrain. CPUs use varied chassis. Tests cover saved selections, hotseat independence, round persistence and fuel restrictions.
 
 Scorched Earth landscapes now render finer strata, mineral grains, surface snow/soil, exposed crater faces and atmospheric depth across desert, alpine, night and volcanic settings. Terrain holes remain driven by the same destructible world bitmap.
+
+## Solitaire
+
+Play `/solitaire/` for Klondike on a felt table. Choose draw one or draw three. Click or tap a face-up card, then a destination; double-click to send an eligible card to its foundation, or drag with a mouse. Empty columns accept Kings; foundations build Ace to King by suit. Click stock to draw and an empty stock to recycle. Undo, hints, pause, a running clock, local best score and fullscreen are included. N starts a new deal, U undoes, H hints, and P pauses. Sound can be toggled in the shared header. The game uses original code and procedural card artwork, with no external card assets.
+
+`node tests/solitaire.mjs` verifies dealing, legal and illegal moves, foundation order, draw-three recycling, undo, scoring, win detection and 52-card conservation. The shared arcade and fullscreen checks include Solitaire. The arcade cover depicts a representative game state.
