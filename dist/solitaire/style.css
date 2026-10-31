@@ -29,3 +29,6 @@
 .deck-depth{position:absolute;top:var(--deck-depth);left:var(--deck-side);width:var(--card-w);height:var(--card-h);border:1px solid #c9c2b4;border-radius:8px;background:repeating-linear-gradient(to bottom,#fffdf5 0 2px,#bcb3a5 2px 3px);box-shadow:0 5px 10px #001b1666;pointer-events:none;z-index:0}
 .pile>.card{z-index:1}
 .stock-count{z-index:2}
+
+/* Override the shared fullscreen shell color so the entire viewport remains felt. */
+#stage.arcade-is-fullscreen{background:#145441!important}
