@@ -79,8 +79,9 @@ export function step(g,dt,input={}) {
   }
   g.divers=g.divers.filter(d=>!d.dead&&d.x>-60&&d.x<W+60);
   for(const e of g.enemies){e.x+=e.vx*dt;e.bob+=dt*4;e.y+=Math.sin(e.bob)*dt*3;
-    if(e.type==='sub'){e.fire-=dt;if(e.fire<=0&&Math.abs(e.x-p.x)<680&&p.y>SURFACE+35){
-      g.shots.push({x:e.x+Math.sign(p.x-e.x)*40,y:e.y,vx:Math.sign(p.x-e.x)*320,owner:'enemy',life:3});
+    if(e.type==='sub'){e.fire-=dt;const forward=Math.sign(e.vx);
+      if(e.fire<=0&&(p.x-e.x)*forward>0&&Math.abs(e.x-p.x)<680&&p.y>SURFACE+35){
+      g.shots.push({x:e.x+forward*40,y:e.y,vx:forward*320,owner:'enemy',life:3});
       e.fire=2.1+g.random()*1.3;event(g,'enemyFire',e.x,e.y);}}
     if(p.inv<=0&&g.refill===0&&hit(p,e,e.type==='shark'?53:58))loseLife(g,'SUBMARINE LOST');
   }
