@@ -42,4 +42,14 @@ for(const forward of [-1,1]){
   step(g,.016);
   assert.equal(g.shots.filter(s=>s.owner==='enemy').length,0,'enemy sub cannot shoot a player behind it');
 }
-console.log('PASS: Seaquest rescues, surfacing, oxygen grace, torpedoes, forward-only enemy fire, patrol and extra lives.');
+g=game();g.player.x=1000;g.player.y=570;
+g.divers.push({x:490,y:345,vx:0,bob:0});
+const shark={type:'shark',x:200,y:300,vx:90,bob:0};g.enemies.push(shark);
+step(g,.05);assert(shark.x>200&&shark.y>300,'shark chases a visible diver');
+for(let i=0;i<65&&!shark.carry;i++)step(g,.05);
+assert(shark.carry,'shark grabs the diver on contact');
+assert.equal(g.divers.length,0,'grabbed diver cannot be rescued');
+const grabX=shark.x;step(g,.05);assert(shark.x-grabX>10,'shark hurries away with diver');
+for(let i=0;i<120;i++)step(g,.05);
+assert(!g.enemies.includes(shark),'shark carries diver off screen');
+console.log('PASS: Seaquest rescues, surfacing, oxygen grace, torpedoes, forward-only enemy fire, shark pursuit/carry, patrol and extra lives.');

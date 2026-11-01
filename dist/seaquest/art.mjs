@@ -37,16 +37,16 @@ export function drawDiver(c,x,y,dir=1,t=0){
   line(c,[[5,3],[15,11],[22,8]],'#dbad7a',4);
   bubble(c,39,-16,3,.7);c.restore();
 }
-export function drawShark(c,x,y,dir=1,t=0){
+export function drawShark(c,x,y,dir=1,t=0,carrying=false){
   c.save();c.translate(x,y);c.scale(dir,1);
   const wag=Math.sin(t*8)*5;
   poly(c,[[-36,-3],[-62,-20+wag],[-56,4],[-63,21+wag],[-34,12]],'#698d9e');
   poly(c,[[-2,-10],[5,-31],[20,-11]],'#759caf');
   poly(c,[[0,7],[-8,25],[17,13]],'#587f94');
   ellipse(c,0,1,39,16,'#739bac');ellipse(c,12,7,25,8,'#d0d9ce');
-  poly(c,[[25,8],[38,4],[31,14]],'#385064');
+  poly(c,carrying?[[23,5],[46,1],[36,18]]:[[25,8],[38,4],[31,14]],'#385064');
   ellipse(c,27,-6,2.5,2.5,'#122d38');
-  line(c,[[25,8],[38,10]],'#284356',2);
+  line(c,carrying?[[25,12],[40,18]]:[[25,8],[38,10]],'#284356',2);
   for(let i=0;i<3;i++)line(c,[[11-i*7,-5],[9-i*7,3]],'#446879',1.5);
   c.restore();
 }
@@ -77,7 +77,14 @@ export function drawScene(c,g,{hud=true}={}){
   // Small rising bubbles, including the player's propeller trail.
   for(let i=0;i<22;i++){let x=(i*193)%W+Math.sin(t+i)*5,y=H-((t*(17+i%5*6)+i*131)%(H-SURFACE));bubble(c,x,y,2+i%4,.55);}
   for(const d of g.divers)drawDiver(c,d.x,d.y,d.vx>0?1:-1,t+d.bob);
-  for(const e of g.enemies)e.type==='shark'?drawShark(c,e.x,e.y,e.vx>0?1:-1,t+e.bob):drawSub(c,e.x,e.y,e.vx>0?1:-1,t,true,.86);
+  for(const e of g.enemies){
+    if(e.type==='shark'){
+      const dir=e.vx>0?1:-1;
+      if(e.carry){c.save();c.translate(e.x+dir*68,e.y+12+Math.sin(e.carry.bob)*3);
+        c.scale(.78,.78);drawDiver(c,0,0,-dir,t+e.carry.bob);c.restore();}
+      drawShark(c,e.x,e.y,dir,t+e.bob,!!e.carry);
+    } else drawSub(c,e.x,e.y,e.vx>0?1:-1,t,true,.86);
+  }
   for(const s of g.shots){glow(c,s.x,s.y,22,s.owner==='player'?'#ffdc8699':'#ff6d6b88');line(c,[[s.x-Math.sign(s.vx)*13,s.y],[s.x+Math.sign(s.vx)*12,s.y]],s.owner==='player'?'#ffdf90':'#ff806c',5);}
   if(g.patrol)drawSub(c,g.patrol.x,SURFACE+24,g.patrol.dir,t,true,1.05);
   if(g.player && (g.player.inv<=0||Math.floor(t*9)%2===0)){

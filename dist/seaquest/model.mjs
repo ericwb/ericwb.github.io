@@ -78,14 +78,33 @@ export function step(g,dt,input={}) {
       if(g.cargo===6){g.message='SIX ABOARD • SURFACE NOW';g.messageTime=3;event(g,'full',p.x,p.y);}}
   }
   g.divers=g.divers.filter(d=>!d.dead&&d.x>-60&&d.x<W+60);
-  for(const e of g.enemies){e.x+=e.vx*dt;e.bob+=dt*4;e.y+=Math.sin(e.bob)*dt*3;
+  for(const e of g.enemies){
+    e.bob+=dt*4;
+    if(e.type==='shark'){
+      if(e.carry){e.vx=Math.sign(e.vx||1)*(315+Math.min(g.wave,8)*12);e.carry.bob+=dt*11;}
+      else {
+        let nearest=null, distance=500*500;
+        for(const d of g.divers){if(d.x<40||d.x>W-40)continue;
+          const gap=(d.x-e.x)**2+(d.y-e.y)**2;
+          if(gap<distance){distance=gap;nearest=d;}}
+        if(nearest){e.vx=Math.sign(nearest.x-e.x||e.vx||1)*(118+Math.min(g.wave,8)*11);
+          e.y+=clamp(nearest.y-e.y,-105*dt,105*dt);}
+      }
+    }
+    e.x+=e.vx*dt;e.y+=Math.sin(e.bob)*dt*3;
+    if(e.type==='shark'&&!e.carry){
+      for(const d of g.divers){if(d.x>=40&&d.x<=W-40&&hit(e,d,43)){
+        d.dead=true;e.carry={bob:d.bob};event(g,'snatch',e.x,e.y);
+        burst(g,d.x,d.y,'#b9ece2',7);break;}}
+    }
     if(e.type==='sub'){e.fire-=dt;const forward=Math.sign(e.vx);
       if(e.fire<=0&&(p.x-e.x)*forward>0&&Math.abs(e.x-p.x)<680&&p.y>SURFACE+35){
       g.shots.push({x:e.x+forward*40,y:e.y,vx:forward*320,owner:'enemy',life:3});
       e.fire=2.1+g.random()*1.3;event(g,'enemyFire',e.x,e.y);}}
     if(p.inv<=0&&g.refill===0&&hit(p,e,e.type==='shark'?53:58))loseLife(g,'SUBMARINE LOST');
   }
-  g.enemies=g.enemies.filter(e=>!e.dead&&e.x>-90&&e.x<W+90);
+  g.divers=g.divers.filter(d=>!d.dead);
+  g.enemies=g.enemies.filter(e=>!e.dead&&e.x>-110&&e.x<W+110);
   for(const s of g.shots){s.x+=s.vx*dt;s.life-=dt;
     if(s.owner==='player'){for(const e of g.enemies){if(!e.dead&&hit(s,e,e.type==='shark'?37:42)){
       s.life=0;e.dead=true;score(g,Math.min(90,20+g.completed*10));event(g,'hit',e.x,e.y);burst(g,e.x,e.y,e.type==='shark'?'#a4ddd7':'#ffb46c',16);break;}}}
