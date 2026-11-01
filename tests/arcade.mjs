@@ -6,7 +6,7 @@ const html = fs.readFileSync("dist/index.html", "utf8");
 const markup = [...html.matchAll(/<a class="game-card\b[^\n]+<\/a>/g)].map(
   (m) => m[0],
 );
-assert.equal(markup.length, 13);
+assert.equal(markup.length, 12);
 const key = "little-arcade-selected-game";
 function page(
   saved = new Map(),
@@ -152,14 +152,14 @@ const saved = new Map();
 let view = page(saved);
 assert.equal(view.selected().title, "Atlantis");
 assert.equal(view.controls.hidden, false);
-view.cards[7].emit("click");
+view.cards[6].emit("click");
 assert.equal(saved.get(key), "moon-patrol/");
 // Clicking LITTLE ARCADE creates a new page; it must center the game just opened.
 view = page(saved);
 assert.equal(view.selected().title, "Moon Patrol");
-assert.equal(view.shelf.scrollLeft, view.target(7));
+assert.equal(view.shelf.scrollLeft, view.target(6));
 assert.equal(view.shelf.lastScroll.behavior, "instant");
-assert.equal(view.position.textContent, "08 / 13");
+assert.equal(view.position.textContent, "07 / 12");
 assert(
   view.cards.every((c) => c.focusCount === 0),
   "Restoring selection must not steal keyboard focus",
@@ -176,13 +176,13 @@ view.key("ArrowRight");
 assert.equal(view.selected().title, "Zaxxon");
 view.next.emit("click");
 assert.equal(view.selected().title, "Atlantis");
-view.dots.children[4].emit("click");
-assert.equal(saved.get(key), "flightmare/");
+view.dots.children[5].emit("click");
+assert.equal(saved.get(key), "demolition-derby/");
 view = page(saved);
-assert.equal(view.selected().title, "Flightmare");
+assert.equal(view.selected().title, "Last Car Standing");
 // Swipes update the saved selection as well.
 view.shelf.emit("wheel");
-view.shelf.scrollLeft = view.target(5);
+view.shelf.scrollLeft = view.target(4);
 view.shelf.emit("scroll");
 view.flush();
 assert.equal(view.selected().title, "Frogs & Flies");
@@ -190,14 +190,14 @@ assert.equal(saved.get(key), "frogs-and-flies.html");
 // The browser's back/forward cache may restore a document with a stale scroll offset.
 view.shelf.scrollLeft = 0;
 view.events.pageshow();
-assert.equal(view.shelf.scrollLeft, view.target(5));
+assert.equal(view.shelf.scrollLeft, view.target(4));
 assert.equal(view.shelf.lastScroll.behavior, "instant");
 saved.set("fishing-derby-best", "99");
 view.events.pageshow();
 assert.equal(view.cards[3].best.textContent, "99 lb");
 view.events.resize();
-assert.equal(view.shelf.scrollLeft, view.target(5));
-view.cards[7].emit("auxclick");
+assert.equal(view.shelf.scrollLeft, view.target(4));
+view.cards[6].emit("auxclick");
 assert.equal(saved.get(key), "moon-patrol/");
 view = page(saved, { reorder: true, version: "new-cache-tag" });
 assert.equal(view.selected().title, "Moon Patrol");

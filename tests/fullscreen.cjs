@@ -179,7 +179,6 @@ function environment({
       "sopwith",
       "fishing-derby",
       "cosmic-ark",
-      "flightmare",
       "atlantis",
       "zaxxon",
       "demolition-derby",
@@ -246,7 +245,7 @@ function environment({
     );
   }
   console.log(
-    "PASS: all thirteen self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
+    "PASS: all twelve self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
   );
 })().catch((e) => {
   console.error(e);

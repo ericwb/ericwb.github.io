@@ -8,7 +8,6 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/sopwith/index.html`: Sopwith, a modern biplane game with flight, dogfights, bombing runs, runway resupply and a sunset victory flight.
 
 - `dist/cosmic-ark/index.html`: meteor defense and planetary creature rescue.
-- `dist/flightmare/index.html`: tactical interception and linked side/overhead combat.
 - `dist/atlantis/index.html`: three-cannon city defense against the Gorgon fleet.
 - `dist/double-dragon/index.html`: detailed street brawling, four missions and local two-player co-op.
 - `dist/scorched-earth/index.html`: sequential tank artillery, destructible mountains, weapon shopping and local multiplayer.
@@ -23,7 +22,7 @@ Run `node tests/sopwith-map.cjs` and `node tests/sopwith-manual.cjs` to verify m
 
 ## Publishing
 
-The intended library address is `https://ericwb.github.io/`, using the repository `ericwb/ericwb.github.io`. Individual game routes are `/frogs-and-flies.html`, `/sopwith/`, `/fishing-derby/`, `/cosmic-ark/`, `/flightmare/` and `/atlantis/`. Relative links work at this root address as well as under a project subdirectory.
+The intended library address is `https://ericwb.github.io/`, using the repository `ericwb/ericwb.github.io`. Individual game routes are `/frogs-and-flies.html`, `/sopwith/`, `/fishing-derby/`, `/cosmic-ark/` and `/atlantis/`. Relative links work at this root address as well as under a project subdirectory.
 
 GitHub Pages deploys `dist/` automatically on pushes to `main`. Repository Settings → Pages must use **GitHub Actions**. The repo can remain private with GitHub Pro; the published games are public.
 
@@ -72,26 +71,6 @@ python3 -m http.server 8000 --directory dist
 Open `http://localhost:8000/cosmic-ark/`. No build step or dependencies are required.
 
 Validation: `node tests/cosmic-ark.mjs` covers directional firing, fuel, collisions, stationary beam pickups and immediate movement on release, release-to-drop behavior, synchronized flash-then-zap emitters, vertical dodging, visible same-planet asteroid defense, cargo persistence, fatal meteor impacts in space and over planets, and full-sector runs on every difficulty. `node tests/cosmic-ark-ui.mjs` checks keyboard and touch controls, pause/resume, focus loss, results/restart, and Canvas state using a mock DOM. Native Canvas renders were visually inspected; these checks do not substitute for a browser/audio playtest.
-
-## Flightmare
-
-Play **https://ericwb.github.io/flightmare/** or select Flightmare in the arcade. This independent remake follows Peter Adams's 1984 DOS game: defend the Omegans' factories and airfield, choose interceptions on a strategic map, then fight through linked side and overhead views of the same three-dimensional battlefield.
-
-Controls:
-
-- **Map:** arrows, WASD or the number pad steer; the aircraft retains its course. **5** stops. Click a convoy or the blimp, or press **T**, to plot an interception. **Space** engages when nearby.
-- **Combat:** **A/D** or left/right turn, **W/S** changes north/south depth, and **up/down** climbs/dives. **Space** fires along the flight direction; align in both views. Q/E/Z/C retain diagonal depth turns, and number-pad directions also control the side view. **Shift** slows; **Tab** returns to the map.
-- **Blimp:** intercept and engage, match its position in the overhead view, fly below the gondola in the side view, and **hold R** in docking range. Ammunition transfers before the aircraft launches again.
-- **P / Escape** pauses the entire simulation. Touch controls provide separate depth, altitude, firing, docking and map controls.
-
-Motorcycles attack from the first wave, escorts from Beta, trucks from Gamma, and heat-seeking rockets from Delta. Trucks require a tire hit. Destroying ground convoys clears a wave; surviving factories build reserve aircraft and factories are built or rebuilt up to the map’s capacity. Losing the airfield or the last aircraft ends the campaign. All 24 Greek-letter waves lead to an Omega victory ending.
-
-This is a new implementation with original Canvas artwork and synthesized sound, not an emulator. The map/combat structure, dual-view aiming, enemy types, blimp, factories, reserves and campaign progression are based on the original's in-game instructions, checked against strings in its shareware executable. Controls, flight timings, aiming aids, scoring, difficulty, resupply timings and ammunition capacities (30/20/12 for Easy/Normal/Hard) are adaptations. No original executable or assets are distributed.
-
-Serve the buildless arcade with `python3 -m http.server 8000 --directory dist`, then open `http://localhost:8000/flightmare/`.
-
-Validation: `node tests/flightmare.mjs` checks three-dimensional shot hits/misses, truck tires, ammunition, docking, crashes, factories, reserve production, all 24 wave transitions and the victory ending, plus physically flown first-wave attacks at each difficulty. `node tests/flightmare-ui.mjs` checks keyboard/touch axes, map clicks, engagement without accidentally firing, pause/blur, and results/restart with a mock DOM. Native Canvas map, combat and blimp frames were inspected. A live browser/audio playtest was unavailable.
-
 
 ## Atlantis
 
@@ -148,7 +127,7 @@ Demolition Derby: finish in the top three to advance through the eight events. S
 Loose derby wheels now collide with cars and keep rolling after impacts. Round-six campers take four times the damage; previous placing determines the next race grid. Oval roads are 235 units wide and figure-eight roads 220.
 Arena rounds engage reverse faster, with stronger braking and reverse acceleration.
 
-All thirteen games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby records human catches, excluding CPU scores.
+All twelve games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby records human catches, excluding CPU scores.
 
 
 ## Moon Patrol
@@ -159,11 +138,11 @@ Travel through A–Z, with section time bonuses at E/J/O/T/Z. Crashes return to 
 
 Checks: `node tests/moon-patrol.mjs` and `node tests/moon-patrol-ui.mjs`. These cover physics, both cannons, destructible targets, craters, retries, checkpoints, complete-course driving, input, pause, results and saved scores. Native Canvas gameplay previews were inspected; browser and audio playtesting remain unavailable.
 
-All thirteen games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
+All twelve games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
 
 Fishing Derby has a shared black boot on the lakebed. Snag it near its top, then haul it up slowly; it scores no points and retains first-hook reel priority. Once tossed ashore, it returns on the other angler’s side after a delay. It is separate from the twelve fish and the shark ignores it.
 
-Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all thirteen pages embed the current controller and styles.
+Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all twelve pages embed the current controller and styles.
 
 Every game uses the same header controls, ordered **Sound on/off · Pause/Resume · Full screen** at the top right. In fullscreen, that same control group moves into the game view; the fullscreen button becomes **Exit full screen**, and all three controls stay available.
 

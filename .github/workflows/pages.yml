@@ -41,8 +41,6 @@ jobs:
           node tests/cosmic-ark.mjs
           node tests/cosmic-ark-ui.mjs
           node tests/cosmic-ark-audio.mjs
-          node tests/flightmare.mjs
-          node tests/flightmare-ui.mjs
           node tests/atlantis.mjs
           node tests/atlantis-ui.mjs
           node tests/zaxxon.mjs

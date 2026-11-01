@@ -9,7 +9,6 @@ const pages = [
     "sopwith",
     "fishing-derby",
     "cosmic-ark",
-    "flightmare",
     "atlantis",
     "zaxxon",
     "demolition-derby",

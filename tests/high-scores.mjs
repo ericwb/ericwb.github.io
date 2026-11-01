@@ -12,7 +12,6 @@ globalThis.localStorage = {
 for (const key of [
   "fishing-derby-best",
   "cosmic-ark-best",
-  "flightmare-best",
 ]) {
   let shown;
   const score = highScore(key, (value) => (shown = value));

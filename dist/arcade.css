@@ -343,9 +343,6 @@ h2 em {
 .cosmic-art {
   background: #0d1a32;
 }
-.flightmare-art {
-  background: #2e4243;
-}
 .atlantis-art {
   background: #102d3e;
 }
@@ -360,9 +357,6 @@ h2 em {
 }
 .cosmic .art-caption {
   color: #c0f7e6;
-}
-.flightmare .art-caption {
-  color: #fff1d0;
 }
 .atlantis .art-caption {
   color: #f3e2bb;
