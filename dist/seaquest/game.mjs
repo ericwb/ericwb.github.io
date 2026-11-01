@@ -1,4 +1,4 @@
-import {createGame,start,step} from './model.mjs';
+import {createGame,start,step,OXYGEN_WARNING} from './model.mjs';
 import {drawScene} from './art.mjs';
 import {sound,setMuted} from './audio.mjs';
 import {highScore} from '../high-scores.mjs';
@@ -43,7 +43,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
     const pad=padInput(),input=Object.fromEntries(Object.keys(controls).map(k=>[k,controls[k]||pad[k]]));
     step(game,dt,input);
     for(const event of game.events)sound(event.type);
-    alarmClock-=dt;if(game.oxygen<.22&&game.refill===0&&alarmClock<=0){sound('alarm');alarmClock=.5;}
+    alarmClock-=dt;if(game.oxygen<OXYGEN_WARNING&&game.refill===0&&alarmClock<=0){sound('alarm');alarmClock=.5;}
     if(game.score>record.value)record.submit(game.score);
     if(game.phase==='gameover'&&!finished){finished=true;pauseButton.disabled=true;show('gameover');}
   }

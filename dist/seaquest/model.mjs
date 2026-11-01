@@ -1,9 +1,10 @@
 export const W = 1200, H = 720, SURFACE = 112, FLOOR = 625;
+export const OXYGEN_SECONDS = 30, OXYGEN_WARNING = 8 / OXYGEN_SECONDS;
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const hit = (a, b, r) => (a.x-b.x)**2 + (a.y-b.y)**2 < r*r;
 export function createGame(random = Math.random) {
   return { random, phase: 'ready', time: 0, score: 0, best: 0, wave: 1,
-    lives: 4, oxygen: 1, emptyTime: 0, cargo: 0, player: {x: W/2, y: SURFACE+27, dir: 1, inv: 0, fire: 0},
+    lives: 4, oxygen: 1, cargo: 0, player: {x: W/2, y: SURFACE+27, dir: 1, inv: 0, fire: 0},
     divers: [], enemies: [], shots: [], particles: [], events: [], diverClock: 0,
     enemyClock: 0, patrol: null, refill: 0, completed: 0, nextLife: 10000,
     message: '', messageTime: 0, surfaceArmed: false, surfacings: 0 };
@@ -28,7 +29,7 @@ export function spawnEnemy(g) {
 function loseLife(g, cause) {
   if(g.player.inv>0||g.phase!=='playing') return;
   event(g,'explode',g.player.x,g.player.y); burst(g,g.player.x,g.player.y,'#ffb963',28);
-  g.lives--; g.cargo=Math.max(0,g.cargo-1); g.oxygen=1;g.emptyTime=0;
+  g.lives--; g.cargo=Math.max(0,g.cargo-1); g.oxygen=1;
   g.player.x=W/2;g.player.y=SURFACE+29;g.player.inv=2.6;g.refill=0;
   g.shots=[];g.enemies=[];g.patrol=null;
   g.message=cause;g.messageTime=2;
@@ -64,8 +65,8 @@ export function step(g,dt,input={}) {
     p.x=clamp(p.x+dx*300*dt,52,W-52);p.y=clamp(p.y+dy*250*dt,SURFACE+27,FLOOR-38);
     if(p.y>SURFACE+51)g.surfaceArmed=true;
     if(g.surfaceArmed && p.y<=SURFACE+29 && input.up) surface(g);
-    if(p.y>SURFACE+30){g.oxygen=Math.max(0,g.oxygen-dt/34);
-      if(g.oxygen===0){g.emptyTime+=dt;if(g.emptyTime>=8)loseLife(g,'OUT OF OXYGEN');}
+    if(p.y>SURFACE+30){g.oxygen=Math.max(0,g.oxygen-dt/OXYGEN_SECONDS);
+      if(g.oxygen===0)loseLife(g,'OUT OF OXYGEN');
     }
     if(input.fire)fire(g);
   }

@@ -1,4 +1,4 @@
-import {W,H,SURFACE,FLOOR} from './model.mjs';
+import {W,H,SURFACE,FLOOR,OXYGEN_WARNING} from './model.mjs';
 const TAU=Math.PI*2;
 function ellipse(c,x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fill();}
 function line(c,pts,color,width=2){c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();}
@@ -59,31 +59,65 @@ export function drawSub(c,x,y,dir=1,t=0,enemy=false,scale=1){
   c.restore();
 }
 export function drawDiver(c,x,y,dir=1,t=0){
-  c.save();c.translate(x,y+Math.sin(t*3)*2);c.scale(dir,1);
-  glow(c,-7,-6,35,'#c7ffe631');
-  line(c,[[-13,0],[-24,11+Math.sin(t*9)*5],[-33,8]],'#172f47',7);
-  line(c,[[-8,2],[-18,14-Math.sin(t*9)*5],[-29,16]],'#1c384f',7);
-  poly(c,[[-34,5],[-43,4],[-39,12],[-32,12]],'#f7b757');
-  poly(c,[[-29,13],[-39,15],[-33,22],[-26,18]],'#f7b757');
-  ellipse(c,-2,-1,20,8,'#f2c46e');
-  ellipse(c,-5,-2,17,6,'#1a5267');
-  ellipse(c,21,-4,8.5,8.5,'#dcaa81');
-  poly(c,[[15,-11],[23,-14],[30,-9],[28,-3],[18,-5]],'#eece78');
-  ellipse(c,22,-5,6,4,'#a6e6ec');
-  line(c,[[5,3],[15,11],[22,8]],'#dbad7a',4);
-  bubble(c,39,-16,3,.7);c.restore();
+  c.save();c.translate(x,y+Math.sin(t*3)*1.5);c.scale(dir,1);
+  const kick=Math.sin(t*8)*6;
+  glow(c,-2,-5,38,'#b9f6e427');
+  // Separate kicking legs and long fins make the swimming pose readable.
+  line(c,[[-15,0],[-27,6+kick],[-41,6+kick]],'#183e4f',6);
+  line(c,[[-13,4],[-26,12-kick],[-39,13-kick]],'#122e42',6);
+  poly(c,[[-41,3+kick],[-55,-1+kick],[-49,10+kick],[-40,9+kick]],'#d1a655');
+  poly(c,[[-39,10-kick],[-52,12-kick],[-46,21-kick],[-37,17-kick]],'#ebb968');
+  line(c,[[-40,6+kick],[-53,4+kick]],'#f8d58a',1.2);
+  // Cylinder, harness and hose sit above a shaded wetsuit.
+  const tank=c.createLinearGradient(0,-20,0,-7);
+  tank.addColorStop(0,'#f4d27f');tank.addColorStop(1,'#966f43');
+  c.fillStyle=tank;c.beginPath();c.roundRect(-13,-18,27,10,4);c.fill();
+  ellipse(c,-13,-13,3,5,'#dbb56e');
+  line(c,[[9,-14],[20,-16],[29,-9],[31,-1]],'#243c43',2.2);
+  const suit=c.createLinearGradient(0,-10,0,10);
+  suit.addColorStop(0,'#37718a');suit.addColorStop(.5,'#1d4f68');suit.addColorStop(1,'#102e44');
+  poly(c,[[-20,-7],[-10,-11],[8,-10],[18,-5],[15,6],[2,10],[-15,7]],suit);
+  line(c,[[-9,-8],[-8,7]],'#a6a267',2);
+  line(c,[[7,-8],[6,8]],'#a6a267',2);
+  ellipse(c,23,-5,9,9,'#192f40');
+  ellipse(c,26,-4,6.8,6.6,'#d4a783');
+  poly(c,[[21,-8],[29,-10],[34,-6],[32,-2],[21,-2]],'#36758d');
+  ellipse(c,29,-5,4.2,2.7,'#a9e2e5');
+  ellipse(c,30,-6,1.4,.8,'#ffffff');
+  ellipse(c,34,1,2.8,2.5,'#243e4a');
+  line(c,[[11,0],[22,8],[31,6]],'#315b69',5);
+  ellipse(c,32,6,3,2.6,'#d9ac80');
+  bubble(c,43,-13,3,.7);c.restore();
 }
 export function drawShark(c,x,y,dir=1,t=0,carrying=false){
   c.save();c.translate(x,y);c.scale(dir,1);
-  const wag=Math.sin(t*8)*5;
-  poly(c,[[-36,-3],[-62,-20+wag],[-56,4],[-63,21+wag],[-34,12]],'#698d9e');
-  poly(c,[[-2,-10],[5,-31],[20,-11]],'#759caf');
-  poly(c,[[0,7],[-8,25],[17,13]],'#587f94');
-  ellipse(c,0,1,39,16,'#739bac');ellipse(c,12,7,25,8,'#d0d9ce');
-  poly(c,carrying?[[23,5],[46,1],[36,18]]:[[25,8],[38,4],[31,14]],'#385064');
-  ellipse(c,27,-6,2.5,2.5,'#122d38');
-  line(c,carrying?[[25,12],[40,18]]:[[25,8],[38,10]],'#284356',2);
-  for(let i=0;i<3;i++)line(c,[[11-i*7,-5],[9-i*7,3]],'#446879',1.5);
+  const wag=Math.sin(t*7)*5;
+  poly(c,[[-44,-5],[-71+wag,-27],[-66+wag,-3],[-72+wag,19],[-47,10]],'#68899b');
+  line(c,[[-54,-4],[-43,4]],'#3e6274',2);
+  poly(c,[[-6,-12],[4,-35],[10,-37],[19,-12]],'#6b91a3');
+  poly(c,[[-35,-10],[-29,-21],[-23,-11]],'#648799');
+  poly(c,[[-7,10],[-18,29],[4,21],[20,11]],'#486f82');
+  const skin=c.createLinearGradient(0,-20,0,22);
+  skin.addColorStop(0,'#a5bdc3');skin.addColorStop(.46,'#6d95a6');
+  skin.addColorStop(.68,'#e0e6df');skin.addColorStop(1,'#9bb8ba');
+  c.fillStyle=skin;c.beginPath();c.moveTo(-49,-4);
+  c.bezierCurveTo(-29,-19,8,-22,32,-12);
+  c.bezierCurveTo(44,-9,52,-5,57,-1);
+  c.quadraticCurveTo(51,9,36,14);
+  c.bezierCurveTo(5,25,-32,19,-49,7);c.closePath();c.fill();
+  line(c,[[-41,-6],[-21,-12],[11,-12],[32,-8]],'#cde2df8a',1.5);
+  line(c,[[-27,1],[-2,4],[25,4]],'#5b819183',1.2);
+  ellipse(c,37,-5,2.2,2.2,'#122a35');
+  ellipse(c,37.5,-5.7,.65,.65,'#fff2d4');
+  for(let i=0;i<4;i++)line(c,[[21-i*5,-5],[19-i*5,4]],'#456779',1.6);
+  if(carrying){
+    poly(c,[[39,5],[54,3],[47,16],[34,13]],'#354a57');
+    for(let i=0;i<3;i++)poly(c,[[41+i*4,5],[43+i*4,9],[45+i*4,5]],'#f4eee0');
+    line(c,[[35,13],[48,17]],'#7b9da4',1.5);
+  }else{
+    line(c,[[37,8],[51,7]],'#344c57',2.2);
+    poly(c,[[45,7],[47,10],[49,7]],'#f2e8db');
+  }
   c.restore();
 }
 function coral(c,x,y,s,color,t){c.save();c.translate(x,y);c.scale(s,s);const wave=Math.sin(t*.8+x)*2;
@@ -139,8 +173,8 @@ function drawHud(c,g){
   c.fillStyle='#f8e7bd';c.font='700 27px Arial';c.fillText(String(g.score).padStart(6,'0'),28,59);c.fillText(String(g.wave).padStart(2,'0'),255,59);
   for(let i=0;i<6;i++){ellipse(c,405+i*46,53,16,13,i<g.cargo?'#f2c774':'#335869');
     if(i<g.cargo){ellipse(c,405+i*46,49,4,4,'#285369');line(c,[[405+i*46,53],[405+i*46,59]],'#285369',2);}}
-  c.fillStyle='#34596a';c.fillRect(751,42,258,19);c.fillStyle=g.oxygen<.22?'#f37367':'#7dd4bb';c.fillRect(754,45,252*Math.max(0,g.oxygen),13);
+  c.fillStyle='#34596a';c.fillRect(751,42,258,19);c.fillStyle=g.oxygen<OXYGEN_WARNING?'#f37367':'#7dd4bb';c.fillRect(754,45,252*Math.max(0,g.oxygen),13);
   for(let i=0;i<Math.min(7,g.lives);i++){ellipse(c,1072+i*17,52,7,4,'#f0bd68');}
-  if(g.oxygen<.22&&g.phase==='playing'&&Math.floor(g.time*3)%2===0){c.fillStyle='#ff8e73';c.font='700 16px Arial';c.fillText('LOW OXYGEN',752,77);}
+  if(g.oxygen<OXYGEN_WARNING&&g.phase==='playing'&&Math.floor(g.time*3)%2===0){c.fillStyle='#ff8e73';c.font='700 16px Arial';c.fillText('LOW OXYGEN',752,77);}
   if(g.messageTime>0&&g.message){c.fillStyle='#052b3bc7';c.fillRect(343,131,514,44);c.fillStyle='#f7dfaa';c.font='700 20px Arial';c.textAlign='center';c.fillText(g.message,W/2,160);c.textAlign='left';}
 }
