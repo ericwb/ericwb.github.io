@@ -34,6 +34,7 @@
 #stage.arcade-is-fullscreen{background:#145441!important}
 
 /* Keep game actions inside the browser's fullscreen element. */
-#stage.arcade-is-fullscreen>.board{bottom:78px}
+#stage.arcade-is-fullscreen>.board{top:calc(var(--arcade-tools-height,54px) + 62px);bottom:78px}
+#stage.arcade-is-fullscreen>.stats{position:absolute;top:calc(var(--arcade-tools-height,54px) + 7px);right:20px;z-index:11;display:flex;gap:26px;padding:7px 13px;background:#0d3a30f2;border:1px solid #d6d0bf33;border-radius:9px}
 #stage.arcade-is-fullscreen>.actions{position:absolute;left:20px;right:20px;bottom:8px;z-index:11;margin:0;padding:8px 12px;background:#0d3a30f2;border:1px solid #d6d0bf33;border-radius:9px}
-@media(max-width:720px){#stage.arcade-is-fullscreen>.board{bottom:128px}#stage.arcade-is-fullscreen>.actions{left:8px;right:8px;bottom:6px;padding:7px}}
+@media(max-width:720px){#stage.arcade-is-fullscreen>.board{top:calc(var(--arcade-tools-height,54px) + 58px);bottom:128px}#stage.arcade-is-fullscreen>.stats{left:8px;right:8px;justify-content:space-around;gap:10px;padding:6px}#stage.arcade-is-fullscreen>.actions{left:8px;right:8px;bottom:6px;padding:7px}}

@@ -16,12 +16,18 @@ const $ = (id) => document.getElementById(id);
 const stage = $("stage"),
   actions = $("actions"),
   actionsParent = actions.parentNode,
-  actionsNext = actions.nextSibling;
+  actionsNext = actions.nextSibling,
+  stats = $("stats"),
+  statsParent = stats.parentNode,
+  statsNext = stats.nextSibling;
 new MutationObserver(() => {
   if (stage.classList.contains("arcade-is-fullscreen")) {
+    if (stats.parentNode !== stage) stage.append(stats);
     if (actions.parentNode !== stage) stage.append(actions);
-  } else if (actions.parentNode === stage) {
-    actionsParent.insertBefore(actions, actionsNext);
+  } else {
+    if (stats.parentNode === stage) statsParent.insertBefore(stats, statsNext);
+    if (actions.parentNode === stage)
+      actionsParent.insertBefore(actions, actionsNext);
   }
 }).observe(stage, { attributes: true, attributeFilter: ["class"] });
 let game = null,

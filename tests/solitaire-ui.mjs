@@ -11,12 +11,15 @@ function element(id) {
     click() { listeners.click?.({ target: this }); },
   };
 }
-for (const id of ['best','score','moves','time','pause','undo','hint','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','start','overlay','mode','draw-mode','board','new-game','sound','stage','actions'])
+for (const id of ['best','score','moves','time','pause','undo','hint','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','start','overlay','mode','draw-mode','board','new-game','sound','stage','actions','stats'])
   elements.set(id, element(id));
-const stage = elements.get('stage'), actions = elements.get('actions');
+const stage = elements.get('stage'), actions = elements.get('actions'), stats = elements.get('stats');
 const actionsHome = { insertBefore(node) { node.parentNode = this; } };
+const statsHome = { insertBefore(node) { node.parentNode = this; } };
 actions.parentNode = actionsHome;
 actions.nextSibling = {};
+stats.parentNode = statsHome;
+stats.nextSibling = {};
 let fullscreen = false, fullscreenObserver;
 stage.classList = { contains() { return fullscreen; } };
 stage.append = (node) => { node.parentNode = stage; };
@@ -37,9 +40,11 @@ await import('../dist/solitaire/game.mjs');
 fullscreen = true;
 fullscreenObserver();
 assert.equal(actions.parentNode, stage, 'game actions must enter the fullscreen stage');
+assert.equal(stats.parentNode, stage, 'score, time and moves must enter the fullscreen stage');
 fullscreen = false;
 fullscreenObserver();
 assert.equal(actions.parentNode, actionsHome, 'game actions return below the stage');
+assert.equal(stats.parentNode, statsHome, 'score, time and moves return to the normal heading');
 assert.doesNotMatch(elements.get('waste').innerHTML, />WASTE</);
 elements.get('start').click();
 Math.random = oldRandom;
@@ -70,4 +75,4 @@ for (let i = 0; i < 21; i++)
 assert.match(elements.get('stock').innerHTML, /stock-count">1</);
 assert.doesNotMatch(elements.get('stock').innerHTML, /deck-depth/);
 assert.match(elements.get('waste').innerHTML, /--deck-depth:11px;--deck-side:3px/);
-console.log('PASS: fullscreen actions, double-click foundation move and stock/waste depth.');
+console.log('PASS: fullscreen actions and stats, double-click foundation move and stock/waste depth.');
