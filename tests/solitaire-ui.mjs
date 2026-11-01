@@ -37,6 +37,8 @@ globalThis.setInterval = () => 0;
 const oldRandom = Math.random;
 Math.random = () => 1 / 2 ** 32; // Seed 1 has A♦ face-up in column 2.
 await import('../dist/solitaire/game.mjs');
+assert.equal(elements.get('board').hidden, true, 'setup hides placeholder card positions');
+assert.equal(elements.get('tableau').innerHTML, '');
 fullscreen = true;
 fullscreenObserver();
 assert.equal(actions.parentNode, stage, 'game actions must enter the fullscreen stage');
@@ -48,6 +50,7 @@ assert.equal(stats.parentNode, statsHome, 'score, time and moves return to the n
 assert.doesNotMatch(elements.get('waste').innerHTML, />WASTE</);
 elements.get('start').click();
 Math.random = oldRandom;
+assert.equal(elements.get('board').hidden, false, 'dealing reveals the actual table');
 assert.match(elements.get('stock').innerHTML, /--deck-depth:12px/);
 assert.doesNotMatch(elements.get('waste').innerHTML, /deck-depth/);
 assert.doesNotMatch(elements.get('waste').innerHTML, />WASTE</);
@@ -75,4 +78,7 @@ for (let i = 0; i < 21; i++)
 assert.match(elements.get('stock').innerHTML, /stock-count">1</);
 assert.doesNotMatch(elements.get('stock').innerHTML, /deck-depth/);
 assert.match(elements.get('waste').innerHTML, /--deck-depth:11px;--deck-side:3px/);
-console.log('PASS: fullscreen actions and stats, double-click foundation move and stock/waste depth.');
+elements.get('new-game').click();
+assert.equal(elements.get('board').hidden, true, 'new-game setup hides the previous layout');
+assert.equal(elements.get('tableau').innerHTML, '');
+console.log('PASS: clean setup felt, fullscreen controls, foundation move and pile depth.');

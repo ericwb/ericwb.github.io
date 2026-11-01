@@ -63,16 +63,10 @@ function render() {
   $("pause").disabled = !game || game.won;
   $("undo").disabled = !game?.history.length || paused;
   $("hint").disabled = !game || paused || game.won;
+  $("board").hidden = !game;
   if (!game) {
-    $("stock").innerHTML = slot("stock", 0, "DECK");
-    $("waste").innerHTML = slot("waste", 0);
-    $("foundations").innerHTML = SUITS.map((s, i) =>
-      slot("foundation", i, s),
-    ).join("");
-    $("tableau").innerHTML = Array.from(
-      { length: 7 },
-      (_, i) => `<div class="column">${slot("tableau", i)}</div>`,
-    ).join("");
+    for (const pile of ["stock", "waste", "foundations", "tableau"])
+      $(pile).innerHTML = "";
     return;
   }
   $("stock").innerHTML = game.stock.length
