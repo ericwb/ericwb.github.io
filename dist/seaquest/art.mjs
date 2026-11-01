@@ -120,6 +120,19 @@ export function drawShark(c,x,y,dir=1,t=0,carrying=false){
   }
   c.restore();
 }
+export function drawTorpedo(c,x,y,dir=1,enemy=false){
+  c.save();c.translate(x,y);c.scale(dir,1);
+  const metal=c.createLinearGradient(0,-4,0,4);
+  metal.addColorStop(0,enemy?'#d99a84':'#e3e7d8');
+  metal.addColorStop(.42,enemy?'#a75649':'#a8c4c1');
+  metal.addColorStop(1,enemy?'#603a3c':'#526d77');
+  poly(c,[[-16,-3.5],[9,-3.5],[16,0],[9,3.5],[-16,3.5]],metal);
+  poly(c,[[-14,-3],[-20,-7],[-18,-1],[-14,0]],enemy?'#985548':'#849b9c');
+  poly(c,[[-14,3],[-20,7],[-18,1],[-14,0]],enemy?'#874b45':'#708c91');
+  line(c,[[-16,-4],[-16,4]],enemy?'#51393b':'#405d67',1);
+  line(c,[[-11,-2],[9,-2]],enemy?'#edc3a48c':'#fff9e2a8',1);
+  c.restore();
+}
 function coral(c,x,y,s,color,t){c.save();c.translate(x,y);c.scale(s,s);const wave=Math.sin(t*.8+x)*2;
   line(c,[[0,0],[1,-34],[wave-8,-60],[wave-12,-83]],color,8);
   line(c,[[0,-22],[24,-52],[28+wave,-81]],color,7);
@@ -155,7 +168,7 @@ export function drawScene(c,g,{hud=true}={}){
       drawShark(c,e.x,e.y,dir,t+e.bob,!!e.carry);
     } else drawSub(c,e.x,e.y,e.vx>0?1:-1,t,true,.86);
   }
-  for(const s of g.shots){glow(c,s.x,s.y,22,s.owner==='player'?'#ffdc8699':'#ff6d6b88');line(c,[[s.x-Math.sign(s.vx)*13,s.y],[s.x+Math.sign(s.vx)*12,s.y]],s.owner==='player'?'#ffdf90':'#ff806c',5);}
+  for(const s of g.shots)drawTorpedo(c,s.x,s.y,Math.sign(s.vx),s.owner==='enemy');
   if(g.patrol)drawSub(c,g.patrol.x,SURFACE+24,g.patrol.dir,t,true,1.05);
   if(g.player && (g.player.inv<=0||Math.floor(t*9)%2===0)){
     const p=g.player;drawSub(c,p.x,p.y,p.dir,t,false,1);

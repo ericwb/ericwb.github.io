@@ -1,5 +1,5 @@
 import {createGame,start,step,OXYGEN_WARNING} from './model.mjs';
-import {drawScene} from './art.mjs';
+import {drawScene} from './art.mjs?v=torpedo-profile';
 import {sound,setMuted} from './audio.mjs';
 import {highScore} from '../high-scores.mjs';
 
