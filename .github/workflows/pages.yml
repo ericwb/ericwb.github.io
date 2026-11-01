@@ -30,6 +30,7 @@ jobs:
           node tests/spy-hunter.mjs
           node tests/spy-hunter-ui.mjs
           node tests/arcade.mjs
+          node tests/seaquest.mjs
           node tests/fullscreen.cjs
           node tests/moon-patrol.mjs
           node tests/moon-patrol-ui.mjs

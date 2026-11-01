@@ -11,6 +11,9 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/atlantis/index.html`: three-cannon city defense against the Gorgon fleet.
 - `dist/double-dragon/index.html`: detailed street brawling, four missions and local two-player co-op.
 - `dist/scorched-earth/index.html`: sequential tank artillery, destructible mountains, weapon shopping and local multiplayer.
+- `dist/seaquest/index.html`: underwater rescue, six-diver deliveries, oxygen management, sharks, submarines and a surface patrol.
+
+Seaquest controls: arrows or WASD move the submarine, hold Space to fire, and P or Escape pauses. Save six divers and surface for points, oxygen, and a harder wave. Touch and gamepad controls are supported. Its rules follow the original Activision manual; `dist/seaquest/credits.txt` records the reference. The graphics, code, and synthesized effects are new.
 
 ## Play locally
 

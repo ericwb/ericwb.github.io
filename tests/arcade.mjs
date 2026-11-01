@@ -6,7 +6,7 @@ const html = fs.readFileSync("dist/index.html", "utf8");
 const markup = [...html.matchAll(/<a class="game-card\b[^\n]+<\/a>/g)].map(
   (m) => m[0],
 );
-assert.equal(markup.length, 12);
+assert.equal(markup.length, 13);
 const key = "little-arcade-selected-game";
 function page(
   saved = new Map(),
@@ -159,13 +159,15 @@ view = page(saved);
 assert.equal(view.selected().title, "Moon Patrol");
 assert.equal(view.shelf.scrollLeft, view.target(6));
 assert.equal(view.shelf.lastScroll.behavior, "instant");
-assert.equal(view.position.textContent, "07 / 12");
+assert.equal(view.position.textContent, "07 / 13");
 assert(
   view.cards.every((c) => c.focusCount === 0),
   "Restoring selection must not steal keyboard focus",
 );
 view.key("ArrowRight");
 assert.equal(view.selected().title, "Scorched Earth");
+view.key("ArrowRight");
+assert.equal(view.selected().title, "Seaquest");
 view.key("ArrowRight");
 assert.equal(view.selected().title, "Solitaire");
 view.key("ArrowRight");
@@ -201,7 +203,7 @@ view.cards[6].emit("auxclick");
 assert.equal(saved.get(key), "moon-patrol/");
 view = page(saved, { reorder: true, version: "new-cache-tag" });
 assert.equal(view.selected().title, "Moon Patrol");
-assert.equal(view.shelf.scrollLeft, view.target(5));
+assert.equal(view.shelf.scrollLeft, view.target(6));
 view = page(new Map([[key, "removed-game/"]]));
 assert.equal(view.selected().title, "Atlantis");
 view = page(new Map(), { blocked: true });

@@ -1,0 +1,5 @@
+Seaquest is an independent browser remake with new Canvas art, sound, and code.
+Original game design: Steve Cartwright, Activision (1983).
+The gameplay rules and scoring were checked against the original Seaquest manual:
+https://atariage.com/manual_html_page.php?SoftwareLabelID=424
+Modern presentation, controls, timing, and sound are adaptations.

@@ -17,6 +17,7 @@ const pages = [
     "double-dragon",
     "scorched-earth",
     "solitaire",
+    "seaquest",
   ].map((g) => g + "/index.html"),
 ];
 for (const page of pages) {
