@@ -31,6 +31,7 @@ new MutationObserver(() => {
   }
 }).observe(stage, { attributes: true, attributeFilter: ["class"] });
 let game = null,
+  drawRule = 1,
   selected = null,
   paused = false,
   seconds = 0,
@@ -65,6 +66,7 @@ function render() {
   $("hint").disabled = !game || paused || game.won;
   $("board").hidden = !game;
   if (!game) {
+    $("start").hidden = true;
     for (const pile of ["stock", "waste", "foundations", "tableau"])
       $(pile).innerHTML = "";
     return;
@@ -159,11 +161,14 @@ function showPanel(title, copy, button) {
   $("overlay-title").textContent = title;
   $("overlay-copy").textContent = copy;
   $("start").textContent = button;
+  $("start").hidden = !game;
   $("overlay").hidden = false;
   $("mode").hidden = !!game;
+  $("overlay-tip").hidden = !!game;
 }
-function start() {
-  game = newGame({ draw: Number($("draw-mode").value) });
+function start(draw = drawRule) {
+  drawRule = draw;
+  game = newGame({ draw });
   paused = false;
   seconds = 0;
   selected = null;
@@ -302,6 +307,8 @@ $("start").addEventListener("click", () => {
   if (game && paused && !game.won) togglePause();
   else start();
 });
+$("draw-one").addEventListener("click", () => start(1));
+$("draw-three").addEventListener("click", () => start(3));
 $("pause").addEventListener("click", togglePause);
 $("undo").addEventListener("click", () => {
   if (!paused && undo(game)) {
