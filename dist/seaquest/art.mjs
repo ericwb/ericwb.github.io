@@ -7,19 +7,55 @@ function glow(c,x,y,r,color){const g=c.createRadialGradient(x,y,0,x,y,r);g.addCo
 function bubble(c,x,y,r,alpha=1){c.strokeStyle=`rgba(161,244,245,${.24*alpha})`;c.lineWidth=1.5;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke();ellipse(c,x-r*.28,y-r*.3,r*.16,r*.16,`rgba(225,255,255,${.5*alpha})`);}
 export function drawSub(c,x,y,dir=1,t=0,enemy=false,scale=1){
   c.save();c.translate(x,y);c.scale(dir*scale,scale);
-  glow(c,30,5,90,enemy?'#fb684020':'#8bf4dd27');
-  ellipse(c,-1,5,48,24,enemy?'#263648':'#11374b');
-  poly(c,[[-46,-4],[-63,-16],[-59,22],[-43,14]],enemy?'#e57655':'#e9bb5c');
-  poly(c,[[-11,-16],[-1,-37],[25,-37],[39,-14]],enemy?'#344453':'#e4b45e');
-  ellipse(c,0,-14,29,10,enemy?'#4e5961':'#ffd180');
-  ellipse(c,1,3,46,18,enemy?'#b74e3d':'#e9a942');
-  ellipse(c,4,-1,34,13,enemy?'#d76245':'#ffd676');
-  line(c,[[-29,7],[28,7]],enemy?'#78353b':'#b87737',2);
-  for(let i=-1;i<3;i++){ellipse(c,i*17+3,-18,6.4,6.4,'#244963');ellipse(c,i*17+2,-19,4,4,enemy?'#fba789':'#8de7ee');ellipse(c,i*17,-21,1.4,1.4,'#edffff');}
-  poly(c,[[37,-7],[55,-2],[55,7],[39,13]],enemy?'#ca5a45':'#f9cc70');
-  ellipse(c,-64,5,3.5,15,enemy?'#f17e61':'#bee5cf');
-  c.save();c.translate(-64,5);c.rotate(t*17);line(c,[[0,-17],[0,17]],'#c9e4dd',3);c.restore();
-  if(!enemy){ellipse(c,48,1,6,4,'#fbf2c0');glow(c,54,2,56,'#e9f8bc31');}
+  const dark=enemy?'#263848':'#27434d',metal=enemy?'#b95e48':'#dba64e';
+  glow(c,30,3,90,enemy?'#fb684018':'#8bf4dd23');
+  // The shaft and blades are seen edge-on. Their narrow vertical blur changes
+  // with the spin phase, without turning a front-facing propeller toward us.
+  line(c,[[-55,5],[-77,5]],dark,5);
+  ellipse(c,-78,5,3.5,17,enemy?'#d7a99a30':'#c9e9df36');
+  const spin=t*19,bladeLift=Math.cos(spin)*8,bladeDepth=Math.sin(spin)*2;
+  ellipse(c,-78+bladeDepth,5+bladeLift,2.5,7,enemy?'#e4a890a8':'#d7eee2b8');
+  ellipse(c,-78-bladeDepth,5-bladeLift,2.5,7,enemy?'#e4a890a8':'#d7eee2b8');
+  ellipse(c,-77,5,4,4,dark);
+  // Tail planes and keel sit behind the pressure hull.
+  poly(c,[[-46,-5],[-64,-23],[-68,-21],[-60,6]],enemy?'#844d48':'#a57c4d');
+  poly(c,[[-48,10],[-65,24],[-67,22],[-59,2]],enemy?'#934f48':'#ad844f');
+  poly(c,[[-25,15],[-15,29],[9,22],[14,15]],enemy?'#764544':'#9d7546');
+  // Conning tower and its small forward window.
+  c.fillStyle=enemy?'#6c403e':'#a97d43';c.beginPath();
+  c.moveTo(-16,-12);c.lineTo(-12,-34);c.quadraticCurveTo(-11,-42,-3,-43);
+  c.lineTo(18,-43);c.quadraticCurveTo(26,-42,28,-35);c.lineTo(32,-12);c.closePath();c.fill();
+  const tower=c.createLinearGradient(0,-44,0,-11);
+  tower.addColorStop(0,enemy?'#d1795b':'#f6d083');tower.addColorStop(1,enemy?'#8d493d':'#b6813f');
+  c.fillStyle=tower;c.beginPath();c.moveTo(-10,-13);c.lineTo(-7,-37);
+  c.quadraticCurveTo(-6,-39,0,-39);c.lineTo(18,-39);
+  c.quadraticCurveTo(23,-38,24,-33);c.lineTo(28,-13);c.closePath();c.fill();
+  line(c,[[0,-43],[0,-52],[8,-52]],enemy?'#a96857':'#d1b272',2.5);
+  poly(c,[[14,-34],[22,-34],[24,-26],[13,-26]],'#234a61');
+  line(c,[[15,-32],[21,-32]],'#9ad9dd',2);
+  // A tapered pressure hull with shaded belly and narrow upper highlight.
+  const hull=c.createLinearGradient(0,-20,0,25);
+  hull.addColorStop(0,enemy?'#e18b67':'#ffe2a0');
+  hull.addColorStop(.43,enemy?'#b75a46':'#eab85e');
+  hull.addColorStop(.72,enemy?'#8f4239':'#bc8442');
+  hull.addColorStop(1,enemy?'#4e3338':'#614d41');
+  c.fillStyle=hull;c.beginPath();c.moveTo(-55,-4);
+  c.bezierCurveTo(-37,-22,25,-24,51,-12);
+  c.quadraticCurveTo(67,-7,68,1);c.quadraticCurveTo(65,9,51,14);
+  c.bezierCurveTo(27,26,-38,25,-55,12);c.quadraticCurveTo(-62,4,-55,-4);c.fill();
+  c.strokeStyle=enemy?'#542f35':'#6c603f';c.lineWidth=1.7;c.stroke();
+  line(c,[[-46,-9],[-20,-15],[18,-15],[48,-8]],enemy?'#ffc29988':'#fff2bdad',2.2);
+  line(c,[[-45,13],[-15,19],[22,19],[47,12]],enemy?'#542e39a6':'#6d5137a6',2);
+  // Reinforced portholes, rivets and the aft ballast vent.
+  for(const px of [-13,7,27]){
+    ellipse(c,px,-1,7.6,7.6,enemy?'#55383a':'#806748');
+    ellipse(c,px,-1,5.4,5.4,'#24526a');
+    ellipse(c,px-1.2,-2.1,3.5,3.5,enemy?'#91c6cd':'#a6e5e8');
+    ellipse(c,px-2.6,-3.4,1,1,'#f6ffff');
+  }
+  for(const px of [-45,-39,-33])line(c,[[px,3],[px+1,8]],enemy?'#60383b':'#6a593f',1.8);
+  for(const px of [-48,41]){ellipse(c,px,-9,1.2,1.2,'#fff0c57c');ellipse(c,px,14,1.2,1.2,'#2b393d9c');}
+  if(!enemy){ellipse(c,60,1,4.5,3.5,'#fff5c8');glow(c,67,2,55,'#ecf9c43b');}
   c.restore();
 }
 export function drawDiver(c,x,y,dir=1,t=0){
