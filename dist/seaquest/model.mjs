@@ -60,7 +60,7 @@ function surface(g) {
 }
 export function fire(g) {
   if(g.phase!=='playing'||g.refill>0||g.player.fire>0||g.player.y<SURFACE+35) return false;
-  g.shots.push({x:g.player.x+g.player.dir*48,y:g.player.y,vx:g.player.dir*670,owner:'player',life:1.8});
+  g.shots.push({x:g.player.x+g.player.dir*75,y:g.player.y+2,vx:g.player.dir*670,owner:'player',life:1.8});
   g.player.fire=.16;event(g,'fire',g.player.x,g.player.y);return true;
 }
 export function step(g,dt,input={}) {
@@ -111,7 +111,7 @@ export function step(g,dt,input={}) {
     }
     if(e.type==='sub'){e.fire-=dt;const forward=Math.sign(e.vx);
       if(e.fire<=0&&(p.x-e.x)*forward>0&&Math.abs(e.x-p.x)<680&&p.y>SURFACE+35){
-      g.shots.push({x:e.x+forward*40,y:e.y,vx:forward*320,owner:'enemy',life:3});
+      g.shots.push({x:e.x+forward*64,y:e.y+2,vx:forward*320,owner:'enemy',life:3});
       e.fire=2.1+g.random()*1.3;event(g,'enemyFire',e.x,e.y);}}
     if(p.inv<=0&&g.refill===0&&hit(p,e,e.type==='shark'?53:58))loseLife(g,'SUBMARINE LOST');
   }

@@ -29,6 +29,8 @@ assert.equal(g.cargo,6,'six divers can be collected before the shorter tank empt
 for(let i=0;i<25&&g.refill===0;i++)step(g,.05,{up:true});
 assert.equal(g.completed,1,'a full load can surface within the 30-second tank');
 g=game();g.player.dir=1;assert(fire(g));assert(!fire(g),'torpedo fire has cooldown');
+assert.equal(g.shots[0].x-g.player.x,75,'player torpedo exits the bow tube');
+assert.equal(g.shots[0].y-g.player.y,2,'player torpedo aligns with the bow tube');
 g.enemies.push({type:'shark',x:g.player.x+160,y:g.player.y,vx:0,fire:0,bob:0});
 for(let i=0;i<8;i++)step(g,.03);
 assert.equal(g.enemies.length,0,'a torpedo destroys a shark');assert.equal(g.score,20);
@@ -57,13 +59,17 @@ g=game();g.score=9980;g.nextLife=10000;g.enemies.push({type:'shark',x:g.player.x
 for(let i=0;i<8;i++)step(g,.03);
 assert.equal(g.lives,5,'10,000 points earns a reinforcement');
 for(const forward of [-1,1]){
+  g=game();g.player.x=600;g.player.dir=forward;fire(g);
+  assert.equal(g.shots[0].x-g.player.x,forward*75,'player torpedo exits the visible bow on either heading');
+  assert.equal(g.shots[0].y-g.player.y,2);
   g=game();g.player.x=600;g.player.y=300;
   const enemy={type:'sub',x:g.player.x-forward*220,y:300,vx:forward*80,fire:0,bob:0};
   g.enemies.push(enemy);step(g,.016);
   const shot=g.shots.find(s=>s.owner==='enemy');
   assert(shot,'enemy sub fires when player is ahead');
   assert.equal(Math.sign(shot.vx),forward,'enemy torpedo follows sub facing');
-  assert.equal(Math.sign(shot.x-enemy.x),forward,'enemy torpedo starts at front of sub');
+  assert(Math.abs(shot.x-enemy.x)>64,'enemy torpedo starts beyond the bow tube');
+  assert.equal(shot.y-enemy.y,2,'enemy torpedo aligns with the bow tube');
   g=game();g.player.x=600;g.player.y=300;
   g.enemies.push({type:'sub',x:g.player.x+forward*220,y:300,vx:forward*80,fire:0,bob:0});
   step(g,.016);

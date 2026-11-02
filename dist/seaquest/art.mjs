@@ -7,55 +7,56 @@ function glow(c,x,y,r,color){const g=c.createRadialGradient(x,y,0,x,y,r);g.addCo
 function bubble(c,x,y,r,alpha=1){c.strokeStyle=`rgba(161,244,245,${.24*alpha})`;c.lineWidth=1.5;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke();ellipse(c,x-r*.28,y-r*.3,r*.16,r*.16,`rgba(225,255,255,${.5*alpha})`);}
 export function drawSub(c,x,y,dir=1,t=0,enemy=false,scale=1){
   c.save();c.translate(x,y);c.scale(dir*scale,scale);
-  const dark=enemy?'#263848':'#27434d',metal=enemy?'#b95e48':'#dba64e';
-  glow(c,30,3,90,enemy?'#fb684018':'#8bf4dd23');
+  const dark=enemy?'#30363e':'#203946';
+  const trim=enemy?'#d47867':'#dec47e';
+  glow(c,30,3,84,enemy?'#fb684012':'#a6dbd41b');
   // The shaft and blades are seen edge-on. Their narrow vertical blur changes
   // with the spin phase, without turning a front-facing propeller toward us.
-  line(c,[[-55,5],[-77,5]],dark,5);
-  ellipse(c,-78,5,3.5,17,enemy?'#d7a99a30':'#c9e9df36');
+  line(c,[[-57,4],[-77,4]],dark,4);
+  ellipse(c,-78,4,3.5,15,enemy?'#a9afb930':'#b2cfd036');
   const spin=t*19,bladeLift=Math.cos(spin)*8,bladeDepth=Math.sin(spin)*2;
-  ellipse(c,-78+bladeDepth,5+bladeLift,2.5,7,enemy?'#e4a890a8':'#d7eee2b8');
-  ellipse(c,-78-bladeDepth,5-bladeLift,2.5,7,enemy?'#e4a890a8':'#d7eee2b8');
-  ellipse(c,-77,5,4,4,dark);
-  // Tail planes and keel sit behind the pressure hull.
-  poly(c,[[-46,-5],[-64,-23],[-68,-21],[-60,6]],enemy?'#844d48':'#a57c4d');
-  poly(c,[[-48,10],[-65,24],[-67,22],[-59,2]],enemy?'#934f48':'#ad844f');
-  poly(c,[[-25,15],[-15,29],[9,22],[14,15]],enemy?'#764544':'#9d7546');
-  // Conning tower and its small forward window.
-  c.fillStyle=enemy?'#6c403e':'#a97d43';c.beginPath();
-  c.moveTo(-16,-12);c.lineTo(-12,-34);c.quadraticCurveTo(-11,-42,-3,-43);
-  c.lineTo(18,-43);c.quadraticCurveTo(26,-42,28,-35);c.lineTo(32,-12);c.closePath();c.fill();
-  const tower=c.createLinearGradient(0,-44,0,-11);
-  tower.addColorStop(0,enemy?'#d1795b':'#f6d083');tower.addColorStop(1,enemy?'#8d493d':'#b6813f');
-  c.fillStyle=tower;c.beginPath();c.moveTo(-10,-13);c.lineTo(-7,-37);
-  c.quadraticCurveTo(-6,-39,0,-39);c.lineTo(18,-39);
-  c.quadraticCurveTo(23,-38,24,-33);c.lineTo(28,-13);c.closePath();c.fill();
-  line(c,[[0,-43],[0,-52],[8,-52]],enemy?'#a96857':'#d1b272',2.5);
-  poly(c,[[14,-34],[22,-34],[24,-26],[13,-26]],'#234a61');
-  line(c,[[15,-32],[21,-32]],'#9ad9dd',2);
-  // A tapered pressure hull with shaded belly and narrow upper highlight.
-  const hull=c.createLinearGradient(0,-20,0,25);
-  hull.addColorStop(0,enemy?'#e18b67':'#ffe2a0');
-  hull.addColorStop(.43,enemy?'#b75a46':'#eab85e');
-  hull.addColorStop(.72,enemy?'#8f4239':'#bc8442');
-  hull.addColorStop(1,enemy?'#4e3338':'#614d41');
-  c.fillStyle=hull;c.beginPath();c.moveTo(-55,-4);
-  c.bezierCurveTo(-37,-22,25,-24,51,-12);
-  c.quadraticCurveTo(67,-7,68,1);c.quadraticCurveTo(65,9,51,14);
-  c.bezierCurveTo(27,26,-38,25,-55,12);c.quadraticCurveTo(-62,4,-55,-4);c.fill();
-  c.strokeStyle=enemy?'#542f35':'#6c603f';c.lineWidth=1.7;c.stroke();
-  line(c,[[-46,-9],[-20,-15],[18,-15],[48,-8]],enemy?'#ffc29988':'#fff2bdad',2.2);
-  line(c,[[-45,13],[-15,19],[22,19],[47,12]],enemy?'#542e39a6':'#6d5137a6',2);
-  // Reinforced portholes, rivets and the aft ballast vent.
-  for(const px of [-13,7,27]){
-    ellipse(c,px,-1,7.6,7.6,enemy?'#55383a':'#806748');
-    ellipse(c,px,-1,5.4,5.4,'#24526a');
-    ellipse(c,px-1.2,-2.1,3.5,3.5,enemy?'#91c6cd':'#a6e5e8');
-    ellipse(c,px-2.6,-3.4,1,1,'#f6ffff');
-  }
-  for(const px of [-45,-39,-33])line(c,[[px,3],[px+1,8]],enemy?'#60383b':'#6a593f',1.8);
-  for(const px of [-48,41]){ellipse(c,px,-9,1.2,1.2,'#fff0c57c');ellipse(c,px,14,1.2,1.2,'#2b393d9c');}
-  if(!enemy){ellipse(c,60,1,4.5,3.5,'#fff5c8');glow(c,67,2,55,'#ecf9c43b');}
+  ellipse(c,-78+bladeDepth,4+bladeLift,2.2,6,enemy?'#c1c9c7a8':'#c1ddd6b8');
+  ellipse(c,-78-bladeDepth,4-bladeLift,2.2,6,enemy?'#c1c9c7a8':'#c1ddd6b8');
+  ellipse(c,-77,4,3.5,3.5,dark);
+  // Stern control planes and a low keel are visible behind the pressure hull.
+  poly(c,[[-48,-4],[-65,-24],[-68,-23],[-61,5]],enemy?'#4d4c51':'#3c5961');
+  poly(c,[[-49,9],[-65,25],[-68,22],[-61,1]],enemy?'#414349':'#304b56');
+  poly(c,[[-19,13],[-13,27],[8,22],[12,13]],enemy?'#3c3f45':'#294651');
+  // The sail has a sloped leading edge, bridge sensor and twin masts.
+  const sail=c.createLinearGradient(0,-44,0,-12);
+  sail.addColorStop(0,enemy?'#7b7c7d':'#849ba0');
+  sail.addColorStop(.55,enemy?'#555b61':'#54727c');
+  sail.addColorStop(1,enemy?'#2c3942':'#284855');
+  c.fillStyle=sail;c.beginPath();c.moveTo(-14,-13);c.lineTo(-10,-33);
+  c.quadraticCurveTo(-8,-41,0,-42);c.lineTo(17,-42);
+  c.quadraticCurveTo(24,-41,27,-34);c.lineTo(31,-13);c.closePath();c.fill();
+  line(c,[[-9,-35],[20,-35]],enemy?'#a5a4a18c':'#c3d8d4a3',1.5);
+  line(c,[[1,-42],[1,-54],[8,-54]],'#748c90',2.2);
+  line(c,[[15,-42],[15,-49]],'#657d83',1.8);
+  poly(c,[[16,-32],[23,-32],[24,-28],[16,-28]],'#142e3a');
+  // A long matte hull replaces the former rounded, windowed rescue craft.
+  const hull=c.createLinearGradient(0,-19,0,24);
+  hull.addColorStop(0,enemy?'#9c9995':'#b0c3c0');
+  hull.addColorStop(.3,enemy?'#6f7376':'#728e93');
+  hull.addColorStop(.62,enemy?'#4c555c':'#3e606d');
+  hull.addColorStop(1,enemy?'#232f39':'#183642');
+  c.fillStyle=hull;c.beginPath();c.moveTo(-59,-5);
+  c.bezierCurveTo(-41,-18,25,-20,49,-12);
+  c.quadraticCurveTo(66,-8,69,1);c.quadraticCurveTo(66,10,49,15);
+  c.bezierCurveTo(24,23,-40,23,-59,11);c.quadraticCurveTo(-65,3,-59,-5);c.fill();
+  c.strokeStyle=enemy?'#27333b':'#14333f';c.lineWidth=1.7;c.stroke();
+  line(c,[[-52,-9],[-24,-14],[22,-14],[49,-8]],enemy?'#d6d1c380':'#deeee1a3',1.7);
+  line(c,[[-48,11],[-13,17],[22,17],[47,11]],enemy?'#202c3399':'#102b3799',1.5);
+  line(c,[[-46,2],[-13,3],[22,3],[45,2]],trim,1.6);
+  // Quiet plating and ballast grilles keep the military profile readable.
+  for(const px of [-41,-35,-29])line(c,[[px,-1],[px+1,7]],enemy?'#303a42':'#244651',1.5);
+  for(const px of [-18,27])line(c,[[px,-12],[px-1,13]],enemy?'#c5c6b436':'#d7e5d833',1);
+  c.fillStyle=trim;c.font='bold 7px Arial';c.fillText(enemy?'R-2':'01',-4,12);
+  // This is the one visible bow opening; torpedoes leave along its centerline.
+  ellipse(c,58,2,7.1,5.5,enemy?'#bdaba1':'#c5d5cb');
+  ellipse(c,58,2,5.3,4.1,'#142c36');
+  ellipse(c,58,2,3.7,2.6,'#071d29');
+  line(c,[[55,-2],[60,-2]],'#dbe8e0a6',1);
   c.restore();
 }
 export function drawDiver(c,x,y,dir=1,t=0){
