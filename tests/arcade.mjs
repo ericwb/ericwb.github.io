@@ -6,7 +6,7 @@ const html = fs.readFileSync("dist/index.html", "utf8");
 const markup = [...html.matchAll(/<a class="game-card\b[^\n]+<\/a>/g)].map(
   (m) => m[0],
 );
-assert.equal(markup.length, 13);
+assert.equal(markup.length, 14);
 assert.match(html, /arcade-preview\.js\?v=gameplay-demos/);
 for (const card of markup) {
   const path = card.match(/href="([^"?]+)/)[1]
@@ -161,14 +161,14 @@ const saved = new Map();
 let view = page(saved);
 assert.equal(view.selected().title, "Atlantis");
 assert.equal(view.controls.hidden, false);
-view.cards[6].emit("click");
+view.cards[7].emit("click");
 assert.equal(saved.get(key), "moon-patrol/");
 // Clicking LITTLE ARCADE creates a new page; it must center the game just opened.
 view = page(saved);
 assert.equal(view.selected().title, "Moon Patrol");
-assert.equal(view.shelf.scrollLeft, view.target(6));
+assert.equal(view.shelf.scrollLeft, view.target(7));
 assert.equal(view.shelf.lastScroll.behavior, "instant");
-assert.equal(view.position.textContent, "07 / 13");
+assert.equal(view.position.textContent, "08 / 14");
 assert(
   view.cards.every((c) => c.focusCount === 0),
   "Restoring selection must not steal keyboard focus",
@@ -187,7 +187,7 @@ view.key("ArrowRight");
 assert.equal(view.selected().title, "Zaxxon");
 view.next.emit("click");
 assert.equal(view.selected().title, "Atlantis");
-view.dots.children[5].emit("click");
+view.dots.children[6].emit("click");
 assert.equal(saved.get(key), "demolition-derby/");
 view = page(saved);
 assert.equal(view.selected().title, "Last Car Standing");
@@ -208,7 +208,7 @@ view.events.pageshow();
 assert.equal(view.cards[3].best.textContent, "99 lb");
 view.events.resize();
 assert.equal(view.shelf.scrollLeft, view.target(4));
-view.cards[6].emit("auxclick");
+view.cards[7].emit("auxclick");
 assert.equal(saved.get(key), "moon-patrol/");
 view = page(saved, { reorder: true, version: "new-cache-tag" });
 assert.equal(view.selected().title, "Moon Patrol");

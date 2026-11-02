@@ -12,6 +12,15 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/double-dragon/index.html`: detailed street brawling, four missions and local two-player co-op.
 - `dist/scorched-earth/index.html`: sequential tank artillery, destructible mountains, weapon shopping and local multiplayer.
 - `dist/seaquest/index.html`: underwater rescue, six-diver deliveries, oxygen management, sharks, submarines and a persistent surface patrol.
+- `dist/japanese-n4/index.html`: adaptive JLPT N4 practice with a personal question bank.
+
+## Japanese N4 study quest
+
+Open `/japanese-n4/` or choose Japanese N4 in the arcade. Practice kanji, vocabulary, grammar, reading, listening, or a mix. Each round has ten multiple-choice questions with immediate explanations. A missed question returns after roughly three other answers; correct recall increases its interval. Progress, best score, and question-bank edits are saved in this browser's local storage.
+
+The Question bank screen lets you add, edit, and remove questions, import a JSON set, export the full deck, and download a JSON template. Each question needs a category, prompt, four choices, the zero-based correct-answer number (`0` = A), and an explanation. Reading questions also need `passage`. Listening questions need `audioText` for Japanese browser speech synthesis or `audioUrl` for a hosted recording. JSON imports accept either an array of questions or `{ "questions": [...] }`; matching IDs update existing questions. Export your bank as a backup if you change browsers or clear site data.
+
+The 40 starter questions are original practice items informed by the [official JLPT N4 question types](https://www.jlpt.jp/e/guideline/testsections.html). This is an independent practice game, not an official exam or score predictor. Run `node tests/japanese-n4.mjs` for the item validator and review scheduler checks.
 
 Seaquest controls: arrows or WASD move the submarine, hold Space to fire, and P or Escape pauses. Save six divers and surface for points, oxygen, and a harder wave. Touch and gamepad controls are supported. Its rules follow the original Activision manual; `dist/seaquest/credits.txt` records the reference. The submarines use a long, slim military profile inspired by the supplied reference, with torpedoes launching from the bow. All graphics, code, and synthesized effects are new.
 

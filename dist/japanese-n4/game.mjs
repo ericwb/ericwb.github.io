@@ -1,0 +1,424 @@
+import {STARTER_QUESTIONS} from './questions.mjs';
+import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
+
+const $ = id => document.getElementById(id);
+const BANK_KEY = 'little-arcade-japanese-n4-bank';
+const PROGRESS_KEY = 'little-arcade-japanese-n4-progress';
+const BEST_KEY = 'little-arcade-japanese-n4-best';
+const SOUND_KEY = 'little-arcade-japanese-n4-sound';
+const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening'};
+const starterIds = new Set(STARTER_QUESTIONS.map(q => q.id));
+const read = (key, fallback) => {try {return JSON.parse(localStorage.getItem(key)) ?? fallback;} catch {return fallback;}};
+const write = (key, value) => {try {localStorage.setItem(key, JSON.stringify(value)); return true;} catch {return false;}};
+let bank = read(BANK_KEY, {custom:[], overrides:{}, hidden:[]});
+if (!bank || !Array.isArray(bank.custom) || !Array.isArray(bank.hidden) || !bank.overrides) bank = {custom:[], overrides:{}, hidden:[]};
+let saved = read(PROGRESS_KEY, {turn:0, progress:{}});
+if (!saved || typeof saved.turn !== 'number' || !saved.progress) saved = {turn:0, progress:{}};
+let best = Number(read(BEST_KEY, 0)) || 0;
+let soundOn = read(SOUND_KEY, true) !== false;
+let category = 'all';
+let round = null;
+let current = null;
+let shownAnswer = 0;
+let answered = false;
+let paused = false;
+let currentView = 'home';
+let audio = null;
+let audioContext = null;
+
+function questions() {
+  const hidden = new Set(bank.hidden);
+  return [
+    ...STARTER_QUESTIONS.filter(q => !hidden.has(q.id)).map(q => bank.overrides[q.id] ?? q),
+    ...bank.custom,
+  ];
+}
+
+function show(view) {
+  for (const name of ['home','play','pause','result','bank']) $(name + '-view').hidden = name !== view;
+  currentView = view;
+  $('pause').disabled = view !== 'play' && view !== 'pause';
+  $('pause').textContent = view === 'pause' ? 'Resume' : 'Pause';
+}
+
+function stopAudio() {
+  if (audio) {audio.pause(); audio.currentTime = 0; audio = null;}
+  window.speechSynthesis?.cancel();
+}
+
+function chime(correct) {
+  if (!soundOn) return;
+  try {
+    audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const now = audioContext.currentTime;
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(correct ? 560 : 260, now);
+    oscillator.frequency.exponentialRampToValueAtTime(correct ? 840 : 190, now + 0.12);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.045, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
+    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.start(now); oscillator.stop(now + 0.18);
+  } catch {}
+}
+
+function playListening() {
+  if (!current || current.category !== 'listening' || !soundOn) {
+    $('choice-hint').textContent = 'Turn sound on to play the listening question.';
+    return;
+  }
+  stopAudio();
+  if (current.audioUrl) {
+    audio = new Audio(current.audioUrl);
+    let fallbackStarted = false;
+    const fallback = () => {
+      if (fallbackStarted) return;
+      fallbackStarted = true;
+      audio = null;
+      speakListening();
+    };
+    audio.addEventListener('error', fallback, {once:true});
+    audio.play().catch(fallback);
+    return;
+  }
+  speakListening();
+}
+
+function speakListening() {
+  if (!current.audioText) {
+    $('choice-hint').textContent = 'Audio could not play. Check this question’s audio URL in the question bank.';
+    return;
+  }
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+    $('choice-hint').textContent = 'Audio could not play. Add a working audio URL or use a browser with Japanese speech.';
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(current.audioText);
+  utterance.lang = 'ja-JP';
+  utterance.rate = 0.86;
+  const voice = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith('ja'));
+  if (voice) utterance.voice = voice;
+  speechSynthesis.speak(utterance);
+}
+
+function updateHome() {
+  const deck = questions();
+  const count = deck.filter(q => category === 'all' || q.category === category).length;
+  $('category-count').textContent = `${count} question${count === 1 ? '' : 's'} in this set`;
+  $('start').disabled = count === 0;
+  const records = Object.values(saved.progress).filter(p => p && Number.isFinite(p.seen));
+  const total = records.reduce((n,p) => n + p.seen, 0);
+  const correct = records.reduce((n,p) => n + p.correct, 0);
+  $('stat-answered').textContent = total.toLocaleString();
+  $('stat-accuracy').textContent = total ? `${Math.round(correct / total * 100)}%` : '—';
+  $('stat-best').textContent = best.toLocaleString();
+  const needsReview = deck.filter(q => saved.progress[q.id]?.lapses > 0 && saved.progress[q.id].dueAt <= saved.turn).length;
+  $('review-note').textContent = needsReview
+    ? `${needsReview} question${needsReview === 1 ? '' : 's'} ready for another look. Missed items come back before new ones.`
+    : 'Every answer shapes your next round. Questions you miss return sooner.';
+}
+
+function renderQuestion() {
+  stopAudio();
+  current = nextQuestion(questions(), category, saved.progress, saved.turn, round.lastId);
+  if (!current) {show('home'); return;}
+  round.lastId = current.id;
+  answered = false;
+  $('run-label').textContent = LABELS[category].toUpperCase();
+  $('question-count').textContent = `${String(round.answered + 1).padStart(2,'0')} / 10`;
+  $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
+  $('progress-fill').style.width = `${round.answered * 10}%`;
+  $('question-category').textContent = LABELS[current.category].toUpperCase();
+  $('repeat-label').hidden = !(saved.progress[current.id]?.lapses > 0);
+  $('question-prompt').textContent = current.prompt;
+  $('question-passage').textContent = current.passage;
+  $('passage-wrap').hidden = current.category !== 'reading';
+  $('audio-wrap').hidden = current.category !== 'listening';
+  $('feedback').hidden = true;
+  $('audio-transcript').hidden = true;
+  $('next').hidden = true;
+  $('choice-hint').textContent = current.category === 'listening' ? 'Play audio · press 1–4 to answer' : 'Press 1–4 to answer';
+  const choices = $('choices'); choices.replaceChildren();
+  const order = [0, 1, 2, 3];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  shownAnswer = order.indexOf(current.answer);
+  order.forEach((choiceIndex, index) => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'choice';
+    const letter = document.createElement('span'); letter.className = 'choice-letter'; letter.textContent = 'ABCD'[index];
+    const text = document.createElement('span'); text.textContent = current.choices[choiceIndex];
+    button.append(letter, text);
+    button.addEventListener('click', () => answer(index));
+    choices.append(button);
+  });
+  $('question-prompt').focus({preventScroll:true});
+}
+
+function startRound() {
+  if (!questions().some(q => category === 'all' || q.category === category)) return;
+  round = {answered:0, correct:0, score:0, streak:0, missed:new Set(), lastId:null};
+  paused = false;
+  show('play');
+  renderQuestion();
+}
+
+function answer(index) {
+  if (currentView !== 'play' || answered || !current) return;
+  answered = true;
+  stopAudio();
+  const correct = index === shownAnswer;
+  saved.turn++;
+  recordAnswer(saved.progress, current.id, correct, saved.turn);
+  write(PROGRESS_KEY, saved);
+  round.answered++;
+  if (correct) {
+    round.correct++; round.streak++;
+    round.score += 10 + Math.min(5, round.streak - 1);
+    round.missed.delete(current.id);
+  } else {round.streak = 0; round.missed.add(current.id);}
+  chime(correct);
+  [...$('choices').children].forEach((button, i) => {
+    button.disabled = true;
+    if (i === shownAnswer) button.classList.add('is-correct');
+    if (i === index && !correct) button.classList.add('is-wrong');
+  });
+  $('feedback-heading').textContent = correct ? '✓ Correct — nice work.' : `↻ Keep this one close. The answer is ${'ABCD'[shownAnswer]}.`;
+  $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
+  $('feedback-explanation').textContent = current.explanation;
+  $('feedback').hidden = false;
+  $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
+  $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
+  $('next').hidden = false;
+  $('next').textContent = round.answered === 10 ? 'See results →' : 'Next question →';
+  $('choice-hint').textContent = 'Press Enter to continue';
+  $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
+  $('progress-fill').style.width = `${round.answered * 10}%`;
+  $('next').focus({preventScroll:true});
+}
+
+function finishRound() {
+  stopAudio();
+  if (round.score > best) {best = round.score; write(BEST_KEY, best);}
+  $('result-correct').textContent = `${round.correct} / 10`;
+  $('result-score').textContent = String(round.score);
+  $('result-reviews').textContent = String(round.missed.size);
+  $('result-summary').textContent = round.correct >= 8 ? 'A strong round. Keep building your recall.' : 'You made progress. The tricky questions will come back soon.';
+  updateHome();
+  show('result');
+}
+
+function next() {
+  if (!answered || currentView !== 'play') return;
+  if (round.answered === 10) finishRound();
+  else renderQuestion();
+}
+
+function togglePause() {
+  if (currentView === 'play') {stopAudio(); paused = true; show('pause'); $('resume').focus();}
+  else if (currentView === 'pause') {paused = false; show('play'); $('question-prompt').focus({preventScroll:true});}
+}
+
+function bankStatus(message, error = false) {
+  $('bank-status').textContent = message;
+  $('bank-status').classList.toggle('error', error);
+}
+
+function renderBank() {
+  const deck = questions();
+  $('bank-count').textContent = `${deck.length} questions · ${bank.custom.length} added by you`;
+  $('restore-starters').hidden = bank.hidden.length === 0;
+  const filtered = deck.filter(q => $('bank-filter').value === 'all' || q.category === $('bank-filter').value);
+  const list = $('bank-list'); list.replaceChildren();
+  for (const q of filtered) {
+    const row = document.createElement('div'); row.className = 'bank-item';
+    const info = document.createElement('div');
+    const badge = document.createElement('span'); badge.className = 'bank-badge'; badge.textContent = LABELS[q.category];
+    const label = document.createElement('strong'); label.textContent = q.prompt;
+    info.append(badge, label);
+    const actions = document.createElement('div'); actions.className = 'bank-item-actions';
+    const edit = document.createElement('button'); edit.type = 'button'; edit.textContent = 'Edit';
+    edit.addEventListener('click', () => editQuestion(q));
+    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Remove';
+    remove.addEventListener('click', () => removeQuestion(q));
+    actions.append(edit, remove); row.append(info, actions); list.append(row);
+  }
+  if (!filtered.length) {const empty = document.createElement('p'); empty.textContent = 'No questions in this category yet.'; list.append(empty);}
+}
+
+function clearEditor() {
+  $('question-form').reset();
+  $('edit-id').value = '';
+  $('editor-title').textContent = 'Add a question';
+  updateEditorFields();
+}
+
+function editQuestion(q) {
+  $('edit-id').value = q.id;
+  $('edit-category').value = q.category;
+  $('edit-prompt').value = q.prompt;
+  $('edit-passage').value = q.passage ?? '';
+  $('edit-audio-text').value = q.audioText ?? '';
+  $('edit-audio-url').value = q.audioUrl ?? '';
+  q.choices.forEach((choice, i) => {$(`edit-choice-${i}`).value = choice;});
+  $('edit-answer').value = String(q.answer);
+  $('edit-explanation').value = q.explanation;
+  $('editor-title').textContent = 'Edit question';
+  updateEditorFields();
+  $('question-form').scrollIntoView({behavior:'smooth', block:'start'});
+  $('edit-prompt').focus();
+}
+
+function updateEditorFields() {
+  const kind = $('edit-category').value;
+  $('edit-passage-wrap').hidden = kind !== 'reading';
+  $('edit-audio-wrap').hidden = kind !== 'listening';
+}
+
+function newId() {return `custom-${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;}
+
+function saveQuestion(event) {
+  event.preventDefault();
+  const id = $('edit-id').value || newId();
+  let q;
+  try {
+    q = normalizeQuestion({
+      id, category:$('edit-category').value, prompt:$('edit-prompt').value,
+      passage:$('edit-passage').value, audioText:$('edit-audio-text').value, audioUrl:$('edit-audio-url').value,
+      choices:[0,1,2,3].map(i => $(`edit-choice-${i}`).value),
+      answer:Number($('edit-answer').value), explanation:$('edit-explanation').value,
+    }, id);
+  } catch (error) {bankStatus(error.message, true); return;}
+  const nextBank = structuredClone(bank);
+  if (starterIds.has(id)) nextBank.overrides[id] = q;
+  else {
+    const index = nextBank.custom.findIndex(item => item.id === id);
+    if (index < 0) nextBank.custom.push(q); else nextBank.custom[index] = q;
+  }
+  nextBank.hidden = nextBank.hidden.filter(value => value !== id);
+  if (!write(BANK_KEY, nextBank)) {bankStatus('Could not save. Browser storage may be full or disabled.', true); return;}
+  bank = nextBank;
+  clearEditor(); renderBank(); updateHome();
+  bankStatus('Question saved. It is now in your practice deck.');
+}
+
+function removeQuestion(q) {
+  if (!confirm(`Remove this ${LABELS[q.category].toLowerCase()} question from your deck?`)) return;
+  const nextBank = structuredClone(bank);
+  if (starterIds.has(q.id)) {
+    nextBank.hidden.push(q.id);
+    delete nextBank.overrides[q.id];
+  } else nextBank.custom = nextBank.custom.filter(item => item.id !== q.id);
+  if (!write(BANK_KEY, nextBank)) {bankStatus('Could not save this change.', true); return;}
+  bank = nextBank;
+  if ($('edit-id').value === q.id) clearEditor();
+  renderBank(); updateHome(); bankStatus('Question removed from your deck.');
+}
+
+async function importQuestions(file) {
+  if (!file) return;
+  if (file.size > 2_000_000) {bankStatus('Choose a JSON file smaller than 2 MB.', true); return;}
+  try {
+    const payload = JSON.parse(await file.text());
+    const items = Array.isArray(payload) ? payload : payload.questions;
+    if (!Array.isArray(items) || !items.length || items.length > 500) throw Error('JSON must contain a nonempty questions array (up to 500 items).');
+    const nextBank = structuredClone(bank);
+    items.forEach((item, index) => {
+      const id = String(item?.id ?? '').trim() || newId();
+      const q = normalizeQuestion({...item, id}, id);
+      if (starterIds.has(id)) nextBank.overrides[id] = q;
+      else {
+        const existing = nextBank.custom.findIndex(old => old.id === id);
+        if (existing < 0) nextBank.custom.push(q); else nextBank.custom[existing] = q;
+      }
+      nextBank.hidden = nextBank.hidden.filter(value => value !== id);
+    });
+    if (!write(BANK_KEY, nextBank)) throw Error('Browser storage is full or unavailable. Try a smaller file.');
+    bank = nextBank; renderBank(); updateHome();
+    bankStatus(`Imported ${items.length} question${items.length === 1 ? '' : 's'}. Matching IDs were updated.`);
+  } catch (error) {bankStatus(`Import failed: ${error.message}`, true);}
+  $('import-file').value = '';
+}
+
+function downloadJSON(name, payload) {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a'); link.href = url; link.download = name;
+  link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportQuestions() {
+  downloadJSON('little-arcade-japanese-n4-questions.json', {version:1, questions:questions()});
+  bankStatus('Question bank exported as JSON. Keep the file as a backup.');
+}
+
+function restoreStarters() {
+  const nextBank = {...bank, hidden:[]};
+  if (!write(BANK_KEY, nextBank)) {bankStatus('Could not restore the starter questions.', true); return;}
+  bank = nextBank; renderBank(); updateHome();
+  bankStatus('Starter questions restored. Your own questions are unchanged.');
+}
+
+function downloadTemplate() {
+  downloadJSON('japanese-n4-question-template.json', {version:1, questions:[{
+    category:'kanji', prompt:'「学校」の読み方は？',
+    choices:['がっこう','がくこう','がっこ','がこう'], answer:0,
+    explanation:'学校（がっこう） means school.',
+  }]});
+  bankStatus('Template downloaded. Add questions to its array and import the file here. Answer numbers start at 0 for choice A.');
+}
+
+document.querySelectorAll('.category').forEach(button => button.addEventListener('click', () => {
+  category = button.dataset.category;
+  document.querySelectorAll('.category').forEach(item => {
+    const active = item === button;
+    item.classList.toggle('is-active', active); item.setAttribute('aria-pressed', String(active));
+  });
+  updateHome();
+}));
+$('start').addEventListener('click', startRound);
+$('next').addEventListener('click', next);
+$('again').addEventListener('click', startRound);
+$('results-home').addEventListener('click', () => show('home'));
+$('pause').addEventListener('click', togglePause);
+$('resume').addEventListener('click', togglePause);
+$('play-audio').addEventListener('click', playListening);
+$('sound').addEventListener('click', () => {
+  soundOn = !soundOn; write(SOUND_KEY, soundOn);
+  if (!soundOn) stopAudio();
+  $('sound').textContent = soundOn ? 'Sound on' : 'Sound off';
+  $('sound').setAttribute('aria-pressed', String(soundOn));
+});
+$('sound').textContent = soundOn ? 'Sound on' : 'Sound off';
+$('sound').setAttribute('aria-pressed', String(soundOn));
+$('fullscreen').addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $('app').requestFullscreen();
+  } catch {}
+});
+document.addEventListener('fullscreenchange', () => {$('fullscreen').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';});
+$('open-bank').addEventListener('click', () => {show('bank'); renderBank();});
+$('bank-home').addEventListener('click', () => {updateHome(); show('home');});
+$('edit-category').addEventListener('change', updateEditorFields);
+$('question-form').addEventListener('submit', saveQuestion);
+$('clear-editor').addEventListener('click', clearEditor);
+$('bank-filter').addEventListener('change', renderBank);
+$('import-file').addEventListener('change', event => importQuestions(event.target.files[0]));
+$('export-bank').addEventListener('click', exportQuestions);
+$('download-template').addEventListener('click', downloadTemplate);
+$('restore-starters').addEventListener('click', restoreStarters);
+document.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (event.key.toLowerCase() === 'p' && (currentView === 'play' || currentView === 'pause')) {event.preventDefault(); togglePause(); return;}
+  if (currentView !== 'play') return;
+  if (!answered && /^[1-4]$/.test(event.key)) {event.preventDefault(); answer(Number(event.key) - 1);}
+  else if (answered && event.key === 'Enter') {event.preventDefault(); next();}
+  else if (!answered && event.code === 'Space' && current?.category === 'listening') {event.preventDefault(); playListening();}
+});
+updateHome();
+show('home');

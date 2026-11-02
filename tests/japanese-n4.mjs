@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {STARTER_QUESTIONS} from '../dist/japanese-n4/questions.mjs';
+import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from '../dist/japanese-n4/logic.mjs';
+
+assert.equal(STARTER_QUESTIONS.length, 40);
+for (const category of CATEGORIES) assert.equal(STARTER_QUESTIONS.filter(q => q.category === category).length, 8);
+for (const item of STARTER_QUESTIONS) assert.deepEqual(normalizeQuestion(item, item.id), {
+  ...item, passage:item.passage ?? '', audioText:item.audioText ?? '', audioUrl:item.audioUrl ?? '',
+});
+assert.equal(new Set(STARTER_QUESTIONS.map(q => q.id)).size, STARTER_QUESTIONS.length);
+assert.throws(() => normalizeQuestion({...STARTER_QUESTIONS[0], choices:['a','a','b','c']}), /different/);
+assert.throws(() => normalizeQuestion({...STARTER_QUESTIONS[0], answer:4}), /correct answer/);
+assert.throws(() => normalizeQuestion({...STARTER_QUESTIONS[0], category:'reading'}), /passage/);
+assert.throws(() => normalizeQuestion({...STARTER_QUESTIONS[0], category:'listening'}), /spoken text/);
+
+const deck = STARTER_QUESTIONS.filter(q => q.category === 'kanji');
+const progress = {};
+let turn = 0;
+const first = nextQuestion(deck, 'kanji', progress, turn, null, () => 0);
+turn++; recordAnswer(progress, first.id, false, turn);
+assert.equal(progress[first.id].dueAt, 4);
+let previous = first.id;
+for (let i = 0; i < 3; i++) {
+  const other = nextQuestion(deck, 'kanji', progress, turn, previous, () => 0);
+  assert.notEqual(other.id, first.id, 'missed question should wait for three other answers');
+  previous = other.id;
+  turn++; recordAnswer(progress, other.id, true, turn);
+}
+assert.equal(nextQuestion(deck, 'kanji', progress, turn, previous, () => 0).id, first.id,
+  'missed question should return before untouched questions when due');
+turn++; recordAnswer(progress, first.id, true, turn);
+assert.equal(progress[first.id].streak, 1);
+assert.equal(progress[first.id].dueAt, turn + 5);
+turn++; recordAnswer(progress, first.id, true, turn);
+assert.equal(progress[first.id].dueAt, turn + 10, 'correct recall should lengthen the interval');
+assert.equal(nextQuestion([], 'all', progress, turn, null), null);
+assert.equal(nextQuestion(deck, 'listening', progress, turn, null), null);
+console.log('PASS: 40 validated N4 items, category filters, delayed review, and growing correct-answer intervals.');
