@@ -40,10 +40,19 @@ assert.equal(g.refill,0);assert.equal(g.patrol,patrol,'patrol stays after oxygen
 assert.notEqual(patrol.x,firstX,'patrol keeps moving while player refills');
 patrol.x=W+84;patrol.dir=1;g.player.y=300;step(g,.05);
 assert.equal(patrol.dir,-1,'patrol turns back after crossing an edge');
-g.player.y=SURFACE+28;g.player.inv=0;patrol.x=g.player.x+12;patrol.dir=-1;
+g.player.y=SURFACE+28;g.player.inv=0;patrol.x=g.player.x+130;patrol.dir=-1;
 step(g,.016);
-assert.equal(g.lives,3,'patrol collision at surface costs a submarine');
+assert.equal(g.lives,3,'patrol bow contact at surface costs a submarine');
 assert(g.patrol,'patrol returns after a lost submarine');
+for(const side of [-1,1]){
+  g=game();g.completed=2;g.player.y=SURFACE+28;
+  g.patrol={x:g.player.x+side*155,dir:-side};step(g,.016);
+  assert.equal(g.lives,4,'a visible gap between submarines is safe');
+  g.patrol.x=g.player.x+side*135;step(g,.016);
+  assert.equal(g.lives,3,'either bow detects contact before hulls overlap deeply');
+}
+g=game();g.completed=2;g.player.y=245;g.patrol={x:g.player.x,dir:1};
+step(g,.016);assert.equal(g.lives,4,'patrol does not hit a submarine well below the surface');
 g=game();g.score=9980;g.nextLife=10000;g.enemies.push({type:'shark',x:g.player.x+145,y:g.player.y,vx:0,fire:0,bob:0});fire(g);
 for(let i=0;i<8;i++)step(g,.03);
 assert.equal(g.lives,5,'10,000 points earns a reinforcement');

@@ -2,6 +2,13 @@ export const W = 1200, H = 720, SURFACE = 112, FLOOR = 625;
 export const OXYGEN_SECONDS = 30, OXYGEN_WARNING = 8 / OXYGEN_SECONDS;
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const hit = (a, b, r) => (a.x-b.x)**2 + (a.y-b.y)**2 < r*r;
+function surfaceSubHit(player, patrol) {
+  const patrolY=SURFACE+24, patrolScale=1.05;
+  return player.x-68<patrol.x+68*patrolScale &&
+    player.x+68>patrol.x-68*patrolScale &&
+    player.y-43<patrolY+29*patrolScale &&
+    player.y+29>patrolY-43*patrolScale;
+}
 export function createGame(random = Math.random) {
   return { random, phase: 'ready', time: 0, score: 0, best: 0, wave: 1,
     lives: 4, oxygen: 1, cargo: 0, player: {x: W/2, y: SURFACE+27, dir: 1, inv: 0, fire: 0},
@@ -119,7 +126,7 @@ export function step(g,dt,input={}) {
   if(g.patrol){g.patrol.x+=g.patrol.dir*(120+g.wave*12)*dt;
     if(g.patrol.x<-85){g.patrol.x=-85;g.patrol.dir=1;}
     else if(g.patrol.x>W+85){g.patrol.x=W+85;g.patrol.dir=-1;}
-    if(p.inv<=0&&hit({x:g.patrol.x,y:SURFACE+24},p,73))loseLife(g,'PATROL SUB COLLISION');}
+    if(p.inv<=0&&surfaceSubHit(p,g.patrol))loseLife(g,'PATROL SUB COLLISION');}
   for(const q of g.particles){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=85*dt;q.life-=dt;}
   g.particles=g.particles.filter(q=>q.life>0);
 }

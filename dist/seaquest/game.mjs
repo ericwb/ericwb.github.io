@@ -1,4 +1,4 @@
-import {createGame,start,step,OXYGEN_WARNING} from './model.mjs?v=persistent-patrol';
+import {createGame,start,step,OXYGEN_WARNING} from './model.mjs?v=surface-hitbox';
 import {drawScene} from './art.mjs?v=torpedo-profile';
 import {sound,setMuted} from './audio.mjs';
 import {highScore} from '../high-scores.mjs';
