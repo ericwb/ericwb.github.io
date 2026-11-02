@@ -7,6 +7,7 @@ const BANK_KEY = 'little-arcade-japanese-n4-bank';
 const PROGRESS_KEY = 'little-arcade-japanese-n4-progress';
 const BEST_KEY = 'little-arcade-japanese-n4-best';
 const SOUND_KEY = 'little-arcade-japanese-n4-sound';
+const ROUND_LENGTH = 30;
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
 const starterIds = new Set(STARTER_QUESTIONS.map(q => q.id));
 const read = (key, fallback) => {try {return JSON.parse(localStorage.getItem(key)) ?? fallback;} catch {return fallback;}};
@@ -150,9 +151,9 @@ function renderQuestion() {
   round.lastId = current.id;
   answered = false;
   $('run-label').textContent = LABELS[category].toUpperCase();
-  $('question-count').textContent = `${String(round.answered + 1).padStart(2,'0')} / 10`;
+  $('question-count').textContent = `${String(round.answered + 1).padStart(2,'0')} / ${ROUND_LENGTH}`;
   $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
-  $('progress-fill').style.width = `${round.answered * 10}%`;
+  $('progress-fill').style.width = `${round.answered / ROUND_LENGTH * 100}%`;
   $('question-category').textContent = current.questionAsset ? `WEEK ${current.week} · ${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}` : LABELS[current.category].toUpperCase();
   $('repeat-label').hidden = !(saved.progress[current.id]?.lapses > 0);
   $('question-prompt').textContent = current.questionAsset ? `Book question ${current.number}` : current.prompt;
@@ -243,10 +244,10 @@ function answer(index) {
   $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
   $('next').hidden = false;
-  $('next').textContent = round.answered === 10 ? 'See results →' : 'Next question →';
+  $('next').textContent = round.answered === ROUND_LENGTH ? 'See results →' : 'Next question →';
   $('choice-hint').textContent = 'Press Enter to continue';
   $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
-  $('progress-fill').style.width = `${round.answered * 10}%`;
+  $('progress-fill').style.width = `${round.answered / ROUND_LENGTH * 100}%`;
   $('next').focus({preventScroll:true});
 }
 
@@ -254,17 +255,17 @@ function finishRound() {
   stopAudio();
   clearPrivateImages();
   if (round.score > best) {best = round.score; write(BEST_KEY, best);}
-  $('result-correct').textContent = `${round.correct} / 10`;
+  $('result-correct').textContent = `${round.correct} / ${ROUND_LENGTH}`;
   $('result-score').textContent = String(round.score);
   $('result-reviews').textContent = String(round.missed.size);
-  $('result-summary').textContent = round.correct >= 8 ? 'A strong round. Keep building your recall.' : 'You made progress. The tricky questions will come back soon.';
+  $('result-summary').textContent = round.correct >= ROUND_LENGTH * 0.8 ? 'A strong round. Keep building your recall.' : 'You made progress. The tricky questions will come back soon.';
   updateHome();
   show('result');
 }
 
 function next() {
   if (!answered || currentView !== 'play') return;
-  if (round.answered === 10) finishRound();
+  if (round.answered === ROUND_LENGTH) finishRound();
   else renderQuestion();
 }
 
