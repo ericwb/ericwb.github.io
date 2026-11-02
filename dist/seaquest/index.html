@@ -194,8 +194,8 @@
 <main><div class="heading"><div><span class="eyebrow">ACTIVISION CLASSIC REIMAGINED</span><h1>SEAQUEST<span class="dot">.</span></h1><p>Six divers. One breath. A whole ocean against you.</p></div><div class="record">PERSONAL BEST <strong id="best">0</strong></div></div>
 <section class="stage" id="stage" data-arcade-fullscreen><canvas id="game" width="1200" height="720" aria-label="Seaquest game, controlled with arrow keys or WASD and Space" tabindex="0"></canvas><div class="overlay" id="overlay"><div class="modal"><span class="eyebrow">TREASURE DIVER RESCUE</span><h2 id="overlay-title">Into the deep.</h2><p id="overlay-copy">Collect six divers, then surface to bank them and refill your oxygen. Fire at sharks and enemy submarines. Surfacing early costs a diver; surfacing empty costs a life.</p><div class="controls"><span>MOVE <b>ARROWS / WASD</b></span><span>FIRE <b>SPACE</b></span><span>PAUSE <b>P / ESC</b></span></div><button id="start" class="start" type="button">Launch submarine ↗</button></div></div></section>
 <div class="touch-controls" aria-label="Touch controls"><div class="dpad"><button data-control="up" aria-label="Move up">▲</button><div><button data-control="left" aria-label="Move left">◀</button><button data-control="down" aria-label="Move down">▼</button><button data-control="right" aria-label="Move right">▶</button></div></div><button class="fire" data-control="fire">FIRE</button></div>
-<p class="note">The ocean gets faster each time you surface. The surface patrol appears after your second full delivery. Every 10,000 points earns another submarine.</p></main>
-<script type="module" src="game.mjs?v=torpedo-profile"></script><script id="arcade-screen-controls">
+<p class="note">The ocean gets faster each time you surface. After your second full delivery, an enemy sub keeps patrolling the surface—watch it before coming up. Every 10,000 points earns another submarine.</p></main>
+<script type="module" src="game.mjs?v=persistent-patrol"></script><script id="arcade-screen-controls">
 (() => {
   function initialize() {
     const button = document.getElementById("fullscreen");

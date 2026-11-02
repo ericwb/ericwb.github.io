@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createGame,start,step,fire,SURFACE,OXYGEN_SECONDS,OXYGEN_WARNING} from '../dist/seaquest/model.mjs';
+import {createGame,start,step,fire,W,SURFACE,OXYGEN_SECONDS,OXYGEN_WARNING} from '../dist/seaquest/model.mjs';
 function game(){const g=createGame(()=>.5);start(g);g.diverClock=999;g.enemyClock=999;g.player.y=300;g.player.inv=0;return g;}
 let g=game();
 g.divers.push({x:g.player.x+15,y:g.player.y,vx:0,bob:0});
@@ -34,6 +34,16 @@ for(let i=0;i<8;i++)step(g,.03);
 assert.equal(g.enemies.length,0,'a torpedo destroys a shark');assert.equal(g.score,20);
 g=game();g.completed=2;g.cargo=6;g.surfaceArmed=true;g.player.y=SURFACE+28;
 step(g,.016,{up:true});assert(g.patrol,'surface patrol joins after two full deliveries');
+const patrol=g.patrol,firstX=patrol.x;
+for(let i=0;i<28;i++)step(g,.05);
+assert.equal(g.refill,0);assert.equal(g.patrol,patrol,'patrol stays after oxygen refills');
+assert.notEqual(patrol.x,firstX,'patrol keeps moving while player refills');
+patrol.x=W+84;patrol.dir=1;g.player.y=300;step(g,.05);
+assert.equal(patrol.dir,-1,'patrol turns back after crossing an edge');
+g.player.y=SURFACE+28;g.player.inv=0;patrol.x=g.player.x+12;patrol.dir=-1;
+step(g,.016);
+assert.equal(g.lives,3,'patrol collision at surface costs a submarine');
+assert(g.patrol,'patrol returns after a lost submarine');
 g=game();g.score=9980;g.nextLife=10000;g.enemies.push({type:'shark',x:g.player.x+145,y:g.player.y,vx:0,fire:0,bob:0});fire(g);
 for(let i=0;i<8;i++)step(g,.03);
 assert.equal(g.lives,5,'10,000 points earns a reinforcement');

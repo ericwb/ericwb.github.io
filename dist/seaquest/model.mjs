@@ -26,12 +26,16 @@ export function spawnEnemy(g) {
     y:190+g.random()*370,vx:-side*(sub?76:104)*(1+Math.min(g.wave-1,9)*.12),
     fire:sub?1.2+g.random()*1.7:0,bob:g.random()*7});
 }
+function newPatrol(g) {
+  const fromRight=g.player.x<W/2;
+  return {x:fromRight?W+80:-80,dir:fromRight?-1:1};
+}
 function loseLife(g, cause) {
   if(g.player.inv>0||g.phase!=='playing') return;
   event(g,'explode',g.player.x,g.player.y); burst(g,g.player.x,g.player.y,'#ffb963',28);
   g.lives--; g.cargo=Math.max(0,g.cargo-1); g.oxygen=1;
   g.player.x=W/2;g.player.y=SURFACE+29;g.player.inv=2.6;g.refill=0;
-  g.shots=[];g.enemies=[];g.patrol=null;
+  g.shots=[];g.enemies=[];g.patrol=g.completed>=2&&g.lives>0?newPatrol(g):null;
   g.message=cause;g.messageTime=2;
   if(g.lives<=0){g.phase='gameover';g.message='MISSION OVER';g.messageTime=999;event(g,'gameover',W/2,H/2);}
 }
@@ -45,7 +49,7 @@ function surface(g) {
     event(g,'delivery',g.player.x,g.player.y);
   } else {g.cargo--;g.message='SURFACED EARLY • ONE DIVER LOST';event(g,'early',g.player.x,g.player.y);}
   g.surfacings++;g.messageTime=2.4;g.refill=1.35;g.oxygen=0;g.surfaceArmed=false;
-  if(g.completed>=2 && !g.patrol) g.patrol={x:g.player.x< W/2?W+70:-70,dir:g.player.x<W/2?-1:1};
+  if(g.completed>=2 && !g.patrol) g.patrol=newPatrol(g);
 }
 export function fire(g) {
   if(g.phase!=='playing'||g.refill>0||g.player.fire>0||g.player.y<SURFACE+35) return false;
@@ -58,7 +62,7 @@ export function step(g,dt,input={}) {
   const p=g.player;p.inv=Math.max(0,p.inv-dt);p.fire=Math.max(0,p.fire-dt);
   g.messageTime=Math.max(0,g.messageTime-dt);
   if(g.refill>0){g.refill=Math.max(0,g.refill-dt);g.oxygen=1-g.refill/1.35;
-    if(g.refill===0){g.oxygen=1;g.patrol=null;event(g,'refilled',p.x,p.y);}
+    if(g.refill===0){g.oxygen=1;event(g,'refilled',p.x,p.y);}
   } else {
     const dx=(input.right?1:0)-(input.left?1:0),dy=(input.down?1:0)-(input.up?1:0);
     if(dx)p.dir=Math.sign(dx);
@@ -113,6 +117,8 @@ export function step(g,dt,input={}) {
   }
   g.shots=g.shots.filter(s=>s.life>0&&s.x>-40&&s.x<W+40);
   if(g.patrol){g.patrol.x+=g.patrol.dir*(120+g.wave*12)*dt;
+    if(g.patrol.x<-85){g.patrol.x=-85;g.patrol.dir=1;}
+    else if(g.patrol.x>W+85){g.patrol.x=W+85;g.patrol.dir=-1;}
     if(p.inv<=0&&hit({x:g.patrol.x,y:SURFACE+24},p,73))loseLife(g,'PATROL SUB COLLISION');}
   for(const q of g.particles){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=85*dt;q.life-=dt;}
   g.particles=g.particles.filter(q=>q.life>0);
