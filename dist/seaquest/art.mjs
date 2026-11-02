@@ -46,10 +46,6 @@ export function drawSub(c,x,y,dir=1,t=0,enemy=false,scale=1){
   for(const px of [-83,-77,-71,-65])line(c,[[px,-3],[px+1,5]],'#1d343e',1);
   for(const px of [-36,57])line(c,[[px,-11],[px,11]],'#e2e7dc29',.8);
   c.fillStyle=trim;c.font='bold 6px Arial';c.fillText(enemy?'R-2':'01',47,8);
-  // A small side torpedo tube sits just aft of the rounded bow.
-  ellipse(c,85,2,4.7,3.8,'#a6b1ae');
-  ellipse(c,85,2,3.4,2.7,'#0a2029');
-  line(c,[[82,-1],[85,-1]],'#e0e8df8c',.8);
   c.restore();
 }
 export function drawDiver(c,x,y,dir=1,t=0){
