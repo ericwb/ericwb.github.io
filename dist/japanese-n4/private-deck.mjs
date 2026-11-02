@@ -1,0 +1,85 @@
+const MAGIC = 'N4DECK01';
+const DATABASE = 'little-arcade-private-japanese';
+const STORE = 'decks';
+const KEY = 'book';
+const MAX_SIZE = 120_000_000;
+const CATEGORIES = new Set(['kanji', 'vocabulary', 'grammar']);
+
+export async function parsePrivateDeck(file) {
+  if (!(file instanceof Blob) || file.size < 64 || file.size > MAX_SIZE) throw Error('Choose a valid private deck under 120 MB.');
+  const header = new DataView(await file.slice(0, 12).arrayBuffer());
+  const magic = Array.from({length: 8}, (_, i) => String.fromCharCode(header.getUint8(i))).join('');
+  if (magic !== MAGIC) throw Error('This is not a Little Arcade private book deck.');
+  const length = header.getUint32(8);
+  if (length < 50 || length > 2_000_000 || 12 + length >= file.size) throw Error('The private deck header is invalid.');
+  let manifest;
+  try { manifest = JSON.parse(await file.slice(12, 12 + length).text()); }
+  catch { throw Error('The private deck index could not be read.'); }
+  if (manifest?.format !== 'little-arcade-private-n4-deck' || manifest.version !== 1) throw Error('Unsupported private deck version.');
+  if (!Array.isArray(manifest.questions) || manifest.questions.length < 1 || manifest.questions.length > 1000) throw Error('The private deck has an invalid question count.');
+  if (!manifest.assets || typeof manifest.assets !== 'object') throw Error('The private deck has no images.');
+  const payloadLength = file.size - 12 - length;
+  for (const asset of Object.values(manifest.assets)) {
+    if (!Number.isSafeInteger(asset?.offset) || !Number.isSafeInteger(asset?.length) ||
+        asset.offset < 0 || asset.length < 100 || asset.offset + asset.length > payloadLength) throw Error('The private deck contains an invalid image.');
+  }
+  const ids = new Set();
+  for (const question of manifest.questions) {
+    if (typeof question?.id !== 'string' || !/^private-book-\d{3,4}$/.test(question.id) || ids.has(question.id) ||
+        !Number.isInteger(question.number) || question.number < 1 || question.number > 1000 ||
+        !CATEGORIES.has(question.category) || ![2, 4].includes(question.choiceCount) ||
+        !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.choiceCount ||
+        !manifest.assets[question.questionAsset] || !manifest.assets[question.explanationAsset]) {
+      throw Error('The private deck contains an invalid question.');
+    }
+    ids.add(question.id);
+  }
+  return {manifest, payloadStart: 12 + length};
+}
+
+function database() {
+  return new Promise((resolve, reject) => {
+    if (!globalThis.indexedDB) {reject(Error('Local browser storage is unavailable.')); return;}
+    const request = indexedDB.open(DATABASE, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || Error('Could not open local browser storage.'));
+  });
+}
+
+async function transact(mode, action) {
+  const db = await database();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE, mode);
+      const request = action(transaction.objectStore(STORE));
+      let result;
+      request.onsuccess = () => { result = request.result; };
+      request.onerror = () => reject(request.error || Error('Local browser storage failed.'));
+      transaction.onabort = () => reject(transaction.error || Error('Local browser storage failed.'));
+      transaction.oncomplete = () => resolve(result);
+    });
+  } finally { db.close(); }
+}
+
+export async function savePrivateDeck(file) {
+  const parsed = await parsePrivateDeck(file);
+  await transact('readwrite', store => store.put({file, ...parsed}, KEY));
+  return {file, ...parsed};
+}
+
+export async function loadPrivateDeck() {
+  const record = await transact('readonly', store => store.get(KEY));
+  return record?.file && record?.manifest ? record : null;
+}
+
+export async function removePrivateDeck() {
+  await transact('readwrite', store => store.delete(KEY));
+}
+
+export function privateAssetUrl(deck, assetId) {
+  const asset = deck.manifest.assets[assetId];
+  if (!asset) throw Error('Image missing from private deck.');
+  return URL.createObjectURL(deck.file.slice(deck.payloadStart + asset.offset,
+    deck.payloadStart + asset.offset + asset.length, 'image/jpeg'));
+}

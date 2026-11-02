@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101b29">
   <meta name="description" content="Practice JLPT N4 kanji, vocabulary, grammar, reading, and listening with adaptive multiple-choice questions.">
   <title>Japanese N4 — Little Arcade</title>
-  <link rel="stylesheet" href="style.css?v=n4-launch">
+  <link rel="stylesheet" href="style.css?v=private-book">
 </head>
 <body>
 <div id="app">
@@ -37,8 +37,10 @@
             <button class="category" data-category="grammar" type="button" aria-pressed="false"><span class="category-symbol">文</span><strong>Grammar</strong><small>Build the sentence</small></button>
             <button class="category" data-category="reading" type="button" aria-pressed="false"><span class="category-symbol">読</span><strong>Reading</strong><small>Short passages</small></button>
             <button class="category" data-category="listening" type="button" aria-pressed="false"><span class="category-symbol">聴</span><strong>Listening</strong><small>Hear the meaning</small></button>
+            <button id="book-category" class="category" data-category="book" type="button" aria-pressed="false" hidden><span class="category-symbol">本</span><strong>Private book</strong><small id="book-category-count">500 questions</small></button>
           </div>
           <div class="launch-row"><span id="category-count">40 questions in this set</span><button id="start" class="primary" type="button">Start 10 questions <span aria-hidden="true">↗</span></button></div>
+          <div class="private-import"><div><span class="eyebrow">YOUR PRIVATE BOOK</span><p id="private-deck-status" role="status">Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.</p></div><div class="private-import-actions"><label class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="remove-private-deck" class="secondary" type="button" hidden>Remove from browser</button></div></div>
         </div>
         <aside class="progress-panel" aria-label="Your progress">
           <span class="eyebrow">YOUR JOURNEY</span><div class="progress-art" aria-hidden="true"><span>日</span><span>本</span><span>語</span></div>
@@ -56,8 +58,9 @@
         <div id="passage-wrap" class="passage-wrap" hidden><span class="eyebrow">READ THIS</span><p id="question-passage" lang="ja"></p></div>
         <div id="audio-wrap" class="audio-wrap" hidden><div><span class="eyebrow">LISTEN FIRST</span><p>Play the conversation, then choose an answer.</p></div><button id="play-audio" class="audio-button" type="button" aria-label="Play Japanese audio">▶ Play audio</button></div>
         <h2 id="question-prompt" lang="ja" tabindex="-1"></h2>
+        <img id="book-question-image" class="book-question-image" alt="Question and answer choices from your private book" hidden>
         <div id="choices" class="choices" role="group" aria-label="Answer choices"></div>
-        <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><p id="feedback-explanation"></p><p id="audio-transcript" lang="ja" hidden></p></div>
+        <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><p id="feedback-explanation"></p><img id="book-explanation-image" class="book-explanation-image" alt="Answer and explanation from your private book" hidden><p id="audio-transcript" lang="ja" hidden></p></div>
         <div class="question-footer"><span id="choice-hint">Press 1–4 to answer</span><button id="next" class="primary" type="button" hidden>Next question →</button></div>
       </article>
     </section>
@@ -75,6 +78,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=n4-launch"></script>
+<script type="module" src="game.mjs?v=private-book"></script>
 </body>
 </html>

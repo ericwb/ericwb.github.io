@@ -1,12 +1,13 @@
 import {STARTER_QUESTIONS} from './questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
+import {loadPrivateDeck, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs';
 
 const $ = id => document.getElementById(id);
 const BANK_KEY = 'little-arcade-japanese-n4-bank';
 const PROGRESS_KEY = 'little-arcade-japanese-n4-progress';
 const BEST_KEY = 'little-arcade-japanese-n4-best';
 const SOUND_KEY = 'little-arcade-japanese-n4-sound';
-const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening'};
+const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
 const starterIds = new Set(STARTER_QUESTIONS.map(q => q.id));
 const read = (key, fallback) => {try {return JSON.parse(localStorage.getItem(key)) ?? fallback;} catch {return fallback;}};
 const write = (key, value) => {try {localStorage.setItem(key, JSON.stringify(value)); return true;} catch {return false;}};
@@ -25,6 +26,26 @@ let paused = false;
 let currentView = 'home';
 let audio = null;
 let audioContext = null;
+let privateDeck = null;
+let privateUrls = [];
+
+function clearPrivateImages() {
+  for (const url of privateUrls) URL.revokeObjectURL(url);
+  privateUrls = [];
+  $('book-question-image').removeAttribute('src');
+  $('book-explanation-image').removeAttribute('src');
+}
+
+function showPrivateImage(element, assetId) {
+  const url = privateAssetUrl(privateDeck, assetId);
+  privateUrls.push(url);
+  element.src = url;
+  element.hidden = false;
+}
+
+function studyQuestions() {
+  return category === 'book' ? (privateDeck?.manifest.questions ?? []) : questions();
+}
 
 function questions() {
   const hidden = new Set(bank.hidden);
@@ -104,8 +125,8 @@ function speakListening() {
 }
 
 function updateHome() {
-  const deck = questions();
-  const count = deck.filter(q => category === 'all' || q.category === category).length;
+  const deck = studyQuestions();
+  const count = deck.filter(q => category === 'all' || category === 'book' || q.category === category).length;
   $('category-count').textContent = `${count} question${count === 1 ? '' : 's'} in this set`;
   $('start').disabled = count === 0;
   const records = Object.values(saved.progress).filter(p => p && Number.isFinite(p.seen));
@@ -122,7 +143,8 @@ function updateHome() {
 
 function renderQuestion() {
   stopAudio();
-  current = nextQuestion(questions(), category, saved.progress, saved.turn, round.lastId);
+  clearPrivateImages();
+  current = nextQuestion(studyQuestions(), category === 'book' ? 'all' : category, saved.progress, saved.turn, round.lastId);
   if (!current) {show('home'); return;}
   round.lastId = current.id;
   answered = false;
@@ -130,17 +152,33 @@ function renderQuestion() {
   $('question-count').textContent = `${String(round.answered + 1).padStart(2,'0')} / 10`;
   $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
   $('progress-fill').style.width = `${round.answered * 10}%`;
-  $('question-category').textContent = LABELS[current.category].toUpperCase();
+  $('question-category').textContent = current.questionAsset ? `WEEK ${current.week} · ${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}` : LABELS[current.category].toUpperCase();
   $('repeat-label').hidden = !(saved.progress[current.id]?.lapses > 0);
-  $('question-prompt').textContent = current.prompt;
+  $('question-prompt').textContent = current.questionAsset ? `Book question ${current.number}` : current.prompt;
+  $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
+  $('book-question-image').hidden = true;
+  $('book-explanation-image').hidden = true;
+  if (current.questionAsset) showPrivateImage($('book-question-image'), current.questionAsset);
   $('question-passage').textContent = current.passage;
   $('passage-wrap').hidden = current.category !== 'reading';
   $('audio-wrap').hidden = current.category !== 'listening';
   $('feedback').hidden = true;
   $('audio-transcript').hidden = true;
   $('next').hidden = true;
-  $('choice-hint').textContent = current.category === 'listening' ? 'Play audio · press 1–4 to answer' : 'Press 1–4 to answer';
+  $('choice-hint').textContent = current.questionAsset ? `Choose the number printed in the book · press 1–${current.choiceCount}` : current.category === 'listening' ? 'Play audio · press 1–4 to answer' : 'Press 1–4 to answer';
   const choices = $('choices'); choices.replaceChildren();
+  if (current.questionAsset) {
+    shownAnswer = current.answer;
+    for (let index = 0; index < current.choiceCount; index++) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'choice book-choice';
+      button.textContent = `Choice ${index + 1}`;
+      button.addEventListener('click', () => answer(index));
+      choices.append(button);
+    }
+    $('question-prompt').focus({preventScroll:true});
+    return;
+  }
   const order = [0, 1, 2, 3];
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -160,7 +198,7 @@ function renderQuestion() {
 }
 
 function startRound() {
-  if (!questions().some(q => category === 'all' || q.category === category)) return;
+  if (!studyQuestions().some(q => category === 'all' || category === 'book' || q.category === category)) return;
   round = {answered:0, correct:0, score:0, streak:0, missed:new Set(), lastId:null};
   paused = false;
   show('play');
@@ -187,9 +225,13 @@ function answer(index) {
     if (i === shownAnswer) button.classList.add('is-correct');
     if (i === index && !correct) button.classList.add('is-wrong');
   });
-  $('feedback-heading').textContent = correct ? '✓ Correct — nice work.' : `↻ Keep this one close. The answer is ${'ABCD'[shownAnswer]}.`;
+  $('feedback-heading').textContent = correct ? '✓ Correct — nice work.' : `↻ Keep this one close. The answer is ${current.questionAsset ? shownAnswer + 1 : 'ABCD'[shownAnswer]}.`;
   $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
-  $('feedback-explanation').textContent = current.explanation;
+  $('feedback-explanation').textContent = current.questionAsset
+    ? current.review ? `This review question revisits question ${current.explanationNumber}. The original explanation is below.` : 'The book’s answer and explanation are below.'
+    : current.explanation;
+  $('book-explanation-image').hidden = true;
+  if (current.questionAsset) showPrivateImage($('book-explanation-image'), current.explanationAsset);
   $('feedback').hidden = false;
   $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
@@ -203,6 +245,7 @@ function answer(index) {
 
 function finishRound() {
   stopAudio();
+  clearPrivateImages();
   if (round.score > best) {best = round.score; write(BEST_KEY, best);}
   $('result-correct').textContent = `${round.correct} / 10`;
   $('result-score').textContent = String(round.score);
@@ -372,6 +415,42 @@ function downloadTemplate() {
   bankStatus('Template downloaded. Add questions to its array and import the file here. Answer numbers start at 0 for choice A.');
 }
 
+function updatePrivateDeck() {
+  const count = privateDeck?.manifest.questions.length ?? 0;
+  $('book-category').hidden = count === 0;
+  $('book-category-count').textContent = `${count} image questions`;
+  $('remove-private-deck').hidden = count === 0;
+  $('private-deck-status').textContent = count
+    ? `${count} questions from your private N4–N5 book are ready. Stored only in this browser on this device.`
+    : 'Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.';
+  updateHome();
+}
+
+async function importPrivateBook(file) {
+  if (!file) return;
+  $('private-deck-status').textContent = 'Importing your private deck into this browser…';
+  try {
+    privateDeck = await savePrivateDeck(file);
+    updatePrivateDeck();
+    $('book-category').click();
+  } catch (error) {
+    $('private-deck-status').textContent = `Import failed: ${error.message}`;
+  }
+  $('private-deck-file').value = '';
+}
+
+async function forgetPrivateBook() {
+  try {
+    await removePrivateDeck();
+    clearPrivateImages();
+    privateDeck = null;
+    if (category === 'book') document.querySelector('.category[data-category="all"]').click();
+    updatePrivateDeck();
+  } catch (error) {
+    $('private-deck-status').textContent = `Could not remove local deck: ${error.message}`;
+  }
+}
+
 document.querySelectorAll('.category').forEach(button => button.addEventListener('click', () => {
   category = button.dataset.category;
   document.querySelectorAll('.category').forEach(item => {
@@ -412,6 +491,8 @@ $('import-file').addEventListener('change', event => importQuestions(event.targe
 $('export-bank').addEventListener('click', exportQuestions);
 $('download-template').addEventListener('click', downloadTemplate);
 $('restore-starters').addEventListener('click', restoreStarters);
+$('private-deck-file').addEventListener('change', event => importPrivateBook(event.target.files[0]));
+$('remove-private-deck').addEventListener('click', forgetPrivateBook);
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,textarea,select,[contenteditable]')) return;
   if (event.key.toLowerCase() === 'p' && (currentView === 'play' || currentView === 'pause')) {event.preventDefault(); togglePause(); return;}
@@ -422,3 +503,5 @@ document.addEventListener('keydown', event => {
 });
 updateHome();
 show('home');
+loadPrivateDeck().then(deck => {privateDeck = deck; updatePrivateDeck();})
+  .catch(error => {$('private-deck-status').textContent = `Local deck unavailable: ${error.message}`;});
