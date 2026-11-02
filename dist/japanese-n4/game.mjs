@@ -284,7 +284,7 @@ function finishRound() {
       ? `All 500 seen. ${bookJourney.missed.length} missed question${bookJourney.missed.length === 1 ? '' : 's'} remain in your review queue.`
       : round.correct >= round.answered * 0.8 ? 'A strong round. Keep building your recall.' : 'You made progress. The tricky questions will come back soon.';
   $('result-note').textContent = category === 'book'
-    ? bookJourneyStats(bookJourney).complete ? 'Your book journey is complete. You can start it again from the home screen.'
+    ? bookJourneyStats(bookJourney).complete ? 'Your book journey is complete. You can reset it from the home screen.'
       : bookJourneyStats(bookJourney).firstPassComplete ? 'The review queue repeats missed questions until each is answered correctly.'
         : 'Missed book questions wait until you have reached question 500.'
     : 'Missed questions stay in your review queue for the next round.';
@@ -454,7 +454,7 @@ function updatePrivateDeck() {
   $('book-category').hidden = !ready;
   $('book-category-count').textContent = `${count} image questions`;
   $('remove-private-deck').hidden = count === 0;
-  $('restart-book-journey').hidden = !ready || !bookJourneyStats(bookJourney).complete;
+  $('reset-book-progress').hidden = !ready;
   $('private-deck-status').textContent = ready
     ? `${count} questions from your private N4–N5 book are ready. Stored only in this browser on this device.`
     : count ? 'Your imported book deck needs the updated review answer keys. Import the updated .n4deck file again.'
@@ -487,11 +487,23 @@ async function forgetPrivateBook() {
   }
 }
 
-function restartBookJourney() {
-  if (!confirm('Start the 500-question book sequence again from question 1?')) return;
-  bookJourney = normalizeBookJourney(null);
-  write(BOOK_JOURNEY_KEY, bookJourney);
+function resetBookProgress() {
+  if (!confirm('Reset the 500-question book progress? This clears your book answers and starts again at question 1.')) return;
+  const nextJourney = normalizeBookJourney(null);
+  const nextSaved = {...saved, progress:Object.fromEntries(Object.entries(saved.progress).filter(([id]) => !id.startsWith('private-book-')))};
+  if (!write(BOOK_JOURNEY_KEY, nextJourney)) {
+    $('private-deck-status').textContent = 'Could not reset book progress. Browser storage is unavailable.';
+    return;
+  }
+  if (!write(PROGRESS_KEY, nextSaved)) {
+    write(BOOK_JOURNEY_KEY, bookJourney);
+    $('private-deck-status').textContent = 'Could not reset book progress. Browser storage is unavailable.';
+    return;
+  }
+  bookJourney = nextJourney;
+  saved = nextSaved;
   updatePrivateDeck();
+  $('private-deck-status').textContent = 'Book progress reset. Your next question is 1 of 500.';
 }
 
 document.querySelectorAll('.category').forEach(button => button.addEventListener('click', () => {
@@ -534,7 +546,7 @@ $('download-template').addEventListener('click', downloadTemplate);
 $('restore-starters').addEventListener('click', restoreStarters);
 $('private-deck-file').addEventListener('change', event => importPrivateBook(event.target.files[0]));
 $('remove-private-deck').addEventListener('click', forgetPrivateBook);
-$('restart-book-journey').addEventListener('click', restartBookJourney);
+$('reset-book-progress').addEventListener('click', resetBookProgress);
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,textarea,select,[contenteditable]')) return;
   if (currentView !== 'play') return;
