@@ -13,7 +13,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/scorched-earth/index.html`: sequential tank artillery, destructible mountains, weapon shopping and local multiplayer.
 - `dist/seaquest/index.html`: underwater rescue, six-diver deliveries, oxygen management, sharks, submarines and a persistent surface patrol.
 
-Seaquest controls: arrows or WASD move the submarine, hold Space to fire, and P or Escape pauses. Save six divers and surface for points, oxygen, and a harder wave. Touch and gamepad controls are supported. Its rules follow the original Activision manual; `dist/seaquest/credits.txt` records the reference. The steel military-style submarines, bow torpedo tubes, other graphics, code, and synthesized effects are new.
+Seaquest controls: arrows or WASD move the submarine, hold Space to fire, and P or Escape pauses. Save six divers and surface for points, oxygen, and a harder wave. Touch and gamepad controls are supported. Its rules follow the original Activision manual; `dist/seaquest/credits.txt` records the reference. The submarines use a long, slim military profile inspired by the supplied reference, with bow torpedo tubes. All graphics, code, and synthesized effects are new.
 
 ## Play locally
 

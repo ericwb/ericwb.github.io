@@ -2,12 +2,16 @@ export const W = 1200, H = 720, SURFACE = 112, FLOOR = 625;
 export const OXYGEN_SECONDS = 30, OXYGEN_WARNING = 8 / OXYGEN_SECONDS;
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const hit = (a, b, r) => (a.x-b.x)**2 + (a.y-b.y)**2 < r*r;
+const nearHull = (point, sub, halfLength, radius) => {
+  const dx=Math.max(0,Math.abs(point.x-sub.x)-halfLength);
+  return dx*dx+(point.y-sub.y)**2<radius*radius;
+};
+function submarineHit(a,b,bScale=1) {
+  return Math.abs(a.x-b.x)<108*(1+bScale) &&
+    a.y-37<b.y+21*bScale && a.y+21>b.y-37*bScale;
+}
 function surfaceSubHit(player, patrol) {
-  const patrolY=SURFACE+24, patrolScale=1.05;
-  return player.x-68<patrol.x+68*patrolScale &&
-    player.x+68>patrol.x-68*patrolScale &&
-    player.y-43<patrolY+29*patrolScale &&
-    player.y+29>patrolY-43*patrolScale;
+  return submarineHit(player,{x:patrol.x,y:SURFACE+24},1.05);
 }
 export function createGame(random = Math.random) {
   return { random, phase: 'ready', time: 0, score: 0, best: 0, wave: 1,
@@ -60,7 +64,7 @@ function surface(g) {
 }
 export function fire(g) {
   if(g.phase!=='playing'||g.refill>0||g.player.fire>0||g.player.y<SURFACE+35) return false;
-  g.shots.push({x:g.player.x+g.player.dir*75,y:g.player.y+2,vx:g.player.dir*670,owner:'player',life:1.8});
+  g.shots.push({x:g.player.x+g.player.dir*105,y:g.player.y+2,vx:g.player.dir*670,owner:'player',life:1.8});
   g.player.fire=.16;event(g,'fire',g.player.x,g.player.y);return true;
 }
 export function step(g,dt,input={}) {
@@ -73,7 +77,7 @@ export function step(g,dt,input={}) {
   } else {
     const dx=(input.right?1:0)-(input.left?1:0),dy=(input.down?1:0)-(input.up?1:0);
     if(dx)p.dir=Math.sign(dx);
-    p.x=clamp(p.x+dx*300*dt,52,W-52);p.y=clamp(p.y+dy*250*dt,SURFACE+27,FLOOR-38);
+    p.x=clamp(p.x+dx*300*dt,128,W-128);p.y=clamp(p.y+dy*250*dt,SURFACE+27,FLOOR-38);
     if(p.y>SURFACE+51)g.surfaceArmed=true;
     if(g.surfaceArmed && p.y<=SURFACE+29 && input.up) surface(g);
     if(p.y>SURFACE+30){g.oxygen=Math.max(0,g.oxygen-dt/OXYGEN_SECONDS);
@@ -86,7 +90,7 @@ export function step(g,dt,input={}) {
   if(g.diverClock<=0 && g.divers.length<5){spawnDiver(g);g.diverClock=1.75+g.random()*1.2;}
   if(g.enemyClock<=0 && g.enemies.length<Math.min(7,2+Math.floor(g.wave/2))){spawnEnemy(g);g.enemyClock=Math.max(.85,2.5-g.wave*.08)+g.random()*.9;}
   for(const d of g.divers){d.x+=d.vx*dt;d.bob+=dt*3;d.y+=Math.sin(d.bob)*dt*5;
-    if(hit(p,d,42)&&g.cargo<6&&g.refill===0){g.cargo++;d.dead=true;event(g,'rescue',d.x,d.y);burst(g,d.x,d.y,'#9fe9db',8);
+    if(nearHull(d,p,102,31)&&g.cargo<6&&g.refill===0){g.cargo++;d.dead=true;event(g,'rescue',d.x,d.y);burst(g,d.x,d.y,'#9fe9db',8);
       if(g.cargo===6){g.message='SIX ABOARD • SURFACE NOW';g.messageTime=3;event(g,'full',p.x,p.y);}}
   }
   g.divers=g.divers.filter(d=>!d.dead&&d.x>-60&&d.x<W+60);
@@ -111,16 +115,20 @@ export function step(g,dt,input={}) {
     }
     if(e.type==='sub'){e.fire-=dt;const forward=Math.sign(e.vx);
       if(e.fire<=0&&(p.x-e.x)*forward>0&&Math.abs(e.x-p.x)<680&&p.y>SURFACE+35){
-      g.shots.push({x:e.x+forward*64,y:e.y+2,vx:forward*320,owner:'enemy',life:3});
+      g.shots.push({x:e.x+forward*93,y:e.y+2,vx:forward*320,owner:'enemy',life:3});
       e.fire=2.1+g.random()*1.3;event(g,'enemyFire',e.x,e.y);}}
-    if(p.inv<=0&&g.refill===0&&hit(p,e,e.type==='shark'?53:58))loseLife(g,'SUBMARINE LOST');
+    if(p.inv<=0&&g.refill===0&&(
+      e.type==='shark'?nearHull(e,p,107,53):submarineHit(p,e,.86)
+    ))loseLife(g,'SUBMARINE LOST');
   }
   g.divers=g.divers.filter(d=>!d.dead);
   g.enemies=g.enemies.filter(e=>!e.dead&&e.x>-110&&e.x<W+110);
   for(const s of g.shots){s.x+=s.vx*dt;s.life-=dt;
-    if(s.owner==='player'){for(const e of g.enemies){if(!e.dead&&hit(s,e,e.type==='shark'?37:42)){
+    if(s.owner==='player'){for(const e of g.enemies){if(!e.dead&&(
+      e.type==='shark'?hit(s,e,37):nearHull(s,e,92,23)
+    )){
       s.life=0;e.dead=true;score(g,Math.min(90,20+g.completed*10));event(g,'hit',e.x,e.y);burst(g,e.x,e.y,e.type==='shark'?'#a4ddd7':'#ffb46c',16);break;}}}
-    else if(p.inv<=0&&g.refill===0&&hit(s,p,36)){s.life=0;loseLife(g,'HIT BY TORPEDO');}
+    else if(p.inv<=0&&g.refill===0&&nearHull(s,p,107,23)){s.life=0;loseLife(g,'HIT BY TORPEDO');}
   }
   g.shots=g.shots.filter(s=>s.life>0&&s.x>-40&&s.x<W+40);
   if(g.patrol){g.patrol.x+=g.patrol.dir*(120+g.wave*12)*dt;

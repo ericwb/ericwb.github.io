@@ -7,56 +7,49 @@ function glow(c,x,y,r,color){const g=c.createRadialGradient(x,y,0,x,y,r);g.addCo
 function bubble(c,x,y,r,alpha=1){c.strokeStyle=`rgba(161,244,245,${.24*alpha})`;c.lineWidth=1.5;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke();ellipse(c,x-r*.28,y-r*.3,r*.16,r*.16,`rgba(225,255,255,${.5*alpha})`);}
 export function drawSub(c,x,y,dir=1,t=0,enemy=false,scale=1){
   c.save();c.translate(x,y);c.scale(dir*scale,scale);
-  const dark=enemy?'#30363e':'#203946';
-  const trim=enemy?'#d47867':'#dec47e';
-  glow(c,30,3,84,enemy?'#fb684012':'#a6dbd41b');
-  // The shaft and blades are seen edge-on. Their narrow vertical blur changes
-  // with the spin phase, without turning a front-facing propeller toward us.
-  line(c,[[-57,4],[-77,4]],dark,4);
-  ellipse(c,-78,4,3.5,15,enemy?'#a9afb930':'#b2cfd036');
-  const spin=t*19,bladeLift=Math.cos(spin)*8,bladeDepth=Math.sin(spin)*2;
-  ellipse(c,-78+bladeDepth,4+bladeLift,2.2,6,enemy?'#c1c9c7a8':'#c1ddd6b8');
-  ellipse(c,-78-bladeDepth,4-bladeLift,2.2,6,enemy?'#c1c9c7a8':'#c1ddd6b8');
-  ellipse(c,-77,4,3.5,3.5,dark);
-  // Stern control planes and a low keel are visible behind the pressure hull.
-  poly(c,[[-48,-4],[-65,-24],[-68,-23],[-61,5]],enemy?'#4d4c51':'#3c5961');
-  poly(c,[[-49,9],[-65,25],[-68,22],[-61,1]],enemy?'#414349':'#304b56');
-  poly(c,[[-19,13],[-13,27],[8,22],[12,13]],enemy?'#3c3f45':'#294651');
-  // The sail has a sloped leading edge, bridge sensor and twin masts.
-  const sail=c.createLinearGradient(0,-44,0,-12);
-  sail.addColorStop(0,enemy?'#7b7c7d':'#849ba0');
-  sail.addColorStop(.55,enemy?'#555b61':'#54727c');
-  sail.addColorStop(1,enemy?'#2c3942':'#284855');
-  c.fillStyle=sail;c.beginPath();c.moveTo(-14,-13);c.lineTo(-10,-33);
-  c.quadraticCurveTo(-8,-41,0,-42);c.lineTo(17,-42);
-  c.quadraticCurveTo(24,-41,27,-34);c.lineTo(31,-13);c.closePath();c.fill();
-  line(c,[[-9,-35],[20,-35]],enemy?'#a5a4a18c':'#c3d8d4a3',1.5);
-  line(c,[[1,-42],[1,-54],[8,-54]],'#748c90',2.2);
-  line(c,[[15,-42],[15,-49]],'#657d83',1.8);
-  poly(c,[[16,-32],[23,-32],[24,-28],[16,-28]],'#142e3a');
-  // A long matte hull replaces the former rounded, windowed rescue craft.
-  const hull=c.createLinearGradient(0,-19,0,24);
-  hull.addColorStop(0,enemy?'#9c9995':'#b0c3c0');
-  hull.addColorStop(.3,enemy?'#6f7376':'#728e93');
-  hull.addColorStop(.62,enemy?'#4c555c':'#3e606d');
-  hull.addColorStop(1,enemy?'#232f39':'#183642');
-  c.fillStyle=hull;c.beginPath();c.moveTo(-59,-5);
-  c.bezierCurveTo(-41,-18,25,-20,49,-12);
-  c.quadraticCurveTo(66,-8,69,1);c.quadraticCurveTo(66,10,49,15);
-  c.bezierCurveTo(24,23,-40,23,-59,11);c.quadraticCurveTo(-65,3,-59,-5);c.fill();
-  c.strokeStyle=enemy?'#27333b':'#14333f';c.lineWidth=1.7;c.stroke();
-  line(c,[[-52,-9],[-24,-14],[22,-14],[49,-8]],enemy?'#d6d1c380':'#deeee1a3',1.7);
-  line(c,[[-48,11],[-13,17],[22,17],[47,11]],enemy?'#202c3399':'#102b3799',1.5);
-  line(c,[[-46,2],[-13,3],[22,3],[45,2]],trim,1.6);
-  // Quiet plating and ballast grilles keep the military profile readable.
-  for(const px of [-41,-35,-29])line(c,[[px,-1],[px+1,7]],enemy?'#303a42':'#244651',1.5);
-  for(const px of [-18,27])line(c,[[px,-12],[px-1,13]],enemy?'#c5c6b436':'#d7e5d833',1);
-  c.fillStyle=trim;c.font='bold 7px Arial';c.fillText(enemy?'R-2':'01',-4,12);
-  // This is the one visible bow opening; torpedoes leave along its centerline.
-  ellipse(c,58,2,7.1,5.5,enemy?'#bdaba1':'#c5d5cb');
-  ellipse(c,58,2,5.3,4.1,'#142c36');
-  ellipse(c,58,2,3.7,2.6,'#071d29');
-  line(c,[[55,-2],[60,-2]],'#dbe8e0a6',1);
+  const trim=enemy?'#a87470':'#c7b988';
+  // Reference-inspired long pressure hull, low sail, stern planes and shrouded screw.
+  line(c,[[-99,1],[-121,1]],enemy?'#30343a':'#263c45',4);
+  const spin=t*19,bladeLift=Math.cos(spin)*7,bladeDepth=Math.sin(spin)*1.5;
+  ellipse(c,-124,1,3,14,'#c2d3d02a');
+  ellipse(c,-124+bladeDepth,1+bladeLift,2,6,'#aebfbeab');
+  ellipse(c,-124-bladeDepth,1-bladeLift,2,6,'#aebfbeab');
+  ellipse(c,-123,1,3,3,'#293942');
+  poly(c,[[-92,-4],[-111,-21],[-112,-20],[-105,3]],enemy?'#44494e':'#3b545d');
+  poly(c,[[-92,5],[-111,22],[-112,21],[-105,-1]],enemy?'#363c43':'#2c4853');
+  poly(c,[[-53,10],[-45,21],[-19,14]],enemy?'#303840':'#29444e');
+  const sail=c.createLinearGradient(0,-36,0,-10);
+  sail.addColorStop(0,enemy?'#7b7d7e':'#809093');
+  sail.addColorStop(.55,enemy?'#4c535a':'#526b72');
+  sail.addColorStop(1,enemy?'#272f37':'#253c48');
+  c.fillStyle=sail;c.beginPath();c.moveTo(9,-11);c.lineTo(12,-34);
+  c.quadraticCurveTo(13,-37,17,-37);c.lineTo(40,-37);
+  c.quadraticCurveTo(44,-36,45,-32);c.lineTo(48,-11);c.closePath();c.fill();
+  line(c,[[14,-35],[42,-35]],'#c7d0cb86',1);
+  line(c,[[23,-37],[23,-47],[28,-47]],'#82989b',1.7);
+  line(c,[[35,-37],[35,-44]],'#748a8d',1.4);
+  const hull=c.createLinearGradient(0,-17,0,18);
+  hull.addColorStop(0,enemy?'#8a8d8d':'#9ba9a8');
+  hull.addColorStop(.28,enemy?'#585e64':'#677e82');
+  hull.addColorStop(.62,enemy?'#3a444b':'#35515b');
+  hull.addColorStop(1,enemy?'#1c2c35':'#17323d');
+  c.fillStyle=hull;c.beginPath();c.moveTo(-100,-5);
+  c.bezierCurveTo(-83,-13,34,-16,82,-12);
+  c.bezierCurveTo(97,-10,106,-6,108,0);
+  c.bezierCurveTo(106,7,97,11,82,13);
+  c.bezierCurveTo(34,17,-83,14,-100,6);
+  c.quadraticCurveTo(-105,1,-100,-5);c.fill();
+  c.strokeStyle=enemy?'#202d35':'#193541';c.lineWidth=1.5;c.stroke();
+  line(c,[[-91,-8],[-46,-12],[30,-13],[81,-10]],'#d8dfd184',1.4);
+  line(c,[[-91,9],[-42,13],[40,13],[81,10]],'#142933a8',1.2);
+  line(c,[[-85,1],[-34,1],[36,1],[77,1]],trim,1.1);
+  for(const px of [-83,-77,-71,-65])line(c,[[px,-3],[px+1,5]],'#1d343e',1);
+  for(const px of [-36,57])line(c,[[px,-11],[px,11]],'#e2e7dc29',.8);
+  c.fillStyle=trim;c.font='bold 6px Arial';c.fillText(enemy?'R-2':'01',47,8);
+  // A small side torpedo tube sits just aft of the rounded bow.
+  ellipse(c,85,2,4.7,3.8,'#a6b1ae');
+  ellipse(c,85,2,3.4,2.7,'#0a2029');
+  line(c,[[82,-1],[85,-1]],'#e0e8df8c',.8);
   c.restore();
 }
 export function drawDiver(c,x,y,dir=1,t=0){
@@ -173,7 +166,7 @@ export function drawScene(c,g,{hud=true}={}){
   if(g.patrol)drawSub(c,g.patrol.x,SURFACE+24,g.patrol.dir,t,true,1.05);
   if(g.player && (g.player.inv<=0||Math.floor(t*9)%2===0)){
     const p=g.player;drawSub(c,p.x,p.y,p.dir,t,false,1);
-    if(g.refill===0 && p.y>SURFACE+40){for(let i=0;i<4;i++)bubble(c,p.x-p.dir*(74+i*15),p.y+Math.sin(t*6+i)*7,3+i%3,.6);}
+    if(g.refill===0 && p.y>SURFACE+40){for(let i=0;i<4;i++)bubble(c,p.x-p.dir*(130+i*15),p.y+Math.sin(t*6+i)*7,3+i%3,.6);}
   }
   for(const q of g.particles){c.globalAlpha=Math.min(1,q.life*1.6);ellipse(c,q.x,q.y,2.5+q.life*3,2.5+q.life*3,q.color);c.globalAlpha=1;}
   // The surface goes over submerged actors.

@@ -1,5 +1,5 @@
-import {createGame,start,step,OXYGEN_WARNING} from './model.mjs?v=military-sub';
-import {drawScene} from './art.mjs?v=military-sub';
+import {createGame,start,step,OXYGEN_WARNING} from './model.mjs?v=reference-profile';
+import {drawScene} from './art.mjs?v=reference-profile';
 import {sound,setMuted} from './audio.mjs';
 import {highScore} from '../high-scores.mjs';
 
