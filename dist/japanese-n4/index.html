@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101b29">
   <meta name="description" content="Practice JLPT N4 kanji, vocabulary, grammar, reading, and listening with adaptive multiple-choice questions.">
   <title>Japanese N4 — Little Arcade</title>
-  <link rel="stylesheet" href="style.css?v=private-book-answers">
+  <link rel="stylesheet" href="style.css?v=compact-quiz">
 </head>
 <body>
 <div id="app">
@@ -14,7 +14,6 @@
     <a class="brand" href="../" aria-label="Back to Little Arcade"><span class="brand-mark">✳</span><span>LITTLE ARCADE</span></a>
     <div class="top-actions">
       <button id="sound" type="button" aria-pressed="true">Sound on</button>
-      <button id="pause" type="button" disabled>Pause</button>
       <button id="fullscreen" type="button">Full screen</button>
     </div>
   </header>
@@ -40,7 +39,7 @@
             <button id="book-category" class="category" data-category="book" type="button" aria-pressed="false" hidden><span class="category-symbol">本</span><strong>Private book</strong><small id="book-category-count">500 questions</small></button>
           </div>
           <div class="launch-row"><span id="category-count">40 questions in this set</span><button id="start" class="primary" type="button">Start 30 questions <span aria-hidden="true">↗</span></button></div>
-          <div class="private-import"><div><span class="eyebrow">YOUR PRIVATE BOOK</span><p id="private-deck-status" role="status">Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.</p></div><div class="private-import-actions"><label class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="remove-private-deck" class="secondary" type="button" hidden>Remove from browser</button></div></div>
+          <div class="private-import"><div><span class="eyebrow">YOUR PRIVATE BOOK</span><p id="private-deck-status" role="status">Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.</p></div><div class="private-import-actions"><label class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="restart-book-journey" class="secondary" type="button" hidden>Start book again</button><button id="remove-private-deck" class="secondary" type="button" hidden>Remove from browser</button></div></div>
         </div>
         <aside class="progress-panel" aria-label="Your progress">
           <span class="eyebrow">YOUR JOURNEY</span><div class="progress-art" aria-hidden="true"><span>日</span><span>本</span><span>語</span></div>
@@ -65,9 +64,7 @@
       </article>
     </section>
 
-    <section id="pause-view" class="view result-view" hidden aria-labelledby="pause-heading"><div class="result-panel"><span class="eyebrow">A BREATH BETWEEN QUESTIONS</span><h2 id="pause-heading">Paused.</h2><p>Your question is waiting right where you left it.</p><button id="resume" class="primary" type="button">Keep studying →</button></div></section>
-
-    <section id="result-view" class="view result-view" hidden aria-labelledby="result-heading"><div class="result-panel"><span class="eyebrow">ROUND COMPLETE</span><h2 id="result-heading">よくできました！</h2><p id="result-summary"></p><div class="result-numbers"><div><strong id="result-correct">0 / 30</strong><span>Correct answers</span></div><div><strong id="result-score">0</strong><span>Points</span></div><div><strong id="result-reviews">0</strong><span>Needs another look</span></div></div><p class="result-note">Missed questions stay in your review queue for the next round.</p><div class="result-actions"><button id="again" class="primary" type="button">Practice again →</button><button id="results-home" class="secondary" type="button">Change category</button></div></div></section>
+    <section id="result-view" class="view result-view" hidden aria-labelledby="result-heading"><div class="result-panel"><span class="eyebrow">ROUND COMPLETE</span><h2 id="result-heading">よくできました！</h2><p id="result-summary"></p><div class="result-numbers"><div><strong id="result-correct">0 / 30</strong><span>Correct answers</span></div><div><strong id="result-score">0</strong><span>Points</span></div><div><strong id="result-reviews">0</strong><span>Needs another look</span></div></div><p id="result-note" class="result-note">Missed questions stay in your review queue for the next round.</p><div class="result-actions"><button id="again" class="primary" type="button">Practice again →</button><button id="results-home" class="secondary" type="button">Change category</button></div></div></section>
 
     <section id="bank-view" class="view" hidden aria-labelledby="bank-heading">
       <div class="bank-heading"><div><span class="eyebrow">MAKE IT YOURS</span><h2 id="bank-heading">Question bank</h2><p>Add your own N4 practice material or import a JSON question set. Changes stay in this browser.</p></div><button id="bank-home" class="secondary" type="button">← Back to practice</button></div>
@@ -78,6 +75,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=thirty-question-rounds"></script>
+<script type="module" src="game.mjs?v=ordered-book-journey"></script>
 </body>
 </html>

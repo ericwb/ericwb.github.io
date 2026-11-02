@@ -1,12 +1,14 @@
 import {STARTER_QUESTIONS} from './questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
 import {loadPrivateDeck, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs';
+import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, bookJourneyStats} from './book-journey.mjs';
 
 const $ = id => document.getElementById(id);
 const BANK_KEY = 'little-arcade-japanese-n4-bank';
 const PROGRESS_KEY = 'little-arcade-japanese-n4-progress';
 const BEST_KEY = 'little-arcade-japanese-n4-best';
 const SOUND_KEY = 'little-arcade-japanese-n4-sound';
+const BOOK_JOURNEY_KEY = 'little-arcade-japanese-n4-book-journey-v1';
 const ROUND_LENGTH = 30;
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
 const starterIds = new Set(STARTER_QUESTIONS.map(q => q.id));
@@ -16,6 +18,7 @@ let bank = read(BANK_KEY, {custom:[], overrides:{}, hidden:[]});
 if (!bank || !Array.isArray(bank.custom) || !Array.isArray(bank.hidden) || !bank.overrides) bank = {custom:[], overrides:{}, hidden:[]};
 let saved = read(PROGRESS_KEY, {turn:0, progress:{}});
 if (!saved || typeof saved.turn !== 'number' || !saved.progress) saved = {turn:0, progress:{}};
+let bookJourney = normalizeBookJourney(read(BOOK_JOURNEY_KEY, null));
 let best = Number(read(BEST_KEY, 0)) || 0;
 let soundOn = read(SOUND_KEY, true) !== false;
 let category = 'all';
@@ -23,7 +26,6 @@ let round = null;
 let current = null;
 let shownAnswer = 0;
 let answered = false;
-let paused = false;
 let currentView = 'home';
 let audio = null;
 let audioContext = null;
@@ -58,10 +60,9 @@ function questions() {
 }
 
 function show(view) {
-  for (const name of ['home','play','pause','result','bank']) $(name + '-view').hidden = name !== view;
+  for (const name of ['home','play','result','bank']) $(name + '-view').hidden = name !== view;
   currentView = view;
-  $('pause').disabled = view !== 'play' && view !== 'pause';
-  $('pause').textContent = view === 'pause' ? 'Resume' : 'Pause';
+  $('app').classList.toggle('quiz-active', view === 'play');
 }
 
 function stopAudio() {
@@ -129,8 +130,13 @@ function speakListening() {
 function updateHome() {
   const deck = studyQuestions();
   const count = deck.filter(q => category === 'all' || category === 'book' || q.category === category).length;
-  $('category-count').textContent = `${count} question${count === 1 ? '' : 's'} in this set`;
-  $('start').disabled = count === 0;
+  const bookStats = bookJourneyStats(bookJourney);
+  $('category-count').textContent = category === 'book'
+    ? bookStats.complete ? 'Perfect 500 complete' : bookStats.firstPassComplete
+      ? `${bookStats.remaining} missed question${bookStats.remaining === 1 ? '' : 's'} left to master`
+      : `Next: question ${bookJourney.nextNumber} of ${BOOK_TOTAL}`
+    : `${count} question${count === 1 ? '' : 's'} in this set`;
+  $('start').disabled = count === 0 || (category === 'book' && bookStats.complete);
   const records = Object.values(saved.progress).filter(p => p && Number.isFinite(p.seen));
   const total = records.reduce((n,p) => n + p.seen, 0);
   const correct = records.reduce((n,p) => n + p.correct, 0);
@@ -138,24 +144,33 @@ function updateHome() {
   $('stat-accuracy').textContent = total ? `${Math.round(correct / total * 100)}%` : '—';
   $('stat-best').textContent = best.toLocaleString();
   const needsReview = deck.filter(q => saved.progress[q.id]?.lapses > 0 && saved.progress[q.id].dueAt <= saved.turn).length;
-  $('review-note').textContent = needsReview
-    ? `${needsReview} question${needsReview === 1 ? '' : 's'} ready for another look. Missed items come back before new ones.`
-    : 'Every answer shapes your next round. Questions you miss return sooner.';
+  $('review-note').textContent = category === 'book'
+    ? bookStats.complete ? 'Perfect 500! Every book question has been answered correctly.'
+      : bookStats.firstPassComplete ? `First pass complete. Review ${bookStats.remaining} missed question${bookStats.remaining === 1 ? '' : 's'} until all 500 are mastered.`
+      : `${bookStats.seen} of ${BOOK_TOTAL} answered in order. Missed questions wait until after question ${BOOK_TOTAL}.`
+    : needsReview ? `${needsReview} question${needsReview === 1 ? '' : 's'} ready for another look. Missed items come back before new ones.`
+      : 'Every answer shapes your next round. Questions you miss return sooner.';
 }
 
 function renderQuestion() {
   stopAudio();
   clearPrivateImages();
-  current = nextQuestion(studyQuestions(), category === 'book' ? 'all' : category, saved.progress, saved.turn, round.lastId);
+  current = category === 'book'
+    ? privateDeck?.manifest.questions.find(question => question.number === nextBookNumber(bookJourney))
+    : nextQuestion(studyQuestions(), category, saved.progress, saved.turn, round.lastId);
   if (!current) {show('home'); return;}
   round.lastId = current.id;
   answered = false;
+  $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
+  $('play-view').classList.remove('has-answer');
   $('run-label').textContent = LABELS[category].toUpperCase();
   $('question-count').textContent = `${String(round.answered + 1).padStart(2,'0')} / ${ROUND_LENGTH}`;
   $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
   $('progress-fill').style.width = `${round.answered / ROUND_LENGTH * 100}%`;
   $('question-category').textContent = current.questionAsset ? `WEEK ${current.week} · ${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}` : LABELS[current.category].toUpperCase();
-  $('repeat-label').hidden = !(saved.progress[current.id]?.lapses > 0);
+  $('repeat-label').hidden = category === 'book'
+    ? !bookJourneyStats(bookJourney).firstPassComplete
+    : !(saved.progress[current.id]?.lapses > 0);
   $('question-prompt').textContent = current.questionAsset ? `Book question ${current.number}` : current.prompt;
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('book-question-image').hidden = true;
@@ -202,8 +217,8 @@ function renderQuestion() {
 
 function startRound() {
   if (!studyQuestions().some(q => category === 'all' || category === 'book' || q.category === category)) return;
+  if (category === 'book' && bookJourneyStats(bookJourney).complete) return;
   round = {answered:0, correct:0, score:0, streak:0, missed:new Set(), lastId:null};
-  paused = false;
   show('play');
   renderQuestion();
 }
@@ -211,11 +226,16 @@ function startRound() {
 function answer(index) {
   if (currentView !== 'play' || answered || !current) return;
   answered = true;
+  $('play-view').classList.add('has-answer');
   stopAudio();
   const correct = index === shownAnswer;
   saved.turn++;
   recordAnswer(saved.progress, current.id, correct, saved.turn);
   write(PROGRESS_KEY, saved);
+  if (category === 'book') {
+    bookJourney = recordBookAnswer(bookJourney, current.number, correct);
+    write(BOOK_JOURNEY_KEY, bookJourney);
+  }
   round.answered++;
   if (correct) {
     round.correct++; round.streak++;
@@ -244,7 +264,7 @@ function answer(index) {
   $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
   $('next').hidden = false;
-  $('next').textContent = round.answered === ROUND_LENGTH ? 'See results →' : 'Next question →';
+  $('next').textContent = round.answered === ROUND_LENGTH || (category === 'book' && bookJourneyStats(bookJourney).complete) ? 'See results →' : 'Next question →';
   $('choice-hint').textContent = 'Press Enter to continue';
   $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
   $('progress-fill').style.width = `${round.answered / ROUND_LENGTH * 100}%`;
@@ -255,23 +275,28 @@ function finishRound() {
   stopAudio();
   clearPrivateImages();
   if (round.score > best) {best = round.score; write(BEST_KEY, best);}
-  $('result-correct').textContent = `${round.correct} / ${ROUND_LENGTH}`;
+  $('result-correct').textContent = `${round.correct} / ${round.answered}`;
   $('result-score').textContent = String(round.score);
-  $('result-reviews').textContent = String(round.missed.size);
-  $('result-summary').textContent = round.correct >= ROUND_LENGTH * 0.8 ? 'A strong round. Keep building your recall.' : 'You made progress. The tricky questions will come back soon.';
-  updateHome();
+  $('result-reviews').textContent = String(category === 'book' ? bookJourney.missed.length : round.missed.size);
+  $('result-summary').textContent = category === 'book' && bookJourneyStats(bookJourney).complete
+    ? 'Perfect 500! You have answered every book question correctly.'
+    : category === 'book' && bookJourneyStats(bookJourney).firstPassComplete
+      ? `All 500 seen. ${bookJourney.missed.length} missed question${bookJourney.missed.length === 1 ? '' : 's'} remain in your review queue.`
+      : round.correct >= round.answered * 0.8 ? 'A strong round. Keep building your recall.' : 'You made progress. The tricky questions will come back soon.';
+  $('result-note').textContent = category === 'book'
+    ? bookJourneyStats(bookJourney).complete ? 'Your book journey is complete. You can start it again from the home screen.'
+      : bookJourneyStats(bookJourney).firstPassComplete ? 'The review queue repeats missed questions until each is answered correctly.'
+        : 'Missed book questions wait until you have reached question 500.'
+    : 'Missed questions stay in your review queue for the next round.';
+  $('again').hidden = category === 'book' && bookJourneyStats(bookJourney).complete;
+  if (category === 'book') updatePrivateDeck(); else updateHome();
   show('result');
 }
 
 function next() {
   if (!answered || currentView !== 'play') return;
-  if (round.answered === ROUND_LENGTH) finishRound();
+  if (round.answered === ROUND_LENGTH || (category === 'book' && bookJourneyStats(bookJourney).complete)) finishRound();
   else renderQuestion();
-}
-
-function togglePause() {
-  if (currentView === 'play') {stopAudio(); paused = true; show('pause'); $('resume').focus();}
-  else if (currentView === 'pause') {paused = false; show('play'); $('question-prompt').focus({preventScroll:true});}
 }
 
 function bankStatus(message, error = false) {
@@ -425,10 +450,11 @@ function downloadTemplate() {
 
 function updatePrivateDeck() {
   const count = privateDeck?.manifest.questions.length ?? 0;
-  const ready = count > 0 && privateDeck.manifest.version >= 2;
+  const ready = count === BOOK_TOTAL && privateDeck.manifest.version >= 2;
   $('book-category').hidden = !ready;
   $('book-category-count').textContent = `${count} image questions`;
   $('remove-private-deck').hidden = count === 0;
+  $('restart-book-journey').hidden = !ready || !bookJourneyStats(bookJourney).complete;
   $('private-deck-status').textContent = ready
     ? `${count} questions from your private N4–N5 book are ready. Stored only in this browser on this device.`
     : count ? 'Your imported book deck needs the updated review answer keys. Import the updated .n4deck file again.'
@@ -461,6 +487,13 @@ async function forgetPrivateBook() {
   }
 }
 
+function restartBookJourney() {
+  if (!confirm('Start the 500-question book sequence again from question 1?')) return;
+  bookJourney = normalizeBookJourney(null);
+  write(BOOK_JOURNEY_KEY, bookJourney);
+  updatePrivateDeck();
+}
+
 document.querySelectorAll('.category').forEach(button => button.addEventListener('click', () => {
   category = button.dataset.category;
   document.querySelectorAll('.category').forEach(item => {
@@ -473,8 +506,6 @@ $('start').addEventListener('click', startRound);
 $('next').addEventListener('click', next);
 $('again').addEventListener('click', startRound);
 $('results-home').addEventListener('click', () => show('home'));
-$('pause').addEventListener('click', togglePause);
-$('resume').addEventListener('click', togglePause);
 $('play-audio').addEventListener('click', playListening);
 $('sound').addEventListener('click', () => {
   soundOn = !soundOn; write(SOUND_KEY, soundOn);
@@ -503,9 +534,9 @@ $('download-template').addEventListener('click', downloadTemplate);
 $('restore-starters').addEventListener('click', restoreStarters);
 $('private-deck-file').addEventListener('change', event => importPrivateBook(event.target.files[0]));
 $('remove-private-deck').addEventListener('click', forgetPrivateBook);
+$('restart-book-journey').addEventListener('click', restartBookJourney);
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,textarea,select,[contenteditable]')) return;
-  if (event.key.toLowerCase() === 'p' && (currentView === 'play' || currentView === 'pause')) {event.preventDefault(); togglePause(); return;}
   if (currentView !== 'play') return;
   if (!answered && /^[1-4]$/.test(event.key)) {event.preventDefault(); answer(Number(event.key) - 1);}
   else if (answered && event.key === 'Enter') {event.preventDefault(); next();}
