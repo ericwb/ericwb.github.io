@@ -22,4 +22,11 @@ assert.equal(parsed.payloadStart > 12, true);
 await assert.rejects(parsePrivateDeck(new Blob(['not a book deck'])), /valid private deck/);
 await assert.rejects(parsePrivateDeck(archive({...manifest, questions:[{...manifest.questions[0], answer:4}]})), /invalid question/);
 await assert.rejects(parsePrivateDeck(archive({...manifest, assets:{...manifest.assets, a001:{offset:100000,length:120}}})), /invalid image/);
+const reviewManifest = {
+  ...manifest, version:2,
+  questions:[{...manifest.questions[0], choiceCount:2, answer:1, answerAsset:'k001'}],
+  assets:{...manifest.assets, k001:{offset:0,length:120}},
+};
+assert.equal((await parsePrivateDeck(archive(reviewManifest))).manifest.questions[0].answerAsset, 'k001');
+await assert.rejects(parsePrivateDeck(archive({...reviewManifest, questions:[{...reviewManifest.questions[0], answerAsset:'missing'}]})), /invalid question/);
 console.log('PASS: private book deck parsing, answer validation, and image bounds.');

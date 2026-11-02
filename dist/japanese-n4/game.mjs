@@ -33,6 +33,7 @@ function clearPrivateImages() {
   for (const url of privateUrls) URL.revokeObjectURL(url);
   privateUrls = [];
   $('book-question-image').removeAttribute('src');
+  $('book-answer-image').removeAttribute('src');
   $('book-explanation-image').removeAttribute('src');
 }
 
@@ -157,6 +158,7 @@ function renderQuestion() {
   $('question-prompt').textContent = current.questionAsset ? `Book question ${current.number}` : current.prompt;
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('book-question-image').hidden = true;
+  $('book-review-answer').hidden = true;
   $('book-explanation-image').hidden = true;
   if (current.questionAsset) showPrivateImage($('book-question-image'), current.questionAsset);
   $('question-passage').textContent = current.passage;
@@ -228,8 +230,13 @@ function answer(index) {
   $('feedback-heading').textContent = correct ? '✓ Correct — nice work.' : `↻ Keep this one close. The answer is ${current.questionAsset ? shownAnswer + 1 : 'ABCD'[shownAnswer]}.`;
   $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
   $('feedback-explanation').textContent = current.questionAsset
-    ? current.review ? `This review question revisits question ${current.explanationNumber}. The original explanation is below.` : 'The book’s answer and explanation are below.'
+    ? current.review ? `Related explanation: the arrow in this review question points back to question ${current.explanationNumber}. Its explanation is below.` : 'The book’s answer and explanation are below.'
     : current.explanation;
+  $('book-review-answer').hidden = true;
+  if (current.review && current.answerAsset) {
+    showPrivateImage($('book-answer-image'), current.answerAsset);
+    $('book-review-answer').hidden = false;
+  }
   $('book-explanation-image').hidden = true;
   if (current.questionAsset) showPrivateImage($('book-explanation-image'), current.explanationAsset);
   $('feedback').hidden = false;
@@ -417,12 +424,14 @@ function downloadTemplate() {
 
 function updatePrivateDeck() {
   const count = privateDeck?.manifest.questions.length ?? 0;
-  $('book-category').hidden = count === 0;
+  const ready = count > 0 && privateDeck.manifest.version >= 2;
+  $('book-category').hidden = !ready;
   $('book-category-count').textContent = `${count} image questions`;
   $('remove-private-deck').hidden = count === 0;
-  $('private-deck-status').textContent = count
+  $('private-deck-status').textContent = ready
     ? `${count} questions from your private N4–N5 book are ready. Stored only in this browser on this device.`
-    : 'Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.';
+    : count ? 'Your imported book deck needs the updated review answer keys. Import the updated .n4deck file again.'
+      : 'Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.';
   updateHome();
 }
 

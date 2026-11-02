@@ -15,7 +15,7 @@ export async function parsePrivateDeck(file) {
   let manifest;
   try { manifest = JSON.parse(await file.slice(12, 12 + length).text()); }
   catch { throw Error('The private deck index could not be read.'); }
-  if (manifest?.format !== 'little-arcade-private-n4-deck' || manifest.version !== 1) throw Error('Unsupported private deck version.');
+  if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2].includes(manifest.version)) throw Error('Unsupported private deck version.');
   if (!Array.isArray(manifest.questions) || manifest.questions.length < 1 || manifest.questions.length > 1000) throw Error('The private deck has an invalid question count.');
   if (!manifest.assets || typeof manifest.assets !== 'object') throw Error('The private deck has no images.');
   const payloadLength = file.size - 12 - length;
@@ -29,7 +29,8 @@ export async function parsePrivateDeck(file) {
         !Number.isInteger(question.number) || question.number < 1 || question.number > 1000 ||
         !CATEGORIES.has(question.category) || ![2, 4].includes(question.choiceCount) ||
         !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.choiceCount ||
-        !manifest.assets[question.questionAsset] || !manifest.assets[question.explanationAsset]) {
+        !manifest.assets[question.questionAsset] || !manifest.assets[question.explanationAsset] ||
+        (manifest.version >= 2 && question.choiceCount === 2 && !manifest.assets[question.answerAsset])) {
       throw Error('The private deck contains an invalid question.');
     }
     ids.add(question.id);

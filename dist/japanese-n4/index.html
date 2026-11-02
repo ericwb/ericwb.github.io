@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101b29">
   <meta name="description" content="Practice JLPT N4 kanji, vocabulary, grammar, reading, and listening with adaptive multiple-choice questions.">
   <title>Japanese N4 — Little Arcade</title>
-  <link rel="stylesheet" href="style.css?v=private-book">
+  <link rel="stylesheet" href="style.css?v=private-book-answers">
 </head>
 <body>
 <div id="app">
@@ -60,7 +60,7 @@
         <h2 id="question-prompt" lang="ja" tabindex="-1"></h2>
         <img id="book-question-image" class="book-question-image" alt="Question and answer choices from your private book" hidden>
         <div id="choices" class="choices" role="group" aria-label="Answer choices"></div>
-        <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><p id="feedback-explanation"></p><img id="book-explanation-image" class="book-explanation-image" alt="Answer and explanation from your private book" hidden><p id="audio-transcript" lang="ja" hidden></p></div>
+        <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><div id="book-review-answer" class="book-review-answer" hidden><span>Answer for this question, from the next page’s key</span><img id="book-answer-image" alt="This review question’s number and correct answer in the book’s answer key"></div><p id="feedback-explanation"></p><img id="book-explanation-image" class="book-explanation-image" alt="Related explanation from an earlier question in your private book" hidden><p id="audio-transcript" lang="ja" hidden></p></div>
         <div class="question-footer"><span id="choice-hint">Press 1–4 to answer</span><button id="next" class="primary" type="button" hidden>Next question →</button></div>
       </article>
     </section>
@@ -78,6 +78,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=private-book"></script>
+<script type="module" src="game.mjs?v=private-book-answers"></script>
 </body>
 </html>
