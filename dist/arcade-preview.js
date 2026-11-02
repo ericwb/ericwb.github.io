@@ -1,0 +1,53 @@
+(() => {
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const video = document.createElement('video');
+  video.className = 'game-preview';
+  video.muted = true;
+  video.defaultMuted = true;
+  video.loop = true;
+  video.playsInline = true;
+  video.preload = 'none';
+  video.setAttribute('aria-hidden', 'true');
+  video.setAttribute('tabindex', '-1');
+  let selected = null;
+  let timer = 0;
+
+  function stop() {
+    clearTimeout(timer);
+    video.pause();
+    video.parentElement?.parentElement?.classList.remove('is-previewing');
+    video.remove();
+    video.removeAttribute('src');
+    video.load();
+  }
+
+  function start() {
+    if (!selected || document.hidden || motion.matches) return;
+    const path = selected.getAttribute('href').split(/[?#]/)[0];
+    const game = path.replace(/\/$/, '').replace(/\.html$/, '');
+    video.src = `previews/${game}.mp4`;
+    selected.querySelector('.art').append(video);
+    video.play().catch(() => {
+      selected?.classList.remove('is-previewing');
+    });
+  }
+
+  video.addEventListener('playing', () => selected?.classList.add('is-previewing'));
+  video.addEventListener('error', () => selected?.classList.remove('is-previewing'));
+  window.ArcadePreview = {
+    select(card) {
+      if (card === selected) return;
+      stop();
+      selected = card;
+      timer = setTimeout(start, 180);
+    },
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop();
+    else timer = setTimeout(start, 180);
+  });
+  motion.addEventListener?.('change', () => {
+    stop();
+    if (!motion.matches) timer = setTimeout(start, 180);
+  });
+})();

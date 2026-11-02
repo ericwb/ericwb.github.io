@@ -158,6 +158,19 @@ h1 {
   height: 100%;
   object-fit: contain;
 }
+.art .game-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.game-card.is-previewing .game-preview {
+  opacity: 1;
+}
 .art-caption {
   position: absolute;
   bottom: 10px;

@@ -64,6 +64,7 @@
     selected = index;
     try { localStorage.setItem(selectionKey, gameId(cards[index])); } catch {}
     cards.forEach((card, i) => card.classList.toggle('is-selected', i === index));
+    window.ArcadePreview?.select(cards[index]);
     buttons.forEach((button, i) => button.setAttribute('aria-current', String(i === index)));
     position.textContent = `${String(index + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`;
   }

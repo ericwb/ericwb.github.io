@@ -7,6 +7,15 @@ const markup = [...html.matchAll(/<a class="game-card\b[^\n]+<\/a>/g)].map(
   (m) => m[0],
 );
 assert.equal(markup.length, 13);
+assert.match(html, /arcade-preview\.js\?v=gameplay-demos/);
+for (const card of markup) {
+  const path = card.match(/href="([^"?]+)/)[1]
+    .replace(/\/$/, "")
+    .replace(/\.html$/, "");
+  const preview = `dist/previews/${path}.mp4`;
+  assert.ok(fs.existsSync(preview), `${path} needs a gameplay preview`);
+  assert.ok(fs.statSync(preview).size > 10_000, `${path} preview is empty`);
+}
 const key = "little-arcade-selected-game";
 function page(
   saved = new Map(),
