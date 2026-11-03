@@ -1,9 +1,11 @@
 .book-rich-answer.rich-vocabulary .rich-section{grid-template-columns:135px minmax(0,1fr)}
 .book-rich-answer.rich-vocabulary .rich-character{width:auto;height:auto;min-height:30px;align-self:start;padding:2px 8px;white-space:nowrap;font-size:18px}
 .book-rich-answer.rich-grammar .rich-section{grid-template-columns:52px minmax(0,1fr)}
+.book-rich-answer.rich-grammar .rich-section.is-wide-label{grid-template-columns:165px minmax(0,1fr)}
 .book-rich-answer.rich-grammar .rich-character{width:auto;height:auto;min-height:30px;align-self:start;padding:2px;white-space:nowrap;font-size:17px}
 .book-rich-answer.rich-grammar .rich-side{top:42px;bottom:42px;font-size:17px;letter-spacing:2px}
 #app:fullscreen.quiz-active .book-rich-answer.rich-vocabulary .rich-section{grid-template-columns:110px minmax(0,1fr)}
 #app:fullscreen.quiz-active .book-rich-answer.rich-grammar .rich-section{grid-template-columns:45px minmax(0,1fr)}
+#app:fullscreen.quiz-active .book-rich-answer.rich-grammar .rich-section.is-wide-label{grid-template-columns:135px minmax(0,1fr)}
 #app:fullscreen.quiz-active .book-rich-answer.rich-vocabulary .rich-character{width:auto;height:auto;min-height:28px;font-size:15px}
 #app:fullscreen.quiz-active .book-rich-answer.rich-grammar .rich-character{width:auto;height:auto;min-height:28px;font-size:15px}

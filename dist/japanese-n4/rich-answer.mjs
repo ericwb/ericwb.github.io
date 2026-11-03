@@ -23,13 +23,14 @@ function appendSegments(target, segments) {
 
 export function renderRichAnswer(target, question) {
   const answer = question.richAnswer;
+  const category = question.richAnswerCategory || question.category;
   target.replaceChildren();
   target.classList.remove('rich-kanji', 'rich-vocabulary', 'rich-grammar');
-  target.classList.add(`rich-${question.category}`);
-  const side = element('div', 'rich-side', {kanji:'もじ', vocabulary:'ごい', grammar:'ぶんぽう'}[question.category] || 'もじ');
+  target.classList.add(`rich-${category}`);
+  const side = element('div', 'rich-side', {kanji:'もじ', vocabulary:'ごい', grammar:'ぶんぽう'}[category] || 'もじ');
   side.lang = 'ja';
   const head = element('div', 'rich-head');
-  head.append(element('span', 'rich-number', String(question.number)), element('strong', 'rich-choice-number', String(question.answer + 1)));
+  head.append(element('span', 'rich-number', String(question.richAnswerNumber || question.number)), element('strong', 'rich-choice-number', String((question.richAnswerChoice ?? question.answer) + 1)));
   const prompt = element('div', 'rich-prompt');
   prompt.lang = 'ja';
   appendSegments(prompt, answer.prompt);
@@ -38,6 +39,7 @@ export function renderRichAnswer(target, question) {
   const sections = element('div', 'rich-sections');
   for (const section of answer.sections) {
     const row = element('div', 'rich-section');
+    if ([...section.character].length > 3) row.classList.add('is-wide-label');
     const character = element('div', 'rich-character', section.character);
     character.lang = 'ja';
     const lines = element('div', 'rich-lines');
