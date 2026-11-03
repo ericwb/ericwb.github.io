@@ -16,7 +16,7 @@ function appendSegments(target, segments) {
         wrapper.append(ruby);
         target.append(wrapper);
       } else target.append(ruby);
-    } else if (segment.strong != null) target.append(element('strong', '', segment.strong));
+    } else if (segment.strong != null) target.append(element('strong', segment.underline ? 'rich-underline' : '', segment.strong));
     else if (segment.english != null) target.append(element('span', 'rich-english', segment.english));
   }
 }
