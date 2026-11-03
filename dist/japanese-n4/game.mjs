@@ -172,9 +172,18 @@ function renderQuestion() {
   $('repeat-label').hidden = category === 'book'
     ? !bookJourneyStats(bookJourney).firstPassComplete
     : !(saved.progress[current.id]?.lapses > 0);
-  $('question-prompt').textContent = current.questionAsset ? `Book question ${current.number}` : current.prompt;
+  $('question-prompt').textContent = current.questionText?.prompt || (current.questionAsset ? `Book question ${current.number}` : current.prompt);
+  if (current.questionText?.focus) {
+    const prompt = current.questionText.prompt;
+    const at = prompt.indexOf(current.questionText.focus);
+    const underline = document.createElement('u');
+    underline.textContent = current.questionText.focus;
+    $('question-prompt').replaceChildren(prompt.slice(0, at), underline, prompt.slice(at + current.questionText.focus.length));
+  }
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
-  $('book-question-image').hidden = true;
+  $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
+  $('book-original').hidden = !current.questionAsset;
+  $('book-original').open = Boolean(current.questionAsset && !current.questionText);
   $('book-review-answer').hidden = true;
   $('book-rich-answer').hidden = true;
   $('book-explanation-image').hidden = true;
@@ -185,14 +194,14 @@ function renderQuestion() {
   $('feedback').hidden = true;
   $('audio-transcript').hidden = true;
   $('next').hidden = true;
-  $('choice-hint').textContent = current.questionAsset ? `Choose the number printed in the book · press 1–${current.choiceCount}` : current.category === 'listening' ? 'Play audio · press 1–4 to answer' : 'Press 1–4 to answer';
+  $('choice-hint').textContent = current.questionAsset ? `Press 1–${current.choiceCount} to answer` : current.category === 'listening' ? 'Play audio · press 1–4 to answer' : 'Press 1–4 to answer';
   const choices = $('choices'); choices.replaceChildren();
   if (current.questionAsset) {
     shownAnswer = current.answer;
     for (let index = 0; index < current.choiceCount; index++) {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'choice book-choice';
-      button.textContent = `Choice ${index + 1}`;
+      button.textContent = current.questionText ? `${index + 1}  ${current.questionText.choices[index]}` : `Choice ${index + 1}`;
       button.addEventListener('click', () => answer(index));
       choices.append(button);
     }
@@ -253,11 +262,11 @@ function answer(index) {
   $('feedback-heading').textContent = correct ? '✓ Correct — nice work.' : `↻ Keep this one close. The answer is ${current.questionAsset ? shownAnswer + 1 : 'ABCD'[shownAnswer]}.`;
   $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
   $('feedback-explanation').textContent = current.questionAsset
-    ? current.review ? `Related explanation: the arrow in this review question points back to question ${current.explanationNumber}. Its explanation is below.` : 'The book’s answer and explanation are below.'
+    ? current.richAnswer ? '' : 'This imported deck has image explanations. Reimport the updated private .n4deck file to read the text version.'
     : current.explanation;
   $('feedback-explanation').hidden = Boolean(current.richAnswer);
   $('book-review-answer').hidden = true;
-  if (current.review && current.answerAsset) {
+  if (current.review && current.answerAsset && !current.richAnswer) {
     showPrivateImage($('book-answer-image'), current.answerAsset);
     $('book-review-answer').hidden = false;
   }
@@ -454,15 +463,17 @@ function downloadTemplate() {
 
 function updatePrivateDeck() {
   const count = privateDeck?.manifest.questions.length ?? 0;
+  const textCount = privateDeck?.manifest.questions.filter(question => question.richAnswer).length ?? 0;
+  const questionTextCount = privateDeck?.manifest.questions.filter(question => question.questionText).length ?? 0;
   const ready = count === BOOK_TOTAL && privateDeck.manifest.version >= 2;
   $('book-category').hidden = !ready;
-  $('book-category-count').textContent = `${count} image questions`;
+  $('book-category-count').textContent = `${questionTextCount}/${count} text questions`;
   $('remove-private-deck').hidden = count === 0;
   $('reset-book-progress').hidden = !ready;
   $('private-deck-status').textContent = ready
-    ? privateDeck.manifest.version < 4
-      ? `${count} questions are ready. Re-import the updated private deck for the corrected question 1 furigana.`
-      : `${count} questions from your private N4–N5 book are ready. Stored only in this browser on this device.`
+    ? textCount < count || questionTextCount < count
+      ? `${questionTextCount}/${count} questions and ${textCount}/${count} explanations are text in this browser. Reimport the updated private .n4deck file for the complete text version. Your progress will stay.`
+      : `All ${count} questions and explanations are text. Original printed questions remain available to view. Stored only in this browser on this device.`
     : count ? 'Your imported book deck needs the updated review answer keys. Import the updated .n4deck file again.'
       : 'Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.';
   updateHome();

@@ -1,0 +1,8 @@
+.question-card h2.book-heading.book-text-heading{font:600 clamp(21px,2.2vw,29px)/1.55 'Noto Sans JP',sans-serif;color:var(--ink);white-space:pre-wrap;margin:20px 0 18px}
+.book-original{margin:0 0 15px}
+.book-original summary{cursor:pointer;color:var(--mint);font:600 13px 'Outfit',sans-serif;margin-bottom:10px}
+.book-original:not([open]) .book-question-image{display:none}
+.book-original .book-question-image{margin:0 0 14px}
+.book-choice{justify-content:flex-start;text-align:left;white-space:pre-wrap;font:600 clamp(16px,1.7vw,21px)/1.5 'Noto Sans JP',sans-serif;padding:12px 16px}
+#app:fullscreen.quiz-active .question-card h2.book-text-heading{margin:10px 0 14px;font-size:clamp(18px,2vw,25px)}
+#app:fullscreen.quiz-active .book-original{margin-bottom:8px}
