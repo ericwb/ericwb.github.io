@@ -9,7 +9,7 @@ function validSegments(segments) {
   return Array.isArray(segments) && segments.length > 0 && segments.length <= 30 && segments.every(segment =>
     typeof segment === 'string' && segment.length <= 500 ||
     segment && typeof segment === 'object' && (
-      typeof segment.ruby === 'string' && segment.ruby.length <= 80 && typeof segment.reading === 'string' && segment.reading.length <= 80 ||
+      typeof segment.ruby === 'string' && segment.ruby.length <= 80 && /^[\p{Script=Han}々]+$/u.test(segment.ruby) && typeof segment.reading === 'string' && segment.reading.length <= 80 ||
       typeof segment.strong === 'string' && segment.strong.length <= 80 ||
       typeof segment.english === 'string' && segment.english.length <= 300
     ));
@@ -32,7 +32,7 @@ export async function parsePrivateDeck(file) {
   let manifest;
   try { manifest = JSON.parse(await file.slice(12, 12 + length).text()); }
   catch { throw Error('The private deck index could not be read.'); }
-  if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2, 3].includes(manifest.version)) throw Error('Unsupported private deck version.');
+  if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2, 3, 4].includes(manifest.version)) throw Error('Unsupported private deck version.');
   if (!Array.isArray(manifest.questions) || manifest.questions.length < 1 || manifest.questions.length > 1000) throw Error('The private deck has an invalid question count.');
   if (!manifest.assets || typeof manifest.assets !== 'object') throw Error('The private deck has no images.');
   const payloadLength = file.size - 12 - length;

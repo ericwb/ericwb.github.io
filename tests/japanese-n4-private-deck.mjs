@@ -32,6 +32,9 @@ await assert.rejects(parsePrivateDeck(archive({...reviewManifest, questions:[{..
 const rich = {translation:'What is the population of this town?', prompt:['この ', {ruby:'町',reading:'まち'}],
   sections:[{character:'町',lines:[[{strong:'まち：'},{ruby:'町',reading:'まち'}]]}]};
 assert.equal((await parsePrivateDeck(archive({...manifest,version:3,questions:[{...manifest.questions[0],richAnswer:rich}]}))).manifest.questions[0].richAnswer.sections.length, 1);
+assert.equal((await parsePrivateDeck(archive({...manifest,version:4,questions:[{...manifest.questions[0],richAnswer:rich}]}))).manifest.version, 4);
 const brokenRich = {...rich, sections:[{character:'町', lines:[['valid', {ruby:'町'}]]}]};
 await assert.rejects(parsePrivateDeck(archive({...manifest,version:3,questions:[{...manifest.questions[0],richAnswer:brokenRich}]})), /invalid question/);
+const kanaRuby = {...rich, sections:[{character:'人',lines:[[{ruby:'男の人',reading:'おとこのひと'}]]}]};
+await assert.rejects(parsePrivateDeck(archive({...manifest,version:3,questions:[{...manifest.questions[0],richAnswer:kanaRuby}]})), /invalid question/);
 console.log('PASS: private book deck parsing, answer validation, and image bounds.');

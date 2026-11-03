@@ -1,6 +1,6 @@
 import {STARTER_QUESTIONS} from './questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
-import {loadPrivateDeck, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs';
+import {loadPrivateDeck, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=corrected-furigana';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, bookJourneyStats} from './book-journey.mjs';
 import {renderRichAnswer} from './rich-answer.mjs';
 
@@ -460,8 +460,8 @@ function updatePrivateDeck() {
   $('remove-private-deck').hidden = count === 0;
   $('reset-book-progress').hidden = !ready;
   $('private-deck-status').textContent = ready
-    ? privateDeck.manifest.version < 3
-      ? `${count} questions are ready. Re-import the updated private deck to try the text and furigana answer page for question 1.`
+    ? privateDeck.manifest.version < 4
+      ? `${count} questions are ready. Re-import the updated private deck for the corrected question 1 furigana.`
       : `${count} questions from your private N4–N5 book are ready. Stored only in this browser on this device.`
     : count ? 'Your imported book deck needs the updated review answer keys. Import the updated .n4deck file again.'
       : 'Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.';
