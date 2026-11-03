@@ -24,7 +24,9 @@ function appendSegments(target, segments) {
 export function renderRichAnswer(target, question) {
   const answer = question.richAnswer;
   target.replaceChildren();
-  const side = element('div', 'rich-side', 'もじ');
+  target.classList.remove('rich-kanji', 'rich-vocabulary', 'rich-grammar');
+  target.classList.add(`rich-${question.category}`);
+  const side = element('div', 'rich-side', {kanji:'もじ', vocabulary:'ごい', grammar:'ぶんぽう'}[question.category] || 'もじ');
   side.lang = 'ja';
   const head = element('div', 'rich-head');
   head.append(element('span', 'rich-number', String(question.number)), element('strong', 'rich-choice-number', String(question.answer + 1)));

@@ -9,7 +9,7 @@ function validSegments(segments) {
   return Array.isArray(segments) && segments.length > 0 && segments.length <= 30 && segments.every(segment =>
     typeof segment === 'string' && segment.length <= 500 ||
     segment && typeof segment === 'object' && (
-      typeof segment.ruby === 'string' && segment.ruby.length <= 80 && /^[\p{Script=Han}々]+$/u.test(segment.ruby) && typeof segment.reading === 'string' && segment.reading.length <= 80 ||
+      typeof segment.ruby === 'string' && segment.ruby.length <= 80 && /^(?=.*[\p{Script=Han}々])[\p{Script=Han}々0-9０-９]+$/u.test(segment.ruby) && typeof segment.reading === 'string' && segment.reading.length <= 80 ||
       typeof segment.strong === 'string' && segment.strong.length <= 80 ||
       typeof segment.english === 'string' && segment.english.length <= 300
     ));
