@@ -5,6 +5,23 @@ const KEY = 'book';
 const MAX_SIZE = 120_000_000;
 const CATEGORIES = new Set(['kanji', 'vocabulary', 'grammar']);
 
+function validSegments(segments) {
+  return Array.isArray(segments) && segments.length > 0 && segments.length <= 30 && segments.every(segment =>
+    typeof segment === 'string' && segment.length <= 500 ||
+    segment && typeof segment === 'object' && (
+      typeof segment.ruby === 'string' && segment.ruby.length <= 80 && typeof segment.reading === 'string' && segment.reading.length <= 80 ||
+      typeof segment.strong === 'string' && segment.strong.length <= 80 ||
+      typeof segment.english === 'string' && segment.english.length <= 300
+    ));
+}
+
+function validRichAnswer(answer) {
+  return answer && typeof answer.translation === 'string' && answer.translation.length <= 500 &&
+    validSegments(answer.prompt) && Array.isArray(answer.sections) && answer.sections.length <= 10 &&
+    answer.sections.every(section => typeof section?.character === 'string' && section.character.length <= 10 &&
+      Array.isArray(section.lines) && section.lines.length <= 12 && section.lines.every(validSegments));
+}
+
 export async function parsePrivateDeck(file) {
   if (!(file instanceof Blob) || file.size < 64 || file.size > MAX_SIZE) throw Error('Choose a valid private deck under 120 MB.');
   const header = new DataView(await file.slice(0, 12).arrayBuffer());
@@ -15,7 +32,7 @@ export async function parsePrivateDeck(file) {
   let manifest;
   try { manifest = JSON.parse(await file.slice(12, 12 + length).text()); }
   catch { throw Error('The private deck index could not be read.'); }
-  if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2].includes(manifest.version)) throw Error('Unsupported private deck version.');
+  if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2, 3].includes(manifest.version)) throw Error('Unsupported private deck version.');
   if (!Array.isArray(manifest.questions) || manifest.questions.length < 1 || manifest.questions.length > 1000) throw Error('The private deck has an invalid question count.');
   if (!manifest.assets || typeof manifest.assets !== 'object') throw Error('The private deck has no images.');
   const payloadLength = file.size - 12 - length;
@@ -30,7 +47,8 @@ export async function parsePrivateDeck(file) {
         !CATEGORIES.has(question.category) || ![2, 4].includes(question.choiceCount) ||
         !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.choiceCount ||
         !manifest.assets[question.questionAsset] || !manifest.assets[question.explanationAsset] ||
-        (manifest.version >= 2 && question.choiceCount === 2 && !manifest.assets[question.answerAsset])) {
+        (manifest.version >= 2 && question.choiceCount === 2 && !manifest.assets[question.answerAsset]) ||
+        (question.richAnswer != null && !validRichAnswer(question.richAnswer))) {
       throw Error('The private deck contains an invalid question.');
     }
     ids.add(question.id);

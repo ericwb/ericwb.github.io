@@ -2,6 +2,7 @@ import {STARTER_QUESTIONS} from './questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
 import {loadPrivateDeck, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, bookJourneyStats} from './book-journey.mjs';
+import {renderRichAnswer} from './rich-answer.mjs';
 
 const $ = id => document.getElementById(id);
 const BANK_KEY = 'little-arcade-japanese-n4-bank';
@@ -175,6 +176,7 @@ function renderQuestion() {
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('book-question-image').hidden = true;
   $('book-review-answer').hidden = true;
+  $('book-rich-answer').hidden = true;
   $('book-explanation-image').hidden = true;
   if (current.questionAsset) showPrivateImage($('book-question-image'), current.questionAsset);
   $('question-passage').textContent = current.passage;
@@ -253,13 +255,15 @@ function answer(index) {
   $('feedback-explanation').textContent = current.questionAsset
     ? current.review ? `Related explanation: the arrow in this review question points back to question ${current.explanationNumber}. Its explanation is below.` : 'The book’s answer and explanation are below.'
     : current.explanation;
+  $('feedback-explanation').hidden = Boolean(current.richAnswer);
   $('book-review-answer').hidden = true;
   if (current.review && current.answerAsset) {
     showPrivateImage($('book-answer-image'), current.answerAsset);
     $('book-review-answer').hidden = false;
   }
   $('book-explanation-image').hidden = true;
-  if (current.questionAsset) showPrivateImage($('book-explanation-image'), current.explanationAsset);
+  if (current.richAnswer) renderRichAnswer($('book-rich-answer'), current);
+  else if (current.questionAsset) showPrivateImage($('book-explanation-image'), current.explanationAsset);
   $('feedback').hidden = false;
   $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
@@ -456,7 +460,9 @@ function updatePrivateDeck() {
   $('remove-private-deck').hidden = count === 0;
   $('reset-book-progress').hidden = !ready;
   $('private-deck-status').textContent = ready
-    ? `${count} questions from your private N4–N5 book are ready. Stored only in this browser on this device.`
+    ? privateDeck.manifest.version < 3
+      ? `${count} questions are ready. Re-import the updated private deck to try the text and furigana answer page for question 1.`
+      : `${count} questions from your private N4–N5 book are ready. Stored only in this browser on this device.`
     : count ? 'Your imported book deck needs the updated review answer keys. Import the updated .n4deck file again.'
       : 'Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.';
   updateHome();
