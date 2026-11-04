@@ -8,7 +8,7 @@
   <title>Japanese N4 — Little Arcade</title>
   <link rel="stylesheet" href="style.css?v=rich-book-trial">
   <link rel="stylesheet" href="rich-answer.css?v=category-labels">
-  <link rel="stylesheet" href="book-text.css?v=vertical-book-choices">
+  <link rel="stylesheet" href="book-text.css?v=private-book-cover">
 </head>
 <body>
 <div id="app">
@@ -38,13 +38,13 @@
             <button class="category" data-category="grammar" type="button" aria-pressed="false"><span class="category-symbol">文</span><strong>Grammar</strong><small>Build the sentence</small></button>
             <button class="category" data-category="reading" type="button" aria-pressed="false"><span class="category-symbol">読</span><strong>Reading</strong><small>Short passages</small></button>
             <button class="category" data-category="listening" type="button" aria-pressed="false"><span class="category-symbol">聴</span><strong>Listening</strong><small>Hear the meaning</small></button>
-            <button id="book-category" class="category" data-category="book" type="button" aria-pressed="false" hidden><span class="category-symbol">本</span><strong>Private book</strong><small id="book-category-count">500 questions</small></button>
+            <button id="book-category" class="category" data-category="book" type="button" aria-pressed="false" hidden><span class="book-category-art"><img id="book-category-cover" alt="" hidden><span id="book-category-fallback" aria-hidden="true">本</span></span><strong id="book-category-title">新にほんご500問 N4-N5</strong><small id="book-category-count">500 questions</small></button>
           </div>
           <div class="launch-row"><span id="category-count">40 questions in this set</span><button id="start" class="primary" type="button">Start practicing <span aria-hidden="true">↗</span></button></div>
           <div class="private-import"><div><span class="eyebrow">YOUR PRIVATE BOOK</span><p id="private-deck-status" role="status">Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.</p></div><div class="private-import-actions"><label class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset book progress</button><button id="remove-private-deck" class="secondary" type="button" hidden>Remove from browser</button></div></div>
         </div>
         <aside class="progress-panel" aria-label="Your progress">
-          <span class="eyebrow">YOUR JOURNEY</span><div class="progress-art" aria-hidden="true"><span>日</span><span>本</span><span>語</span></div>
+          <span class="eyebrow">YOUR JOURNEY</span><div id="progress-art" class="progress-art" aria-hidden="true"><span>日</span><span>本</span><span>語</span></div><div id="book-home-hero" class="book-home-hero" hidden><img id="book-home-cover" alt="Cover of 新にほんご500問 N4-N5"><div><strong id="book-home-title">新にほんご500問 N4-N5</strong><span>500-question book practice</span></div></div>
           <div class="stat-grid"><div><strong id="stat-answered">0</strong><span>Answered</span></div><div><strong id="stat-accuracy">—</strong><span>Accuracy</span></div><div><strong id="stat-best">0</strong><span id="stat-best-label">Best run</span></div></div>
           <p id="review-note">Every answer shapes your practice. Questions you miss return sooner.</p>
         </aside>
@@ -77,6 +77,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=scoped-book-stats"></script>
+<script type="module" src="game.mjs?v=private-book-cover"></script>
 </body>
 </html>

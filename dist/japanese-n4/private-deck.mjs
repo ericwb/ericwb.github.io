@@ -57,9 +57,11 @@ export async function parsePrivateDeck(file) {
   let manifest;
   try { manifest = JSON.parse(await file.slice(12, 12 + length).text()); }
   catch { throw Error('The private deck index could not be read.'); }
-  if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2, 3, 4, 5, 6].includes(manifest.version)) throw Error('Unsupported private deck version.');
+  if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2, 3, 4, 5, 6, 7].includes(manifest.version)) throw Error('Unsupported private deck version.');
+  if (manifest.title != null && (typeof manifest.title !== 'string' || manifest.title.length > 100)) throw Error('The private deck title is invalid.');
   if (!Array.isArray(manifest.questions) || manifest.questions.length < 1 || manifest.questions.length > 1000) throw Error('The private deck has an invalid question count.');
   if (!manifest.assets || typeof manifest.assets !== 'object') throw Error('The private deck has no images.');
+  if (manifest.coverAsset != null && (typeof manifest.coverAsset !== 'string' || !manifest.assets[manifest.coverAsset])) throw Error('The private deck cover is missing.');
   const payloadLength = file.size - 12 - length;
   for (const asset of Object.values(manifest.assets)) {
     if (!Number.isSafeInteger(asset?.offset) || !Number.isSafeInteger(asset?.length) ||

@@ -31,6 +31,19 @@ let audio = null;
 let audioContext = null;
 let privateDeck = null;
 let privateUrls = [];
+let privateCoverUrl = null;
+
+function updatePrivateCover() {
+  if (privateCoverUrl) URL.revokeObjectURL(privateCoverUrl);
+  privateCoverUrl = privateDeck?.manifest.coverAsset ? privateAssetUrl(privateDeck, privateDeck.manifest.coverAsset) : null;
+  for (const id of ['book-category-cover', 'book-home-cover']) {
+    const image = $(id);
+    if (privateCoverUrl) image.src = privateCoverUrl;
+    else image.removeAttribute('src');
+  }
+  $('book-category-cover').hidden = !privateCoverUrl;
+  $('book-category-fallback').hidden = Boolean(privateCoverUrl);
+}
 
 function clearPrivateImages() {
   for (const url of privateUrls) URL.revokeObjectURL(url);
@@ -141,6 +154,8 @@ function updateHome() {
       : `Next: question ${bookJourney.nextNumber} of ${BOOK_TOTAL}`
     : `${count} question${count === 1 ? '' : 's'} in this set`;
   $('start').disabled = count === 0 || (category === 'book' && bookStats.complete);
+  $('book-home-hero').hidden = category !== 'book' || !privateCoverUrl;
+  $('progress-art').hidden = category === 'book' && Boolean(privateCoverUrl);
   const records = Object.entries(saved.progress)
     .filter(([id, progress]) => id.startsWith('private-book-') === (category === 'book') && progress && Number.isFinite(progress.seen))
     .map(([, progress]) => progress);
@@ -517,8 +532,13 @@ function updatePrivateDeck() {
   const textCount = privateDeck?.manifest.questions.filter(question => question.richAnswer).length ?? 0;
   const questionTextCount = privateDeck?.manifest.questions.filter(question => question.questionText).length ?? 0;
   const ready = count === BOOK_TOTAL && privateDeck.manifest.version >= 2;
+  const title = privateDeck?.manifest.title || '新にほんご500問 N4-N5';
+  $('book-category-title').textContent = title;
+  $('book-home-title').textContent = title;
+  $('book-home-cover').alt = `Cover of ${title}`;
+  updatePrivateCover();
   $('book-category').hidden = !ready;
-  $('book-category-count').textContent = `${questionTextCount}/${count} text questions`;
+  $('book-category-count').textContent = questionTextCount === count ? `${count} questions` : `${questionTextCount}/${count} text questions`;
   $('remove-private-deck').hidden = count === 0;
   $('reset-book-progress').hidden = !ready;
   $('private-deck-status').textContent = ready
