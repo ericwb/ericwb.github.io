@@ -26,7 +26,25 @@ function validQuestionText(value, choiceCount) {
   return value && typeof value.prompt === 'string' && value.prompt.length > 0 && value.prompt.length <= 1000 &&
     (value.focus == null || typeof value.focus === 'string' && value.focus.length <= 80 && value.prompt.includes(value.focus)) &&
     Array.isArray(value.choices) && value.choices.length === choiceCount &&
-    value.choices.every(choice => typeof choice === 'string' && choice.length > 0 && choice.length <= 250);
+    value.choices.every(choice => typeof choice === 'string' && choice.length > 0 && choice.length <= 250) &&
+    (value.ruby == null || validQuestionRuby(value.ruby, value.prompt)) &&
+    (value.choiceRuby == null || Array.isArray(value.choiceRuby) && value.choiceRuby.length === choiceCount &&
+      value.choiceRuby.every((ruby, index) => validQuestionRuby(ruby, value.choices[index])));
+}
+
+function validQuestionRuby(items, text) {
+  if (!Array.isArray(items) || items.length > 50) return false;
+  let end = 0;
+  for (const item of items) {
+    if (!Number.isSafeInteger(item?.start) || item.start < end ||
+        typeof item.text !== 'string' || item.text.length < 1 || item.text.length > 30 ||
+        !/[\p{Script=Han}々]/u.test(item.text) ||
+        text.slice(item.start, item.start + item.text.length) !== item.text ||
+        typeof item.reading !== 'string' || !/^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(item.reading) ||
+        item.reading.length > 80) return false;
+    end = item.start + item.text.length;
+  }
+  return true;
 }
 
 export async function parsePrivateDeck(file) {
@@ -39,7 +57,7 @@ export async function parsePrivateDeck(file) {
   let manifest;
   try { manifest = JSON.parse(await file.slice(12, 12 + length).text()); }
   catch { throw Error('The private deck index could not be read.'); }
-  if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2, 3, 4, 5].includes(manifest.version)) throw Error('Unsupported private deck version.');
+  if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2, 3, 4, 5, 6].includes(manifest.version)) throw Error('Unsupported private deck version.');
   if (!Array.isArray(manifest.questions) || manifest.questions.length < 1 || manifest.questions.length > 1000) throw Error('The private deck has an invalid question count.');
   if (!manifest.assets || typeof manifest.assets !== 'object') throw Error('The private deck has no images.');
   const payloadLength = file.size - 12 - length;

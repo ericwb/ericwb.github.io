@@ -4,5 +4,8 @@
 .book-original:not([open]) .book-question-image{display:none}
 .book-original .book-question-image{margin:0 0 14px}
 .book-choice{justify-content:flex-start;text-align:left;white-space:pre-wrap;font:600 clamp(16px,1.7vw,21px)/1.5 'Noto Sans JP',sans-serif;padding:12px 16px}
+.book-text-heading ruby,.book-choice ruby{ruby-position:under;ruby-align:center}
+.book-text-heading rt,.book-choice rt{font-size:.56em;font-weight:500;line-height:1;color:inherit}
+.book-text-heading ruby,.book-choice ruby{white-space:nowrap}
 #app:fullscreen.quiz-active .question-card h2.book-text-heading{margin:10px 0 14px;font-size:clamp(18px,2vw,25px)}
 #app:fullscreen.quiz-active .book-original{margin-bottom:8px}

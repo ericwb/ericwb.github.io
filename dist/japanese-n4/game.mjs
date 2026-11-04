@@ -153,6 +153,39 @@ function updateHome() {
       : 'Every answer shapes your next round. Questions you miss return sooner.';
 }
 
+function renderBookQuestionText(target, value, annotations = [], focus = '') {
+  const focusStart = focus ? value.indexOf(focus) : -1;
+  const focusEnd = focusStart < 0 ? -1 : focusStart + focus.length;
+  const parts = [];
+  let at = 0;
+  function addText(start, end) {
+    if (start >= end) return;
+    const boundaries = [start, end];
+    if (focusStart > start && focusStart < end) boundaries.push(focusStart);
+    if (focusEnd > start && focusEnd < end) boundaries.push(focusEnd);
+    boundaries.sort((a, b) => a - b);
+    for (let index = 0; index < boundaries.length - 1; index++) {
+      const from = boundaries[index], to = boundaries[index + 1];
+      const content = document.createTextNode(value.slice(from, to));
+      if (from >= focusStart && to <= focusEnd && focusStart >= 0) {
+        const underline = document.createElement('u'); underline.append(content); parts.push(underline);
+      } else parts.push(content);
+    }
+  }
+  for (const item of annotations || []) {
+    addText(at, item.start);
+    const ruby = document.createElement('ruby');
+    ruby.append(document.createTextNode(item.text));
+    const reading = document.createElement('rt'); reading.textContent = item.reading; ruby.append(reading);
+    if (focusStart >= 0 && item.start >= focusStart && item.start + item.text.length <= focusEnd) {
+      const underline = document.createElement('u'); underline.append(ruby); parts.push(underline);
+    } else parts.push(ruby);
+    at = item.start + item.text.length;
+  }
+  addText(at, value.length);
+  target.replaceChildren(...parts);
+}
+
 function renderQuestion() {
   stopAudio();
   clearPrivateImages();
@@ -172,14 +205,8 @@ function renderQuestion() {
   $('repeat-label').hidden = category === 'book'
     ? !bookJourneyStats(bookJourney).firstPassComplete
     : !(saved.progress[current.id]?.lapses > 0);
-  $('question-prompt').textContent = current.questionText?.prompt || (current.questionAsset ? `Book question ${current.number}` : current.prompt);
-  if (current.questionText?.focus) {
-    const prompt = current.questionText.prompt;
-    const at = prompt.indexOf(current.questionText.focus);
-    const underline = document.createElement('u');
-    underline.textContent = current.questionText.focus;
-    $('question-prompt').replaceChildren(prompt.slice(0, at), underline, prompt.slice(at + current.questionText.focus.length));
-  }
+  if (current.questionText) renderBookQuestionText($('question-prompt'), current.questionText.prompt, current.questionText.ruby, current.questionText.focus);
+  else $('question-prompt').textContent = current.questionAsset ? `Book question ${current.number}` : current.prompt;
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
   $('book-original').hidden = !current.questionAsset;
@@ -201,7 +228,11 @@ function renderQuestion() {
     for (let index = 0; index < current.choiceCount; index++) {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'choice book-choice';
-      button.textContent = current.questionText ? `${index + 1}  ${current.questionText.choices[index]}` : `Choice ${index + 1}`;
+      if (current.questionText) {
+        const content = document.createElement('span');
+        renderBookQuestionText(content, current.questionText.choices[index], current.questionText.choiceRuby?.[index]);
+        button.append(document.createTextNode(`${index + 1}  `), content);
+      } else button.textContent = `Choice ${index + 1}`;
       button.addEventListener('click', () => answer(index));
       choices.append(button);
     }
@@ -473,6 +504,8 @@ function updatePrivateDeck() {
   $('private-deck-status').textContent = ready
     ? textCount < count || questionTextCount < count
       ? `${questionTextCount}/${count} questions and ${textCount}/${count} explanations are text in this browser. Reimport the updated private .n4deck file for the complete text version. Your progress will stay.`
+      : privateDeck.manifest.version < 6
+        ? `All ${count} questions are text. Reimport the updated private .n4deck file to match the book's furigana. Your progress will stay.`
       : `All ${count} questions and explanations are text. Original printed questions remain available to view. Stored only in this browser on this device.`
     : count ? 'Your imported book deck needs the updated review answer keys. Import the updated .n4deck file again.'
       : 'Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.';
