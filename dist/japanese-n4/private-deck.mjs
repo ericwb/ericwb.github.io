@@ -28,6 +28,8 @@ function validQuestionText(value, choiceCount) {
     (value.focus == null || typeof value.focus === 'string' && value.focus.length <= 80 && value.prompt.includes(value.focus)) &&
     Array.isArray(value.choices) && value.choices.length === choiceCount &&
     value.choices.every(choice => typeof choice === 'string' && choice.length > 0 && choice.length <= 250) &&
+    (value.choiceFocus == null || Array.isArray(value.choiceFocus) && value.choiceFocus.length === choiceCount &&
+      value.choiceFocus.every((focus, index) => typeof focus === 'string' && focus.length <= 100 && value.choices[index].includes(focus))) &&
     (value.ruby == null || validQuestionRuby(value.ruby, value.prompt)) &&
     (value.choiceRuby == null || Array.isArray(value.choiceRuby) && value.choiceRuby.length === choiceCount &&
       value.choiceRuby.every((ruby, index) => validQuestionRuby(ruby, value.choices[index])));

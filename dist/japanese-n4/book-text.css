@@ -9,6 +9,7 @@
 .book-text-heading ruby,.book-choice ruby{ruby-position:under;ruby-align:center}
 .book-text-heading rt,.book-choice rt{font-size:.56em;font-weight:500;line-height:1;color:inherit}
 .book-text-heading ruby,.book-choice ruby{white-space:nowrap}
+.book-text-heading u,.book-choice u{text-decoration-thickness:2px;text-underline-offset:3px}
 .practice-home{border:0;background:none;color:var(--mint);font:700 12px 'Outfit',sans-serif;letter-spacing:0;cursor:pointer;padding:6px 0;text-align:left}
 .practice-home:hover{text-decoration:underline}
 .book-category{display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:10px;min-height:126px}

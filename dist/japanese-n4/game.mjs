@@ -1,6 +1,6 @@
 import {STARTER_QUESTIONS} from './questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
-import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=multiple-private-books';
+import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=book-layout';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, bookJourneyStats} from './book-journey.mjs';
 import {renderRichAnswer} from './rich-answer.mjs';
 
@@ -41,6 +41,12 @@ const bookTotal = () => privateDeck?.manifest.questions.length ?? BOOK_TOTAL;
 const bookStats = () => bookJourneyStats(bookJourney, bookTotal());
 const bookJourneyKey = id => id === DEFAULT_BOOK_ID ? BOOK_JOURNEY_KEY : `${BOOK_JOURNEY_KEY}:${id}`;
 const selectedCoverUrl = () => privateCoverUrls.get(selectedBookId) ?? null;
+const isSouMatome = () => selectedBookId === 'sou-matome-n4-kanji-kotoba';
+function bookPosition(question) {
+  if (!question?.week || !question?.day || !question?.localQuestion) return `question ${question?.number ?? bookJourney.nextNumber} of ${bookTotal()}`;
+  const total = question.day === 7 ? 20 : question.week <= 3 ? 8 : 4;
+  return `Week ${question.week} · Day ${question.day} · Question ${question.localQuestion} of ${total}`;
+}
 
 function selectBook(id) {
   if (!privateDecks.has(id)) return;
@@ -192,7 +198,7 @@ function updateHome() {
   $('category-count').textContent = category === 'book'
     ? stats.complete ? `Perfect ${bookTotal()} complete` : stats.firstPassComplete
       ? `${stats.remaining} missed question${stats.remaining === 1 ? '' : 's'} left to master`
-      : `Next: question ${bookJourney.nextNumber} of ${bookTotal()}`
+      : `Next: ${bookPosition(privateDeck?.manifest.questions.find(question => question.number === bookJourney.nextNumber))}`
     : `${count} question${count === 1 ? '' : 's'} in this set`;
   $('start').disabled = count === 0 || (category === 'book' && stats.complete);
   $('book-home-hero').hidden = category !== 'book' || !selectedCoverUrl();
@@ -258,16 +264,18 @@ function renderQuestion() {
   round.lastId = current.id;
   answered = false;
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
-  $('play-view').classList.toggle('is-sou-matome', selectedBookId === 'sou-matome-n4-kanji-kotoba');
+  $('play-view').classList.toggle('is-sou-matome', isSouMatome());
   $('play-view').classList.remove('has-answer');
   $('question-count').textContent = category === 'book'
-    ? `QUESTION ${current.number} / ${bookTotal()}`
+    ? isSouMatome() ? bookPosition(current).toUpperCase() : `QUESTION ${current.number} / ${bookTotal()}`
     : `QUESTION ${String(round.answered + 1).padStart(2,'0')}`;
   $('run-score').textContent = category === 'book' ? `BOOK SCORE ${bookScore().toLocaleString()}` : `SCORE ${String(round.score).padStart(3,'0')}`;
   const stats = bookStats();
   $('progress-track').hidden = category !== 'book' || stats.firstPassComplete;
   $('progress-fill').style.width = `${stats.seen / bookTotal() * 100}%`;
-  $('question-category').textContent = current.questionAsset ? `WEEK ${current.week} · ${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}` : LABELS[current.category].toUpperCase();
+  $('question-category').textContent = current.questionAsset
+    ? `${isSouMatome() ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`
+    : LABELS[current.category].toUpperCase();
   $('repeat-label').hidden = category === 'book'
     ? !stats.firstPassComplete
     : !(saved.progress[current.id]?.lapses > 0);
@@ -296,7 +304,7 @@ function renderQuestion() {
       button.type = 'button'; button.className = 'choice book-choice';
       if (current.questionText) {
         const content = document.createElement('span');
-        renderBookQuestionText(content, current.questionText.choices[index], current.questionText.choiceRuby?.[index]);
+        renderBookQuestionText(content, current.questionText.choices[index], current.questionText.choiceRuby?.[index], current.questionText.choiceFocus?.[index]);
         button.append(document.createTextNode(`${index + 1}  `), content);
       } else button.textContent = `Choice ${index + 1}`;
       button.addEventListener('click', () => answer(index));
@@ -360,17 +368,18 @@ function answer(index) {
   $('feedback-heading').textContent = correct ? '✓ Correct — nice work.' : `↻ Keep this one close. The answer is ${current.questionAsset ? shownAnswer + 1 : 'ABCD'[shownAnswer]}.`;
   $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
   $('feedback-explanation').textContent = current.questionAsset
-    ? current.richAnswer ? '' : 'The printed answer key is shown below.'
+    ? isSouMatome() ? `Correct answer: ${current.answer + 1}. ${current.questionText?.choices[current.answer] ?? ''}`
+      : current.richAnswer ? '' : 'The printed answer key is shown below.'
     : current.explanation;
   $('feedback-explanation').hidden = Boolean(current.richAnswer);
   $('book-review-answer').hidden = true;
-  if (current.review && current.answerAsset && !current.richAnswer) {
+  if (!isSouMatome() && current.review && current.answerAsset && !current.richAnswer) {
     showPrivateImage($('book-answer-image'), current.answerAsset);
     $('book-review-answer').hidden = false;
   }
   $('book-explanation-image').hidden = true;
   if (current.richAnswer) renderRichAnswer($('book-rich-answer'), current);
-  else if (current.questionAsset) showPrivateImage($('book-explanation-image'), current.explanationAsset);
+  else if (current.questionAsset && !isSouMatome()) showPrivateImage($('book-explanation-image'), current.explanationAsset);
   $('feedback').hidden = false;
   $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
