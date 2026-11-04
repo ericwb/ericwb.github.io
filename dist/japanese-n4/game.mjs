@@ -51,6 +51,10 @@ function studyQuestions() {
   return category === 'book' ? (privateDeck?.manifest.questions ?? []) : questions();
 }
 
+function bookScore() {
+  return bookJourneyStats(bookJourney).mastered * 10;
+}
+
 function questions() {
   const hidden = new Set(bank.hidden);
   return [
@@ -142,7 +146,8 @@ function updateHome() {
   const correct = records.reduce((n,p) => n + p.correct, 0);
   $('stat-answered').textContent = total.toLocaleString();
   $('stat-accuracy').textContent = total ? `${Math.round(correct / total * 100)}%` : '—';
-  $('stat-best').textContent = best.toLocaleString();
+  $('stat-best').textContent = (category === 'book' ? bookScore() : best).toLocaleString();
+  $('stat-best-label').textContent = category === 'book' ? 'Book score' : 'Best run';
   const needsReview = deck.filter(q => saved.progress[q.id]?.lapses > 0 && saved.progress[q.id].dueAt <= saved.turn).length;
   $('review-note').textContent = category === 'book'
     ? bookStats.complete ? 'Perfect 500! Every book question has been answered correctly.'
@@ -199,7 +204,7 @@ function renderQuestion() {
   $('question-count').textContent = category === 'book'
     ? `QUESTION ${current.number} / ${BOOK_TOTAL}`
     : `QUESTION ${String(round.answered + 1).padStart(2,'0')}`;
-  $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
+  $('run-score').textContent = category === 'book' ? `BOOK SCORE ${bookScore().toLocaleString()}` : `SCORE ${String(round.score).padStart(3,'0')}`;
   const bookStats = bookJourneyStats(bookJourney);
   $('progress-track').hidden = category !== 'book' || bookStats.firstPassComplete;
   $('progress-fill').style.width = `${bookStats.seen / BOOK_TOTAL * 100}%`;
@@ -286,7 +291,7 @@ function answer(index) {
     round.score += 10 + Math.min(5, round.streak - 1);
     round.missed.delete(current.id);
   } else {round.streak = 0; round.missed.add(current.id);}
-  if (round.score > best) {best = round.score; write(BEST_KEY, best);}
+  if (category !== 'book' && round.score > best) {best = round.score; write(BEST_KEY, best);}
   chime(correct);
   [...$('choices').children].forEach((button, i) => {
     button.disabled = true;
@@ -313,7 +318,7 @@ function answer(index) {
   $('next').hidden = false;
   $('next').textContent = category === 'book' && bookJourneyStats(bookJourney).complete ? 'See results →' : 'Next question →';
   $('choice-hint').textContent = 'Press Enter to continue';
-  $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
+  $('run-score').textContent = category === 'book' ? `BOOK SCORE ${bookScore().toLocaleString()}` : `SCORE ${String(round.score).padStart(3,'0')}`;
   if (category === 'book') $('progress-fill').style.width = `${bookJourneyStats(bookJourney).seen / BOOK_TOTAL * 100}%`;
   $('next').focus({preventScroll:true});
 }
@@ -321,9 +326,9 @@ function answer(index) {
 function finishRound() {
   stopAudio();
   clearPrivateImages();
-  if (round.score > best) {best = round.score; write(BEST_KEY, best);}
+  if (category !== 'book' && round.score > best) {best = round.score; write(BEST_KEY, best);}
   $('result-correct').textContent = `${round.correct} / ${round.answered}`;
-  $('result-score').textContent = String(round.score);
+  $('result-score').textContent = String(category === 'book' ? bookScore() : round.score);
   $('result-reviews').textContent = String(category === 'book' ? bookJourney.missed.length : round.missed.size);
   $('result-summary').textContent = category === 'book' && bookJourneyStats(bookJourney).complete
     ? 'Perfect 500! You have answered every book question correctly.'
@@ -343,7 +348,7 @@ function finishRound() {
 function returnHome() {
   stopAudio();
   clearPrivateImages();
-  if (round?.score > best) {best = round.score; write(BEST_KEY, best);}
+  if (category !== 'book' && round?.score > best) {best = round.score; write(BEST_KEY, best);}
   round = null;
   current = null;
   updateHome();
