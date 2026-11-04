@@ -10,7 +10,6 @@ const PROGRESS_KEY = 'little-arcade-japanese-n4-progress';
 const BEST_KEY = 'little-arcade-japanese-n4-best';
 const SOUND_KEY = 'little-arcade-japanese-n4-sound';
 const BOOK_JOURNEY_KEY = 'little-arcade-japanese-n4-book-journey-v1';
-const ROUND_LENGTH = 30;
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
 const starterIds = new Set(STARTER_QUESTIONS.map(q => q.id));
 const read = (key, fallback) => {try {return JSON.parse(localStorage.getItem(key)) ?? fallback;} catch {return fallback;}};
@@ -150,7 +149,7 @@ function updateHome() {
       : bookStats.firstPassComplete ? `First pass complete. Review ${bookStats.remaining} missed question${bookStats.remaining === 1 ? '' : 's'} until all 500 are mastered.`
       : `${bookStats.seen} of ${BOOK_TOTAL} answered in order. Missed questions wait until after question ${BOOK_TOTAL}.`
     : needsReview ? `${needsReview} question${needsReview === 1 ? '' : 's'} ready for another look. Missed items come back before new ones.`
-      : 'Every answer shapes your next round. Questions you miss return sooner.';
+      : 'Every answer shapes your practice. Questions you miss return sooner.';
 }
 
 function renderBookQuestionText(target, value, annotations = [], focus = '') {
@@ -197,10 +196,11 @@ function renderQuestion() {
   answered = false;
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
   $('play-view').classList.remove('has-answer');
-  $('run-label').textContent = LABELS[category].toUpperCase();
-  $('question-count').textContent = `${String(round.answered + 1).padStart(2,'0')} / ${ROUND_LENGTH}`;
+  $('question-count').textContent = `QUESTION ${String(round.answered + 1).padStart(2,'0')}`;
   $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
-  $('progress-fill').style.width = `${round.answered / ROUND_LENGTH * 100}%`;
+  const bookStats = bookJourneyStats(bookJourney);
+  $('progress-track').hidden = category !== 'book' || bookStats.firstPassComplete;
+  $('progress-fill').style.width = `${bookStats.seen / BOOK_TOTAL * 100}%`;
   $('question-category').textContent = current.questionAsset ? `WEEK ${current.week} · ${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}` : LABELS[current.category].toUpperCase();
   $('repeat-label').hidden = category === 'book'
     ? !bookJourneyStats(bookJourney).firstPassComplete
@@ -284,6 +284,7 @@ function answer(index) {
     round.score += 10 + Math.min(5, round.streak - 1);
     round.missed.delete(current.id);
   } else {round.streak = 0; round.missed.add(current.id);}
+  if (round.score > best) {best = round.score; write(BEST_KEY, best);}
   chime(correct);
   [...$('choices').children].forEach((button, i) => {
     button.disabled = true;
@@ -308,10 +309,10 @@ function answer(index) {
   $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
   $('next').hidden = false;
-  $('next').textContent = round.answered === ROUND_LENGTH || (category === 'book' && bookJourneyStats(bookJourney).complete) ? 'See results →' : 'Next question →';
+  $('next').textContent = category === 'book' && bookJourneyStats(bookJourney).complete ? 'See results →' : 'Next question →';
   $('choice-hint').textContent = 'Press Enter to continue';
   $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
-  $('progress-fill').style.width = `${round.answered / ROUND_LENGTH * 100}%`;
+  if (category === 'book') $('progress-fill').style.width = `${bookJourneyStats(bookJourney).seen / BOOK_TOTAL * 100}%`;
   $('next').focus({preventScroll:true});
 }
 
@@ -337,9 +338,19 @@ function finishRound() {
   show('result');
 }
 
+function returnHome() {
+  stopAudio();
+  clearPrivateImages();
+  if (round?.score > best) {best = round.score; write(BEST_KEY, best);}
+  round = null;
+  current = null;
+  updateHome();
+  show('home');
+}
+
 function next() {
   if (!answered || currentView !== 'play') return;
-  if (round.answered === ROUND_LENGTH || (category === 'book' && bookJourneyStats(bookJourney).complete)) finishRound();
+  if (category === 'book' && bookJourneyStats(bookJourney).complete) finishRound();
   else renderQuestion();
 }
 
@@ -565,6 +576,7 @@ document.querySelectorAll('.category').forEach(button => button.addEventListener
   updateHome();
 }));
 $('start').addEventListener('click', startRound);
+$('practice-home').addEventListener('click', returnHome);
 $('next').addEventListener('click', next);
 $('again').addEventListener('click', startRound);
 $('results-home').addEventListener('click', () => show('home'));
