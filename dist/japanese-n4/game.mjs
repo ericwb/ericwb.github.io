@@ -141,7 +141,9 @@ function updateHome() {
       : `Next: question ${bookJourney.nextNumber} of ${BOOK_TOTAL}`
     : `${count} question${count === 1 ? '' : 's'} in this set`;
   $('start').disabled = count === 0 || (category === 'book' && bookStats.complete);
-  const records = Object.values(saved.progress).filter(p => p && Number.isFinite(p.seen));
+  const records = Object.entries(saved.progress)
+    .filter(([id, progress]) => id.startsWith('private-book-') === (category === 'book') && progress && Number.isFinite(progress.seen))
+    .map(([, progress]) => progress);
   const total = records.reduce((n,p) => n + p.seen, 0);
   const correct = records.reduce((n,p) => n + p.correct, 0);
   $('stat-answered').textContent = total.toLocaleString();
