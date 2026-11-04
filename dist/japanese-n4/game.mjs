@@ -196,7 +196,9 @@ function renderQuestion() {
   answered = false;
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
   $('play-view').classList.remove('has-answer');
-  $('question-count').textContent = `QUESTION ${String(round.answered + 1).padStart(2,'0')}`;
+  $('question-count').textContent = category === 'book'
+    ? `QUESTION ${current.number} / ${BOOK_TOTAL}`
+    : `QUESTION ${String(round.answered + 1).padStart(2,'0')}`;
   $('run-score').textContent = `SCORE ${String(round.score).padStart(3,'0')}`;
   const bookStats = bookJourneyStats(bookJourney);
   $('progress-track').hidden = category !== 'book' || bookStats.firstPassComplete;
