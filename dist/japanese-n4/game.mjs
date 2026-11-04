@@ -1,6 +1,6 @@
 import {STARTER_QUESTIONS} from './questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
-import {loadPrivateDeck, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=corrected-furigana';
+import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=multiple-private-books';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, bookJourneyStats} from './book-journey.mjs';
 import {renderRichAnswer} from './rich-answer.mjs';
 
@@ -10,6 +10,8 @@ const PROGRESS_KEY = 'little-arcade-japanese-n4-progress';
 const BEST_KEY = 'little-arcade-japanese-n4-best';
 const SOUND_KEY = 'little-arcade-japanese-n4-sound';
 const BOOK_JOURNEY_KEY = 'little-arcade-japanese-n4-book-journey-v1';
+const SELECTED_BOOK_KEY = 'little-arcade-japanese-n4-selected-book';
+const DEFAULT_BOOK_ID = 'n4-n5-500';
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
 const starterIds = new Set(STARTER_QUESTIONS.map(q => q.id));
 const read = (key, fallback) => {try {return JSON.parse(localStorage.getItem(key)) ?? fallback;} catch {return fallback;}};
@@ -30,19 +32,58 @@ let currentView = 'home';
 let audio = null;
 let audioContext = null;
 let privateDeck = null;
+let privateDecks = new Map();
+let selectedBookId = read(SELECTED_BOOK_KEY, DEFAULT_BOOK_ID);
 let privateUrls = [];
-let privateCoverUrl = null;
+const privateCoverUrls = new Map();
 
-function updatePrivateCover() {
-  if (privateCoverUrl) URL.revokeObjectURL(privateCoverUrl);
-  privateCoverUrl = privateDeck?.manifest.coverAsset ? privateAssetUrl(privateDeck, privateDeck.manifest.coverAsset) : null;
-  for (const id of ['book-category-cover', 'book-home-cover']) {
-    const image = $(id);
-    if (privateCoverUrl) image.src = privateCoverUrl;
-    else image.removeAttribute('src');
+const bookTotal = () => privateDeck?.manifest.questions.length ?? BOOK_TOTAL;
+const bookStats = () => bookJourneyStats(bookJourney, bookTotal());
+const bookJourneyKey = id => id === DEFAULT_BOOK_ID ? BOOK_JOURNEY_KEY : `${BOOK_JOURNEY_KEY}:${id}`;
+const selectedCoverUrl = () => privateCoverUrls.get(selectedBookId) ?? null;
+
+function selectBook(id) {
+  if (!privateDecks.has(id)) return;
+  selectedBookId = id;
+  privateDeck = privateDecks.get(id);
+  bookJourney = normalizeBookJourney(read(bookJourneyKey(id), null), bookTotal());
+  write(SELECTED_BOOK_KEY, id);
+  category = 'book';
+  document.querySelectorAll('.category').forEach(button => {
+    const active = button.dataset.category === 'book' && button.dataset.bookId === id;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  const cover = selectedCoverUrl();
+  $('book-home-cover').src = cover || '';
+  $('book-home-cover').alt = `Cover of ${privateDeck.manifest.title}`;
+  $('book-home-title').textContent = privateDeck.manifest.title;
+  $('book-home-count').textContent = `${bookTotal()}-question book practice`;
+  updatePrivateDeck();
+}
+
+function renderBookCategories() {
+  document.querySelectorAll('.book-category').forEach(button => button.remove());
+  for (const url of privateCoverUrls.values()) URL.revokeObjectURL(url);
+  privateCoverUrls.clear();
+  for (const [id, deck] of privateDecks) {
+    const cover = deck.manifest.coverAsset ? privateAssetUrl(deck, deck.manifest.coverAsset) : null;
+    if (cover) privateCoverUrls.set(id, cover);
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'category book-category';
+    button.dataset.category = 'book'; button.dataset.bookId = id;
+    button.setAttribute('aria-pressed', 'false');
+    if (id === DEFAULT_BOOK_ID) button.id = 'book-category';
+    const art = document.createElement('span'); art.className = 'book-category-art';
+    if (cover) {const image = document.createElement('img'); image.src = cover; image.alt = ''; if (id === DEFAULT_BOOK_ID) image.id = 'book-category-cover'; art.append(image);}
+    else {const fallback = document.createElement('span'); fallback.textContent = '本'; if (id === DEFAULT_BOOK_ID) fallback.id = 'book-category-fallback'; art.append(fallback);}
+    const title = document.createElement('strong'); title.textContent = deck.manifest.title;
+    const count = document.createElement('small'); count.textContent = `${deck.manifest.questions.length} questions`;
+    if (id === DEFAULT_BOOK_ID) {title.id = 'book-category-title'; count.id = 'book-category-count';}
+    button.append(art, title, count);
+    button.addEventListener('click', () => selectBook(id));
+    $('categories').append(button);
   }
-  $('book-category-cover').hidden = !privateCoverUrl;
-  $('book-category-fallback').hidden = Boolean(privateCoverUrl);
 }
 
 function clearPrivateImages() {
@@ -65,7 +106,7 @@ function studyQuestions() {
 }
 
 function bookScore() {
-  return bookJourneyStats(bookJourney).mastered * 10;
+  return bookStats().mastered * 10;
 }
 
 function questions() {
@@ -147,17 +188,17 @@ function speakListening() {
 function updateHome() {
   const deck = studyQuestions();
   const count = deck.filter(q => category === 'all' || category === 'book' || q.category === category).length;
-  const bookStats = bookJourneyStats(bookJourney);
+  const stats = bookStats();
   $('category-count').textContent = category === 'book'
-    ? bookStats.complete ? 'Perfect 500 complete' : bookStats.firstPassComplete
-      ? `${bookStats.remaining} missed question${bookStats.remaining === 1 ? '' : 's'} left to master`
-      : `Next: question ${bookJourney.nextNumber} of ${BOOK_TOTAL}`
+    ? stats.complete ? `Perfect ${bookTotal()} complete` : stats.firstPassComplete
+      ? `${stats.remaining} missed question${stats.remaining === 1 ? '' : 's'} left to master`
+      : `Next: question ${bookJourney.nextNumber} of ${bookTotal()}`
     : `${count} question${count === 1 ? '' : 's'} in this set`;
-  $('start').disabled = count === 0 || (category === 'book' && bookStats.complete);
-  $('book-home-hero').hidden = category !== 'book' || !privateCoverUrl;
-  $('progress-art').hidden = category === 'book' && Boolean(privateCoverUrl);
+  $('start').disabled = count === 0 || (category === 'book' && stats.complete);
+  $('book-home-hero').hidden = category !== 'book' || !selectedCoverUrl();
+  $('progress-art').hidden = category === 'book' && Boolean(selectedCoverUrl());
   const records = Object.entries(saved.progress)
-    .filter(([id, progress]) => id.startsWith('private-book-') === (category === 'book') && progress && Number.isFinite(progress.seen))
+    .filter(([id, progress]) => (category === 'book' ? deck.some(q => q.id === id) : !id.startsWith('private-')) && progress && Number.isFinite(progress.seen))
     .map(([, progress]) => progress);
   const total = records.reduce((n,p) => n + p.seen, 0);
   const correct = records.reduce((n,p) => n + p.correct, 0);
@@ -167,9 +208,9 @@ function updateHome() {
   $('stat-best-label').textContent = category === 'book' ? 'Book score' : 'Best run';
   const needsReview = deck.filter(q => saved.progress[q.id]?.lapses > 0 && saved.progress[q.id].dueAt <= saved.turn).length;
   $('review-note').textContent = category === 'book'
-    ? bookStats.complete ? 'Perfect 500! Every book question has been answered correctly.'
-      : bookStats.firstPassComplete ? `First pass complete. Review ${bookStats.remaining} missed question${bookStats.remaining === 1 ? '' : 's'} until all 500 are mastered.`
-      : `${bookStats.seen} of ${BOOK_TOTAL} answered in order. Missed questions wait until after question ${BOOK_TOTAL}.`
+    ? stats.complete ? `Perfect ${bookTotal()}! Every book question has been answered correctly.`
+      : stats.firstPassComplete ? `First pass complete. Review ${stats.remaining} missed question${stats.remaining === 1 ? '' : 's'} until all ${bookTotal()} are mastered.`
+      : `${stats.seen} of ${bookTotal()} answered in order. Missed questions wait until after question ${bookTotal()}.`
     : needsReview ? `${needsReview} question${needsReview === 1 ? '' : 's'} ready for another look. Missed items come back before new ones.`
       : 'Every answer shapes your practice. Questions you miss return sooner.';
 }
@@ -211,26 +252,27 @@ function renderQuestion() {
   stopAudio();
   clearPrivateImages();
   current = category === 'book'
-    ? privateDeck?.manifest.questions.find(question => question.number === nextBookNumber(bookJourney))
+    ? privateDeck?.manifest.questions.find(question => question.number === nextBookNumber(bookJourney, bookTotal()))
     : nextQuestion(studyQuestions(), category, saved.progress, saved.turn, round.lastId);
   if (!current) {show('home'); return;}
   round.lastId = current.id;
   answered = false;
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
+  $('play-view').classList.toggle('is-sou-matome', selectedBookId === 'sou-matome-n4-kanji-kotoba');
   $('play-view').classList.remove('has-answer');
   $('question-count').textContent = category === 'book'
-    ? `QUESTION ${current.number} / ${BOOK_TOTAL}`
+    ? `QUESTION ${current.number} / ${bookTotal()}`
     : `QUESTION ${String(round.answered + 1).padStart(2,'0')}`;
   $('run-score').textContent = category === 'book' ? `BOOK SCORE ${bookScore().toLocaleString()}` : `SCORE ${String(round.score).padStart(3,'0')}`;
-  const bookStats = bookJourneyStats(bookJourney);
-  $('progress-track').hidden = category !== 'book' || bookStats.firstPassComplete;
-  $('progress-fill').style.width = `${bookStats.seen / BOOK_TOTAL * 100}%`;
+  const stats = bookStats();
+  $('progress-track').hidden = category !== 'book' || stats.firstPassComplete;
+  $('progress-fill').style.width = `${stats.seen / bookTotal() * 100}%`;
   $('question-category').textContent = current.questionAsset ? `WEEK ${current.week} · ${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}` : LABELS[current.category].toUpperCase();
   $('repeat-label').hidden = category === 'book'
-    ? !bookJourneyStats(bookJourney).firstPassComplete
+    ? !stats.firstPassComplete
     : !(saved.progress[current.id]?.lapses > 0);
   if (current.questionText) renderBookQuestionText($('question-prompt'), current.questionText.prompt, current.questionText.ruby, current.questionText.focus);
-  else $('question-prompt').textContent = current.questionAsset ? `Book question ${current.number}` : current.prompt;
+  else $('question-prompt').textContent = current.questionAsset ? (current.bookPrompt || `Book question ${current.number}`) : current.prompt;
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
   $('book-original').hidden = !current.questionAsset;
@@ -283,7 +325,7 @@ function renderQuestion() {
 
 function startRound() {
   if (!studyQuestions().some(q => category === 'all' || category === 'book' || q.category === category)) return;
-  if (category === 'book' && bookJourneyStats(bookJourney).complete) return;
+  if (category === 'book' && bookStats().complete) return;
   round = {answered:0, correct:0, score:0, streak:0, missed:new Set(), lastId:null};
   show('play');
   renderQuestion();
@@ -299,8 +341,8 @@ function answer(index) {
   recordAnswer(saved.progress, current.id, correct, saved.turn);
   write(PROGRESS_KEY, saved);
   if (category === 'book') {
-    bookJourney = recordBookAnswer(bookJourney, current.number, correct);
-    write(BOOK_JOURNEY_KEY, bookJourney);
+    bookJourney = recordBookAnswer(bookJourney, current.number, correct, bookTotal());
+    write(bookJourneyKey(selectedBookId), bookJourney);
   }
   round.answered++;
   if (correct) {
@@ -318,7 +360,7 @@ function answer(index) {
   $('feedback-heading').textContent = correct ? '✓ Correct — nice work.' : `↻ Keep this one close. The answer is ${current.questionAsset ? shownAnswer + 1 : 'ABCD'[shownAnswer]}.`;
   $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
   $('feedback-explanation').textContent = current.questionAsset
-    ? current.richAnswer ? '' : 'This imported deck has image explanations. Reimport the updated private .n4deck file to read the text version.'
+    ? current.richAnswer ? '' : 'The printed answer key is shown below.'
     : current.explanation;
   $('feedback-explanation').hidden = Boolean(current.richAnswer);
   $('book-review-answer').hidden = true;
@@ -333,10 +375,10 @@ function answer(index) {
   $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
   $('next').hidden = false;
-  $('next').textContent = category === 'book' && bookJourneyStats(bookJourney).complete ? 'See results →' : 'Next question →';
+  $('next').textContent = category === 'book' && bookStats().complete ? 'See results →' : 'Next question →';
   $('choice-hint').textContent = 'Press Enter to continue';
   $('run-score').textContent = category === 'book' ? `BOOK SCORE ${bookScore().toLocaleString()}` : `SCORE ${String(round.score).padStart(3,'0')}`;
-  if (category === 'book') $('progress-fill').style.width = `${bookJourneyStats(bookJourney).seen / BOOK_TOTAL * 100}%`;
+  if (category === 'book') $('progress-fill').style.width = `${bookStats().seen / bookTotal() * 100}%`;
   $('next').focus({preventScroll:true});
 }
 
@@ -347,17 +389,17 @@ function finishRound() {
   $('result-correct').textContent = `${round.correct} / ${round.answered}`;
   $('result-score').textContent = String(category === 'book' ? bookScore() : round.score);
   $('result-reviews').textContent = String(category === 'book' ? bookJourney.missed.length : round.missed.size);
-  $('result-summary').textContent = category === 'book' && bookJourneyStats(bookJourney).complete
-    ? 'Perfect 500! You have answered every book question correctly.'
-    : category === 'book' && bookJourneyStats(bookJourney).firstPassComplete
-      ? `All 500 seen. ${bookJourney.missed.length} missed question${bookJourney.missed.length === 1 ? '' : 's'} remain in your review queue.`
+  $('result-summary').textContent = category === 'book' && bookStats().complete
+    ? `Perfect ${bookTotal()}! You have answered every book question correctly.`
+    : category === 'book' && bookStats().firstPassComplete
+      ? `All ${bookTotal()} seen. ${bookJourney.missed.length} missed question${bookJourney.missed.length === 1 ? '' : 's'} remain in your review queue.`
       : round.correct >= round.answered * 0.8 ? 'A strong round. Keep building your recall.' : 'You made progress. The tricky questions will come back soon.';
   $('result-note').textContent = category === 'book'
-    ? bookJourneyStats(bookJourney).complete ? 'Your book journey is complete. You can reset it from the home screen.'
-      : bookJourneyStats(bookJourney).firstPassComplete ? 'The review queue repeats missed questions until each is answered correctly.'
-        : 'Missed book questions wait until you have reached question 500.'
+    ? bookStats().complete ? 'Your book journey is complete. You can reset it from the home screen.'
+      : bookStats().firstPassComplete ? 'The review queue repeats missed questions until each is answered correctly.'
+        : `Missed book questions wait until you have reached question ${bookTotal()}.`
     : 'Missed questions stay in your review queue for the next round.';
-  $('again').hidden = category === 'book' && bookJourneyStats(bookJourney).complete;
+  $('again').hidden = category === 'book' && bookStats().complete;
   if (category === 'book') updatePrivateDeck(); else updateHome();
   show('result');
 }
@@ -374,7 +416,7 @@ function returnHome() {
 
 function next() {
   if (!answered || currentView !== 'play') return;
-  if (category === 'book' && bookJourneyStats(bookJourney).complete) finishRound();
+  if (category === 'book' && bookStats().complete) finishRound();
   else renderQuestion();
 }
 
@@ -529,26 +571,12 @@ function downloadTemplate() {
 
 function updatePrivateDeck() {
   const count = privateDeck?.manifest.questions.length ?? 0;
-  const textCount = privateDeck?.manifest.questions.filter(question => question.richAnswer).length ?? 0;
   const questionTextCount = privateDeck?.manifest.questions.filter(question => question.questionText).length ?? 0;
-  const ready = count === BOOK_TOTAL && privateDeck.manifest.version >= 2;
-  const title = privateDeck?.manifest.title || '新にほんご500問 N4-N5';
-  $('book-category-title').textContent = title;
-  $('book-home-title').textContent = title;
-  $('book-home-cover').alt = `Cover of ${title}`;
-  updatePrivateCover();
-  $('book-category').hidden = !ready;
-  $('book-category-count').textContent = questionTextCount === count ? `${count} questions` : `${questionTextCount}/${count} text questions`;
   $('remove-private-deck').hidden = count === 0;
-  $('reset-book-progress').hidden = !ready;
-  $('private-deck-status').textContent = ready
-    ? textCount < count || questionTextCount < count
-      ? `${questionTextCount}/${count} questions and ${textCount}/${count} explanations are text in this browser. Reimport the updated private .n4deck file for the complete text version. Your progress will stay.`
-      : privateDeck.manifest.version < 6
-        ? `All ${count} questions are text. Reimport the updated private .n4deck file to match the book's furigana. Your progress will stay.`
-      : `All ${count} questions and explanations are text. Original printed questions remain available to view. Stored only in this browser on this device.`
-    : count ? 'Your imported book deck needs the updated review answer keys. Import the updated .n4deck file again.'
-      : 'Import your local book deck to practice its questions here. The file stays in this browser and is never uploaded.';
+  $('reset-book-progress').hidden = count === 0;
+  $('private-deck-status').textContent = count
+    ? `${privateDecks.size} private book${privateDecks.size === 1 ? '' : 's'} in this browser. Selected: ${privateDeck.manifest.title} (${count} questions). ${questionTextCount === count ? 'Text questions with original scans available.' : 'Questions and printed answer keys appear as scan crops.'}`
+    : 'Import a local book deck to practice it here. Files stay in this browser and are never uploaded.';
   updateHome();
 }
 
@@ -556,9 +584,10 @@ async function importPrivateBook(file) {
   if (!file) return;
   $('private-deck-status').textContent = 'Importing your private deck into this browser…';
   try {
-    privateDeck = await savePrivateDeck(file);
-    updatePrivateDeck();
-    $('book-category').click();
+    const deck = await savePrivateDeck(file);
+    privateDecks.set(deck.bookId, deck);
+    renderBookCategories();
+    selectBook(deck.bookId);
   } catch (error) {
     $('private-deck-status').textContent = `Import failed: ${error.message}`;
   }
@@ -567,33 +596,42 @@ async function importPrivateBook(file) {
 
 async function forgetPrivateBook() {
   try {
-    await removePrivateDeck();
+    if (!privateDeck) return;
+    await removePrivateDeck(selectedBookId);
     clearPrivateImages();
-    privateDeck = null;
-    if (category === 'book') document.querySelector('.category[data-category="all"]').click();
-    updatePrivateDeck();
+    privateDecks.delete(selectedBookId);
+    renderBookCategories();
+    if (privateDecks.size) selectBook(privateDecks.keys().next().value);
+    else {
+      privateDeck = null;
+      category = 'all';
+      document.querySelector('.category[data-category="all"]').click();
+      updatePrivateDeck();
+    }
   } catch (error) {
     $('private-deck-status').textContent = `Could not remove local deck: ${error.message}`;
   }
 }
 
 function resetBookProgress() {
-  if (!confirm('Reset the 500-question book progress? This clears your book answers and starts again at question 1.')) return;
-  const nextJourney = normalizeBookJourney(null);
-  const nextSaved = {...saved, progress:Object.fromEntries(Object.entries(saved.progress).filter(([id]) => !id.startsWith('private-book-')))};
-  if (!write(BOOK_JOURNEY_KEY, nextJourney)) {
+  if (!privateDeck) return;
+  if (!confirm(`Reset progress for ${privateDeck.manifest.title}? Its answers will be cleared and it will start at question 1.`)) return;
+  const nextJourney = normalizeBookJourney(null, bookTotal());
+  const ids = new Set(privateDeck.manifest.questions.map(question => question.id));
+  const nextSaved = {...saved, progress:Object.fromEntries(Object.entries(saved.progress).filter(([id]) => !ids.has(id)))};
+  if (!write(bookJourneyKey(selectedBookId), nextJourney)) {
     $('private-deck-status').textContent = 'Could not reset book progress. Browser storage is unavailable.';
     return;
   }
   if (!write(PROGRESS_KEY, nextSaved)) {
-    write(BOOK_JOURNEY_KEY, bookJourney);
+    write(bookJourneyKey(selectedBookId), bookJourney);
     $('private-deck-status').textContent = 'Could not reset book progress. Browser storage is unavailable.';
     return;
   }
   bookJourney = nextJourney;
   saved = nextSaved;
   updatePrivateDeck();
-  $('private-deck-status').textContent = 'Book progress reset. Your next question is 1 of 500.';
+  $('private-deck-status').textContent = `Book progress reset. Your next question is 1 of ${bookTotal()}.`;
 }
 
 document.querySelectorAll('.category').forEach(button => button.addEventListener('click', () => {
@@ -647,5 +685,10 @@ document.addEventListener('keydown', event => {
 });
 updateHome();
 show('home');
-loadPrivateDeck().then(deck => {privateDeck = deck; updatePrivateDeck();})
+loadPrivateDecks().then(decks => {
+  privateDecks = decks;
+  renderBookCategories();
+  if (decks.size) selectBook(decks.has(selectedBookId) ? selectedBookId : decks.keys().next().value);
+  else updatePrivateDeck();
+})
   .catch(error => {$('private-deck-status').textContent = `Local deck unavailable: ${error.message}`;});

@@ -2,6 +2,7 @@ const MAGIC = 'N4DECK01';
 const DATABASE = 'little-arcade-private-japanese';
 const STORE = 'decks';
 const KEY = 'book';
+const DEFAULT_BOOK_ID = 'n4-n5-500';
 const MAX_SIZE = 120_000_000;
 const CATEGORIES = new Set(['kanji', 'vocabulary', 'grammar']);
 
@@ -59,6 +60,7 @@ export async function parsePrivateDeck(file) {
   catch { throw Error('The private deck index could not be read.'); }
   if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2, 3, 4, 5, 6, 7].includes(manifest.version)) throw Error('Unsupported private deck version.');
   if (manifest.title != null && (typeof manifest.title !== 'string' || manifest.title.length > 100)) throw Error('The private deck title is invalid.');
+  if (manifest.bookId != null && (typeof manifest.bookId !== 'string' || !/^[a-z0-9-]{1,60}$/.test(manifest.bookId))) throw Error('The private deck ID is invalid.');
   if (!Array.isArray(manifest.questions) || manifest.questions.length < 1 || manifest.questions.length > 1000) throw Error('The private deck has an invalid question count.');
   if (!manifest.assets || typeof manifest.assets !== 'object') throw Error('The private deck has no images.');
   if (manifest.coverAsset != null && (typeof manifest.coverAsset !== 'string' || !manifest.assets[manifest.coverAsset])) throw Error('The private deck cover is missing.');
@@ -69,7 +71,7 @@ export async function parsePrivateDeck(file) {
   }
   const ids = new Set();
   for (const question of manifest.questions) {
-    if (typeof question?.id !== 'string' || !/^private-book-\d{3,4}$/.test(question.id) || ids.has(question.id) ||
+    if (typeof question?.id !== 'string' || !/^private-[a-z0-9-]+-\d{3,4}$/.test(question.id) || ids.has(question.id) ||
         !Number.isInteger(question.number) || question.number < 1 || question.number > 1000 ||
         !CATEGORIES.has(question.category) || ![2, 4].includes(question.choiceCount) ||
         !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.choiceCount ||
@@ -111,17 +113,31 @@ async function transact(mode, action) {
 
 export async function savePrivateDeck(file) {
   const parsed = await parsePrivateDeck(file);
-  await transact('readwrite', store => store.put({file, ...parsed}, KEY));
-  return {file, ...parsed};
+  const bookId = parsed.manifest.bookId || DEFAULT_BOOK_ID;
+  const record = {file, ...parsed, bookId};
+  await transact('readwrite', store => {
+    const request = store.put(record, `deck:${bookId}`);
+    if (bookId === DEFAULT_BOOK_ID) store.delete(KEY);
+    return request;
+  });
+  return record;
 }
 
-export async function loadPrivateDeck() {
-  const record = await transact('readonly', store => store.get(KEY));
-  return record?.file && record?.manifest ? record : null;
+export async function loadPrivateDecks() {
+  const records = await transact('readonly', store => store.getAll());
+  const decks = new Map();
+  for (const record of records) {
+    if (record?.file && record?.manifest) {
+      const bookId = record.bookId || record.manifest.bookId || DEFAULT_BOOK_ID;
+      decks.set(bookId, {...record, bookId});
+    }
+  }
+  return decks;
 }
 
-export async function removePrivateDeck() {
-  await transact('readwrite', store => store.delete(KEY));
+export async function removePrivateDeck(bookId) {
+  await transact('readwrite', store => store.delete(`deck:${bookId}`));
+  if (bookId === DEFAULT_BOOK_ID) await transact('readwrite', store => store.delete(KEY));
 }
 
 export function privateAssetUrl(deck, assetId) {
