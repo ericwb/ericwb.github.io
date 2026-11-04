@@ -234,7 +234,7 @@ function renderBookQuestionText(target, value, annotations = [], focus = '') {
     boundaries.sort((a, b) => a - b);
     for (let index = 0; index < boundaries.length - 1; index++) {
       const from = boundaries[index], to = boundaries[index + 1];
-      const content = document.createTextNode(value.slice(from, to));
+      const content = document.createTextNode(value.slice(from, to).replace(/([（(])[\s\u3000]*([）)])/g, '$1\u3000\u3000\u3000$2'));
       if (from >= focusStart && to <= focusEnd && focusStart >= 0) {
         const underline = document.createElement('u'); underline.append(content); parts.push(underline);
       } else parts.push(content);
