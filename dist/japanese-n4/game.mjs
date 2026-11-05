@@ -1,6 +1,6 @@
 import {STARTER_QUESTIONS} from './questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
-import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=book-layout';
+import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=sou-dbc-book';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
 import {renderRichAnswer} from './rich-answer.mjs';
 
@@ -44,7 +44,7 @@ const selectedCoverUrl = () => privateCoverUrls.get(selectedBookId) ?? null;
 const isSouMatome = () => selectedBookId === 'sou-matome-n4-kanji-kotoba';
 function bookPosition(question) {
   if (!question?.week || !question?.day || !question?.localQuestion) return `question ${question?.number ?? bookJourney.nextNumber} of ${bookTotal()}`;
-  const total = question.day === 7 ? 20 : question.week <= 3 ? 8 : 4;
+  const total = question.dayTotal ?? (question.day === 7 ? 20 : question.week <= 3 ? 8 : 4);
   return `Week ${question.week} · Day ${question.day} · Question ${question.localQuestion} of ${total}`;
 }
 
@@ -158,8 +158,10 @@ function playListening() {
     return;
   }
   stopAudio();
-  if (current.audioUrl) {
-    audio = new Audio(current.audioUrl);
+  if (current.audioUrl || current.audioAsset) {
+    const url = current.audioAsset ? privateAssetUrl(privateDeck, current.audioAsset) : current.audioUrl;
+    if (current.audioAsset) privateUrls.push(url);
+    audio = new Audio(url);
     let fallbackStarted = false;
     const fallback = () => {
       if (fallbackStarted) return;
@@ -277,14 +279,14 @@ function renderQuestion() {
   $('play-view').classList.toggle('is-sou-matome', isSouMatome());
   $('play-view').classList.remove('has-answer');
   $('question-count').textContent = category === 'book'
-    ? isSouMatome() ? bookPosition(current).toUpperCase() : `QUESTION ${current.number} / ${bookTotal()}`
+    ? current.week && current.day ? bookPosition(current).toUpperCase() : `QUESTION ${current.number} / ${bookTotal()}`
     : `QUESTION ${String(round.answered + 1).padStart(2,'0')}`;
   $('run-score').textContent = category === 'book' ? `BOOK SCORE ${bookScore().toLocaleString()}` : `SCORE ${String(round.score).padStart(3,'0')}`;
   const stats = bookStats();
   $('progress-track').hidden = category !== 'book' || stats.firstPassComplete;
   $('progress-fill').style.width = `${stats.seen / bookTotal() * 100}%`;
   $('question-category').textContent = current.questionAsset
-    ? `${isSouMatome() ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`
+    ? `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`
     : LABELS[current.category].toUpperCase();
   $('repeat-label').hidden = category === 'book'
     ? !stats.firstPassComplete
@@ -300,7 +302,7 @@ function renderQuestion() {
   $('book-explanation-image').hidden = true;
   if (current.questionAsset) showPrivateImage($('book-question-image'), current.questionAsset);
   $('question-passage').textContent = current.passage;
-  $('passage-wrap').hidden = current.category !== 'reading';
+  $('passage-wrap').hidden = current.category !== 'reading' || !current.passage;
   $('audio-wrap').hidden = current.category !== 'listening';
   $('feedback').hidden = true;
   $('audio-transcript').hidden = true;
@@ -391,8 +393,9 @@ function answer(index) {
   $('feedback-heading').textContent = correct ? '✓ Correct — nice work.' : `↻ Keep this one close. The answer is ${current.questionAsset ? shownAnswer + 1 : 'ABCD'[shownAnswer]}.`;
   $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
   $('feedback-explanation').textContent = current.questionAsset
-    ? isSouMatome() ? `Correct answer: ${current.answer + 1}. ${current.questionText?.choices[current.answer] ?? ''}`
+    ? current.explanationText || (isSouMatome() ? `Correct answer: ${current.answer + 1}. ${current.questionText?.choices[current.answer] ?? ''}`
       : current.richAnswer ? '' : 'The printed answer key is shown below.'
+      )
     : current.explanation;
   $('feedback-explanation').hidden = Boolean(current.richAnswer);
   $('book-review-answer').hidden = true;
@@ -402,7 +405,7 @@ function answer(index) {
   }
   $('book-explanation-image').hidden = true;
   if (current.richAnswer) renderRichAnswer($('book-rich-answer'), current);
-  else if (current.questionAsset && !isSouMatome()) showPrivateImage($('book-explanation-image'), current.explanationAsset);
+  else if (current.questionAsset && !isSouMatome() && !current.explanationText) showPrivateImage($('book-explanation-image'), current.explanationAsset);
   $('feedback').hidden = false;
   $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
@@ -712,7 +715,7 @@ $('reset-book-progress').addEventListener('click', resetBookProgress);
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,textarea,select,[contenteditable]')) return;
   if (currentView !== 'play') return;
-  if (!answered && /^[1-4]$/.test(event.key)) {event.preventDefault(); answer(Number(event.key) - 1);}
+  if (!answered && /^[1-4]$/.test(event.key) && Number(event.key) <= (current?.choiceCount || 4)) {event.preventDefault(); answer(Number(event.key) - 1);}
   else if (!answered && event.key.toLowerCase() === 's') {event.preventDefault(); skipQuestion();}
   else if (answered && event.key === 'Enter') {event.preventDefault(); next();}
   else if (!answered && event.code === 'Space' && current?.category === 'listening') {event.preventDefault(); playListening();}

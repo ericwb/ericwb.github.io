@@ -4,7 +4,7 @@ const STORE = 'decks';
 const KEY = 'book';
 const DEFAULT_BOOK_ID = 'n4-n5-500';
 const MAX_SIZE = 120_000_000;
-const CATEGORIES = new Set(['kanji', 'vocabulary', 'grammar']);
+const CATEGORIES = new Set(['kanji', 'vocabulary', 'grammar', 'reading', 'listening']);
 
 function validSegments(segments) {
   return Array.isArray(segments) && segments.length > 0 && segments.length <= 30 && segments.every(segment =>
@@ -75,9 +75,14 @@ export async function parsePrivateDeck(file) {
   for (const question of manifest.questions) {
     if (typeof question?.id !== 'string' || !/^private-[a-z0-9-]+-\d{3,4}$/.test(question.id) || ids.has(question.id) ||
         !Number.isInteger(question.number) || question.number < 1 || question.number > 1000 ||
-        !CATEGORIES.has(question.category) || ![2, 4].includes(question.choiceCount) ||
+        !CATEGORIES.has(question.category) || ![2, 3, 4].includes(question.choiceCount) ||
         !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.choiceCount ||
         !manifest.assets[question.questionAsset] || !manifest.assets[question.explanationAsset] ||
+        (question.audioAsset != null && (!manifest.assets[question.audioAsset] || manifest.assets[question.audioAsset].mimeType !== 'audio/mpeg')) ||
+        (question.passage != null && (typeof question.passage !== 'string' || question.passage.length > 8000)) ||
+        (question.audioText != null && (typeof question.audioText !== 'string' || question.audioText.length > 5000)) ||
+        (question.explanationText != null && (typeof question.explanationText !== 'string' || question.explanationText.length > 5000)) ||
+        (question.dayTotal != null && (!Number.isInteger(question.dayTotal) || question.dayTotal < 1 || question.dayTotal > 100)) ||
         (manifest.version >= 2 && question.choiceCount === 2 && !manifest.assets[question.answerAsset]) ||
         (question.richAnswer != null && !validRichAnswer(question.richAnswer)) ||
         (question.questionText != null && !validQuestionText(question.questionText, question.choiceCount))) {
@@ -144,7 +149,7 @@ export async function removePrivateDeck(bookId) {
 
 export function privateAssetUrl(deck, assetId) {
   const asset = deck.manifest.assets[assetId];
-  if (!asset) throw Error('Image missing from private deck.');
+  if (!asset) throw Error('Asset missing from private deck.');
   return URL.createObjectURL(deck.file.slice(deck.payloadStart + asset.offset,
-    deck.payloadStart + asset.offset + asset.length, 'image/jpeg'));
+    deck.payloadStart + asset.offset + asset.length, asset.mimeType || 'image/jpeg'));
 }
