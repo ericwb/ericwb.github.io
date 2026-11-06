@@ -337,11 +337,12 @@ function renderQuestion() {
   if (current.illustrationRegion) {
     const region = current.illustrationRegion;
     illustration.style.width = `${region.width}px`;
-    illustration.style.height = `${region.height}px`;
+    illustration.style.height = '';
+    illustration.style.aspectRatio = `${region.width} / ${region.height}`;
     const image = $('book-illustration-image');
-    image.style.width = `${region.pageWidth}px`;
-    image.style.left = `${-region.x}px`;
-    image.style.top = `${-region.y}px`;
+    image.style.width = `${region.pageWidth / region.width * 100}%`;
+    image.style.left = `${-region.x / region.width * 100}%`;
+    image.style.top = `${-region.y / region.height * 100}%`;
     showPrivateImage(image, current.questionAsset);
   }
   $('book-review-answer').hidden = true;
