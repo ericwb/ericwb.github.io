@@ -17,6 +17,8 @@ const read = (key, fallback) => {try {return JSON.parse(localStorage.getItem(key
 const write = (key, value) => {try {localStorage.setItem(key, JSON.stringify(value)); return true;} catch {return false;}};
 let bank = read(BANK_KEY, {custom:[], overrides:{}, hidden:[]});
 if (!bank || !Array.isArray(bank.custom) || !Array.isArray(bank.hidden) || !bank.overrides) bank = {custom:[], overrides:{}, hidden:[]};
+const BANK_PAGE_SIZE = 100;
+let bankPage = 0;
 let saved = read(PROGRESS_KEY, {turn:0, progress:{}});
 if (!saved || typeof saved.turn !== 'number' || !saved.progress) saved = {turn:0, progress:{}};
 let bookJourney = normalizeBookJourney(read(BOOK_JOURNEY_KEY, null));
@@ -523,10 +525,18 @@ function renderBank() {
   const filtered = deck.filter(q => ($('bank-filter').value === 'all' || q.category === $('bank-filter').value)
     && (!query || [q.prompt, ...q.choices].some(value => value.toLocaleLowerCase().includes(query))));
   const list = $('bank-list'); list.replaceChildren();
-  $('bank-showing').textContent = filtered.length > 100
-    ? `Showing the first 100 of ${filtered.length.toLocaleString()} matches. Search to find a specific word.`
-    : `${filtered.length.toLocaleString()} matching question${filtered.length === 1 ? '' : 's'}`;
-  for (const q of filtered.slice(0, 100)) {
+  const pageCount = Math.max(1, Math.ceil(filtered.length / BANK_PAGE_SIZE));
+  bankPage = Math.min(bankPage, pageCount - 1);
+  const first = bankPage * BANK_PAGE_SIZE;
+  const last = Math.min(first + BANK_PAGE_SIZE, filtered.length);
+  $('bank-showing').textContent = filtered.length
+    ? `Showing ${first + 1}–${last} of ${filtered.length.toLocaleString()} matching questions`
+    : 'No matching questions';
+  $('bank-pages').hidden = pageCount <= 1;
+  $('bank-page-label').textContent = `Page ${bankPage + 1} of ${pageCount}`;
+  $('bank-prev').disabled = bankPage === 0;
+  $('bank-next').disabled = bankPage === pageCount - 1;
+  for (const q of filtered.slice(first, last)) {
     const row = document.createElement('div'); row.className = 'bank-item';
     const info = document.createElement('div');
     const badge = document.createElement('span'); badge.className = 'bank-badge'; badge.textContent = LABELS[q.category];
@@ -764,8 +774,10 @@ $('bank-home').addEventListener('click', () => {updateHome(); show('home');});
 $('edit-category').addEventListener('change', updateEditorFields);
 $('question-form').addEventListener('submit', saveQuestion);
 $('clear-editor').addEventListener('click', clearEditor);
-$('bank-filter').addEventListener('change', renderBank);
-$('bank-search').addEventListener('input', renderBank);
+$('bank-filter').addEventListener('change', () => {bankPage = 0; renderBank();});
+$('bank-search').addEventListener('input', () => {bankPage = 0; renderBank();});
+$('bank-prev').addEventListener('click', () => {bankPage--; renderBank(); $('bank-list').scrollTop = 0;});
+$('bank-next').addEventListener('click', () => {bankPage++; renderBank(); $('bank-list').scrollTop = 0;});
 $('import-file').addEventListener('change', event => importQuestions(event.target.files[0]));
 $('export-bank').addEventListener('click', exportQuestions);
 $('download-template').addEventListener('click', downloadTemplate);
