@@ -443,7 +443,9 @@ function answer(index) {
     if (i === shownAnswer) button.classList.add('is-correct');
     if (i === index && !correct) button.classList.add('is-wrong');
   });
-  $('feedback-heading').textContent = correct ? '✓ Correct — nice work.' : `↻ Keep this one close. The answer is ${current.questionAsset ? shownAnswer + 1 : 'ABCD'[shownAnswer]}.`;
+  $('feedback-heading').textContent = correct ? '✓ Correct — nice work.'
+    : current.answerOrder ? '↻ Keep this one close. Review the full order below.'
+    : `↻ Keep this one close. The answer is ${current.questionAsset ? shownAnswer + 1 : 'ABCD'[shownAnswer]}.`;
   $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
   $('feedback-explanation').textContent = current.questionAsset
     ? current.explanationText || (isSouMatome() ? `Correct answer: ${current.answer + 1}. ${current.questionText?.choices[current.answer] ?? ''}`
