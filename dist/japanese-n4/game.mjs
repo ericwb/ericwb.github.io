@@ -1,6 +1,6 @@
 import {STARTER_QUESTIONS} from './questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
-import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=book-listening-illustrations';
+import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=book-spoken-choices';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
 import {renderRichAnswer} from './rich-answer.mjs';
 
@@ -369,7 +369,7 @@ function renderQuestion() {
       if (current.questionText) {
         const content = document.createElement('span');
         renderBookQuestionText(content, current.questionText.choices[index], current.questionText.choiceRuby?.[index], current.questionText.choiceFocus?.[index]);
-        if (current.illustrationRegion) button.append(content);
+        if (current.spokenChoices) button.append(content);
         else button.append(document.createTextNode(`${index + 1}  `), content);
       } else button.textContent = `Choice ${index + 1}`;
       button.addEventListener('click', () => answer(index));

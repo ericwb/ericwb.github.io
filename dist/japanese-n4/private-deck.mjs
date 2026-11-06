@@ -90,6 +90,7 @@ export async function parsePrivateDeck(file) {
         !CATEGORIES.has(question.category) || ![2, 3, 4].includes(question.choiceCount) ||
         !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.choiceCount ||
         !manifest.assets[question.questionAsset] || !manifest.assets[question.explanationAsset] ||
+        (question.spokenChoices != null && typeof question.spokenChoices !== 'boolean') ||
         (question.illustrationRegion != null && (!question.illustrationRegion ||
           !['x','y','width','height','pageWidth','pageHeight'].every(key => Number.isSafeInteger(question.illustrationRegion[key])) ||
           question.illustrationRegion.x < 0 || question.illustrationRegion.y < 0 ||
