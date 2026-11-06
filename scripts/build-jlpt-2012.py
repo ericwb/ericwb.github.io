@@ -125,6 +125,8 @@ for problem, specs in enumerate(time_ranges, 1):
         if problem == 1:
             p = 3 + (local - 1) // 2
             top, bottom = ((.075,.495) if local % 2 else (.495,.925))
+            if local == 3: top, bottom = .075, .34
+            if local == 4: top, bottom = .34, .925
             im = crop('L',p,top,bottom)
         elif problem == 2:
             p = 8 + (local - 1) // 2
@@ -148,6 +150,14 @@ for problem, specs in enumerate(time_ranges, 1):
 cover = page('V',0)
 save(cover.crop((int(cover.width*.16),int(cover.height*.18),int(cover.width*.84),int(cover.height*.72))), 'cover')
 assert len(questions) == 97
+transcriptions = json.loads((ROOT / 'scripts/jlpt-2012-transcriptions.json').read_text())
+for question in questions:
+    transcription = transcriptions.get(str(question['number']))
+    if not transcription: continue
+    question['questionText'] = {key: transcription[key] for key in ('prompt','choices','focus','ruby','choiceRuby') if key in transcription}
+    for key in ('passage','passageLayout','spokenChoices','imageChoices','noPrintedQuestion'):
+        if key in transcription: question[key] = transcription[key]
+assert len(transcriptions) == 87
 manifest = {
     'format':'little-arcade-public-n4-deck','version':1,
     'bookId':'jlpt-n4-2012','title':'JLPT N4 Official Practice Workbook (2012)',

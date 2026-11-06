@@ -27,9 +27,16 @@
 .is-book #choices{grid-template-columns:minmax(0,1fr);gap:8px}
 .is-book .book-choice{min-height:52px}
 .book-text-heading ruby,.book-choice ruby{ruby-position:under;ruby-align:center}
+.is-jlpt-workbook .book-text-heading ruby,.is-jlpt-workbook .book-choice ruby{ruby-position:over}
 .book-text-heading rt,.book-choice rt{font-size:.56em;font-weight:500;line-height:1;color:inherit}
 .book-text-heading ruby,.book-choice ruby{white-space:nowrap}
 .book-text-heading u,.book-choice u{text-decoration-thickness:2px;text-underline-offset:3px}
+.book-sports-notice{background:#f8f7f2;color:#172124;border:1px solid #a8aba8;border-radius:8px;padding:clamp(16px,3vw,28px);font:500 clamp(14px,1.5vw,17px)/1.75 'Noto Sans JP',sans-serif}
+.book-sports-notice h3{text-align:center;font:800 clamp(22px,2.6vw,29px)/1.4 'Noto Sans JP',sans-serif;margin:0 0 13px}
+.book-sports-notice p{margin:10px 0;white-space:pre-wrap}
+.book-sports-date{text-align:center}
+.book-sports-notice .book-notice-table-wrap{margin:18px 0}
+.book-sports-notice .book-notice-table{min-width:620px}
 .practice-home{border:0;background:none;color:var(--mint);font:700 12px 'Outfit',sans-serif;letter-spacing:0;cursor:pointer;padding:6px 0;text-align:left}
 .practice-home:hover{text-decoration:underline}
 .book-category{display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:10px;min-height:126px}

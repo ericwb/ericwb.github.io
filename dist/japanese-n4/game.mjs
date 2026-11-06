@@ -115,6 +115,28 @@ function renderPassageLayout(target, layout) {
     if (value != null) node.textContent = value;
     return node;
   };
+  if (layout.kind === 'sports-notice') {
+    const notice = element('section', 'book-sports-notice');
+    notice.append(element('h3', '', layout.title), element('p', 'book-sports-date', layout.date),
+      element('p', '', `場所　${layout.venue}`), element('p', '', layout.intro));
+    const wrap = element('div', 'book-notice-table-wrap');
+    const table = element('table', 'book-notice-table');
+    const head = element('thead');
+    const header = element('tr');
+    for (const label of layout.columns) header.append(element('th', '', label));
+    head.append(header);
+    const body = element('tbody');
+    for (const row of layout.rows) {
+      const tr = element('tr');
+      for (const value of row) tr.append(element('td', '', value));
+      body.append(tr);
+    }
+    table.append(head, body); wrap.append(table); notice.append(wrap);
+    for (const note of layout.notes) notice.append(element('p', 'book-notice-note', note));
+    notice.append(element('p', 'book-notice-note', layout.footer));
+    target.replaceChildren(notice);
+    return;
+  }
   const notice = element('section', 'book-notice');
   const header = element('div', 'book-notice-header');
   header.append(element('h3', '', layout.title), element('span', 'book-notice-badge', layout.badge));
@@ -325,7 +347,8 @@ function renderQuestion() {
   round.lastId = current.id;
   answered = false;
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
-  $('play-view').classList.toggle('is-public-exam', Boolean(current.publicExam));
+  $('play-view').classList.toggle('is-jlpt-workbook', Boolean(current.publicExam));
+  $('play-view').classList.toggle('is-public-exam', Boolean(current.publicExam && (!current.questionText || current.imageChoices || current.spokenChoices && current.choiceCount === 3)));
   $('play-view').classList.toggle('is-sou-matome', isSouMatome());
   $('play-view').classList.remove('has-answer');
   $('question-count').textContent = category === 'book'
@@ -348,8 +371,8 @@ function renderQuestion() {
   else $('question-prompt').textContent = current.questionAsset ? (current.bookPrompt || `Book question ${current.number}`) : current.prompt;
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
-  $('book-original').hidden = !current.questionAsset;
-  $('book-original').open = Boolean(current.questionAsset && !current.questionText);
+  $('book-original').hidden = !current.questionAsset || Boolean(current.noPrintedQuestion);
+  $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && (!current.questionText || current.imageChoices));
   $('book-original').querySelector('summary').textContent = current.publicExam ? 'Printed question' : 'View original printed question';
   $('question-source').hidden = !current.publicExam;
   const illustration = $('book-illustration');
@@ -368,13 +391,13 @@ function renderQuestion() {
   $('book-review-answer').hidden = true;
   $('book-rich-answer').hidden = true;
   $('book-explanation-image').hidden = true;
-  if (current.questionAsset) showPrivateImage($('book-question-image'), current.questionAsset);
+  if (current.questionAsset && !current.noPrintedQuestion) showPrivateImage($('book-question-image'), current.questionAsset);
   $('question-passage').textContent = current.passage ?? '';
   $('question-passage').hidden = Boolean(current.passageLayout);
   $('passage-layout').hidden = !current.passageLayout;
   if (current.passageLayout) renderPassageLayout($('passage-layout'), current.passageLayout);
   else $('passage-layout').replaceChildren();
-  $('passage-wrap').hidden = current.category !== 'reading' || !(current.passage || current.passageLayout);
+  $('passage-wrap').hidden = !(current.passage || current.passageLayout);
   $('audio-wrap').hidden = current.category !== 'listening';
   $('feedback').hidden = true;
   $('audio-transcript').hidden = true;
@@ -391,7 +414,10 @@ function renderQuestion() {
     for (let index = 0; index < current.choiceCount; index++) {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'choice book-choice';
-      if (current.questionText) {
+      if (current.imageChoices) {
+        button.textContent = String(index + 1);
+        button.setAttribute('aria-label', `Answer choice ${index + 1}`);
+      } else if (current.questionText) {
         const content = document.createElement('span');
         renderBookQuestionText(content, current.questionText.choices[index], current.questionText.choiceRuby?.[index], current.questionText.choiceFocus?.[index]);
         if (current.spokenChoices) button.append(content);
@@ -826,7 +852,8 @@ Promise.allSettled([
     return response.json();
   }),
 ]).then(([local, publicBook]) => {
-  privateDecks = local.status === 'fulfilled' ? local.value : new Map();
+  const localDecks = local.status === 'fulfilled' ? local.value : new Map();
+  privateDecks = new Map();
   if (publicBook.status === 'fulfilled') {
     const manifest = publicBook.value;
     if (manifest.format === 'little-arcade-public-n4-deck' && manifest.questions?.length === 97) {
@@ -834,6 +861,7 @@ Promise.allSettled([
         publicBase:new URL('./books/jlpt-n4-2012/', import.meta.url)});
     }
   }
+  for (const [id, deck] of localDecks) privateDecks.set(id, deck);
   renderBookCategories();
   if (privateDecks.size) selectBook(privateDecks.has(selectedBookId) ? selectedBookId : privateDecks.keys().next().value);
   else updatePrivateDeck();
