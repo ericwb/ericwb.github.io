@@ -154,7 +154,7 @@ transcriptions = json.loads((ROOT / 'scripts/jlpt-2012-transcriptions.json').rea
 for question in questions:
     transcription = transcriptions.get(str(question['number']))
     if not transcription: continue
-    question['questionText'] = {key: transcription[key] for key in ('prompt','choices','focus','ruby','choiceRuby') if key in transcription}
+    question['questionText'] = {key: transcription[key] for key in ('prompt','choices','focus','ruby','choiceRuby','choiceFocus') if key in transcription}
     for key in ('passage','passageLayout','spokenChoices','imageChoices','noPrintedQuestion'):
         if key in transcription: question[key] = transcription[key]
 assert len(transcriptions) == 87

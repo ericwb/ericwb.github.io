@@ -847,7 +847,7 @@ updateHome();
 show('home');
 Promise.allSettled([
   loadPrivateDecks(),
-  fetch(new URL('./books/jlpt-n4-2012/manifest.json', import.meta.url)).then(response => {
+  fetch(new URL('./books/jlpt-n4-2012/manifest.json?v=choice-ruby', import.meta.url)).then(response => {
     if (!response.ok) throw Error(`Public book returned ${response.status}`);
     return response.json();
   }),
