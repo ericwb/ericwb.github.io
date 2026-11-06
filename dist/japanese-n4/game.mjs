@@ -312,6 +312,8 @@ function renderQuestion() {
   $('play-view').classList.remove('has-answer');
   $('question-count').textContent = category === 'book'
     ? current.week && current.day ? bookPosition(current).toUpperCase() : `QUESTION ${current.number} / ${bookTotal()}`
+    : category === 'kanji' || category === 'vocabulary'
+      ? `QUESTION ${String(round.presented).padStart(2,'0')} / ${round.total}`
     : `QUESTION ${String(round.presented).padStart(2,'0')}`;
   const stats = bookStats();
   $('progress-track').hidden = category !== 'book' || stats.firstPassComplete;
@@ -399,10 +401,12 @@ function renderQuestion() {
 }
 
 function startRound() {
-  if (!studyQuestions().some(q => category === 'all' || category === 'book' || q.category === category)) return;
+  const deck = studyQuestions();
+  if (!deck.some(q => category === 'all' || category === 'book' || q.category === category)) return;
   if (category === 'book' && bookStats().complete) return;
   round = {presented:0, answered:0, correct:0, missed:new Set(), skipped:new Set(), lastId:null,
-    mixOffset:Math.floor(Math.random() * CATEGORIES.length)};
+    mixOffset:Math.floor(Math.random() * CATEGORIES.length),
+    total:deck.filter(q => q.category === category).length};
   show('play');
   renderQuestion();
 }
