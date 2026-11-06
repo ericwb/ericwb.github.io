@@ -7,7 +7,6 @@ import {renderRichAnswer} from './rich-answer.mjs';
 const $ = id => document.getElementById(id);
 const BANK_KEY = 'little-arcade-japanese-n4-bank';
 const PROGRESS_KEY = 'little-arcade-japanese-n4-progress';
-const BEST_KEY = 'little-arcade-japanese-n4-best';
 const SOUND_KEY = 'little-arcade-japanese-n4-sound';
 const BOOK_JOURNEY_KEY = 'little-arcade-japanese-n4-book-journey-v1';
 const SELECTED_BOOK_KEY = 'little-arcade-japanese-n4-selected-book';
@@ -21,7 +20,6 @@ if (!bank || !Array.isArray(bank.custom) || !Array.isArray(bank.hidden) || !bank
 let saved = read(PROGRESS_KEY, {turn:0, progress:{}});
 if (!saved || typeof saved.turn !== 'number' || !saved.progress) saved = {turn:0, progress:{}};
 let bookJourney = normalizeBookJourney(read(BOOK_JOURNEY_KEY, null));
-let best = Number(read(BEST_KEY, 0)) || 0;
 let soundOn = read(SOUND_KEY, true) !== false;
 let category = 'all';
 let round = null;
@@ -146,10 +144,6 @@ function studyQuestions() {
   return category === 'book' ? (privateDeck?.manifest.questions ?? []) : questions();
 }
 
-function bookScore() {
-  return bookStats().mastered * 10;
-}
-
 function questions() {
   const hidden = new Set(bank.hidden);
   return [
@@ -247,8 +241,6 @@ function updateHome() {
   const correct = records.reduce((n,p) => n + p.correct, 0);
   $('stat-answered').textContent = total.toLocaleString();
   $('stat-accuracy').textContent = total ? `${Math.round(correct / total * 100)}%` : '—';
-  $('stat-best').textContent = (category === 'book' ? bookScore() : best).toLocaleString();
-  $('stat-best-label').textContent = category === 'book' ? 'Book score' : 'Best run';
   const needsReview = deck.filter(q => saved.progress[q.id]?.lapses > 0 && saved.progress[q.id].dueAt <= saved.turn).length;
   $('review-note').textContent = category === 'book'
     ? stats.complete ? `Perfect ${bookTotal()}! Every book question has been answered correctly.`
@@ -300,7 +292,7 @@ function nextRegularQuestion() {
   }
   const activeCategories = CATEGORIES.filter(name => available.some(question => question.category === name));
   const practiceCategory = category === 'all'
-    ? activeCategories[(round.answered + round.mixOffset) % activeCategories.length]
+    ? activeCategories[(round.presented + round.mixOffset) % activeCategories.length]
     : category;
   return nextQuestion(available, practiceCategory, saved.progress, saved.turn, round.lastId);
 }
@@ -312,6 +304,7 @@ function renderQuestion() {
     ? privateDeck?.manifest.questions.find(question => question.number === nextBookNumber(bookJourney, bookTotal()))
     : nextRegularQuestion();
   if (!current) {show('home'); return;}
+  if (category !== 'book') round.presented++;
   round.lastId = current.id;
   answered = false;
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
@@ -319,8 +312,7 @@ function renderQuestion() {
   $('play-view').classList.remove('has-answer');
   $('question-count').textContent = category === 'book'
     ? current.week && current.day ? bookPosition(current).toUpperCase() : `QUESTION ${current.number} / ${bookTotal()}`
-    : `QUESTION ${String(round.answered + 1).padStart(2,'0')}`;
-  $('run-score').textContent = category === 'book' ? `BOOK SCORE ${bookScore().toLocaleString()}` : `SCORE ${String(round.score).padStart(3,'0')}`;
+    : `QUESTION ${String(round.presented).padStart(2,'0')}`;
   const stats = bookStats();
   $('progress-track').hidden = category !== 'book' || stats.firstPassComplete;
   $('progress-fill').style.width = `${stats.seen / bookTotal() * 100}%`;
@@ -409,7 +401,7 @@ function renderQuestion() {
 function startRound() {
   if (!studyQuestions().some(q => category === 'all' || category === 'book' || q.category === category)) return;
   if (category === 'book' && bookStats().complete) return;
-  round = {answered:0, correct:0, score:0, streak:0, missed:new Set(), skipped:new Set(), lastId:null,
+  round = {presented:0, answered:0, correct:0, missed:new Set(), skipped:new Set(), lastId:null,
     mixOffset:Math.floor(Math.random() * CATEGORIES.length)};
   show('play');
   renderQuestion();
@@ -442,11 +434,9 @@ function answer(index) {
   else round.skipped.delete(current.id);
   round.answered++;
   if (correct) {
-    round.correct++; round.streak++;
-    round.score += 10 + Math.min(5, round.streak - 1);
+    round.correct++;
     round.missed.delete(current.id);
-  } else {round.streak = 0; round.missed.add(current.id);}
-  if (category !== 'book' && round.score > best) {best = round.score; write(BEST_KEY, best);}
+  } else round.missed.add(current.id);
   chime(correct);
   [...$('choices').children].forEach((button, i) => {
     button.disabled = true;
@@ -477,7 +467,6 @@ function answer(index) {
   $('next').hidden = false;
   $('next').textContent = category === 'book' && bookStats().complete ? 'See results →' : 'Next question →';
   $('choice-hint').textContent = 'Press Enter to continue';
-  $('run-score').textContent = category === 'book' ? `BOOK SCORE ${bookScore().toLocaleString()}` : `SCORE ${String(round.score).padStart(3,'0')}`;
   if (category === 'book') $('progress-fill').style.width = `${bookStats().seen / bookTotal() * 100}%`;
   $('next').focus({preventScroll:true});
 }
@@ -485,9 +474,7 @@ function answer(index) {
 function finishRound() {
   stopAudio();
   clearPrivateImages();
-  if (category !== 'book' && round.score > best) {best = round.score; write(BEST_KEY, best);}
   $('result-correct').textContent = `${round.correct} / ${round.answered}`;
-  $('result-score').textContent = String(category === 'book' ? bookScore() : round.score);
   $('result-reviews').textContent = String(category === 'book' ? bookJourney.queue.length : round.missed.size);
   $('result-summary').textContent = category === 'book' && bookStats().complete
     ? `Perfect ${bookTotal()}! You have answered every book question correctly.`
@@ -507,7 +494,6 @@ function finishRound() {
 function returnHome() {
   stopAudio();
   clearPrivateImages();
-  if (category !== 'book' && round?.score > best) {best = round.score; write(BEST_KEY, best);}
   round = null;
   current = null;
   updateHome();

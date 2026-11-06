@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101b29">
   <meta name="description" content="Practice JLPT N4 kanji, vocabulary, grammar, reading, and listening with adaptive multiple-choice questions.">
   <title>Japanese N4 — Little Arcade</title>
-  <link rel="stylesheet" href="style.css?v=word-lists-n4-n5">
+  <link rel="stylesheet" href="style.css?v=no-scores-skip-count">
   <link rel="stylesheet" href="rich-answer.css?v=category-labels">
   <link rel="stylesheet" href="book-text.css?v=book-listening-illustrations">
 </head>
@@ -44,14 +44,14 @@
         </div>
         <aside class="progress-panel" aria-label="Your progress">
           <span class="eyebrow">YOUR JOURNEY</span><div id="progress-art" class="progress-art" aria-hidden="true"><span>日</span><span>本</span><span>語</span></div><div id="book-home-hero" class="book-home-hero" hidden><img id="book-home-cover" alt=""><div><strong id="book-home-title"></strong><span id="book-home-count"></span></div></div>
-          <div class="stat-grid"><div><strong id="stat-answered">0</strong><span>Answered</span></div><div><strong id="stat-accuracy">—</strong><span>Accuracy</span></div><div><strong id="stat-best">0</strong><span id="stat-best-label">Best run</span></div></div>
+          <div class="stat-grid"><div><strong id="stat-answered">0</strong><span>Answered</span></div><div><strong id="stat-accuracy">—</strong><span>Accuracy</span></div></div>
           <p id="review-note">Every answer shapes your practice. Questions you miss return sooner.</p>
         </aside>
       </div>
     </section>
 
     <section id="play-view" class="view" hidden aria-labelledby="question-prompt">
-      <div class="play-top"><button id="practice-home" class="practice-home" type="button">← Main screen</button><span id="question-count">QUESTION 01</span><span id="run-score">SCORE 000</span></div>
+      <div class="play-top"><button id="practice-home" class="practice-home" type="button">← Main screen</button><span id="question-count">QUESTION 01</span></div>
       <div id="progress-track" class="progress-track" aria-hidden="true"><span id="progress-fill"></span></div>
       <article class="question-card">
         <div class="question-meta"><span id="question-category">KANJI</span><span id="repeat-label" hidden>↻ REVIEW</span></div>
@@ -66,7 +66,7 @@
       </article>
     </section>
 
-    <section id="result-view" class="view result-view" hidden aria-labelledby="result-heading"><div class="result-panel"><span class="eyebrow">BOOK COMPLETE</span><h2 id="result-heading">よくできました！</h2><p id="result-summary"></p><div class="result-numbers"><div><strong id="result-correct">0 / 0</strong><span>Correct answers</span></div><div><strong id="result-score">0</strong><span>Points</span></div><div><strong id="result-reviews">0</strong><span>Needs another look</span></div></div><p id="result-note" class="result-note">Your book journey is complete.</p><div class="result-actions"><button id="again" class="primary" type="button">Practice again →</button><button id="results-home" class="secondary" type="button">Main screen</button></div></div></section>
+    <section id="result-view" class="view result-view" hidden aria-labelledby="result-heading"><div class="result-panel"><span class="eyebrow">BOOK COMPLETE</span><h2 id="result-heading">よくできました！</h2><p id="result-summary"></p><div class="result-numbers"><div><strong id="result-correct">0 / 0</strong><span>Correct answers</span></div><div><strong id="result-reviews">0</strong><span>Needs another look</span></div></div><p id="result-note" class="result-note">Your book journey is complete.</p><div class="result-actions"><button id="again" class="primary" type="button">Practice again →</button><button id="results-home" class="secondary" type="button">Main screen</button></div></div></section>
 
     <section id="bank-view" class="view" hidden aria-labelledby="bank-heading">
       <div class="bank-heading"><div><span class="eyebrow">MAKE IT YOURS</span><h2 id="bank-heading">Question bank</h2><p>Add your own N4 practice material or import a JSON question set. Changes stay in this browser.</p></div><button id="bank-home" class="secondary" type="button">← Back to practice</button></div>
@@ -77,6 +77,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=word-lists-n4-n5"></script>
+<script type="module" src="game.mjs?v=no-scores-skip-count"></script>
 </body>
 </html>
