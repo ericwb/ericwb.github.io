@@ -1,6 +1,6 @@
 import {STARTER_QUESTIONS} from './questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
-import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=sou-dbc-book';
+import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=book-passage-layout';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
 import {renderRichAnswer} from './rich-answer.mjs';
 
@@ -105,6 +105,40 @@ function showPrivateImage(element, assetId) {
   privateUrls.push(url);
   element.src = url;
   element.hidden = false;
+}
+
+function renderPassageLayout(target, layout) {
+  const element = (tag, className, value) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (value != null) node.textContent = value;
+    return node;
+  };
+  const notice = element('section', 'book-notice');
+  const header = element('div', 'book-notice-header');
+  header.append(element('h3', '', layout.title), element('span', 'book-notice-badge', layout.badge));
+  notice.append(header);
+  const bullets = element('ul', 'book-notice-bullets');
+  for (const bullet of layout.bullets) bullets.append(element('li', '', bullet));
+  notice.append(bullets);
+  const tableWrap = element('div', 'book-notice-table-wrap');
+  const table = element('table', 'book-notice-table');
+  const head = element('thead');
+  const headings = element('tr');
+  for (const column of layout.columns) headings.append(element('th', '', column));
+  head.append(headings);
+  const body = element('tbody');
+  for (const row of layout.rows) {
+    const line = element('tr');
+    for (const cell of row) line.append(element('td', '', cell));
+    body.append(line);
+  }
+  table.append(head, body);
+  tableWrap.append(table);
+  notice.append(tableWrap);
+  for (const note of layout.notes) notice.append(element('p', 'book-notice-note', note));
+  notice.append(element('p', 'book-notice-warning', layout.warning));
+  target.replaceChildren(notice);
 }
 
 function studyQuestions() {
@@ -301,8 +335,12 @@ function renderQuestion() {
   $('book-rich-answer').hidden = true;
   $('book-explanation-image').hidden = true;
   if (current.questionAsset) showPrivateImage($('book-question-image'), current.questionAsset);
-  $('question-passage').textContent = current.passage;
-  $('passage-wrap').hidden = current.category !== 'reading' || !current.passage;
+  $('question-passage').textContent = current.passage ?? '';
+  $('question-passage').hidden = Boolean(current.passageLayout);
+  $('passage-layout').hidden = !current.passageLayout;
+  if (current.passageLayout) renderPassageLayout($('passage-layout'), current.passageLayout);
+  else $('passage-layout').replaceChildren();
+  $('passage-wrap').hidden = current.category !== 'reading' || !(current.passage || current.passageLayout);
   $('audio-wrap').hidden = current.category !== 'listening';
   $('feedback').hidden = true;
   $('audio-transcript').hidden = true;

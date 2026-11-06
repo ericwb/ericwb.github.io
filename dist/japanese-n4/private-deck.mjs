@@ -50,6 +50,18 @@ function validQuestionRuby(items, text) {
   return true;
 }
 
+function validPassageLayout(value) {
+  const text = (item, max) => typeof item === 'string' && item.length > 0 && item.length <= max;
+  return value && value.kind === 'notice-table' &&
+    text(value.title, 100) && text(value.badge, 100) &&
+    Array.isArray(value.bullets) && value.bullets.length <= 5 && value.bullets.every(item => text(item, 300)) &&
+    Array.isArray(value.columns) && value.columns.length === 4 && value.columns.every(item => text(item, 50)) &&
+    Array.isArray(value.rows) && value.rows.length > 0 && value.rows.length <= 10 &&
+    value.rows.every(row => Array.isArray(row) && row.length === 4 && row.every(item => text(item, 100))) &&
+    Array.isArray(value.notes) && value.notes.length <= 5 && value.notes.every(item => text(item, 500)) &&
+    text(value.warning, 500);
+}
+
 export async function parsePrivateDeck(file) {
   if (!(file instanceof Blob) || file.size < 64 || file.size > MAX_SIZE) throw Error('Choose a valid private deck under 120 MB.');
   const header = new DataView(await file.slice(0, 12).arrayBuffer());
@@ -80,6 +92,7 @@ export async function parsePrivateDeck(file) {
         !manifest.assets[question.questionAsset] || !manifest.assets[question.explanationAsset] ||
         (question.audioAsset != null && (!manifest.assets[question.audioAsset] || manifest.assets[question.audioAsset].mimeType !== 'audio/mpeg')) ||
         (question.passage != null && (typeof question.passage !== 'string' || question.passage.length > 8000)) ||
+        (question.passageLayout != null && !validPassageLayout(question.passageLayout)) ||
         (question.audioText != null && (typeof question.audioText !== 'string' || question.audioText.length > 5000)) ||
         (question.explanationText != null && (typeof question.explanationText !== 'string' || question.explanationText.length > 5000)) ||
         (question.dayTotal != null && (!Number.isInteger(question.dayTotal) || question.dayTotal < 1 || question.dayTotal > 100)) ||

@@ -8,7 +8,7 @@
   <title>Japanese N4 — Little Arcade</title>
   <link rel="stylesheet" href="style.css?v=rich-book-trial">
   <link rel="stylesheet" href="rich-answer.css?v=category-labels">
-  <link rel="stylesheet" href="book-text.css?v=sou-dbc-book">
+  <link rel="stylesheet" href="book-text.css?v=book-passage-layout">
 </head>
 <body>
 <div id="app">
@@ -55,7 +55,7 @@
       <div id="progress-track" class="progress-track" aria-hidden="true"><span id="progress-fill"></span></div>
       <article class="question-card">
         <div class="question-meta"><span id="question-category">KANJI</span><span id="repeat-label" hidden>↻ REVIEW</span></div>
-        <div id="passage-wrap" class="passage-wrap" hidden><span class="eyebrow">READ THIS</span><p id="question-passage" lang="ja"></p></div>
+        <div id="passage-wrap" class="passage-wrap" hidden><span class="eyebrow">READ THIS</span><p id="question-passage" lang="ja"></p><div id="passage-layout" lang="ja" hidden></div></div>
         <div id="audio-wrap" class="audio-wrap" hidden><div><span class="eyebrow">LISTEN FIRST</span><p>Play the conversation, then choose an answer.</p></div><button id="play-audio" class="audio-button" type="button" aria-label="Play Japanese audio">▶ Play audio</button></div>
         <h2 id="question-prompt" lang="ja" tabindex="-1"></h2>
         <details id="book-original" class="book-original" hidden><summary>View original printed question</summary><img id="book-question-image" class="book-question-image" alt="Question and answer choices from your private book"></details>
@@ -76,6 +76,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=sou-dbc-book"></script>
+<script type="module" src="game.mjs?v=book-passage-layout"></script>
 </body>
 </html>
