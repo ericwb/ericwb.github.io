@@ -171,6 +171,10 @@ export async function removePrivateDeck(bookId) {
 export function privateAssetUrl(deck, assetId) {
   const asset = deck.manifest.assets[assetId];
   if (!asset) throw Error('Asset missing from private deck.');
+  if (deck.publicBase) {
+    if (!/^[a-z0-9-]+\.(jpg|png|webp)$/i.test(asset.path || '')) throw Error('Invalid public book asset.');
+    return new URL(asset.path, deck.publicBase).href;
+  }
   return URL.createObjectURL(deck.file.slice(deck.payloadStart + asset.offset,
     deck.payloadStart + asset.offset + asset.length, asset.mimeType || 'image/jpeg'));
 }

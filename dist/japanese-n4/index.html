@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101b29">
   <meta name="description" content="Practice JLPT N4 kanji, vocabulary, grammar, reading, and listening with adaptive multiple-choice questions.">
   <title>Japanese N4 — Little Arcade</title>
-  <link rel="stylesheet" href="style.css?v=bank-pagination">
+  <link rel="stylesheet" href="style.css?v=jlpt-2012-book">
   <link rel="stylesheet" href="rich-answer.css?v=category-labels">
   <link rel="stylesheet" href="book-text.css?v=book-listening-illustrations">
 </head>
@@ -40,7 +40,7 @@
             <button class="category" data-category="listening" type="button" aria-pressed="false"><span class="category-symbol">聴</span><strong>Listening</strong><small>Hear the meaning</small></button>
           </div>
           <div class="launch-row"><span id="category-count">40 questions in this set</span><button id="start" class="primary" type="button">Start practicing <span aria-hidden="true">↗</span></button></div>
-          <div class="private-import"><div><span class="eyebrow">YOUR PRIVATE BOOKS</span><p id="private-deck-status" role="status">Import a local book deck to practice it here. Files stay in this browser and are never uploaded.</p></div><div class="private-import-actions"><label class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset selected book</button><button id="remove-private-deck" class="secondary" type="button" hidden>Remove selected book</button></div></div>
+          <div class="private-import"><div><span class="eyebrow">STUDY BOOKS</span><p id="private-deck-status" role="status">Import a local book deck to practice it here. Files stay in this browser and are never uploaded.</p><a id="book-source" href="https://www.jlpt.jp/e/samples/sampleindex.html" target="_blank" rel="noopener" hidden>Source: Official Worldwide Japanese-Language Proficiency Test Website ↗</a></div><div class="private-import-actions"><label class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset selected book</button><button id="remove-private-deck" class="secondary" type="button" hidden>Remove selected book</button></div></div>
         </div>
         <aside class="progress-panel" aria-label="Your progress">
           <span class="eyebrow">YOUR JOURNEY</span><div id="progress-art" class="progress-art" aria-hidden="true"><span>日</span><span>本</span><span>語</span></div><div id="book-home-hero" class="book-home-hero" hidden><img id="book-home-cover" alt=""><div><strong id="book-home-title"></strong><span id="book-home-count"></span></div></div>
@@ -59,7 +59,8 @@
         <div id="audio-wrap" class="audio-wrap" hidden><div><span class="eyebrow">LISTEN FIRST</span><p>Play the audio, then choose an answer.</p></div><button id="play-audio" class="audio-button" type="button" aria-label="Play Japanese audio">▶ Play audio</button></div>
         <h2 id="question-prompt" lang="ja" tabindex="-1"></h2>
         <div id="book-illustration" class="book-illustration" hidden><img id="book-illustration-image" alt="Illustration printed with this listening question"></div>
-        <details id="book-original" class="book-original" hidden><summary>View original printed question</summary><img id="book-question-image" class="book-question-image" alt="Question and answer choices from your private book"></details>
+        <details id="book-original" class="book-original" hidden><summary>View original printed question</summary><img id="book-question-image" class="book-question-image" alt="Printed question and answer choices"></details>
+        <a id="question-source" class="question-source" href="https://www.jlpt.jp/e/samples/sampleindex.html" target="_blank" rel="noopener" hidden>Source: Official Worldwide Japanese-Language Proficiency Test Website ↗</a>
         <div id="choices" class="choices" role="group" aria-label="Answer choices"></div>
         <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><div id="book-review-answer" class="book-review-answer" hidden><span>Answer for this question, from the next page’s key</span><img id="book-answer-image" alt="This review question’s number and correct answer in the book’s answer key"></div><p id="feedback-explanation"></p><div id="book-rich-answer" class="book-rich-answer" hidden></div><img id="book-explanation-image" class="book-explanation-image" alt="Related explanation from an earlier question in your private book" hidden><p id="audio-transcript" lang="ja" hidden></p></div>
         <div class="question-footer"><span id="choice-hint">Press 1–4 to answer</span><button id="skip" class="secondary" type="button">Skip →</button><button id="next" class="primary" type="button" hidden>Next question →</button></div>
@@ -77,6 +78,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=bank-pagination"></script>
+<script type="module" src="game.mjs?v=jlpt-2012-book"></script>
 </body>
 </html>

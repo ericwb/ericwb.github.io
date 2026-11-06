@@ -70,7 +70,7 @@ function selectBook(id) {
 
 function renderBookCategories() {
   document.querySelectorAll('.book-category').forEach(button => button.remove());
-  for (const url of privateCoverUrls.values()) URL.revokeObjectURL(url);
+  for (const url of privateCoverUrls.values()) if (url.startsWith('blob:')) URL.revokeObjectURL(url);
   privateCoverUrls.clear();
   for (const [id, deck] of privateDecks) {
     const cover = deck.manifest.coverAsset ? privateAssetUrl(deck, deck.manifest.coverAsset) : null;
@@ -93,7 +93,7 @@ function renderBookCategories() {
 }
 
 function clearPrivateImages() {
-  for (const url of privateUrls) URL.revokeObjectURL(url);
+  for (const url of privateUrls) if (url.startsWith('blob:')) URL.revokeObjectURL(url);
   privateUrls = [];
   $('book-question-image').removeAttribute('src');
   $('book-illustration-image').removeAttribute('src');
@@ -103,7 +103,7 @@ function clearPrivateImages() {
 
 function showPrivateImage(element, assetId) {
   const url = privateAssetUrl(privateDeck, assetId);
-  privateUrls.push(url);
+  if (url.startsWith('blob:')) privateUrls.push(url);
   element.src = url;
   element.hidden = false;
 }
@@ -191,8 +191,20 @@ function playListening() {
   stopAudio();
   if (current.audioUrl || current.audioAsset) {
     const url = current.audioAsset ? privateAssetUrl(privateDeck, current.audioAsset) : current.audioUrl;
-    if (current.audioAsset) privateUrls.push(url);
+    if (current.audioAsset && url.startsWith('blob:')) privateUrls.push(url);
     audio = new Audio(url);
+    if (Number.isFinite(current.audioStart)) {
+      const clip = current;
+      audio.addEventListener('loadedmetadata', () => {
+        if (audio && current === clip) {
+          audio.currentTime = clip.audioStart;
+          audio.play().catch(fallback);
+        }
+      }, {once:true});
+      audio.addEventListener('timeupdate', () => {
+        if (audio && current === clip && audio.currentTime >= clip.audioEnd) audio.pause();
+      });
+    }
     let fallbackStarted = false;
     const fallback = () => {
       if (fallbackStarted) return;
@@ -201,7 +213,8 @@ function playListening() {
       speakListening();
     };
     audio.addEventListener('error', fallback, {once:true});
-    audio.play().catch(fallback);
+    if (Number.isFinite(current.audioStart)) audio.load();
+    else audio.play().catch(fallback);
     return;
   }
   speakListening();
@@ -209,7 +222,9 @@ function playListening() {
 
 function speakListening() {
   if (!current.audioText) {
-    $('choice-hint').textContent = 'Audio could not play. Check this question’s audio URL in the question bank.';
+    $('choice-hint').textContent = current.publicExam
+      ? 'Official JLPT audio could not play. Open the source link on the main screen to listen there.'
+      : 'Audio could not play. Check this question’s audio URL in the question bank.';
     return;
   }
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
@@ -310,6 +325,7 @@ function renderQuestion() {
   round.lastId = current.id;
   answered = false;
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
+  $('play-view').classList.toggle('is-public-exam', Boolean(current.publicExam));
   $('play-view').classList.toggle('is-sou-matome', isSouMatome());
   $('play-view').classList.remove('has-answer');
   $('question-count').textContent = category === 'book'
@@ -321,7 +337,7 @@ function renderQuestion() {
   $('progress-track').hidden = category !== 'book' || stats.firstPassComplete;
   $('progress-fill').style.width = `${stats.seen / bookTotal() * 100}%`;
   $('question-category').textContent = current.questionAsset
-    ? `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`
+    ? (current.sectionLabel?.toUpperCase() || `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`)
     : current.id.startsWith('word-kanji-') ? 'KANJI · CHOOSE THE READING'
     : current.id.startsWith('word-vocabulary-') ? 'VOCABULARY · CHOOSE THE WRITTEN WORD'
     : LABELS[current.category].toUpperCase();
@@ -334,6 +350,8 @@ function renderQuestion() {
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
   $('book-original').hidden = !current.questionAsset;
   $('book-original').open = Boolean(current.questionAsset && !current.questionText);
+  $('book-original').querySelector('summary').textContent = current.publicExam ? 'Printed question' : 'View original printed question';
+  $('question-source').hidden = !current.publicExam;
   const illustration = $('book-illustration');
   illustration.hidden = !current.illustrationRegion;
   if (current.illustrationRegion) {
@@ -367,6 +385,7 @@ function renderQuestion() {
     : current.id.startsWith('word-vocabulary-') ? 'Choose the written word · press 1–4 · S to skip'
     : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip';
   const choices = $('choices'); choices.replaceChildren();
+  choices.style.setProperty('--exam-choice-count', String(current.choiceCount || 4));
   if (current.questionAsset) {
     shownAnswer = current.answer;
     for (let index = 0; index < current.choiceCount; index++) {
@@ -377,7 +396,8 @@ function renderQuestion() {
         renderBookQuestionText(content, current.questionText.choices[index], current.questionText.choiceRuby?.[index], current.questionText.choiceFocus?.[index]);
         if (current.spokenChoices) button.append(content);
         else button.append(document.createTextNode(`${index + 1}  `), content);
-      } else button.textContent = `Choice ${index + 1}`;
+      } else button.textContent = current.publicExam ? String(index + 1) : `Choice ${index + 1}`;
+      if (current.publicExam) button.setAttribute('aria-label', `Answer choice ${index + 1}`);
       button.addEventListener('click', () => answer(index));
       choices.append(button);
     }
@@ -677,10 +697,14 @@ function downloadTemplate() {
 function updatePrivateDeck() {
   const count = privateDeck?.manifest.questions.length ?? 0;
   const questionTextCount = privateDeck?.manifest.questions.filter(question => question.questionText).length ?? 0;
-  $('remove-private-deck').hidden = count === 0;
+  const privateCount = [...privateDecks.values()].filter(deck => !deck.publicBase).length;
+  $('remove-private-deck').hidden = count === 0 || Boolean(privateDeck.publicBase);
   $('reset-book-progress').hidden = count === 0;
+  $('book-source').hidden = !privateDeck?.publicBase;
   $('private-deck-status').textContent = count
-    ? `${privateDecks.size} private book${privateDecks.size === 1 ? '' : 's'} in this browser. Selected: ${privateDeck.manifest.title} (${count} questions). ${questionTextCount === count ? 'Text questions with original scans available.' : 'Questions and printed answer keys appear as scan crops.'}`
+    ? privateDeck.publicBase
+      ? `${privateDeck.manifest.title}: ${count} questions. Your answers and progress stay in this browser.`
+      : `${privateCount} private book${privateCount === 1 ? '' : 's'} in this browser. Selected: ${privateDeck.manifest.title} (${count} questions). ${questionTextCount === count ? 'Text questions with original scans available.' : 'Questions and printed answer keys appear as scan crops.'}`
     : 'Import a local book deck to practice it here. Files stay in this browser and are never uploaded.';
   updateHome();
 }
@@ -701,7 +725,7 @@ async function importPrivateBook(file) {
 
 async function forgetPrivateBook() {
   try {
-    if (!privateDeck) return;
+    if (!privateDeck || privateDeck.publicBase) return;
     await removePrivateDeck(selectedBookId);
     clearPrivateImages();
     privateDecks.delete(selectedBookId);
@@ -795,10 +819,23 @@ document.addEventListener('keydown', event => {
 });
 updateHome();
 show('home');
-loadPrivateDecks().then(decks => {
-  privateDecks = decks;
+Promise.allSettled([
+  loadPrivateDecks(),
+  fetch(new URL('./books/jlpt-n4-2012/manifest.json', import.meta.url)).then(response => {
+    if (!response.ok) throw Error(`Public book returned ${response.status}`);
+    return response.json();
+  }),
+]).then(([local, publicBook]) => {
+  privateDecks = local.status === 'fulfilled' ? local.value : new Map();
+  if (publicBook.status === 'fulfilled') {
+    const manifest = publicBook.value;
+    if (manifest.format === 'little-arcade-public-n4-deck' && manifest.questions?.length === 97) {
+      privateDecks.set(manifest.bookId, {bookId:manifest.bookId, manifest,
+        publicBase:new URL('./books/jlpt-n4-2012/', import.meta.url)});
+    }
+  }
   renderBookCategories();
-  if (decks.size) selectBook(decks.has(selectedBookId) ? selectedBookId : decks.keys().next().value);
+  if (privateDecks.size) selectBook(privateDecks.has(selectedBookId) ? selectedBookId : privateDecks.keys().next().value);
   else updatePrivateDeck();
 })
-  .catch(error => {$('private-deck-status').textContent = `Local deck unavailable: ${error.message}`;});
+  .catch(error => {$('private-deck-status').textContent = `Books unavailable: ${error.message}`;});
