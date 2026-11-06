@@ -1,28 +1,12 @@
-// Original practice items modeled on the N4 question types, not copied from an exam.
-const k = (id, prompt, choices, answer, explanation) => ({id, category:'kanji', prompt, choices, answer, explanation});
-const v = (id, prompt, choices, answer, explanation) => ({id, category:'vocabulary', prompt, choices, answer, explanation});
+import {WORD_QUESTIONS} from './word-questions.mjs';
+
+// The remaining original practice items are modeled on N4 question types.
 const g = (id, prompt, choices, answer, explanation) => ({id, category:'grammar', prompt, choices, answer, explanation});
 const r = (id, passage, prompt, choices, answer, explanation) => ({id, category:'reading', passage, prompt, choices, answer, explanation});
 const l = (id, audioText, prompt, choices, answer, explanation) => ({id, category:'listening', audioText, audioUrl:`audio/${id}.mp3`, prompt, choices, answer, explanation});
 
 export const STARTER_QUESTIONS = [
-  k('k01','「駅」の読み方は？',['えき','いき','えん','えい'],0,'駅（えき） means station.'),
-  k('k02','「病院」の読み方は？',['びょうえん','びょういん','びょいん','びょうかん'],1,'病院（びょういん） means hospital.'),
-  k('k03','「写真」の読み方は？',['しゃしん','しゅしん','さしん','しゃじん'],0,'写真（しゃしん） means photograph.'),
-  k('k04','「料理」の読み方は？',['りょうり','りょり','りょうに','りょうじ'],0,'料理（りょうり） means cooking or a dish.'),
-  k('k05','「旅行」の読み方は？',['りゅこう','りょこう','りょうこう','りょごう'],1,'旅行（りょこう） means travel or trip.'),
-  k('k06','「運転」の読み方は？',['うんてん','うんでん','うてん','うんせん'],0,'運転（うんてん） means driving or operating a vehicle.'),
-  k('k07','「ゆうがた」を漢字で書くと？',['夜方','夕方','午後','朝方'],1,'夕方（ゆうがた） means evening or late afternoon.'),
-  k('k08','「きょうしつ」を漢字で書くと？',['教室','校室','教屋','今日室'],0,'教室（きょうしつ） means classroom.'),
-
-  v('v01','電車に乗る前に、_____ を買いました。',['切符','写真','約束','天気'],0,'切符（きっぷ） is a ticket, such as for a train.'),
-  v('v02','今日は _____ があるので、早く帰ります。',['用事','料理','景色','地図'],0,'用事（ようじ） is an errand or something you need to do.'),
-  v('v03','明日のテストの _____ をしましょう。',['準備','返事','散歩','運転'],0,'準備（じゅんび） means preparation.'),
-  v('v04','まっすぐ行って、二つ目の角を _____ 曲がってください。',['右に','遠くに','前に','上に'],0,'右に曲がる means to turn right.'),
-  v('v05','バスがもうすぐ来ます。急げば _____ でしょう。',['間に合う','始まる','忘れる','止まる'],0,'間に合う（まにあう） means to make it in time.'),
-  v('v06','「最近」に一番近い意味は？',['少し前から今まで','ずっと昔','毎年同じ日','今日の朝だけ'],0,'最近（さいきん） refers to recently or lately.'),
-  v('v07','先生に質問したら、すぐに _____ が来ました。',['返事','天気','荷物','部屋'],0,'返事（へんじ） is a reply or answer.'),
-  v('v08','この道は車が多いので、_____ してください。',['気をつけて','決めて','集めて','見つけて'],0,'気をつける means to be careful.'),
+  ...WORD_QUESTIONS,
 
   g('g01','音楽を _____ 勉強します。',['聞きながら','聞いたら','聞くまで','聞くより'],0,'Verb stem + ながら expresses two actions happening at the same time.'),
   g('g02','明日は早いので、もう _____ なりません。',['寝なければ','寝ても','寝たことが','寝ながら'],0,'〜なければなりません means must do something.'),

@@ -1,4 +1,4 @@
-import {STARTER_QUESTIONS} from './questions.mjs';
+import {STARTER_QUESTIONS} from './questions.mjs?v=word-lists-n4-n5';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
 import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=book-spoken-choices';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
@@ -298,7 +298,11 @@ function nextRegularQuestion() {
     round.skipped.clear();
     available = deck;
   }
-  return nextQuestion(available, category, saved.progress, saved.turn, round.lastId);
+  const activeCategories = CATEGORIES.filter(name => available.some(question => question.category === name));
+  const practiceCategory = category === 'all'
+    ? activeCategories[(round.answered + round.mixOffset) % activeCategories.length]
+    : category;
+  return nextQuestion(available, practiceCategory, saved.progress, saved.turn, round.lastId);
 }
 
 function renderQuestion() {
@@ -322,6 +326,8 @@ function renderQuestion() {
   $('progress-fill').style.width = `${stats.seen / bookTotal() * 100}%`;
   $('question-category').textContent = current.questionAsset
     ? `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`
+    : current.id.startsWith('word-kanji-') ? 'KANJI · CHOOSE THE READING'
+    : current.id.startsWith('word-vocabulary-') ? 'VOCABULARY · CHOOSE THE WRITTEN WORD'
     : LABELS[current.category].toUpperCase();
   $('repeat-label').hidden = category === 'book'
     ? !stats.firstPassComplete
@@ -360,7 +366,10 @@ function renderQuestion() {
   $('audio-transcript').hidden = true;
   $('next').hidden = true;
   $('skip').hidden = false;
-  $('choice-hint').textContent = current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip` : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip';
+  $('choice-hint').textContent = current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
+    : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press 1–4 · S to skip'
+    : current.id.startsWith('word-vocabulary-') ? 'Choose the written word · press 1–4 · S to skip'
+    : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip';
   const choices = $('choices'); choices.replaceChildren();
   if (current.questionAsset) {
     shownAnswer = current.answer;
@@ -400,7 +409,8 @@ function renderQuestion() {
 function startRound() {
   if (!studyQuestions().some(q => category === 'all' || category === 'book' || q.category === category)) return;
   if (category === 'book' && bookStats().complete) return;
-  round = {answered:0, correct:0, score:0, streak:0, missed:new Set(), skipped:new Set(), lastId:null};
+  round = {answered:0, correct:0, score:0, streak:0, missed:new Set(), skipped:new Set(), lastId:null,
+    mixOffset:Math.floor(Math.random() * CATEGORIES.length)};
   show('play');
   renderQuestion();
 }
@@ -519,9 +529,14 @@ function renderBank() {
   const deck = questions();
   $('bank-count').textContent = `${deck.length} questions · ${bank.custom.length} added by you`;
   $('restore-starters').hidden = bank.hidden.length === 0;
-  const filtered = deck.filter(q => $('bank-filter').value === 'all' || q.category === $('bank-filter').value);
+  const query = $('bank-search').value.trim().toLocaleLowerCase();
+  const filtered = deck.filter(q => ($('bank-filter').value === 'all' || q.category === $('bank-filter').value)
+    && (!query || [q.prompt, ...q.choices].some(value => value.toLocaleLowerCase().includes(query))));
   const list = $('bank-list'); list.replaceChildren();
-  for (const q of filtered) {
+  $('bank-showing').textContent = filtered.length > 100
+    ? `Showing the first 100 of ${filtered.length.toLocaleString()} matches. Search to find a specific word.`
+    : `${filtered.length.toLocaleString()} matching question${filtered.length === 1 ? '' : 's'}`;
+  for (const q of filtered.slice(0, 100)) {
     const row = document.createElement('div'); row.className = 'bank-item';
     const info = document.createElement('div');
     const badge = document.createElement('span'); badge.className = 'bank-badge'; badge.textContent = LABELS[q.category];
@@ -608,11 +623,11 @@ function removeQuestion(q) {
 
 async function importQuestions(file) {
   if (!file) return;
-  if (file.size > 2_000_000) {bankStatus('Choose a JSON file smaller than 2 MB.', true); return;}
+  if (file.size > 5_000_000) {bankStatus('Choose a JSON file smaller than 5 MB.', true); return;}
   try {
     const payload = JSON.parse(await file.text());
     const items = Array.isArray(payload) ? payload : payload.questions;
-    if (!Array.isArray(items) || !items.length || items.length > 500) throw Error('JSON must contain a nonempty questions array (up to 500 items).');
+    if (!Array.isArray(items) || !items.length || items.length > 3000) throw Error('JSON must contain a nonempty questions array (up to 3,000 items).');
     const nextBank = structuredClone(bank);
     items.forEach((item, index) => {
       const id = String(item?.id ?? '').trim() || newId();
@@ -652,7 +667,7 @@ function restoreStarters() {
 
 function downloadTemplate() {
   downloadJSON('japanese-n4-question-template.json', {version:1, questions:[{
-    category:'kanji', prompt:'「学校」の読み方は？',
+    category:'kanji', prompt:'学校',
     choices:['がっこう','がくこう','がっこ','がこう'], answer:0,
     explanation:'学校（がっこう） means school.',
   }]});
@@ -760,6 +775,7 @@ $('edit-category').addEventListener('change', updateEditorFields);
 $('question-form').addEventListener('submit', saveQuestion);
 $('clear-editor').addEventListener('click', clearEditor);
 $('bank-filter').addEventListener('change', renderBank);
+$('bank-search').addEventListener('input', renderBank);
 $('import-file').addEventListener('change', event => importQuestions(event.target.files[0]));
 $('export-bank').addEventListener('click', exportQuestions);
 $('download-template').addEventListener('click', downloadTemplate);

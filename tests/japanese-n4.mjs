@@ -2,12 +2,25 @@ import assert from 'node:assert/strict';
 import {STARTER_QUESTIONS} from '../dist/japanese-n4/questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from '../dist/japanese-n4/logic.mjs';
 
-assert.equal(STARTER_QUESTIONS.length, 40);
-for (const category of CATEGORIES) assert.equal(STARTER_QUESTIONS.filter(q => q.category === category).length, 8);
+assert.equal(STARTER_QUESTIONS.length, 1916);
+assert.equal(STARTER_QUESTIONS.filter(q => q.category === 'kanji').length, 984);
+assert.equal(STARTER_QUESTIONS.filter(q => q.category === 'vocabulary').length, 908);
+for (const category of ['grammar','reading','listening']) assert.equal(STARTER_QUESTIONS.filter(q => q.category === category).length, 8);
 for (const item of STARTER_QUESTIONS) assert.deepEqual(normalizeQuestion(item, item.id), {
   ...item, passage:item.passage ?? '', audioText:item.audioText ?? '', audioUrl:item.audioUrl ?? '',
 });
 assert.equal(new Set(STARTER_QUESTIONS.map(q => q.id)).size, STARTER_QUESTIONS.length);
+for (const question of STARTER_QUESTIONS.filter(q => q.id.startsWith('word-'))) {
+  assert.doesNotMatch(question.prompt, /を漢字で書くと/);
+  assert.equal(question.choices.length, 4);
+  if (question.category === 'kanji') {
+    assert.match(question.prompt, /[\u3400-\u9fff]/);
+    assert.match(question.choices[question.answer], /^[ぁ-ゖー]+$/);
+  } else {
+    assert.match(question.prompt, /^[ぁ-ゖー]+$/);
+    assert.match(question.choices[question.answer], /[\u3400-\u9fff]/);
+  }
+}
 assert.throws(() => normalizeQuestion({...STARTER_QUESTIONS[0], choices:['a','a','b','c']}), /different/);
 assert.throws(() => normalizeQuestion({...STARTER_QUESTIONS[0], answer:4}), /correct answer/);
 assert.throws(() => normalizeQuestion({...STARTER_QUESTIONS[0], category:'reading'}), /passage/);
@@ -35,4 +48,4 @@ turn++; recordAnswer(progress, first.id, true, turn);
 assert.equal(progress[first.id].dueAt, turn + 10, 'correct recall should lengthen the interval');
 assert.equal(nextQuestion([], 'all', progress, turn, null), null);
 assert.equal(nextQuestion(deck, 'listening', progress, turn, null), null);
-console.log('PASS: 40 validated N4 items, category filters, delayed review, and growing correct-answer intervals.');
+console.log('PASS: N4/N5 word questions, category filters, delayed review, and growing correct-answer intervals.');
