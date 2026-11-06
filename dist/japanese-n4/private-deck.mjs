@@ -90,6 +90,13 @@ export async function parsePrivateDeck(file) {
         !CATEGORIES.has(question.category) || ![2, 3, 4].includes(question.choiceCount) ||
         !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.choiceCount ||
         !manifest.assets[question.questionAsset] || !manifest.assets[question.explanationAsset] ||
+        (question.illustrationRegion != null && (!question.illustrationRegion ||
+          !['x','y','width','height','pageWidth','pageHeight'].every(key => Number.isSafeInteger(question.illustrationRegion[key])) ||
+          question.illustrationRegion.x < 0 || question.illustrationRegion.y < 0 ||
+          question.illustrationRegion.width < 1 || question.illustrationRegion.height < 1 ||
+          question.illustrationRegion.pageWidth > 4000 || question.illustrationRegion.pageHeight > 4000 ||
+          question.illustrationRegion.x + question.illustrationRegion.width > question.illustrationRegion.pageWidth ||
+          question.illustrationRegion.y + question.illustrationRegion.height > question.illustrationRegion.pageHeight)) ||
         (question.audioAsset != null && (!manifest.assets[question.audioAsset] || manifest.assets[question.audioAsset].mimeType !== 'audio/mpeg')) ||
         (question.passage != null && (typeof question.passage !== 'string' || question.passage.length > 8000)) ||
         (question.passageLayout != null && !validPassageLayout(question.passageLayout)) ||

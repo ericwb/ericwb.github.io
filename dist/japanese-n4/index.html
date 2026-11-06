@@ -8,7 +8,7 @@
   <title>Japanese N4 — Little Arcade</title>
   <link rel="stylesheet" href="style.css?v=rich-book-trial">
   <link rel="stylesheet" href="rich-answer.css?v=category-labels">
-  <link rel="stylesheet" href="book-text.css?v=book-notice-badge">
+  <link rel="stylesheet" href="book-text.css?v=book-listening-illustrations">
 </head>
 <body>
 <div id="app">
@@ -56,8 +56,9 @@
       <article class="question-card">
         <div class="question-meta"><span id="question-category">KANJI</span><span id="repeat-label" hidden>↻ REVIEW</span></div>
         <div id="passage-wrap" class="passage-wrap" hidden><span class="eyebrow">READ THIS</span><p id="question-passage" lang="ja"></p><div id="passage-layout" lang="ja" hidden></div></div>
-        <div id="audio-wrap" class="audio-wrap" hidden><div><span class="eyebrow">LISTEN FIRST</span><p>Play the conversation, then choose an answer.</p></div><button id="play-audio" class="audio-button" type="button" aria-label="Play Japanese audio">▶ Play audio</button></div>
+        <div id="audio-wrap" class="audio-wrap" hidden><div><span class="eyebrow">LISTEN FIRST</span><p>Play the audio, then choose an answer.</p></div><button id="play-audio" class="audio-button" type="button" aria-label="Play Japanese audio">▶ Play audio</button></div>
         <h2 id="question-prompt" lang="ja" tabindex="-1"></h2>
+        <div id="book-illustration" class="book-illustration" hidden><img id="book-illustration-image" alt="Illustration printed with this listening question"></div>
         <details id="book-original" class="book-original" hidden><summary>View original printed question</summary><img id="book-question-image" class="book-question-image" alt="Question and answer choices from your private book"></details>
         <div id="choices" class="choices" role="group" aria-label="Answer choices"></div>
         <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><div id="book-review-answer" class="book-review-answer" hidden><span>Answer for this question, from the next page’s key</span><img id="book-answer-image" alt="This review question’s number and correct answer in the book’s answer key"></div><p id="feedback-explanation"></p><div id="book-rich-answer" class="book-rich-answer" hidden></div><img id="book-explanation-image" class="book-explanation-image" alt="Related explanation from an earlier question in your private book" hidden><p id="audio-transcript" lang="ja" hidden></p></div>
@@ -76,6 +77,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=book-passage-layout"></script>
+<script type="module" src="game.mjs?v=book-listening-illustrations"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 import {STARTER_QUESTIONS} from './questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
-import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=book-passage-layout';
+import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=book-listening-illustrations';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
 import {renderRichAnswer} from './rich-answer.mjs';
 
@@ -96,6 +96,7 @@ function clearPrivateImages() {
   for (const url of privateUrls) URL.revokeObjectURL(url);
   privateUrls = [];
   $('book-question-image').removeAttribute('src');
+  $('book-illustration-image').removeAttribute('src');
   $('book-answer-image').removeAttribute('src');
   $('book-explanation-image').removeAttribute('src');
 }
@@ -331,6 +332,18 @@ function renderQuestion() {
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
   $('book-original').hidden = !current.questionAsset;
   $('book-original').open = Boolean(current.questionAsset && !current.questionText);
+  const illustration = $('book-illustration');
+  illustration.hidden = !current.illustrationRegion;
+  if (current.illustrationRegion) {
+    const region = current.illustrationRegion;
+    illustration.style.width = `${region.width}px`;
+    illustration.style.height = `${region.height}px`;
+    const image = $('book-illustration-image');
+    image.style.width = `${region.pageWidth}px`;
+    image.style.left = `${-region.x}px`;
+    image.style.top = `${-region.y}px`;
+    showPrivateImage(image, current.questionAsset);
+  }
   $('book-review-answer').hidden = true;
   $('book-rich-answer').hidden = true;
   $('book-explanation-image').hidden = true;
@@ -356,7 +369,8 @@ function renderQuestion() {
       if (current.questionText) {
         const content = document.createElement('span');
         renderBookQuestionText(content, current.questionText.choices[index], current.questionText.choiceRuby?.[index], current.questionText.choiceFocus?.[index]);
-        button.append(document.createTextNode(`${index + 1}  `), content);
+        if (current.illustrationRegion) button.append(content);
+        else button.append(document.createTextNode(`${index + 1}  `), content);
       } else button.textContent = `Choice ${index + 1}`;
       button.addEventListener('click', () => answer(index));
       choices.append(button);

@@ -3,6 +3,9 @@
 .book-original summary{cursor:pointer;color:var(--mint);font:600 13px 'Outfit',sans-serif;margin-bottom:10px}
 .book-original:not([open]) .book-question-image{display:none}
 .book-original .book-question-image{margin:0 0 14px}
+.book-illustration{position:relative;overflow:hidden;max-width:100%;margin:0 0 15px;background:#fff}
+.book-illustration[hidden]{display:none}
+.book-illustration img{position:absolute;max-width:none;height:auto}
 .book-choice{justify-content:flex-start;text-align:left;white-space:pre-wrap;font:600 clamp(16px,1.7vw,21px)/1.5 'Noto Sans JP',sans-serif;padding:12px 16px}
 .is-book #feedback-explanation{white-space:pre-wrap}
 #passage-layout:not([hidden]){margin-top:12px}
