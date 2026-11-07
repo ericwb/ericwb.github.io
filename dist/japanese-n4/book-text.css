@@ -31,7 +31,8 @@
 .is-jlpt-workbook .book-text-heading ruby,.is-jlpt-workbook .book-choice ruby{ruby-position:over}
 .book-text-heading rt,.book-choice rt{font-size:.56em;font-weight:500;line-height:1;color:inherit}
 .book-text-heading ruby,.book-choice ruby{white-space:nowrap}
-.book-text-heading u,.book-choice u{text-decoration-thickness:2px;text-underline-offset:3px}
+.book-text-heading u{text-decoration-thickness:2px;text-underline-offset:8px}
+.book-choice u{text-decoration-thickness:2px;text-underline-offset:4px}
 .book-sports-notice{background:#f8f7f2;color:#172124;border:1px solid #a8aba8;border-radius:8px;padding:clamp(16px,3vw,28px);font:500 clamp(14px,1.5vw,17px)/1.75 'Noto Sans JP',sans-serif}
 .book-sports-notice h3{text-align:center;font:800 clamp(22px,2.6vw,29px)/1.4 'Noto Sans JP',sans-serif;margin:0 0 13px}
 .book-sports-notice p{margin:10px 0;white-space:pre-wrap}
