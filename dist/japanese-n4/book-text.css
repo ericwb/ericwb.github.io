@@ -37,6 +37,17 @@
 .book-sports-date{text-align:center}
 .book-sports-notice .book-notice-table-wrap{margin:18px 0}
 .book-sports-notice .book-notice-table{min-width:620px}
+.jlpt-printed-layout{background:#fff;color:#202321;border:1px solid #ccd0cf;padding:clamp(18px,3vw,32px);font:500 clamp(15px,1.55vw,18px)/1.75 'Noto Sans JP',sans-serif}
+.jlpt-printed-layout h3{text-align:center;font:700 clamp(20px,2.2vw,25px)/1.5 'Noto Sans JP',sans-serif;margin:10px 0 22px}
+.jlpt-printed-layout p{margin:10px 0;white-space:pre-wrap}
+.jlpt-printed-layout .jlpt-layout-intro{font-size:.87em}
+.jlpt-printed-layout .jlpt-layout-subtitle{font-weight:700;text-align:center;margin-bottom:16px}
+.jlpt-printed-layout .jlpt-layout-items{list-style:none;margin:20px 0;padding:0 0 0 15px}
+.jlpt-printed-layout .jlpt-layout-items li{margin:7px 0}
+.jlpt-printed-layout .jlpt-layout-note{border:1px solid #aaa;border-radius:20px;padding:14px 18px;margin-top:22px}
+.jlpt-printed-layout .jlpt-layout-footer{text-align:right;font-size:.86em;margin-top:20px}
+.jlpt-printed-layout .book-notice-table{min-width:690px;text-align:left;font-weight:500}
+.jlpt-printed-layout .book-notice-table th,.jlpt-printed-layout .book-notice-table td{white-space:pre-line;vertical-align:top}
 .practice-home{border:0;background:none;color:var(--mint);font:700 12px 'Outfit',sans-serif;letter-spacing:0;cursor:pointer;padding:6px 0;text-align:left}
 .practice-home:hover{text-decoration:underline}
 .book-category{display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:10px;min-height:126px}

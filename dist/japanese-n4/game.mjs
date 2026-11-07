@@ -115,6 +115,36 @@ function renderPassageLayout(target, layout) {
     if (value != null) node.textContent = value;
     return node;
   };
+  if (layout.kind === 'jlpt-layout') {
+    const notice = element('section', 'jlpt-printed-layout');
+    if (layout.intro) notice.append(element('p', 'jlpt-layout-intro', layout.intro));
+    notice.append(element('h3', '', layout.title));
+    if (layout.subtitle) notice.append(element('p', 'jlpt-layout-subtitle', layout.subtitle));
+    for (const paragraph of layout.paragraphs || []) notice.append(element('p', '', paragraph));
+    if (layout.items?.length) {
+      const list = element('ul', 'jlpt-layout-items');
+      for (const item of layout.items) list.append(element('li', '', item));
+      notice.append(list);
+    }
+    if (layout.note) notice.append(element('p', 'jlpt-layout-note', layout.note));
+    if (layout.columns) {
+      const wrap = element('div', 'book-notice-table-wrap');
+      const table = element('table', 'book-notice-table');
+      const head = element('tr');
+      for (const column of layout.columns) head.append(element('th', '', column));
+      const thead = element('thead');thead.append(head);table.append(thead);
+      const body = element('tbody');
+      for (const row of layout.rows) {
+        const tr = element('tr');
+        for (const cell of row) tr.append(element('td', '', cell));
+        body.append(tr);
+      }
+      table.append(body);wrap.append(table);notice.append(wrap);
+    }
+    if (layout.footer) notice.append(element('p', 'jlpt-layout-footer', layout.footer));
+    target.replaceChildren(notice);
+    return;
+  }
   if (layout.kind === 'sports-notice') {
     const notice = element('section', 'book-sports-notice');
     notice.append(element('h3', '', layout.title), element('p', 'book-sports-date', layout.date),
@@ -392,7 +422,8 @@ function renderQuestion() {
   $('book-rich-answer').hidden = true;
   $('book-explanation-image').hidden = true;
   if (current.questionAsset && !current.noPrintedQuestion) showPrivateImage($('book-question-image'), current.questionAsset);
-  $('question-passage').textContent = current.passage ?? '';
+  if (current.passageRuby) renderBookQuestionText($('question-passage'), current.passage ?? '', current.passageRuby);
+  else $('question-passage').textContent = current.passage ?? '';
   $('question-passage').hidden = Boolean(current.passageLayout);
   $('passage-layout').hidden = !current.passageLayout;
   if (current.passageLayout) renderPassageLayout($('passage-layout'), current.passageLayout);
@@ -847,6 +878,7 @@ updateHome();
 show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'choice-ruby'},
+  {id:'jlpt-n4-2016', version:'rendered-98-questions'},
   {id:'jlpt-n4-sample', version:'sample-questions-2019-title'},
 ];
 Promise.allSettled([
