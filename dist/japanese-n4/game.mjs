@@ -845,22 +845,28 @@ document.addEventListener('keydown', event => {
 });
 updateHome();
 show('home');
+const publicBookSpecs = [
+  {id:'jlpt-n4-2012', version:'choice-ruby'},
+  {id:'jlpt-n4-sample', version:'sample-questions'},
+];
 Promise.allSettled([
   loadPrivateDecks(),
-  fetch(new URL('./books/jlpt-n4-2012/manifest.json?v=choice-ruby', import.meta.url)).then(response => {
+  ...publicBookSpecs.map(spec => fetch(new URL(`./books/${spec.id}/manifest.json?v=${spec.version}`, import.meta.url)).then(response => {
     if (!response.ok) throw Error(`Public book returned ${response.status}`);
     return response.json();
-  }),
-]).then(([local, publicBook]) => {
+  })),
+]).then(([local, ...publicBooks]) => {
   const localDecks = local.status === 'fulfilled' ? local.value : new Map();
   privateDecks = new Map();
-  if (publicBook.status === 'fulfilled') {
-    const manifest = publicBook.value;
-    if (manifest.format === 'little-arcade-public-n4-deck' && manifest.questions?.length === 97) {
+  publicBooks.forEach((book, index) => {
+    if (book.status !== 'fulfilled') return;
+    const manifest = book.value;
+    const spec = publicBookSpecs[index];
+    if (manifest.format === 'little-arcade-public-n4-deck' && manifest.bookId === spec.id && manifest.questions?.length) {
       privateDecks.set(manifest.bookId, {bookId:manifest.bookId, manifest,
-        publicBase:new URL('./books/jlpt-n4-2012/', import.meta.url)});
+        publicBase:new URL(`./books/${spec.id}/`, import.meta.url)});
     }
-  }
+  });
   for (const [id, deck] of localDecks) privateDecks.set(id, deck);
   renderBookCategories();
   if (privateDecks.size) selectBook(privateDecks.has(selectedBookId) ? selectedBookId : privateDecks.keys().next().value);
