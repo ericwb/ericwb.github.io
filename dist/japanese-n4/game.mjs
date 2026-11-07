@@ -878,7 +878,7 @@ updateHome();
 show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'choice-ruby'},
-  {id:'jlpt-n4-2016', version:'rendered-98-questions'},
+  {id:'jlpt-n4-2016', version:'vocabulary-underlines'},
   {id:'jlpt-n4-sample', version:'sample-questions-2019-title'},
 ];
 Promise.allSettled([
