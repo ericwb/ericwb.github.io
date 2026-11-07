@@ -1,3 +1,4 @@
+.rich-prompt,.rich-translation{white-space:pre-line}
 .book-rich-answer.rich-vocabulary .rich-section{grid-template-columns:135px minmax(0,1fr)}
 .book-rich-answer.rich-vocabulary .rich-character{width:auto;height:auto;min-height:30px;align-self:start;padding:2px 8px;white-space:nowrap;font-size:18px}
 .book-rich-answer.rich-grammar .rich-section{grid-template-columns:52px minmax(0,1fr)}
