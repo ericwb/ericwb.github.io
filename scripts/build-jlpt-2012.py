@@ -160,7 +160,7 @@ for question in questions:
 assert len(transcriptions) == 87
 manifest = {
     'format':'little-arcade-public-n4-deck','version':1,
-    'bookId':'jlpt-n4-2012','title':'JLPT N4 Official Practice Workbook (2012)',
+    'bookId':'jlpt-n4-2012','title':'JLPT N4 (2012)',
     'source':'Official Worldwide Japanese-Language Proficiency Test Website',
     'sourceUrl':'https://www.jlpt.jp/e/samples/sampleindex.html',
     'coverAsset':'cover','questions':questions,'assets':assets,
