@@ -137,6 +137,16 @@ for n in range(51,56):
 for n,focus in enumerate(['楽しかった','味','不便','切って','以外','雲','急行','写さないで','反対',
                            'くろい','けいかく','いしゃ','よる','かして','しあい'],1):
     questions[n-1]['questionText']['focus']=focus
+for n in range(26,31):
+    qt=questions[n-1]['questionText']
+    qt['focus']=qt['prompt']
+for n,word in [(31,'さいきん'),(32,'おと'),(33,'けんがく'),(35,'こうじ')]:
+    questions[n-1]['questionText']['choiceFocus']=[word]*4
+questions[34-1]['questionText']['choiceFocus']=['かざりました','かざりましょう','かざります','かざって']
+for n in range(26,36):
+    qt=questions[n-1]['questionText']
+    assert qt.get('focus','') in qt['prompt']
+    assert all(focus in choice for focus,choice in zip(qt.get('choiceFocus',[]),qt['choices']))
 
 def passage(section,page,y0,y1):
     return '\n'.join(plain(spans) for _,spans in lines(section,page,y0,y1) if plain(spans))
