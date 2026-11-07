@@ -847,7 +847,7 @@ updateHome();
 show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'choice-ruby'},
-  {id:'jlpt-n4-sample', version:'sample-questions'},
+  {id:'jlpt-n4-sample', version:'sample-questions-2019-title'},
 ];
 Promise.allSettled([
   loadPrivateDecks(),
