@@ -124,7 +124,8 @@ function renderPassageLayout(target, layout) {
     const notice = element('section', `jlpt-printed-layout ${layout.variant || ''}`);
     if (layout.masthead) notice.append(rich('p', 'jlpt-layout-masthead', layout.masthead));
     if (layout.intro && layout.variant !== 'jlpt-spring-schedule') notice.append(rich('p', 'jlpt-layout-intro', layout.intro, layout.introRuby, layout.introFocus));
-    const paper = layout.variant === 'jlpt-handwritten-memo' ? element('div', 'jlpt-memo-paper') : notice;
+    const paper = layout.variant === 'jlpt-handwritten-memo' ? element('div', 'jlpt-memo-paper')
+      : layout.variant === 'jlpt-lost-notice' ? element('div', 'jlpt-lost-paper') : notice;
     paper.append(rich('h3', '', layout.title, layout.titleRuby, layout.titleFocus));
     if (layout.intro && layout.variant === 'jlpt-spring-schedule') paper.append(rich('p', 'jlpt-layout-intro', layout.intro, layout.introRuby, layout.introFocus));
     if (layout.subtitle) paper.append(rich('p', 'jlpt-layout-subtitle', layout.subtitle, layout.subtitleRuby, layout.subtitleFocus));
@@ -915,7 +916,7 @@ updateHome();
 show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'short-title'},
-  {id:'jlpt-n4-2016', version:'short-title'},
+  {id:'jlpt-n4-2016', version:'lost-notice-frame'},
   {id:'jlpt-n4-sample', version:'sample-questions-2019-title'},
 ];
 Promise.allSettled([

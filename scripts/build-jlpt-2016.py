@@ -353,12 +353,19 @@ for n,ref in {**{n:('G',7,200,730) for n in range(56,61)},
     if annotations:q['passageRuby']=annotations
 
 lost=questions[61-1]['passageLayout']
-lost['titleRuby']=ruby_from_page('R',0,225,295,lost['title'])
+def printed_ruby(text, readings):
+    annotations=[]
+    for word,reading in readings:
+        at=text.index(word)
+        annotations.append({'start':at,'text':word,'reading':reading})
+    return sorted(annotations,key=lambda item:item['start'])
+
+lost['titleRuby']=printed_ruby(lost['title'],[('忘','わす')])
 lost['titleFocus']=lost['title']
-lost['paragraphRuby']=[ruby_from_page('R',0,290,350,value) for value in lost['paragraphs']]
-lost['itemsRuby']=[ruby_from_page('R',0,*bounds,value)
-                   for bounds,value in zip([(345,385),(375,425)],lost['items'])]
-lost['noteRuby']=ruby_from_page('R',0,425,525,lost['note'])
+lost['paragraphRuby']=[printed_ruby(lost['paragraphs'][0],[('忘','わす'),('部屋','へや'),('取','と')])]
+lost['itemsRuby']=[printed_ruby(lost['items'][0],[('辞書','じしょ')]),
+                   printed_ruby(lost['items'][1],[('帽子','ぼうし')])]
+lost['noteRuby']=printed_ruby(lost['note'],[('部屋','へや'),('入','はい')])
 lost['noteFocus']='12月5日（月）から7日（水）まで'
 
 schedule_layout['cellRuby']=[

@@ -52,8 +52,18 @@
 .jlpt-printed-layout ruby{ruby-position:over;white-space:nowrap}
 .jlpt-printed-layout rt{font-size:.54em;font-weight:500;line-height:1}
 .jlpt-printed-layout u{text-decoration-thickness:1px;text-underline-offset:3px}
-.jlpt-lost-notice .jlpt-layout-items{display:table;margin:20px auto;padding:0}
-.jlpt-lost-notice .jlpt-layout-note u{text-decoration-style:wavy}
+.jlpt-lost-notice{border:0;background:#fff;padding:clamp(16px,2.5vw,26px)}
+.jlpt-lost-notice .jlpt-layout-intro{font:400 clamp(17px,2vw,21px)/1.8 'Klee One','Hiragino Maru Gothic ProN',serif;margin:0 0 26px}
+.jlpt-lost-paper{border:2px solid #555;position:relative;padding:clamp(38px,5vw,64px) clamp(26px,4vw,52px) 44px;background:radial-gradient(circle at 20px 20px,#bfc4c4 0 9px,#555 10px 11px,transparent 12px),radial-gradient(circle at calc(100% - 20px) 20px,#bfc4c4 0 9px,#555 10px 11px,transparent 12px),radial-gradient(circle at 20px calc(100% - 20px),#bfc4c4 0 9px,#555 10px 11px,transparent 12px),radial-gradient(circle at calc(100% - 20px) calc(100% - 20px),#bfc4c4 0 9px,#555 10px 11px,transparent 12px),#fff;font:400 clamp(17px,2vw,21px)/1.9 'Klee One','Hiragino Maru Gothic ProN',serif;letter-spacing:.025em}
+.jlpt-lost-paper h3{font:400 clamp(25px,2.8vw,31px)/1.5 'Klee One','Hiragino Maru Gothic ProN',serif;margin:0 0 48px;text-align:center}
+.jlpt-lost-paper h3 u{text-decoration-thickness:2px;text-underline-offset:7px}
+.jlpt-lost-paper>p:not(.jlpt-layout-note):not(.jlpt-layout-footer){margin:0 0 42px}
+.jlpt-lost-paper .jlpt-layout-items{display:table;margin:0 auto 38px;padding:0}
+.jlpt-lost-paper .jlpt-layout-items li{margin:6px 0}
+.jlpt-lost-paper .jlpt-layout-note{font:inherit;border:1px solid #888;border-radius:26px;padding:16px 22px;margin:0 0 34px}
+.jlpt-lost-paper .jlpt-layout-note u{text-decoration-style:wavy}
+.jlpt-lost-paper .jlpt-layout-footer{font:inherit;text-align:right;margin:0 0 10px}
+.jlpt-lost-paper rt{font:400 .64em/1 'Klee One','Hiragino Maru Gothic ProN',serif}
 .jlpt-spring-schedule{border:2px solid #6d7272;padding:clamp(20px,3vw,32px)}
 .jlpt-spring-schedule .jlpt-layout-masthead{text-align:right;margin:0 0 10px;font-size:.92em}
 .jlpt-spring-schedule h3{text-align:left;font-weight:500;font-size:clamp(24px,2.8vw,32px);letter-spacing:.12em;margin:0 0 18px 1em}
