@@ -203,7 +203,7 @@ questions[61-1]['passageLayout']={
  'note':'12月5日（月）から7日（水）までは、試験中ですから、先生たちの部屋には入れません。教室でクラスの先生に言ってください。',
  'footer':'2016年12月1日（木）　大西日本語学校'}
 questions[63-1]['passageLayout']={
- 'kind':'jlpt-layout','variant':'jlpt-handwritten-memo','intro':'（日本語学校で）高田先生の机の上に、このメモがあります。',
+ 'kind':'jlpt-layout','variant':'jlpt-handwritten-memo','intro':'（日本語学校で）\n高田先生の机の上に、このメモがあります。',
  'title':'高田先生',
  'paragraphs':['みそ工場の林さんから電話がありました。',
    '1月に工場見学ができるのは、19日（木）10時、11時と26日（木）14時、15時だそうです。',

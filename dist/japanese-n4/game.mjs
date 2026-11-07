@@ -3,12 +3,14 @@ import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic
 import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=book-spoken-choices';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
 import {renderRichAnswer} from './rich-answer.mjs';
+import {scoreN4Practice} from './exam-score.mjs';
 
 const $ = id => document.getElementById(id);
 const BANK_KEY = 'little-arcade-japanese-n4-bank';
 const PROGRESS_KEY = 'little-arcade-japanese-n4-progress';
 const SOUND_KEY = 'little-arcade-japanese-n4-sound';
 const BOOK_JOURNEY_KEY = 'little-arcade-japanese-n4-book-journey-v1';
+const EXAM_ATTEMPT_KEY = 'little-arcade-japanese-n4-exam-attempt-v1';
 const SELECTED_BOOK_KEY = 'little-arcade-japanese-n4-selected-book';
 const DEFAULT_BOOK_ID = 'n4-n5-500';
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
@@ -22,6 +24,7 @@ let bankPage = 0;
 let saved = read(PROGRESS_KEY, {turn:0, progress:{}});
 if (!saved || typeof saved.turn !== 'number' || !saved.progress) saved = {turn:0, progress:{}};
 let bookJourney = normalizeBookJourney(read(BOOK_JOURNEY_KEY, null));
+let examAnswers = {};
 let soundOn = read(SOUND_KEY, true) !== false;
 let category = 'all';
 let round = null;
@@ -42,6 +45,27 @@ const bookStats = () => bookJourneyStats(bookJourney, bookTotal());
 const bookJourneyKey = id => id === DEFAULT_BOOK_ID ? BOOK_JOURNEY_KEY : `${BOOK_JOURNEY_KEY}:${id}`;
 const selectedCoverUrl = () => privateCoverUrls.get(selectedBookId) ?? null;
 const isSouMatome = () => selectedBookId === 'sou-matome-n4-kanji-kotoba';
+const isScoredExam = () => selectedBookId === 'jlpt-n4-2012' || selectedBookId === 'jlpt-n4-2016';
+const examAttemptKey = id => `${EXAM_ATTEMPT_KEY}:${id}`;
+function loadExamAnswers(id) {
+  if (!isScoredExam()) return {};
+  const stored = read(examAttemptKey(id), null);
+  if (stored?.answers && typeof stored.answers === 'object' && !Array.isArray(stored.answers)) return stored.answers;
+  const answers = {};
+  // Before the review queue starts, the journey still identifies every first-pass miss and skip.
+  if (bookJourney.nextNumber <= bookTotal()) {
+    for (let number = 1; number < bookJourney.nextNumber; number++)
+      answers[number] = bookJourney.skipped.includes(number) ? null : !bookJourney.missed.includes(number);
+  }
+  write(examAttemptKey(id), {answers});
+  return answers;
+}
+function saveExamAnswer(number, value) {
+  if (!isScoredExam() || Object.hasOwn(examAnswers, number)) return;
+  examAnswers[number] = value;
+  write(examAttemptKey(selectedBookId), {answers:examAnswers});
+}
+const examScore = () => scoreN4Practice(privateDeck?.manifest.questions ?? [], examAnswers);
 function bookPosition(question) {
   if (!question?.week || !question?.day || !question?.localQuestion) return `question ${question?.number ?? bookJourney.nextNumber} of ${bookTotal()}`;
   const total = question.dayTotal ?? (question.day === 7 ? 20 : question.week <= 3 ? 8 : 4);
@@ -53,6 +77,7 @@ function selectBook(id) {
   selectedBookId = id;
   privateDeck = privateDecks.get(id);
   bookJourney = normalizeBookJourney(read(bookJourneyKey(id), null), bookTotal());
+  examAnswers = loadExamAnswers(id);
   write(SELECTED_BOOK_KEY, id);
   category = 'book';
   document.querySelectorAll('.category').forEach(button => {
@@ -64,7 +89,7 @@ function selectBook(id) {
   $('book-home-cover').src = cover || '';
   $('book-home-cover').alt = `Cover of ${privateDeck.manifest.title}`;
   $('book-home-title').textContent = privateDeck.manifest.title;
-  $('book-home-count').textContent = `${bookTotal()}-question book practice`;
+  $('book-home-count').textContent = `${bookTotal()}-question ${isScoredExam() ? 'practice test' : 'book practice'}`;
   updatePrivateDeck();
 }
 
@@ -323,6 +348,49 @@ function speakListening() {
   speechSynthesis.speak(utterance);
 }
 
+function renderExamReport(target) {
+  const active = category === 'book' && isScoredExam() && Boolean(privateDeck);
+  target.hidden = !active;
+  target.replaceChildren();
+  if (!active) return;
+  const score = examScore();
+  const add = (tag, className, textValue) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = textValue;
+    target.append(node);
+    return node;
+  };
+  add('h3', '', 'JLPT N4 practice result');
+  if (!score.complete) {
+    add('p', '', score.visited === 0 && bookStats().firstPassComplete
+      ? 'This book was started before practice scoring was added. Reset it to start a scored first pass.'
+      : `${score.visited} of ${score.total} first-pass questions recorded. Your estimate appears after all questions, including skipped ones, have been visited.`);
+    return;
+  }
+  add('strong', `exam-verdict ${score.estimate.meetsThresholds ? 'meets' : 'below'}`,
+    score.estimate.meetsThresholds ? 'Meets the N4 practice thresholds' : 'Below the N4 practice thresholds');
+  const rows = [
+    ['Language Knowledge + Reading',score.estimate.languageReading,120,38,score.sections.languageReading],
+    ['Listening',score.estimate.listening,60,19,score.sections.listening],
+  ];
+  const list = add('div', 'exam-score-rows', '');
+  for (const [label,points,max,minimum,section] of rows) {
+    const row = document.createElement('div');
+    const name = document.createElement('span');name.textContent = `${label} · ${section.correct}/${section.total} correct`;
+    const value = document.createElement('strong');value.textContent = `${points}/${max}`;
+    const mark = document.createElement('small');mark.textContent = `Minimum ${minimum}`;
+    row.append(name,value,mark);list.append(row);
+  }
+  const total = add('p', 'exam-total', `Estimated total: ${score.estimate.total}/180 · Minimum 90`);
+  total.setAttribute('aria-label', total.textContent);
+  add('p', 'exam-caveat', 'Estimated from first-pass answers. The official JLPT uses scaled scores based on answer patterns, so this is not an official score or a guaranteed pass result.');
+  const link = document.createElement('a');
+  link.href = 'https://www.jlpt.jp/sp/e/guideline/results.html';
+  link.target = '_blank';link.rel = 'noopener noreferrer';link.textContent = 'Official N4 scoring rules ↗';
+  target.append(link);
+}
+
 function updateHome() {
   const deck = studyQuestions();
   const count = deck.filter(q => category === 'all' || category === 'book' || q.category === category).length;
@@ -349,6 +417,7 @@ function updateHome() {
       : `${stats.seen} of ${bookTotal()} visited in order. Skipped and missed questions return after the first pass.`
     : needsReview ? `${needsReview} question${needsReview === 1 ? '' : 's'} ready for another look. Missed items come back before new ones.`
       : 'Every answer shapes your practice. Questions you miss return sooner.';
+  renderExamReport($('exam-home-report'));
 }
 
 function renderBookQuestionText(target, value, annotations = [], focus = '') {
@@ -523,6 +592,7 @@ function startRound() {
   if (category === 'book' && bookStats().complete) return;
   round = {presented:0, answered:0, correct:0, missed:new Set(), skipped:new Set(), lastId:null,
     mixOffset:Math.floor(Math.random() * CATEGORIES.length),
+    showExamOnCompletion:category === 'book' && isScoredExam() && !bookStats().firstPassComplete,
     total:deck.filter(q => q.category === category).length};
   show('play');
   renderQuestion();
@@ -532,10 +602,13 @@ function skipQuestion() {
   if (currentView !== 'play' || answered || !current) return;
   stopAudio();
   if (category === 'book') {
+    const firstPass = bookJourney.nextNumber <= bookTotal();
     bookJourney = recordBookSkip(bookJourney, current.number, bookTotal());
     write(bookJourneyKey(selectedBookId), bookJourney);
+    if (firstPass) saveExamAnswer(current.number, null);
   } else round.skipped.add(current.id);
-  renderQuestion();
+  if (round.showExamOnCompletion && bookStats().firstPassComplete) finishRound();
+  else renderQuestion();
 }
 
 function answer(index) {
@@ -549,8 +622,10 @@ function answer(index) {
   recordAnswer(saved.progress, current.id, correct, saved.turn);
   write(PROGRESS_KEY, saved);
   if (category === 'book') {
+    const firstPass = bookJourney.nextNumber <= bookTotal();
     bookJourney = recordBookAnswer(bookJourney, current.number, correct, bookTotal());
     write(bookJourneyKey(selectedBookId), bookJourney);
+    if (firstPass) saveExamAnswer(current.number, correct);
   }
   else round.skipped.delete(current.id);
   round.answered++;
@@ -586,7 +661,7 @@ function answer(index) {
   $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
   $('next').hidden = false;
-  $('next').textContent = category === 'book' && bookStats().complete ? 'See results →' : 'Next question →';
+  $('next').textContent = category === 'book' && (bookStats().complete || round.showExamOnCompletion && bookStats().firstPassComplete) ? 'See results →' : 'Next question →';
   $('choice-hint').textContent = 'Press Enter to continue';
   if (category === 'book') $('progress-fill').style.width = `${bookStats().seen / bookTotal() * 100}%`;
   $('next').focus({preventScroll:true});
@@ -607,6 +682,7 @@ function finishRound() {
       : bookStats().firstPassComplete ? 'The review queue repeats skipped and missed questions until each is answered correctly.'
         : `Skipped and missed book questions wait until you have reached question ${bookTotal()}.`
     : 'Missed questions stay in your review queue for the next round.';
+  renderExamReport($('exam-result-report'));
   $('again').hidden = category === 'book' && bookStats().complete;
   if (category === 'book') updatePrivateDeck(); else updateHome();
   show('result');
@@ -623,7 +699,7 @@ function returnHome() {
 
 function next() {
   if (!answered || currentView !== 'play') return;
-  if (category === 'book' && bookStats().complete) finishRound();
+  if (category === 'book' && (bookStats().complete || round.showExamOnCompletion && bookStats().firstPassComplete)) finishRound();
   else renderQuestion();
 }
 
@@ -854,6 +930,10 @@ function resetBookProgress() {
   }
   bookJourney = nextJourney;
   saved = nextSaved;
+  if (isScoredExam()) {
+    examAnswers = {};
+    write(examAttemptKey(selectedBookId), {answers:examAnswers});
+  }
   updatePrivateDeck();
   $('private-deck-status').textContent = `Book progress reset. Your next question is 1 of ${bookTotal()}.`;
 }
@@ -916,7 +996,7 @@ updateHome();
 show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'short-title'},
-  {id:'jlpt-n4-2016', version:'lost-notice-frame'},
+  {id:'jlpt-n4-2016', version:'memo-handwriting'},
   {id:'jlpt-n4-sample', version:'sample-questions-2019-title'},
 ];
 Promise.allSettled([

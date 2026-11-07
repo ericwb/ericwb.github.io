@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Yomogi&display=swap');
 .question-card h2.book-heading.book-text-heading{font:600 clamp(21px,2.2vw,29px)/1.55 'Noto Sans JP',sans-serif;color:var(--ink);white-space:pre-wrap;margin:20px 0 18px}
 .book-original{margin:0 0 15px}
 .book-original summary{cursor:pointer;color:var(--mint);font:600 13px 'Outfit',sans-serif;margin-bottom:10px}
@@ -57,6 +57,7 @@
 .jlpt-lost-paper{border:2px solid #555;position:relative;padding:clamp(38px,5vw,64px) clamp(26px,4vw,52px) 44px;background:radial-gradient(circle at 20px 20px,#bfc4c4 0 9px,#555 10px 11px,transparent 12px),radial-gradient(circle at calc(100% - 20px) 20px,#bfc4c4 0 9px,#555 10px 11px,transparent 12px),radial-gradient(circle at 20px calc(100% - 20px),#bfc4c4 0 9px,#555 10px 11px,transparent 12px),radial-gradient(circle at calc(100% - 20px) calc(100% - 20px),#bfc4c4 0 9px,#555 10px 11px,transparent 12px),#fff;font:400 clamp(17px,2vw,21px)/1.9 'Klee One','Hiragino Maru Gothic ProN',serif;letter-spacing:.025em}
 .jlpt-lost-paper h3{font:400 clamp(25px,2.8vw,31px)/1.5 'Klee One','Hiragino Maru Gothic ProN',serif;margin:0 0 48px;text-align:center}
 .jlpt-lost-paper h3 u{text-decoration-thickness:2px;text-underline-offset:7px}
+.jlpt-lost-paper p:not(.jlpt-layout-footer){font:inherit}
 .jlpt-lost-paper>p:not(.jlpt-layout-note):not(.jlpt-layout-footer){margin:0 0 42px}
 .jlpt-lost-paper .jlpt-layout-items{display:table;margin:0 auto 38px;padding:0}
 .jlpt-lost-paper .jlpt-layout-items li{margin:6px 0}
@@ -83,13 +84,27 @@
 .jlpt-spring-schedule .jlpt-event-description{margin-top:12px;padding-left:1.15em;line-height:1.85}
 .jlpt-spring-schedule .jlpt-layout-footer{text-align:left;white-space:nowrap;font-size:.82em}
 .jlpt-schedule-prompt{text-indent:1em}
-.jlpt-handwritten-memo{border:0;background:transparent;padding:0}
-.jlpt-handwritten-memo .jlpt-layout-intro{margin:0 0 20px;color:#f8f7f2;font:500 16px/1.7 'Noto Sans JP',sans-serif}
-.jlpt-memo-paper{position:relative;border:2px solid #666;background:#fff;padding:clamp(25px,5vw,46px) clamp(28px,5.5vw,56px) 36px;font:400 clamp(17px,1.9vw,21px)/1.9 'Klee One','Hiragino Maru Gothic ProN',serif;letter-spacing:.035em}
-.jlpt-memo-paper h3{text-align:left;font:600 clamp(23px,2.5vw,29px)/1.4 'Klee One','Hiragino Maru Gothic ProN',serif;margin:0 0 26px}
-.jlpt-memo-paper p:not(.jlpt-layout-footer){margin:8px 0 8px 1em}
-.jlpt-memo-paper .jlpt-layout-footer{font:400 clamp(16px,1.7vw,19px)/1.6 'Klee One','Hiragino Maru Gothic ProN',serif;text-align:right;margin:24px 0 0}
+.jlpt-handwritten-memo{border:0;background:#fff;padding:clamp(16px,2.5vw,26px)}
+.jlpt-handwritten-memo .jlpt-layout-intro{white-space:pre-line;margin:0 0 24px 1em;color:#242424;font:400 clamp(17px,1.85vw,20px)/2 'Klee One','Hiragino Maru Gothic ProN',serif}
+.jlpt-memo-paper{position:relative;border:2px solid #555;background:#fff;padding:clamp(30px,4vw,48px) clamp(28px,4.8vw,58px) 42px;font:400 clamp(19px,2vw,22px)/1.85 'Yomogi','Klee One','Hiragino Maru Gothic ProN',serif;letter-spacing:.015em}
+.jlpt-memo-paper h3{text-align:left;font:400 clamp(25px,2.7vw,31px)/1.4 'Yomogi','Klee One','Hiragino Maru Gothic ProN',serif;margin:0 0 28px}
+.jlpt-memo-paper p:not(.jlpt-layout-footer){font:inherit;margin:7px 0;text-indent:0}
+.jlpt-memo-paper p:nth-of-type(-n+3){text-indent:1.15em}
+.jlpt-memo-paper .jlpt-layout-footer{font:400 clamp(18px,1.9vw,21px)/1.6 'Yomogi','Klee One','Hiragino Maru Gothic ProN',serif;text-align:right;margin:24px 16px 0 0}
 .jlpt-memo-paper::after{content:'';position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;background:linear-gradient(135deg,#fff 0 48%,#777 49% 52%,#fff 53%);clip-path:polygon(100% 0,100% 100%,0 100%)}
+.exam-report{margin-top:18px;border:1px solid #ffffff36;border-radius:13px;background:#0e2032a8;padding:16px;color:#e8f0ee}
+.exam-report h3{font:700 15px/1.4 'Outfit',sans-serif;margin:0 0 10px}
+.exam-report p{font:13px/1.55 'Outfit',sans-serif;margin:9px 0}
+.exam-report .exam-verdict{display:block;font:700 14px/1.45 'Outfit',sans-serif;color:#f2b2ac;margin:10px 0}
+.exam-report .exam-verdict.meets{color:#b7e2ce}
+.exam-score-rows{display:grid;gap:8px;margin:12px 0}
+.exam-score-rows>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;border-bottom:1px solid #ffffff24;padding-bottom:8px}
+.exam-score-rows span{font:12px/1.4 'Outfit',sans-serif}
+.exam-score-rows strong{font:700 17px/1.2 'Outfit',sans-serif;white-space:nowrap}
+.exam-score-rows small{grid-column:1/-1;color:#b8cbc7;font:11px 'Outfit',sans-serif}
+.exam-report .exam-total{font-weight:700;font-size:14px}
+.exam-report .exam-caveat{color:#c1d0cc;font-size:11px}
+.exam-report a{color:#b7e2ce;font:12px 'Outfit',sans-serif}
 .practice-home{border:0;background:none;color:var(--mint);font:700 12px 'Outfit',sans-serif;letter-spacing:0;cursor:pointer;padding:6px 0;text-align:left}
 .practice-home:hover{text-decoration:underline}
 .book-category{display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:10px;min-height:126px}
