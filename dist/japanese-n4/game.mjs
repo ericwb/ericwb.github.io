@@ -122,9 +122,11 @@ function renderPassageLayout(target, layout) {
   };
   if (layout.kind === 'jlpt-layout') {
     const notice = element('section', `jlpt-printed-layout ${layout.variant || ''}`);
-    if (layout.intro) notice.append(rich('p', 'jlpt-layout-intro', layout.intro, layout.introRuby, layout.introFocus));
+    if (layout.masthead) notice.append(rich('p', 'jlpt-layout-masthead', layout.masthead));
+    if (layout.intro && layout.variant !== 'jlpt-spring-schedule') notice.append(rich('p', 'jlpt-layout-intro', layout.intro, layout.introRuby, layout.introFocus));
     const paper = layout.variant === 'jlpt-handwritten-memo' ? element('div', 'jlpt-memo-paper') : notice;
     paper.append(rich('h3', '', layout.title, layout.titleRuby, layout.titleFocus));
+    if (layout.intro && layout.variant === 'jlpt-spring-schedule') paper.append(rich('p', 'jlpt-layout-intro', layout.intro, layout.introRuby, layout.introFocus));
     if (layout.subtitle) paper.append(rich('p', 'jlpt-layout-subtitle', layout.subtitle, layout.subtitleRuby, layout.subtitleFocus));
     for (const [index, paragraph] of (layout.paragraphs || []).entries())
       paper.append(rich('p', '', paragraph, layout.paragraphRuby?.[index], layout.paragraphFocus?.[index]));
@@ -144,8 +146,27 @@ function renderPassageLayout(target, layout) {
       const body = element('tbody');
       for (const [rowIndex, row] of layout.rows.entries()) {
         const tr = element('tr');
-        for (const [cellIndex, cell] of row.entries())
-          tr.append(rich('td', '', cell, layout.cellRuby?.[rowIndex]?.[cellIndex]));
+        for (const [cellIndex, cell] of row.entries()) {
+          if (layout.variant === 'jlpt-spring-schedule' && cellIndex === 0) {
+            const td = element('td', 'jlpt-event-cell');
+            const split = cell.indexOf('\n');
+            const heading = split < 0 ? cell : cell.slice(0, split);
+            const description = split < 0 ? '' : cell.slice(split + 1);
+            const headingRuby = (layout.cellRuby?.[rowIndex]?.[cellIndex] || []).filter(item => item.start < heading.length);
+            const descriptionRuby = (layout.cellRuby?.[rowIndex]?.[cellIndex] || [])
+              .filter(item => item.start > heading.length)
+              .map(item => ({...item, start:item.start - heading.length - 1}));
+            const title = element('div', 'jlpt-event-heading');
+            const number = heading.slice(0, 1);
+            const name = heading.slice(2);
+            title.append(element('span', 'jlpt-event-number', number));
+            title.append(rich('span', 'jlpt-event-name', name,
+              headingRuby.filter(item => item.start >= 2).map(item => ({...item, start:item.start - 2}))));
+            td.append(title);
+            if (description) td.append(rich('div', 'jlpt-event-description', description, descriptionRuby));
+            tr.append(td);
+          } else tr.append(rich('td', '', cell, layout.cellRuby?.[rowIndex]?.[cellIndex]));
+        }
         body.append(tr);
       }
       table.append(body);wrap.append(table);paper.append(wrap);
@@ -416,6 +437,7 @@ function renderQuestion() {
   else $('question-prompt').textContent = current.questionAsset ? (current.bookPrompt || `Book question ${current.number}`) : current.prompt;
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
+  $('question-prompt').classList.toggle('jlpt-schedule-prompt', current.id === 'jlpt-n4-2016-069' || current.id === 'jlpt-n4-2016-070');
   $('book-original').hidden = !current.questionAsset || Boolean(current.noPrintedQuestion);
   $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && (!current.questionText || current.imageChoices));
   $('book-original').querySelector('summary').textContent = current.publicExam ? 'Printed question' : 'View original printed question';
@@ -893,7 +915,7 @@ updateHome();
 show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'choice-ruby'},
-  {id:'jlpt-n4-2016', version:'reading-layout-and-explanation'},
+  {id:'jlpt-n4-2016', version:'schedule-indentation'},
   {id:'jlpt-n4-sample', version:'sample-questions-2019-title'},
 ];
 Promise.allSettled([

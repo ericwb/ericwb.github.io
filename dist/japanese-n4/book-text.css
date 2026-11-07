@@ -54,6 +54,25 @@
 .jlpt-printed-layout u{text-decoration-thickness:1px;text-underline-offset:3px}
 .jlpt-lost-notice .jlpt-layout-items{display:table;margin:20px auto;padding:0}
 .jlpt-lost-notice .jlpt-layout-note u{text-decoration-style:wavy}
+.jlpt-spring-schedule{border:2px solid #6d7272;padding:clamp(20px,3vw,32px)}
+.jlpt-spring-schedule .jlpt-layout-masthead{text-align:right;margin:0 0 10px;font-size:.92em}
+.jlpt-spring-schedule h3{text-align:left;font-weight:500;font-size:clamp(24px,2.8vw,32px);letter-spacing:.12em;margin:0 0 18px 1em}
+.jlpt-spring-schedule .jlpt-layout-intro{max-width:52%;margin:0 0 30px 1em;font-size:.95em;line-height:1.9}
+.jlpt-spring-schedule .jlpt-layout-subtitle{text-align:left;margin:0 0 0 .45em;font-weight:500;font-size:1.15em}
+.jlpt-spring-schedule .book-notice-table-wrap{margin:0}
+.jlpt-spring-schedule .book-notice-table{table-layout:fixed;text-align:center;min-width:690px}
+.jlpt-spring-schedule .book-notice-table th{background:#fff;font-weight:500}
+.jlpt-spring-schedule .book-notice-table th,.jlpt-spring-schedule .book-notice-table td{vertical-align:middle;text-align:center;padding:10px 9px}
+.jlpt-spring-schedule .book-notice-table th:nth-child(1),.jlpt-spring-schedule .book-notice-table td:nth-child(1){width:43%}
+.jlpt-spring-schedule .book-notice-table th:nth-child(2),.jlpt-spring-schedule .book-notice-table td:nth-child(2){width:12%}
+.jlpt-spring-schedule .book-notice-table th:nth-child(3),.jlpt-spring-schedule .book-notice-table td:nth-child(3){width:23%}
+.jlpt-spring-schedule .book-notice-table th:nth-child(4),.jlpt-spring-schedule .book-notice-table td:nth-child(4){width:22%}
+.jlpt-spring-schedule .jlpt-event-cell{text-align:left!important;vertical-align:top!important}
+.jlpt-spring-schedule .jlpt-event-heading{display:flex;align-items:baseline;line-height:1.7}
+.jlpt-spring-schedule .jlpt-event-number{flex:none;width:3em}
+.jlpt-spring-schedule .jlpt-event-description{margin-top:12px;padding-left:1.15em;line-height:1.85}
+.jlpt-spring-schedule .jlpt-layout-footer{text-align:left;white-space:nowrap;font-size:.82em}
+.jlpt-schedule-prompt{text-indent:1em}
 .jlpt-handwritten-memo{border:0;background:transparent;padding:0}
 .jlpt-handwritten-memo .jlpt-layout-intro{margin:0 0 20px;color:#f8f7f2;font:500 16px/1.7 'Noto Sans JP',sans-serif}
 .jlpt-memo-paper{position:relative;border:2px solid #666;background:#fff;padding:clamp(25px,5vw,46px) clamp(28px,5.5vw,56px) 36px;font:400 clamp(17px,1.9vw,21px)/1.9 'Klee One','Hiragino Maru Gothic ProN',serif;letter-spacing:.035em}

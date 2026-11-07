@@ -211,8 +211,9 @@ questions[63-1]['passageLayout']={
    '行く人の数も教えてもらいたいそうです。'],
  'footer':'12月1日 10:20　ヒマル'}
 schedule_layout={
- 'kind':'jlpt-layout','intro':'青野市では、毎月、食事会や音楽会などを開いています。',
- 'title':'青野市ニュース「春を楽しもう」','subtitle':'3月と4月の予定',
+ 'kind':'jlpt-layout','variant':'jlpt-spring-schedule',
+ 'masthead':'青野市ニュース','intro':'青野市では、毎月、食事会や音楽会などを開いています。',
+ 'title':'「春を楽しもう」','subtitle':'3月と4月の予定',
  'columns':['名前（料金）','月・日','場所・時間','集まる時間'],
  'rows':[
   ['① 食事会（500円）\n青野市の有名な料理を一緒に作って、食べます。','3/5（日）','花村小学校\n11時～14時','11時'],
@@ -224,7 +225,6 @@ schedule_layout={
  'footer':'青野市「春を楽しもう」係　電話：（0410）28-1002　Eメール：tanoshimo@aono.jp'}
 questions[69-1]['passageLayout']=schedule_layout
 questions[70-1]['passageLayout']=schedule_layout
-questions[69-1]['explanationText']='⑥の音楽会は4月29日にレストランで開かれ、12時から14時まで食事をしながらピアノを楽しめます。4月・お店の中・音楽・昼の食事という条件にすべて合うので、答えは4（⑥）です。'
 
 assert len(questions)==70
 for q in questions:
