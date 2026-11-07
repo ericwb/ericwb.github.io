@@ -472,6 +472,41 @@ function nextRegularQuestion() {
   return nextQuestion(available, practiceCategory, saved.progress, saved.turn, round.lastId);
 }
 
+function renderBookProgress() {
+  const track = $('progress-track');
+  track.hidden = category !== 'book';
+  if (track.hidden) return;
+  const total = bookTotal();
+  if (track.children.length !== total) {
+    const markers = document.createDocumentFragment();
+    for (let number = 1; number <= total; number++) {
+      const marker = document.createElement('span');
+      marker.className = 'progress-marker';
+      markers.append(marker);
+    }
+    track.replaceChildren(markers);
+    track.style.setProperty('--progress-columns', Math.ceil(total / (total > 200 ? 2 : 1)));
+    track.style.setProperty('--progress-mobile-columns', Math.ceil(total / (total > 200 ? 4 : 2)));
+    track.classList.toggle('is-dense', total > 300);
+  }
+  const missed = new Set(bookJourney.missed);
+  const skipped = new Set(bookJourney.skipped);
+  const seen = Math.min(total, bookJourney.nextNumber - 1);
+  for (let index = 0; index < total; index++) {
+    const number = index + 1;
+    const status = number > seen ? 'unanswered'
+      : missed.has(number) ? 'wrong'
+      : skipped.has(number) ? 'skipped' : 'correct';
+    const marker = track.children[index];
+    if (marker.dataset.status !== status) {
+      marker.dataset.status = status;
+      marker.className = `progress-marker is-${status}`;
+      marker.title = `Question ${number}: ${status === 'wrong' ? 'incorrect' : status}`;
+    }
+  }
+  track.setAttribute('aria-label', `${seen - missed.size - skipped.size} correct, ${missed.size} incorrect, ${skipped.size} skipped, ${total - seen} unanswered of ${total} questions`);
+}
+
 function renderQuestion() {
   stopAudio();
   clearPrivateImages();
@@ -493,8 +528,7 @@ function renderQuestion() {
       ? `QUESTION ${String(round.presented).padStart(2,'0')} / ${round.total}`
     : `QUESTION ${String(round.presented).padStart(2,'0')}`;
   const stats = bookStats();
-  $('progress-track').hidden = category !== 'book' || stats.firstPassComplete;
-  $('progress-fill').style.width = `${stats.seen / bookTotal() * 100}%`;
+  renderBookProgress();
   $('question-category').textContent = current.questionAsset
     ? (current.sectionLabel?.toUpperCase() || `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`)
     : current.id.startsWith('word-kanji-') ? 'KANJI · CHOOSE THE READING'
@@ -663,7 +697,7 @@ function answer(index) {
   $('next').hidden = false;
   $('next').textContent = category === 'book' && (bookStats().complete || round.showExamOnCompletion && bookStats().firstPassComplete) ? 'See results →' : 'Next question →';
   $('choice-hint').textContent = 'Press Enter to continue';
-  if (category === 'book') $('progress-fill').style.width = `${bookStats().seen / bookTotal() * 100}%`;
+  if (category === 'book') renderBookProgress();
   $('next').focus({preventScroll:true});
 }
 
