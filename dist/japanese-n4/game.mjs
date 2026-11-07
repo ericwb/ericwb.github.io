@@ -115,18 +115,26 @@ function renderPassageLayout(target, layout) {
     if (value != null) node.textContent = value;
     return node;
   };
+  const rich = (tag, className, value, ruby, focus) => {
+    const node = element(tag, className);
+    renderBookQuestionText(node, value, ruby, focus);
+    return node;
+  };
   if (layout.kind === 'jlpt-layout') {
-    const notice = element('section', 'jlpt-printed-layout');
-    if (layout.intro) notice.append(element('p', 'jlpt-layout-intro', layout.intro));
-    notice.append(element('h3', '', layout.title));
-    if (layout.subtitle) notice.append(element('p', 'jlpt-layout-subtitle', layout.subtitle));
-    for (const paragraph of layout.paragraphs || []) notice.append(element('p', '', paragraph));
+    const notice = element('section', `jlpt-printed-layout ${layout.variant || ''}`);
+    if (layout.intro) notice.append(rich('p', 'jlpt-layout-intro', layout.intro, layout.introRuby, layout.introFocus));
+    const paper = layout.variant === 'jlpt-handwritten-memo' ? element('div', 'jlpt-memo-paper') : notice;
+    paper.append(rich('h3', '', layout.title, layout.titleRuby, layout.titleFocus));
+    if (layout.subtitle) paper.append(rich('p', 'jlpt-layout-subtitle', layout.subtitle, layout.subtitleRuby, layout.subtitleFocus));
+    for (const [index, paragraph] of (layout.paragraphs || []).entries())
+      paper.append(rich('p', '', paragraph, layout.paragraphRuby?.[index], layout.paragraphFocus?.[index]));
     if (layout.items?.length) {
       const list = element('ul', 'jlpt-layout-items');
-      for (const item of layout.items) list.append(element('li', '', item));
-      notice.append(list);
+      for (const [index, item] of layout.items.entries())
+        list.append(rich('li', '', item, layout.itemsRuby?.[index], layout.itemsFocus?.[index]));
+      paper.append(list);
     }
-    if (layout.note) notice.append(element('p', 'jlpt-layout-note', layout.note));
+    if (layout.note) paper.append(rich('p', 'jlpt-layout-note', layout.note, layout.noteRuby, layout.noteFocus));
     if (layout.columns) {
       const wrap = element('div', 'book-notice-table-wrap');
       const table = element('table', 'book-notice-table');
@@ -134,14 +142,16 @@ function renderPassageLayout(target, layout) {
       for (const column of layout.columns) head.append(element('th', '', column));
       const thead = element('thead');thead.append(head);table.append(thead);
       const body = element('tbody');
-      for (const row of layout.rows) {
+      for (const [rowIndex, row] of layout.rows.entries()) {
         const tr = element('tr');
-        for (const cell of row) tr.append(element('td', '', cell));
+        for (const [cellIndex, cell] of row.entries())
+          tr.append(rich('td', '', cell, layout.cellRuby?.[rowIndex]?.[cellIndex]));
         body.append(tr);
       }
-      table.append(body);wrap.append(table);notice.append(wrap);
+      table.append(body);wrap.append(table);paper.append(wrap);
     }
-    if (layout.footer) notice.append(element('p', 'jlpt-layout-footer', layout.footer));
+    if (layout.footer) paper.append(element('p', 'jlpt-layout-footer', layout.footer));
+    if (paper !== notice) notice.append(paper);
     target.replaceChildren(notice);
     return;
   }
@@ -320,20 +330,25 @@ function updateHome() {
 }
 
 function renderBookQuestionText(target, value, annotations = [], focus = '') {
-  const focusStart = focus ? value.indexOf(focus) : -1;
-  const focusEnd = focusStart < 0 ? -1 : focusStart + focus.length;
+  const focusRanges = (Array.isArray(focus) ? focus : [focus]).filter(Boolean)
+    .map(phrase => [value.indexOf(phrase), phrase.length])
+    .filter(([start]) => start >= 0)
+    .map(([start, length]) => [start, start + length]);
+  const focused = (start, end) => focusRanges.some(([from, to]) => start >= from && end <= to);
   const parts = [];
   let at = 0;
   function addText(start, end) {
     if (start >= end) return;
     const boundaries = [start, end];
-    if (focusStart > start && focusStart < end) boundaries.push(focusStart);
-    if (focusEnd > start && focusEnd < end) boundaries.push(focusEnd);
+    for (const [from, to] of focusRanges) {
+      if (from > start && from < end) boundaries.push(from);
+      if (to > start && to < end) boundaries.push(to);
+    }
     boundaries.sort((a, b) => a - b);
     for (let index = 0; index < boundaries.length - 1; index++) {
       const from = boundaries[index], to = boundaries[index + 1];
       const content = document.createTextNode(value.slice(from, to).replace(/([（(])[\s\u3000]*([）)])/g, '$1\u3000\u3000\u3000$2'));
-      if (from >= focusStart && to <= focusEnd && focusStart >= 0) {
+      if (focused(from, to)) {
         const underline = document.createElement('u'); underline.append(content); parts.push(underline);
       } else parts.push(content);
     }
@@ -343,7 +358,7 @@ function renderBookQuestionText(target, value, annotations = [], focus = '') {
     const ruby = document.createElement('ruby');
     ruby.append(document.createTextNode(item.text));
     const reading = document.createElement('rt'); reading.textContent = item.reading; ruby.append(reading);
-    if (focusStart >= 0 && item.start >= focusStart && item.start + item.text.length <= focusEnd) {
+    if (focused(item.start, item.start + item.text.length)) {
       const underline = document.createElement('u'); underline.append(ruby); parts.push(underline);
     } else parts.push(ruby);
     at = item.start + item.text.length;
@@ -422,7 +437,7 @@ function renderQuestion() {
   $('book-rich-answer').hidden = true;
   $('book-explanation-image').hidden = true;
   if (current.questionAsset && !current.noPrintedQuestion) showPrivateImage($('book-question-image'), current.questionAsset);
-  if (current.passageRuby) renderBookQuestionText($('question-passage'), current.passage ?? '', current.passageRuby);
+  if (current.passageRuby || current.passageFocus) renderBookQuestionText($('question-passage'), current.passage ?? '', current.passageRuby, current.passageFocus);
   else $('question-passage').textContent = current.passage ?? '';
   $('question-passage').hidden = Boolean(current.passageLayout);
   $('passage-layout').hidden = !current.passageLayout;
@@ -878,7 +893,7 @@ updateHome();
 show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'choice-ruby'},
-  {id:'jlpt-n4-2016', version:'vocabulary-underlines'},
+  {id:'jlpt-n4-2016', version:'reading-layout-and-explanation'},
   {id:'jlpt-n4-sample', version:'sample-questions-2019-title'},
 ];
 Promise.allSettled([

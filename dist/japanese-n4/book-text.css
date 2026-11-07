@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap');
 .question-card h2.book-heading.book-text-heading{font:600 clamp(21px,2.2vw,29px)/1.55 'Noto Sans JP',sans-serif;color:var(--ink);white-space:pre-wrap;margin:20px 0 18px}
 .book-original{margin:0 0 15px}
 .book-original summary{cursor:pointer;color:var(--mint);font:600 13px 'Outfit',sans-serif;margin-bottom:10px}
@@ -48,6 +49,18 @@
 .jlpt-printed-layout .jlpt-layout-footer{text-align:right;font-size:.86em;margin-top:20px}
 .jlpt-printed-layout .book-notice-table{min-width:690px;text-align:left;font-weight:500}
 .jlpt-printed-layout .book-notice-table th,.jlpt-printed-layout .book-notice-table td{white-space:pre-line;vertical-align:top}
+.jlpt-printed-layout ruby{ruby-position:over;white-space:nowrap}
+.jlpt-printed-layout rt{font-size:.54em;font-weight:500;line-height:1}
+.jlpt-printed-layout u{text-decoration-thickness:1px;text-underline-offset:3px}
+.jlpt-lost-notice .jlpt-layout-items{display:table;margin:20px auto;padding:0}
+.jlpt-lost-notice .jlpt-layout-note u{text-decoration-style:wavy}
+.jlpt-handwritten-memo{border:0;background:transparent;padding:0}
+.jlpt-handwritten-memo .jlpt-layout-intro{margin:0 0 20px;color:#f8f7f2;font:500 16px/1.7 'Noto Sans JP',sans-serif}
+.jlpt-memo-paper{position:relative;border:2px solid #666;background:#fff;padding:clamp(25px,5vw,46px) clamp(28px,5.5vw,56px) 36px;font:400 clamp(17px,1.9vw,21px)/1.9 'Klee One','Hiragino Maru Gothic ProN',serif;letter-spacing:.035em}
+.jlpt-memo-paper h3{text-align:left;font:600 clamp(23px,2.5vw,29px)/1.4 'Klee One','Hiragino Maru Gothic ProN',serif;margin:0 0 26px}
+.jlpt-memo-paper p:not(.jlpt-layout-footer){margin:8px 0 8px 1em}
+.jlpt-memo-paper .jlpt-layout-footer{font:400 clamp(16px,1.7vw,19px)/1.6 'Klee One','Hiragino Maru Gothic ProN',serif;text-align:right;margin:24px 0 0}
+.jlpt-memo-paper::after{content:'';position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;background:linear-gradient(135deg,#fff 0 48%,#777 49% 52%,#fff 53%);clip-path:polygon(100% 0,100% 100%,0 100%)}
 .practice-home{border:0;background:none;color:var(--mint);font:700 12px 'Outfit',sans-serif;letter-spacing:0;cursor:pointer;padding:6px 0;text-align:left}
 .practice-home:hover{text-decoration:underline}
 .book-category{display:grid;grid-template-columns:52px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:10px;min-height:126px}

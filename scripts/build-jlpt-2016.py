@@ -196,14 +196,14 @@ for local,(start,end) in enumerate(zip([144,336],[336,540]),34):
         rubyRef=('R',6,start,end))
 
 questions[61-1]['passageLayout']={
- 'kind':'jlpt-layout','intro':'このお知らせが日本語学校の教室にあります。',
+ 'kind':'jlpt-layout','variant':'jlpt-lost-notice','intro':'このお知らせが日本語学校の教室にあります。',
  'title':'忘れ物がありました',
  'paragraphs':['忘れた人は、先生たちの部屋へ取りに来てください。'],
  'items':['① 辞書（103教室にありました）','② 帽子（食堂にありました）'],
  'note':'12月5日（月）から7日（水）までは、試験中ですから、先生たちの部屋には入れません。教室でクラスの先生に言ってください。',
  'footer':'2016年12月1日（木）　大西日本語学校'}
 questions[63-1]['passageLayout']={
- 'kind':'jlpt-layout','intro':'（日本語学校で）高田先生の机の上に、このメモがあります。',
+ 'kind':'jlpt-layout','variant':'jlpt-handwritten-memo','intro':'（日本語学校で）高田先生の机の上に、このメモがあります。',
  'title':'高田先生',
  'paragraphs':['みそ工場の林さんから電話がありました。',
    '1月に工場見学ができるのは、19日（木）10時、11時と26日（木）14時、15時だそうです。',
@@ -224,6 +224,7 @@ schedule_layout={
  'footer':'青野市「春を楽しもう」係　電話：（0410）28-1002　Eメール：tanoshimo@aono.jp'}
 questions[69-1]['passageLayout']=schedule_layout
 questions[70-1]['passageLayout']=schedule_layout
+questions[69-1]['explanationText']='⑥の音楽会は4月29日にレストランで開かれ、12時から14時まで食事をしながらピアノを楽しめます。4月・お店の中・音楽・昼の食事という条件にすべて合うので、答えは4（⑥）です。'
 
 assert len(questions)==70
 for q in questions:
@@ -300,7 +301,7 @@ def ruby_from_page(section,page,y0,y1,text):
        if not y0-10 <= line['bbox'][1] < y1:continue
        for span in line['spans']:
         chars=span.get('chars',[])
-        if span['size']<8:
+        if span['size']<9:
          reading=''.join(c['c'] for c in chars).strip()
          if reading and re.search('[ぁ-ゖァ-ヺ]',reading):small.append((span['bbox'],reading))
         elif span['size']>=10:
@@ -336,12 +337,33 @@ for n,ref in ruby_refs.items():
     if prompt_ruby:qt['ruby']=prompt_ruby
     if any(choice_ruby):qt['choiceRuby']=choice_ruby
 
+questions[62-1]['passage']=re.sub(r'^1２\n','',questions[62-1]['passage'])
+questions[62-1]['questionText']['focus']='私の楽しみ'
+questions[62-1]['passageFocus']='私の楽しみ'
+questions[65-1]['questionText']['focus']='「どうしよう。」'
+questions[67-1]['questionText']['focus']='お礼を言いました'
+for n in range(65,69):
+    questions[n-1]['passageFocus']=['「どうしよう。」','お礼を言いました。']
+
 for n,ref in {**{n:('G',7,200,730) for n in range(56,61)},
               62:('R',1,67,190),64:('R',3,67,205),
               **{n:('R',4,208,730) for n in range(65,69)}}.items():
     q=questions[n-1]
     annotations=ruby_from_page(*ref,q['passage'])
     if annotations:q['passageRuby']=annotations
+
+lost=questions[61-1]['passageLayout']
+lost['titleRuby']=ruby_from_page('R',0,225,295,lost['title'])
+lost['titleFocus']=lost['title']
+lost['paragraphRuby']=[ruby_from_page('R',0,290,350,value) for value in lost['paragraphs']]
+lost['itemsRuby']=[ruby_from_page('R',0,*bounds,value)
+                   for bounds,value in zip([(345,385),(375,425)],lost['items'])]
+lost['noteRuby']=ruby_from_page('R',0,425,525,lost['note'])
+lost['noteFocus']='12月5日（月）から7日（水）まで'
+
+schedule_layout['cellRuby']=[
+    [ruby_from_page('R',7,y0,y1,cell) for cell in row]
+    for (y0,y1),row in zip([(250,330),(330,408),(408,486),(486,558),(558,642),(642,720)],schedule_layout['rows'])]
 
 for q in questions:
     qt=q['questionText']
