@@ -91,9 +91,9 @@ function selectBook(id) {
   $('book-home-cover').alt = `Cover of ${bookTitle(privateDeck)}`;
   $('book-home-title').textContent = bookTitle(privateDeck);
   $('book-home-count').textContent = `${bookTotal()}-question ${isScoredExam() ? 'practice test' : 'book practice'}`;
-  if (privateDeck.publicBase) {
+  if (privateDeck.publicBase && privateDeck.manifest.sourceUrl) {
     const source = privateDeck.manifest.source || bookTitle(privateDeck);
-    const sourceUrl = privateDeck.manifest.sourceUrl || 'https://www.jlpt.jp/e/samples/sampleindex.html';
+    const sourceUrl = privateDeck.manifest.sourceUrl;
     for (const id of ['book-source','question-source']) {
       $(id).href = sourceUrl;
       $(id).textContent = `Source: ${source} ↗`;
@@ -554,7 +554,7 @@ function renderQuestion() {
   $('book-original').hidden = !current.questionAsset || Boolean(current.noPrintedQuestion);
   $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && (!current.questionText || current.imageChoices));
   $('book-original').querySelector('summary').textContent = current.publicExam ? 'Printed question' : 'View original printed question';
-  $('question-source').hidden = !current.publicExam;
+  $('question-source').hidden = !current.publicExam || !privateDeck?.manifest.sourceUrl;
   const illustration = $('book-illustration');
   illustration.hidden = !current.illustrationRegion;
   if (current.illustrationRegion) {
@@ -914,7 +914,7 @@ function updatePrivateDeck() {
   const privateCount = [...privateDecks.values()].filter(deck => !deck.publicBase).length;
   $('remove-private-deck').hidden = count === 0 || Boolean(privateDeck.publicBase);
   $('reset-book-progress').hidden = count === 0;
-  $('book-source').hidden = !privateDeck?.publicBase;
+  $('book-source').hidden = !privateDeck?.publicBase || !privateDeck?.manifest.sourceUrl;
   $('private-deck-status').textContent = count
     ? privateDeck.publicBase
       ? `${bookTitle(privateDeck)}: ${count} questions. Your answers and progress stay in this browser.`
@@ -1045,8 +1045,8 @@ const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'short-title'},
   {id:'jlpt-n4-2016', version:'2018-title'},
   {id:'jlpt-n4-sample', version:'sample-questions-2019-title'},
-  {id:'n4-paper-29-2021', version:'built-in-transcribed'},
-  {id:'n4-paper-30-2022', version:'built-in-cropped-translated'},
+  {id:'n4-paper-29-2021', version:'printed-question-labels'},
+  {id:'n4-paper-30-2022', version:'printed-question-labels'},
 ];
 Promise.allSettled([
   loadPrivateDecks(),
