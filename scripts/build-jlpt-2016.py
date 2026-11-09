@@ -384,8 +384,8 @@ for q in questions:
 # records the official workbook edition the pages match.
 save_image(crop('V',0,60,700,x0=.05,x1=.95),'cover')
 manifest={'format':'little-arcade-public-n4-deck','version':1,
-          'bookId':'jlpt-n4-2016','title':'JLPT N4 (2016)',
-          'source':'JLPT Official Practice Workbook Vol. 2 (2018); user-supplied 2016 collection',
+          'bookId':'jlpt-n4-2016','title':'JLPT N4 (2018)',
+          'source':'JLPT Official Practice Workbook Vol. 2 (2018)',
           'sourceUrl':'https://www.jlpt.jp/e/samples/sampleindex.html',
           'coverAsset':'cover','questions':questions,'assets':assets}
 (OUT/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,separators=(',',':')))
