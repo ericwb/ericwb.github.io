@@ -13,6 +13,8 @@ const BOOK_JOURNEY_KEY = 'little-arcade-japanese-n4-book-journey-v1';
 const EXAM_ATTEMPT_KEY = 'little-arcade-japanese-n4-exam-attempt-v1';
 const SELECTED_BOOK_KEY = 'little-arcade-japanese-n4-selected-book';
 const DEFAULT_BOOK_ID = 'n4-n5-500';
+const BOOK_TITLE_OVERRIDES = {'n4-paper-30-2022':'JLPT N4 Papers 30 (2022)'};
+const bookTitle = deck => BOOK_TITLE_OVERRIDES[deck?.bookId] || deck?.manifest.title || 'Study book';
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
 const starterIds = new Set(STARTER_QUESTIONS.map(q => q.id));
 const read = (key, fallback) => {try {return JSON.parse(localStorage.getItem(key)) ?? fallback;} catch {return fallback;}};
@@ -87,11 +89,11 @@ function selectBook(id) {
   });
   const cover = selectedCoverUrl();
   $('book-home-cover').src = cover || '';
-  $('book-home-cover').alt = `Cover of ${privateDeck.manifest.title}`;
-  $('book-home-title').textContent = privateDeck.manifest.title;
+  $('book-home-cover').alt = `Cover of ${bookTitle(privateDeck)}`;
+  $('book-home-title').textContent = bookTitle(privateDeck);
   $('book-home-count').textContent = `${bookTotal()}-question ${isScoredExam() ? 'practice test' : 'book practice'}`;
   if (privateDeck.publicBase) {
-    const source = privateDeck.manifest.source || privateDeck.manifest.title;
+    const source = privateDeck.manifest.source || bookTitle(privateDeck);
     const sourceUrl = privateDeck.manifest.sourceUrl || 'https://www.jlpt.jp/e/samples/sampleindex.html';
     for (const id of ['book-source','question-source']) {
       $(id).href = sourceUrl;
@@ -116,7 +118,7 @@ function renderBookCategories() {
     const art = document.createElement('span'); art.className = 'book-category-art';
     if (cover) {const image = document.createElement('img'); image.src = cover; image.alt = ''; if (id === DEFAULT_BOOK_ID) image.id = 'book-category-cover'; art.append(image);}
     else {const fallback = document.createElement('span'); fallback.textContent = '本'; if (id === DEFAULT_BOOK_ID) fallback.id = 'book-category-fallback'; art.append(fallback);}
-    const title = document.createElement('strong'); title.textContent = deck.manifest.title;
+    const title = document.createElement('strong'); title.textContent = bookTitle(deck);
     const count = document.createElement('small'); count.textContent = `${deck.manifest.questions.length} questions`;
     if (id === DEFAULT_BOOK_ID) {title.id = 'book-category-title'; count.id = 'book-category-count';}
     button.append(art, title, count);
@@ -916,8 +918,8 @@ function updatePrivateDeck() {
   $('book-source').hidden = !privateDeck?.publicBase;
   $('private-deck-status').textContent = count
     ? privateDeck.publicBase
-      ? `${privateDeck.manifest.title}: ${count} questions. Your answers and progress stay in this browser.`
-      : `${privateCount} private book${privateCount === 1 ? '' : 's'} in this browser. Selected: ${privateDeck.manifest.title} (${count} questions). ${questionTextCount === count ? 'Text questions with original scans available.' : 'Questions and printed answer keys appear as scan crops.'}`
+      ? `${bookTitle(privateDeck)}: ${count} questions. Your answers and progress stay in this browser.`
+      : `${privateCount} private book${privateCount === 1 ? '' : 's'} in this browser. Selected: ${bookTitle(privateDeck)} (${count} questions). ${questionTextCount === count ? 'Text questions with original scans available.' : 'Questions and printed answer keys appear as scan crops.'}`
     : 'Import a local book deck to practice it here. Files stay in this browser and are never uploaded.';
   updateHome();
 }
@@ -957,7 +959,7 @@ async function forgetPrivateBook() {
 
 function resetBookProgress() {
   if (!privateDeck) return;
-  if (!confirm(`Reset progress for ${privateDeck.manifest.title}? Its answers will be cleared and it will start at question 1.`)) return;
+  if (!confirm(`Reset progress for ${bookTitle(privateDeck)}? Its answers will be cleared and it will start at question 1.`)) return;
   const nextJourney = normalizeBookJourney(null, bookTotal());
   const ids = new Set(privateDeck.manifest.questions.map(question => question.id));
   const nextSaved = {...saved, progress:Object.fromEntries(Object.entries(saved.progress).filter(([id]) => !ids.has(id)))};
