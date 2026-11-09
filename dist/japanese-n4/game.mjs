@@ -13,8 +13,7 @@ const BOOK_JOURNEY_KEY = 'little-arcade-japanese-n4-book-journey-v1';
 const EXAM_ATTEMPT_KEY = 'little-arcade-japanese-n4-exam-attempt-v1';
 const SELECTED_BOOK_KEY = 'little-arcade-japanese-n4-selected-book';
 const DEFAULT_BOOK_ID = 'n4-n5-500';
-const BOOK_TITLE_OVERRIDES = {'n4-paper-30-2022':'JLPT N4 Papers 30 (2022)'};
-const bookTitle = deck => BOOK_TITLE_OVERRIDES[deck?.bookId] || deck?.manifest.title || 'Study book';
+const bookTitle = deck => deck?.manifest.title || 'Study book';
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
 const starterIds = new Set(STARTER_QUESTIONS.map(q => q.id));
 const read = (key, fallback) => {try {return JSON.parse(localStorage.getItem(key)) ?? fallback;} catch {return fallback;}};
@@ -929,9 +928,13 @@ async function importPrivateBook(file) {
   $('private-deck-status').textContent = 'Importing your private deck into this browser…';
   try {
     const deck = await savePrivateDeck(file);
-    privateDecks.set(deck.bookId, deck);
-    renderBookCategories();
-    selectBook(deck.bookId);
+    if (privateDecks.get(deck.bookId)?.publicBase) {
+      selectBook(deck.bookId);
+    } else {
+      privateDecks.set(deck.bookId, deck);
+      renderBookCategories();
+      selectBook(deck.bookId);
+    }
   } catch (error) {
     $('private-deck-status').textContent = `Import failed: ${error.message}`;
   }
@@ -1042,6 +1045,7 @@ const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'short-title'},
   {id:'jlpt-n4-2016', version:'2018-title'},
   {id:'jlpt-n4-sample', version:'sample-questions-2019-title'},
+  {id:'n4-paper-30-2022', version:'built-in-cropped-translated'},
 ];
 Promise.allSettled([
   loadPrivateDecks(),
@@ -1061,7 +1065,9 @@ Promise.allSettled([
         publicBase:new URL(`./books/${spec.id}/`, import.meta.url)});
     }
   });
-  for (const [id, deck] of localDecks) privateDecks.set(id, deck);
+  for (const [id, deck] of localDecks) {
+    if (!privateDecks.has(id)) privateDecks.set(id, deck);
+  }
   renderBookCategories();
   if (privateDecks.size) selectBook(privateDecks.has(selectedBookId) ? selectedBookId : privateDecks.keys().next().value);
   else updatePrivateDeck();
