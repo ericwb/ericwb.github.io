@@ -90,6 +90,14 @@ function selectBook(id) {
   $('book-home-cover').alt = `Cover of ${privateDeck.manifest.title}`;
   $('book-home-title').textContent = privateDeck.manifest.title;
   $('book-home-count').textContent = `${bookTotal()}-question ${isScoredExam() ? 'practice test' : 'book practice'}`;
+  if (privateDeck.publicBase) {
+    const source = privateDeck.manifest.source || privateDeck.manifest.title;
+    const sourceUrl = privateDeck.manifest.sourceUrl || 'https://www.jlpt.jp/e/samples/sampleindex.html';
+    for (const id of ['book-source','question-source']) {
+      $(id).href = sourceUrl;
+      $(id).textContent = `Source: ${source} ↗`;
+    }
+  }
   updatePrivateDeck();
 }
 
@@ -518,7 +526,7 @@ function renderQuestion() {
   round.lastId = current.id;
   answered = false;
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
-  $('play-view').classList.toggle('is-jlpt-workbook', Boolean(current.publicExam));
+  $('play-view').classList.toggle('is-jlpt-workbook', Boolean(current.publicExam || current.bookStyle === 'jlpt'));
   $('play-view').classList.toggle('is-public-exam', Boolean(current.publicExam && (!current.questionText || current.imageChoices || current.spokenChoices && current.choiceCount === 3)));
   $('play-view').classList.toggle('is-sou-matome', isSouMatome());
   $('play-view').classList.remove('has-answer');
