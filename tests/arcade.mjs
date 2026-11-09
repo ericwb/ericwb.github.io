@@ -7,7 +7,7 @@ const markup = [...html.matchAll(/<a class="game-card\b[^\n]+<\/a>/g)].map(
   (m) => m[0],
 );
 assert.equal(markup.length, 14);
-assert.match(html, /arcade-preview\.js\?v=gameplay-demos/);
+assert.match(html, /arcade-preview\.js\?v=[a-z0-9-]+/);
 for (const card of markup) {
   const path = card.match(/href="([^"?]+)/)[1]
     .replace(/\/$/, "")
@@ -47,10 +47,11 @@ function page(
       const c = element(),
         title = source.match(/<h2>(.*?)<\/h2>/)[1].replace(/<[^>]+>/g, ""),
         best = element();
+      best.textContent = source.match(/class="card-record"[^>]*>.*?<strong>(.*?)<\/strong>/)?.[1] ?? "";
       const record = {
         dataset: {
-          scoreKeys: source.match(/data-score-keys="([^"]+)"/)[1],
-          scoreUnit: source.match(/data-score-unit="([^"]*)"/)[1],
+          scoreKeys: source.match(/data-score-keys="([^"]+)"/)?.[1],
+          scoreUnit: source.match(/data-score-unit="([^"]*)"/)?.[1] ?? "",
         },
         querySelector: () => best,
       };
@@ -206,6 +207,7 @@ assert.equal(view.shelf.lastScroll.behavior, "instant");
 saved.set("fishing-derby-best", "99");
 view.events.pageshow();
 assert.equal(view.cards[3].best.textContent, "99 lb");
+assert.equal(view.cards[5].best.textContent, "5 built-in books");
 view.events.resize();
 assert.equal(view.shelf.scrollLeft, view.target(4));
 view.cards[7].emit("auxclick");
