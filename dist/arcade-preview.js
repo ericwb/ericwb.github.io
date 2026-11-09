@@ -25,7 +25,7 @@
     if (!selected || document.hidden || motion.matches) return;
     const path = selected.getAttribute('href').split(/[?#]/)[0];
     const game = path.replace(/\/$/, '').replace(/\.html$/, '');
-    video.src = `previews/${game}.mp4`;
+    video.src = `previews/${game}.mp4${game === 'japanese-n4' ? '?v=current-study-aid' : ''}`;
     selected.querySelector('.art').append(video);
     video.play().catch(() => {
       selected?.classList.remove('is-previewing');

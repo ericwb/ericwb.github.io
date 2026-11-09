@@ -24,6 +24,7 @@
   function refreshRecords() {
     for (const card of cards) {
       const record = card.querySelector('.card-record');
+      if (!record?.dataset.scoreKeys) continue;
       let best = null;
       try {
         for (const key of record.dataset.scoreKeys.split(' ')) {
