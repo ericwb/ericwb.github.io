@@ -1044,7 +1044,7 @@ show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'short-title'},
   {id:'jlpt-n4-2016', version:'2018-title'},
-  {id:'jlpt-n4-sample', version:'sample-questions-2019-title'},
+  {id:'jlpt-n4-sample', version:'sample-questions-2009-title'},
   {id:'n4-paper-29-2021', version:'printed-question-labels'},
   {id:'n4-paper-30-2022', version:'printed-question-labels'},
 ];

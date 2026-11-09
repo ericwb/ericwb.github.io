@@ -112,7 +112,7 @@ assert all(q['answer']==ANS_V[q['localQuestion']-1]-1 for q in questions[:10])
 assert all(q['answer']==ANS_GR[q['localQuestion']-1]-1 for q in questions[10:26])
 asset(crop(0,.08,.90,.10,.90),'cover')
 manifest={'format':'little-arcade-public-n4-deck','version':1,'bookId':'jlpt-n4-sample',
- 'title':'JLPT N4 Official Sample Questions (2019)','source':'Official Japanese-Language Proficiency Test sample questions',
+ 'title':'JLPT N4 Official Sample Questions (2009)','source':'Official Japanese-Language Proficiency Test sample questions',
  'sourceUrl':'https://www.jlpt.jp/e/samples/sample09.html','coverAsset':'cover',
  'questions':questions,'assets':assets}
 (OUT/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,separators=(',',':')))
