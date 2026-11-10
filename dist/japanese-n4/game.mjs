@@ -80,7 +80,6 @@ function bookPosition(question) {
 
 const deckKind = deck => deck?.manifest.scoredExam || /^JLPT N4 (?:\(\d{4}\)|Papers|Official)/i.test(bookTitle(deck)) ? 'tests' : 'books';
 const deckYear = deck => Number(bookTitle(deck).match(/20\d{2}/)?.[0] || 0);
-const deckGroup = id => ['jlpt-n4-2012','jlpt-n4-2016','jlpt-n4-sample'].includes(id) ? 'official' : 'other';
 function updateResume() {
   const last = read(LAST_STARTED_KEY, null);
   const deck = last?.category === 'book' ? privateDecks.get(last.bookId) : null;
@@ -109,10 +108,7 @@ function applyLibraryView() {
     if (!card.hidden) visible++;
   }
   document.querySelectorAll('.library-year').forEach(heading => {
-    heading.hidden = libraryTab !== 'tests' || Boolean(searching) || !cards.some(card => card.dataset.kind === 'tests' && card.dataset.group === heading.dataset.group && card.dataset.year === heading.dataset.year && !card.hidden);
-  });
-  document.querySelectorAll('.library-group').forEach(heading => {
-    heading.hidden = libraryTab !== 'tests' || Boolean(searching) || !cards.some(card => card.dataset.group === heading.dataset.group && !card.hidden);
+    heading.hidden = libraryTab !== 'tests' || Boolean(searching) || !cards.some(card => card.dataset.kind === 'tests' && card.dataset.year === heading.dataset.year && !card.hidden);
   });
   document.querySelectorAll('.library-tab').forEach(button => {
     const active = button.dataset.libraryTab === libraryTab;
@@ -176,25 +172,19 @@ function selectBook(id, reveal = true) {
 function renderBookCategories() {
   document.querySelectorAll('.book-category').forEach(button => button.remove());
   document.querySelectorAll('.library-year').forEach(heading => heading.remove());
-  document.querySelectorAll('.library-group').forEach(heading => heading.remove());
   for (const url of privateCoverUrls.values()) if (url.startsWith('blob:')) URL.revokeObjectURL(url);
   privateCoverUrls.clear();
   const sortedDecks = [...privateDecks].sort(([idA,a],[idB,b]) => {
     const kindA=deckKind(a),kindB=deckKind(b);
     if (kindA!==kindB) return kindA==='tests'?-1:1;
-    if (kindA==='tests') return deckGroup(idA).localeCompare(deckGroup(idB)) || deckYear(b)-deckYear(a) || bookTitle(b).localeCompare(bookTitle(a));
+    if (kindA==='tests') return deckYear(b)-deckYear(a) || bookTitle(b).localeCompare(bookTitle(a));
     return (idA===DEFAULT_BOOK_ID?-1:idB===DEFAULT_BOOK_ID?1:bookTitle(a).localeCompare(bookTitle(b)));
   });
-  let previousYear = null, previousGroup = null;
+  let previousYear = null;
   for (const [id, deck] of sortedDecks) {
-    if (deckKind(deck)==='tests' && deckGroup(id)!==previousGroup) {
-      previousGroup=deckGroup(id);previousYear=null;
-      const heading=document.createElement('div');heading.className='library-group';heading.dataset.group=previousGroup;
-      heading.textContent=previousGroup==='official'?'Official practice':'More practice tests';$('categories').append(heading);
-    }
     if (deckKind(deck)==='tests' && deckYear(deck)!==previousYear) {
       previousYear=deckYear(deck);
-      const heading=document.createElement('div');heading.className='library-year';heading.dataset.year=String(previousYear);heading.dataset.group=previousGroup;
+      const heading=document.createElement('div');heading.className='library-year';heading.dataset.year=String(previousYear);
       heading.textContent=previousYear || 'Other tests';$('categories').append(heading);
     }
     const cover = deck.manifest.coverAsset ? privateAssetUrl(deck, deck.manifest.coverAsset) : null;
@@ -204,7 +194,6 @@ function renderBookCategories() {
     button.dataset.category = 'book'; button.dataset.bookId = id;
     button.dataset.kind = deckKind(deck);
     button.dataset.year = String(deckYear(deck));
-    button.dataset.group = deckGroup(id);
     button.dataset.title = bookTitle(deck).toLocaleLowerCase();
     button.setAttribute('aria-pressed', 'false');
     if (id === DEFAULT_BOOK_ID) button.id = 'book-category';

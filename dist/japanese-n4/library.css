@@ -16,7 +16,6 @@
 .library-search-wrap input::placeholder{color:#aeb9c17f}
 .categories[data-library-tab="tests"],.categories[data-library-tab="books"]{max-height:440px;overflow:auto;padding:2px 5px 5px 2px;scrollbar-color:#b7e2ce70 transparent}
 .library-year{grid-column:1/-1;color:var(--gold);font:700 12px 'Outfit',sans-serif;letter-spacing:1.2px;border-bottom:1px solid #ffffff2b;padding:7px 2px 5px;margin-top:2px}
-.library-group{grid-column:1/-1;color:var(--mint);font:700 14px 'Outfit',sans-serif;padding:8px 2px 0;margin-top:2px}
 .book-category .book-card-track{grid-column:1/-1;width:100%;height:4px;margin-top:10px;border-radius:9px;background:#ffffff26;overflow:hidden}
 .book-card-track span{display:block;height:100%;border-radius:9px;background:var(--mint)}
 .book-category small{font-size:11px;line-height:1.3}
