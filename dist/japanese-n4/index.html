@@ -6,10 +6,11 @@
   <meta name="theme-color" content="#101b29">
   <meta name="description" content="Practice JLPT N4 kanji, vocabulary, grammar, reading, and listening with adaptive multiple-choice questions.">
   <title>Japanese N4 — Little Arcade</title>
-  <link rel="stylesheet" href="style.css?v=jlpt-2012-text">
+  <link rel="stylesheet" href="style.css?v=study-library-tabs">
   <link rel="stylesheet" href="rich-answer.css?v=dialogue-line-breaks">
   <link rel="stylesheet" href="book-text.css?v=clear-question-underline">
   <link rel="stylesheet" href="progress-markers.css?v=question-status">
+  <link rel="stylesheet" href="library.css?v=study-library-tabs">
 </head>
 <body>
 <div id="app">
@@ -32,6 +33,9 @@
         <div class="study-panel">
           <div class="section-top"><span class="eyebrow">PICK YOUR PATH</span><button id="open-bank" class="text-button" type="button">Question bank ↗</button></div>
           <h2 id="home-heading">What would you like to practice?</h2>
+          <button id="resume-card" class="resume-card" type="button" hidden><span class="resume-icon" aria-hidden="true">↗</span><span><small>CONTINUE STUDYING</small><strong id="resume-title"></strong><span id="resume-detail"></span></span><span class="resume-action">Resume →</span></button>
+          <div class="library-tabs" role="tablist" aria-label="Study materials"><button id="tab-quick" class="library-tab" type="button" role="tab" aria-selected="true" data-library-tab="quick">Quick practice</button><button id="tab-tests" class="library-tab" type="button" role="tab" aria-selected="false" data-library-tab="tests">Practice tests</button><button id="tab-books" class="library-tab" type="button" role="tab" aria-selected="false" data-library-tab="books">Study books</button></div>
+          <div id="library-search-wrap" class="library-search-wrap" hidden><label for="library-search">Find a test or book</label><input id="library-search" type="search" placeholder="Search all materials" autocomplete="off"></div>
           <div id="categories" class="categories" role="group" aria-label="Study category">
             <button class="category is-active" data-category="all" type="button" aria-pressed="true"><span class="category-symbol">全</span><strong>Mixed practice</strong><small>All five skills</small></button>
             <button class="category" data-category="kanji" type="button" aria-pressed="false"><span class="category-symbol">漢</span><strong>Kanji</strong><small>Choose the reading</small></button>
@@ -40,8 +44,10 @@
             <button class="category" data-category="reading" type="button" aria-pressed="false"><span class="category-symbol">読</span><strong>Reading</strong><small>Short passages</small></button>
             <button class="category" data-category="listening" type="button" aria-pressed="false"><span class="category-symbol">聴</span><strong>Listening</strong><small>Hear the meaning</small></button>
           </div>
-          <div class="launch-row"><span id="category-count">40 questions in this set</span><button id="start" class="primary" type="button">Start practicing <span aria-hidden="true">↗</span></button></div>
-          <div class="private-import"><div><span class="eyebrow">STUDY BOOKS</span><p id="private-deck-status" role="status">Import a local book deck to practice it here. Files stay in this browser and are never uploaded.</p><a id="book-source" href="https://www.jlpt.jp/e/samples/sampleindex.html" target="_blank" rel="noopener" hidden>Source: Official Worldwide Japanese-Language Proficiency Test Website ↗</a></div><div class="private-import-actions"><label class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset selected book</button><button id="remove-private-deck" class="secondary" type="button" hidden>Remove selected book</button></div></div>
+          <p id="library-scroll-hint" class="library-scroll-hint" hidden>Scroll to see more ↓</p>
+          <p id="library-empty" class="library-empty" hidden>No matching materials.</p>
+          <div id="launch-row" class="launch-row"><span id="category-count">40 questions in this set</span><button id="start" class="primary" type="button">Start practicing <span aria-hidden="true">↗</span></button></div>
+          <div id="private-import" class="private-import" hidden><div><span class="eyebrow">YOUR LIBRARY</span><p id="private-deck-status" role="status">Import a local book deck to practice it here. Files stay in this browser and are never uploaded.</p><a id="book-source" href="https://www.jlpt.jp/e/samples/sampleindex.html" target="_blank" rel="noopener" hidden>Source: Official Worldwide Japanese-Language Proficiency Test Website ↗</a></div><div class="private-import-actions"><label id="import-private-label" class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset selected book</button><button id="remove-private-deck" class="secondary" type="button" hidden>Remove selected book</button></div></div>
         </div>
         <aside class="progress-panel" aria-label="Your progress">
           <span class="eyebrow">YOUR JOURNEY</span><div id="progress-art" class="progress-art" aria-hidden="true"><span>日</span><span>本</span><span>語</span></div><div id="book-home-hero" class="book-home-hero" hidden><img id="book-home-cover" alt=""><div><strong id="book-home-title"></strong><span id="book-home-count"></span></div></div>
@@ -80,6 +86,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=private-question-crops"></script>
+<script type="module" src="game.mjs?v=study-library-tabs"></script>
 </body>
 </html>

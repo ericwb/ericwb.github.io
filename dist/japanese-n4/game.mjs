@@ -12,6 +12,8 @@ const SOUND_KEY = 'little-arcade-japanese-n4-sound';
 const BOOK_JOURNEY_KEY = 'little-arcade-japanese-n4-book-journey-v1';
 const EXAM_ATTEMPT_KEY = 'little-arcade-japanese-n4-exam-attempt-v1';
 const SELECTED_BOOK_KEY = 'little-arcade-japanese-n4-selected-book';
+const LIBRARY_TAB_KEY = 'little-arcade-japanese-n4-library-tab';
+const LAST_STARTED_KEY = 'little-arcade-japanese-n4-last-started';
 const DEFAULT_BOOK_ID = 'n4-n5-500';
 const bookTitle = deck => deck?.manifest.title || 'Study book';
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
@@ -38,6 +40,9 @@ let audioContext = null;
 let privateDeck = null;
 let privateDecks = new Map();
 let selectedBookId = read(SELECTED_BOOK_KEY, DEFAULT_BOOK_ID);
+let libraryTab = read(LIBRARY_TAB_KEY, 'quick');
+if (!['quick','tests','books'].includes(libraryTab)) libraryTab = 'quick';
+let libraryQuery = '';
 let privateUrls = [];
 const privateCoverUrls = new Map();
 
@@ -73,7 +78,71 @@ function bookPosition(question) {
   return `Week ${question.week} · Day ${question.day} · Question ${question.localQuestion} of ${total}`;
 }
 
-function selectBook(id) {
+const deckKind = deck => deck?.manifest.scoredExam || /^JLPT N4 (?:\(\d{4}\)|Papers|Official)/i.test(bookTitle(deck)) ? 'tests' : 'books';
+const deckYear = deck => Number(bookTitle(deck).match(/20\d{2}/)?.[0] || 0);
+const deckGroup = id => ['jlpt-n4-2012','jlpt-n4-2016','jlpt-n4-sample'].includes(id) ? 'official' : 'other';
+function updateResume() {
+  const last = read(LAST_STARTED_KEY, null);
+  const deck = last?.category === 'book' ? privateDecks.get(last.bookId) : null;
+  const quick = last?.category && last.category !== 'book' && LABELS[last.category];
+  $('resume-card').hidden = !deck && !quick;
+  if (deck) {
+    const total = deck.manifest.questions.length;
+    const journey = normalizeBookJourney(read(bookJourneyKey(last.bookId), null), total);
+    const number = nextBookNumber(journey, total);
+    $('resume-title').textContent = bookTitle(deck);
+    $('resume-detail').textContent = number <= total ? `Question ${number} of ${total}` : 'Review missed questions';
+  } else if (quick) {
+    $('resume-title').textContent = LABELS[last.category];
+    $('resume-detail').textContent = 'Pick up your practice';
+  }
+}
+function applyLibraryView() {
+  const searching = libraryQuery.trim().toLocaleLowerCase();
+  $('categories').dataset.libraryTab = libraryTab;
+  document.querySelectorAll('.category:not(.book-category)').forEach(button => button.hidden = libraryTab !== 'quick');
+  const cards = [...document.querySelectorAll('.book-category')];
+  let visible = 0;
+  for (const card of cards) {
+    const match = searching ? card.dataset.title.includes(searching) : card.dataset.kind === libraryTab;
+    card.hidden = libraryTab === 'quick' || !match;
+    if (!card.hidden) visible++;
+  }
+  document.querySelectorAll('.library-year').forEach(heading => {
+    heading.hidden = libraryTab !== 'tests' || Boolean(searching) || !cards.some(card => card.dataset.kind === 'tests' && card.dataset.group === heading.dataset.group && card.dataset.year === heading.dataset.year && !card.hidden);
+  });
+  document.querySelectorAll('.library-group').forEach(heading => {
+    heading.hidden = libraryTab !== 'tests' || Boolean(searching) || !cards.some(card => card.dataset.group === heading.dataset.group && !card.hidden);
+  });
+  document.querySelectorAll('.library-tab').forEach(button => {
+    const active = button.dataset.libraryTab === libraryTab;
+    button.setAttribute('aria-selected', String(active));
+    button.classList.toggle('is-active', active);
+  });
+  $('library-search-wrap').hidden = libraryTab === 'quick';
+  $('private-import').hidden = libraryTab === 'quick';
+  $('import-private-label').hidden = libraryTab !== 'books';
+  $('library-empty').hidden = libraryTab === 'quick' || visible > 0;
+  $('library-scroll-hint').hidden = libraryTab === 'quick' || visible < 3;
+  $('library-empty').textContent = searching ? 'No matching materials.' : libraryTab === 'books' ? 'No study books yet. Import a private deck below.' : 'No practice tests available.';
+  const selected = cards.find(card => card.dataset.bookId === selectedBookId && !card.hidden);
+  $('launch-row').hidden = libraryTab !== 'quick' && !selected;
+}
+function setLibraryTab(tab, chooseVisible = true) {
+  libraryTab = tab;
+  write(LIBRARY_TAB_KEY, tab);
+  applyLibraryView();
+  if (!chooseVisible) return;
+  if (tab === 'quick') {
+    if (category === 'book') document.querySelector('.category[data-category="all"]').click();
+  } else if (!$('library-search').value && (category !== 'book' || !document.querySelector(`.book-category[data-book-id="${CSS.escape(selectedBookId)}"]:not([hidden])`))) {
+    const first = document.querySelector('.book-category:not([hidden])');
+    if (first) selectBook(first.dataset.bookId, false);
+  }
+  applyLibraryView();
+  updateHome();
+}
+function selectBook(id, reveal = true) {
   if (!privateDecks.has(id)) return;
   selectedBookId = id;
   privateDeck = privateDecks.get(id);
@@ -99,31 +168,87 @@ function selectBook(id) {
       $(id).textContent = `Source: ${source} ↗`;
     }
   }
+  if (reveal) setLibraryTab(deckKind(privateDeck), false);
   updatePrivateDeck();
+  applyLibraryView();
 }
 
 function renderBookCategories() {
   document.querySelectorAll('.book-category').forEach(button => button.remove());
+  document.querySelectorAll('.library-year').forEach(heading => heading.remove());
+  document.querySelectorAll('.library-group').forEach(heading => heading.remove());
   for (const url of privateCoverUrls.values()) if (url.startsWith('blob:')) URL.revokeObjectURL(url);
   privateCoverUrls.clear();
-  for (const [id, deck] of privateDecks) {
+  const sortedDecks = [...privateDecks].sort(([idA,a],[idB,b]) => {
+    const kindA=deckKind(a),kindB=deckKind(b);
+    if (kindA!==kindB) return kindA==='tests'?-1:1;
+    if (kindA==='tests') return deckGroup(idA).localeCompare(deckGroup(idB)) || deckYear(b)-deckYear(a) || bookTitle(b).localeCompare(bookTitle(a));
+    return (idA===DEFAULT_BOOK_ID?-1:idB===DEFAULT_BOOK_ID?1:bookTitle(a).localeCompare(bookTitle(b)));
+  });
+  let previousYear = null, previousGroup = null;
+  for (const [id, deck] of sortedDecks) {
+    if (deckKind(deck)==='tests' && deckGroup(id)!==previousGroup) {
+      previousGroup=deckGroup(id);previousYear=null;
+      const heading=document.createElement('div');heading.className='library-group';heading.dataset.group=previousGroup;
+      heading.textContent=previousGroup==='official'?'Official practice':'More practice tests';$('categories').append(heading);
+    }
+    if (deckKind(deck)==='tests' && deckYear(deck)!==previousYear) {
+      previousYear=deckYear(deck);
+      const heading=document.createElement('div');heading.className='library-year';heading.dataset.year=String(previousYear);heading.dataset.group=previousGroup;
+      heading.textContent=previousYear || 'Other tests';$('categories').append(heading);
+    }
     const cover = deck.manifest.coverAsset ? privateAssetUrl(deck, deck.manifest.coverAsset) : null;
     if (cover) privateCoverUrls.set(id, cover);
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'category book-category';
     button.dataset.category = 'book'; button.dataset.bookId = id;
+    button.dataset.kind = deckKind(deck);
+    button.dataset.year = String(deckYear(deck));
+    button.dataset.group = deckGroup(id);
+    button.dataset.title = bookTitle(deck).toLocaleLowerCase();
     button.setAttribute('aria-pressed', 'false');
     if (id === DEFAULT_BOOK_ID) button.id = 'book-category';
     const art = document.createElement('span'); art.className = 'book-category-art';
     if (cover) {const image = document.createElement('img'); image.src = cover; image.alt = ''; if (id === DEFAULT_BOOK_ID) image.id = 'book-category-cover'; art.append(image);}
     else {const fallback = document.createElement('span'); fallback.textContent = '本'; if (id === DEFAULT_BOOK_ID) fallback.id = 'book-category-fallback'; art.append(fallback);}
     const title = document.createElement('strong'); title.textContent = bookTitle(deck);
-    const count = document.createElement('small'); count.textContent = `${deck.manifest.questions.length} questions`;
+    const count = document.createElement('small');
+    const total = deck.manifest.questions.length;
+    const journey = normalizeBookJourney(read(bookJourneyKey(id), null), total);
+    const stats = bookJourneyStats(journey, total);
+    count.textContent = `${stats.seen} / ${total} visited`;
+    if (button.dataset.kind === 'tests' && stats.firstPassComplete) {
+      const stored = read(examAttemptKey(id), null)?.answers || {};
+      const score = scoreN4Practice(deck.manifest.questions, stored);
+      if (score.estimate) count.textContent += score.estimate.meetsThresholds ? ' · Estimated pass' : ' · Keep practicing';
+    }
     if (id === DEFAULT_BOOK_ID) {title.id = 'book-category-title'; count.id = 'book-category-count';}
-    button.append(art, title, count);
+    const track = document.createElement('span');track.className='book-card-track';
+    const fill = document.createElement('span');fill.style.width=`${Math.round(100*stats.seen/total)}%`;track.append(fill);
+    button.append(art, title, count, track);
     button.addEventListener('click', () => selectBook(id));
     $('categories').append(button);
   }
+  applyLibraryView();
+  updateResume();
+}
+function refreshBookCards() {
+  for (const card of document.querySelectorAll('.book-category')) {
+    const id=card.dataset.bookId,deck=privateDecks.get(id);
+    if (!deck) continue;
+    const total=deck.manifest.questions.length;
+    const stats=bookJourneyStats(normalizeBookJourney(read(bookJourneyKey(id), null), total), total);
+    let label=`${stats.seen} / ${total} visited`;
+    if (card.dataset.kind==='tests' && stats.firstPassComplete) {
+      const score=scoreN4Practice(deck.manifest.questions,read(examAttemptKey(id),null)?.answers||{});
+      if (score.estimate) label+=score.estimate.meetsThresholds?' · Estimated pass':' · Keep practicing';
+    }
+    card.querySelector('small').textContent=label;
+    card.querySelector('.book-card-track span').style.width=`${Math.round(100*stats.seen/total)}%`;
+    card.classList.toggle('is-active',category==='book'&&id===selectedBookId);
+    card.setAttribute('aria-pressed',String(category==='book'&&id===selectedBookId));
+  }
+  updateResume();
 }
 
 function clearPrivateImages() {
@@ -427,6 +552,7 @@ function updateHome() {
     : needsReview ? `${needsReview} question${needsReview === 1 ? '' : 's'} ready for another look. Missed items come back before new ones.`
       : 'Every answer shapes your practice. Questions you miss return sooner.';
   renderExamReport($('exam-home-report'));
+  updateResume();
 }
 
 function renderBookQuestionText(target, value, annotations = [], focus = '') {
@@ -633,6 +759,8 @@ function startRound() {
   const deck = studyQuestions();
   if (!deck.some(q => category === 'all' || category === 'book' || q.category === category)) return;
   if (category === 'book' && bookStats().complete) return;
+  write(LAST_STARTED_KEY,category==='book'?{category,bookId:selectedBookId}:{category});
+  updateResume();
   round = {presented:0, answered:0, correct:0, missed:new Set(), skipped:new Set(), lastId:null,
     mixOffset:Math.floor(Math.random() * CATEGORIES.length),
     showExamOnCompletion:category === 'book' && isScoredExam() && !bookStats().firstPassComplete,
@@ -728,6 +856,7 @@ function finishRound() {
   renderExamReport($('exam-result-report'));
   $('again').hidden = category === 'book' && bookStats().complete;
   if (category === 'book') updatePrivateDeck(); else updateHome();
+  refreshBookCards();
   show('result');
 }
 
@@ -737,6 +866,7 @@ function returnHome() {
   round = null;
   current = null;
   updateHome();
+  refreshBookCards();
   show('home');
 }
 
@@ -983,6 +1113,7 @@ function resetBookProgress() {
   }
   updatePrivateDeck();
   $('private-deck-status').textContent = `Book progress reset. Your next question is 1 of ${bookTotal()}.`;
+  refreshBookCards();
 }
 
 document.querySelectorAll('.category').forEach(button => button.addEventListener('click', () => {
@@ -993,6 +1124,29 @@ document.querySelectorAll('.category').forEach(button => button.addEventListener
   });
   updateHome();
 }));
+document.querySelectorAll('.library-tab').forEach(button => button.addEventListener('click', () => setLibraryTab(button.dataset.libraryTab)));
+$('library-search').addEventListener('input', event => {
+  libraryQuery=event.target.value;
+  applyLibraryView();
+  const selected=document.querySelector('.book-category.is-active:not([hidden])');
+  if (libraryQuery && !selected) {
+    const first=document.querySelector('.book-category:not([hidden])');
+    if (first) selectBook(first.dataset.bookId,false);
+  }
+  applyLibraryView();
+});
+$('resume-card').addEventListener('click', () => {
+  const last=read(LAST_STARTED_KEY,null);
+  if (!last) return;
+  if (last.category==='book') {
+    if (!privateDecks.has(last.bookId)) return;
+    selectBook(last.bookId);
+  } else {
+    setLibraryTab('quick');
+    document.querySelector(`.category[data-category="${last.category}"]`)?.click();
+  }
+  startRound();
+});
 $('start').addEventListener('click', startRound);
 $('practice-home').addEventListener('click', returnHome);
 $('next').addEventListener('click', next);
@@ -1070,7 +1224,8 @@ Promise.allSettled([
     if (!privateDecks.has(id)) privateDecks.set(id, deck);
   }
   renderBookCategories();
-  if (privateDecks.size) selectBook(privateDecks.has(selectedBookId) ? selectedBookId : privateDecks.keys().next().value);
+  if (privateDecks.size) selectBook(privateDecks.has(selectedBookId) ? selectedBookId : privateDecks.keys().next().value,false);
   else updatePrivateDeck();
+  setLibraryTab(libraryTab);
 })
   .catch(error => {$('private-deck-status').textContent = `Books unavailable: ${error.message}`;});
