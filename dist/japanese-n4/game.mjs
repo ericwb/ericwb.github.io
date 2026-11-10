@@ -1,6 +1,6 @@
 import {STARTER_QUESTIONS} from './questions.mjs?v=word-lists-n4-n5';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
-import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=private-scored-exams';
+import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=private-question-crops';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
 import {renderRichAnswer} from './rich-answer.mjs';
 import {scoreN4Practice} from './exam-score.mjs';
@@ -566,7 +566,7 @@ function renderQuestion() {
     image.style.width = `${region.pageWidth / region.width * 100}%`;
     image.style.left = `${-region.x / region.width * 100}%`;
     image.style.top = `${-region.y / region.height * 100}%`;
-    showPrivateImage(image, current.questionAsset);
+    showPrivateImage(image, current.illustrationAsset || current.questionAsset);
   }
   $('book-review-answer').hidden = true;
   $('book-rich-answer').hidden = true;
