@@ -73,6 +73,7 @@ export async function parsePrivateDeck(file) {
   try { manifest = JSON.parse(await file.slice(12, 12 + length).text()); }
   catch { throw Error('The private deck index could not be read.'); }
   if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2, 3, 4, 5, 6, 7].includes(manifest.version)) throw Error('Unsupported private deck version.');
+  if (manifest.scoredExam != null && typeof manifest.scoredExam !== 'boolean') throw Error('The private deck scoring setting is invalid.');
   if (manifest.title != null && (typeof manifest.title !== 'string' || manifest.title.length > 100)) throw Error('The private deck title is invalid.');
   if (manifest.bookId != null && (typeof manifest.bookId !== 'string' || !/^[a-z0-9-]{1,60}$/.test(manifest.bookId))) throw Error('The private deck ID is invalid.');
   if (!Array.isArray(manifest.questions) || manifest.questions.length < 1 || manifest.questions.length > 1000) throw Error('The private deck has an invalid question count.');

@@ -1,6 +1,6 @@
 import {STARTER_QUESTIONS} from './questions.mjs?v=word-lists-n4-n5';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
-import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=book-spoken-choices';
+import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=private-scored-exams';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
 import {renderRichAnswer} from './rich-answer.mjs';
 import {scoreN4Practice} from './exam-score.mjs';
@@ -46,7 +46,7 @@ const bookStats = () => bookJourneyStats(bookJourney, bookTotal());
 const bookJourneyKey = id => id === DEFAULT_BOOK_ID ? BOOK_JOURNEY_KEY : `${BOOK_JOURNEY_KEY}:${id}`;
 const selectedCoverUrl = () => privateCoverUrls.get(selectedBookId) ?? null;
 const isSouMatome = () => selectedBookId === 'sou-matome-n4-kanji-kotoba';
-const isScoredExam = () => selectedBookId === 'jlpt-n4-2012' || selectedBookId === 'jlpt-n4-2016';
+const isScoredExam = () => selectedBookId === 'jlpt-n4-2012' || selectedBookId === 'jlpt-n4-2016' || privateDeck?.manifest.scoredExam === true;
 const examAttemptKey = id => `${EXAM_ATTEMPT_KEY}:${id}`;
 function loadExamAnswers(id) {
   if (!isScoredExam()) return {};
