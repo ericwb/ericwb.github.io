@@ -14,6 +14,7 @@ const EXAM_ATTEMPT_KEY = 'little-arcade-japanese-n4-exam-attempt-v1';
 const SELECTED_BOOK_KEY = 'little-arcade-japanese-n4-selected-book';
 const LIBRARY_TAB_KEY = 'little-arcade-japanese-n4-library-tab';
 const LAST_STARTED_KEY = 'little-arcade-japanese-n4-last-started';
+const QUICK_JOURNEY_KEY = 'little-arcade-japanese-n4-quick-journey-v1';
 const DEFAULT_BOOK_ID = 'n4-n5-500';
 const bookTitle = deck => deck?.manifest.title || 'Study book';
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
@@ -26,6 +27,8 @@ const BANK_PAGE_SIZE = 100;
 let bankPage = 0;
 let saved = read(PROGRESS_KEY, {turn:0, progress:{}});
 if (!saved || typeof saved.turn !== 'number' || !saved.progress) saved = {turn:0, progress:{}};
+let quickJourneys = read(QUICK_JOURNEY_KEY, {});
+if (!quickJourneys || typeof quickJourneys !== 'object' || Array.isArray(quickJourneys)) quickJourneys = {};
 let bookJourney = normalizeBookJourney(read(BOOK_JOURNEY_KEY, null));
 let examAnswers = {};
 let soundOn = read(SOUND_KEY, true) !== false;
@@ -80,6 +83,27 @@ function bookPosition(question) {
 
 const deckKind = deck => deck?.manifest.scoredExam || /^JLPT N4 (?:\(\d{4}\)|Papers|Official)/i.test(bookTitle(deck)) ? 'tests' : 'books';
 const deckYear = deck => Number(bookTitle(deck).match(/20\d{2}/)?.[0] || 0);
+function quickJourneyFor(name, deck = questions()) {
+  const current = quickJourneys[name];
+  const eligible = deck.filter(question => name === 'all' || question.category === name);
+  if (Number.isSafeInteger(current?.nextNumber) && current.nextNumber > 0) {
+    return {nextNumber:current.nextNumber,
+      pendingId:eligible.some(question => question.id === current.pendingId) ? current.pendingId : null};
+  }
+  // Existing answer history predates this counter. Use it to retain the learner's place.
+  const answered = name === 'all' ? 0 : eligible.reduce((sum, question) => sum + (saved.progress[question.id]?.seen || 0), 0);
+  return {nextNumber:answered + 1,pendingId:null};
+}
+function saveQuickJourney(name, journey) {
+  quickJourneys[name] = {...journey};
+  write(QUICK_JOURNEY_KEY, quickJourneys);
+}
+function advanceQuickJourney() {
+  if (!round?.quickJourney) return;
+  round.quickJourney.nextNumber = round.position + 1;
+  round.quickJourney.pendingId = null;
+  saveQuickJourney(category, round.quickJourney);
+}
 function updateResume() {
   const last = read(LAST_STARTED_KEY, null);
   const deck = last?.category === 'book' ? privateDecks.get(last.bookId) : null;
@@ -93,7 +117,10 @@ function updateResume() {
     $('resume-detail').textContent = number <= total ? `Question ${number} of ${total}` : 'Review missed questions';
   } else if (quick) {
     $('resume-title').textContent = LABELS[last.category];
-    $('resume-detail').textContent = 'Pick up your practice';
+    const total = questions().filter(question => last.category === 'all' || question.category === last.category).length;
+    const position = quickJourneyFor(last.category).nextNumber;
+    $('resume-detail').textContent = ['kanji','vocabulary'].includes(last.category) && position <= total
+      ? `Question ${position} of ${total}` : `Question ${position}`;
   }
 }
 function applyLibraryView() {
@@ -522,7 +549,9 @@ function updateHome() {
     ? stats.complete ? `Perfect ${bookTotal()} complete` : stats.firstPassComplete
       ? `${stats.remaining} question${stats.remaining === 1 ? '' : 's'} to revisit (${stats.skipped} skipped)`
       : `Next: ${bookPosition(privateDeck?.manifest.questions.find(question => question.number === nextBookNumber(bookJourney, bookTotal())))}`
-    : `${count} question${count === 1 ? '' : 's'} in this set`;
+    : ['kanji','vocabulary'].includes(category)
+      ? `Next: question ${quickJourneyFor(category, deck).nextNumber}${quickJourneyFor(category, deck).nextNumber <= count ? ` of ${count}` : ` · ${count} available`}`
+      : `${count} question${count === 1 ? '' : 's'} in this set`;
   $('start').disabled = count === 0 || (category === 'book' && stats.complete);
   $('book-home-hero').hidden = category !== 'book' || !selectedCoverUrl();
   $('progress-art').hidden = category === 'book' && Boolean(selectedCoverUrl());
@@ -634,11 +663,20 @@ function renderBookProgress() {
 function renderQuestion() {
   stopAudio();
   clearPrivateImages();
+  const pending = category !== 'book' && round.resumePendingId
+    ? studyQuestions().find(question => question.id === round.resumePendingId && (category === 'all' || question.category === category))
+    : null;
   current = category === 'book'
     ? privateDeck?.manifest.questions.find(question => question.number === nextBookNumber(bookJourney, bookTotal()))
-    : nextRegularQuestion();
+    : pending || nextRegularQuestion();
   if (!current) {show('home'); return;}
-  if (category !== 'book') round.presented++;
+  if (category !== 'book') {
+    round.presented++;
+    round.position = round.quickJourney.nextNumber;
+    round.quickJourney.pendingId = current.id;
+    round.resumePendingId = null;
+    saveQuickJourney(category, round.quickJourney);
+  }
   round.lastId = current.id;
   answered = false;
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
@@ -649,8 +687,8 @@ function renderQuestion() {
   $('question-count').textContent = category === 'book'
     ? current.week && current.day ? bookPosition(current).toUpperCase() : `QUESTION ${current.number} / ${bookTotal()}`
     : category === 'kanji' || category === 'vocabulary'
-      ? `QUESTION ${String(round.presented).padStart(2,'0')} / ${round.total}`
-    : `QUESTION ${String(round.presented).padStart(2,'0')}`;
+      ? `QUESTION ${String(round.position).padStart(2,'0')}${round.position <= round.total ? ` / ${round.total}` : ` · ${round.total} AVAILABLE`}`
+    : `QUESTION ${String(round.position).padStart(2,'0')}`;
   const stats = bookStats();
   renderBookProgress();
   $('question-category').textContent = current.questionAsset
@@ -750,7 +788,9 @@ function startRound() {
   if (category === 'book' && bookStats().complete) return;
   write(LAST_STARTED_KEY,category==='book'?{category,bookId:selectedBookId}:{category});
   updateResume();
+  const quickJourney = category === 'book' ? null : quickJourneyFor(category, deck);
   round = {presented:0, answered:0, correct:0, missed:new Set(), skipped:new Set(), lastId:null,
+    quickJourney,resumePendingId:quickJourney?.pendingId ?? null,position:0,
     mixOffset:Math.floor(Math.random() * CATEGORIES.length),
     showExamOnCompletion:category === 'book' && isScoredExam() && !bookStats().firstPassComplete,
     total:deck.filter(q => q.category === category).length};
@@ -766,7 +806,7 @@ function skipQuestion() {
     bookJourney = recordBookSkip(bookJourney, current.number, bookTotal());
     write(bookJourneyKey(selectedBookId), bookJourney);
     if (firstPass) saveExamAnswer(current.number, null);
-  } else round.skipped.add(current.id);
+  } else {round.skipped.add(current.id);advanceQuickJourney();}
   if (round.showExamOnCompletion && bookStats().firstPassComplete) finishRound();
   else renderQuestion();
 }
@@ -787,7 +827,7 @@ function answer(index) {
     write(bookJourneyKey(selectedBookId), bookJourney);
     if (firstPass) saveExamAnswer(current.number, correct);
   }
-  else round.skipped.delete(current.id);
+  else {round.skipped.delete(current.id);advanceQuickJourney();}
   round.answered++;
   if (correct) {
     round.correct++;
