@@ -299,8 +299,23 @@ function renderPassageLayout(target, layout) {
     const section = element('section', 'jlpt-sample-letter');
     section.append(rich('p', 'jlpt-sample-letter-intro', layout.intro, layout.introRuby));
     const paper = element('div', 'jlpt-sample-letter-paper');
-    for (const [index, line] of layout.lines.entries())
-      paper.append(rich('p', 'jlpt-sample-letter-line', line, layout.lineRuby?.[index]));
+    for (const [index, line] of layout.lines.entries()) {
+      const lineNode = rich('p', 'jlpt-sample-letter-line', line, layout.lineRuby?.[index]);
+      const walker = document.createTreeWalker(lineNode, NodeFilter.SHOW_TEXT);
+      const textNodes = [];
+      while (walker.nextNode()) textNodes.push(walker.currentNode);
+      for (const textNode of textNodes) {
+        const parts = textNode.textContent.split(/(\[[5-9]\])/g);
+        if (parts.length === 1) continue;
+        const replacement = document.createDocumentFragment();
+        for (const part of parts) {
+          const number = /^\[([5-9])\]$/.exec(part);
+          replacement.append(number ? element('strong', 'jlpt-sample-letter-blank', number[1]) : document.createTextNode(part));
+        }
+        textNode.replaceWith(replacement);
+      }
+      paper.append(lineNode);
+    }
     paper.append(element('p', 'jlpt-sample-letter-date', layout.date));
     paper.append(element('p', 'jlpt-sample-letter-signature', layout.signature));
     section.append(paper);
