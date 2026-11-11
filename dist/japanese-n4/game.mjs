@@ -543,7 +543,8 @@ function renderExamReport(target) {
 
 function updateHome() {
   const deck = studyQuestions();
-  const count = deck.filter(q => category === 'all' || category === 'book' || q.category === category).length;
+  const scopedDeck = category === 'all' || category === 'book' ? deck : deck.filter(q => q.category === category);
+  const count = scopedDeck.length;
   const stats = bookStats();
   $('category-count').textContent = category === 'book'
     ? stats.complete ? `Perfect ${bookTotal()} complete` : stats.firstPassComplete
@@ -555,14 +556,21 @@ function updateHome() {
   $('start').disabled = count === 0 || (category === 'book' && stats.complete);
   $('book-home-hero').hidden = category !== 'book' || !selectedCoverUrl();
   $('progress-art').hidden = category === 'book' && Boolean(selectedCoverUrl());
+  $('progress-heading').textContent = category === 'book' ? 'BOOK PROGRESS'
+    : category === 'all' ? 'ALL QUICK PRACTICE' : `${LABELS[category].toUpperCase()} PROGRESS`;
+  const bookIds = category === 'book' ? new Set(deck.map(q => q.id)) : null;
+  const quickCategories = category !== 'book' && category !== 'all'
+    ? new Map([...STARTER_QUESTIONS,...bank.custom].map(q => [q.id,(bank.overrides[q.id] ?? q).category])) : null;
   const records = Object.entries(saved.progress)
-    .filter(([id, progress]) => (category === 'book' ? deck.some(q => q.id === id) : !id.startsWith('private-')) && progress && Number.isFinite(progress.seen))
+    .filter(([id, progress]) => (category === 'book' ? bookIds.has(id)
+      : category === 'all' ? !id.startsWith('private-') : quickCategories.get(id) === category)
+      && progress && Number.isFinite(progress.seen))
     .map(([, progress]) => progress);
   const total = records.reduce((n,p) => n + p.seen, 0);
   const correct = records.reduce((n,p) => n + p.correct, 0);
   $('stat-answered').textContent = total.toLocaleString();
   $('stat-accuracy').textContent = total ? `${Math.round(correct / total * 100)}%` : '—';
-  const needsReview = deck.filter(q => saved.progress[q.id]?.lapses > 0 && saved.progress[q.id].dueAt <= saved.turn).length;
+  const needsReview = scopedDeck.filter(q => saved.progress[q.id]?.lapses > 0 && saved.progress[q.id].dueAt <= saved.turn).length;
   $('review-note').textContent = category === 'book'
     ? stats.complete ? `Perfect ${bookTotal()}! Every book question has been answered correctly.`
       : stats.firstPassComplete ? `First pass complete. Revisit ${stats.remaining} question${stats.remaining === 1 ? '' : 's'} until all ${bookTotal()} are mastered.`
