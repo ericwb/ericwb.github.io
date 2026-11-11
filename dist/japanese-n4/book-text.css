@@ -19,6 +19,44 @@
 .jlpt-sample-letter-signature{padding-right:3em}
 .jlpt-sample-letter ruby{ruby-position:over;white-space:nowrap}
 .jlpt-sample-letter rt{font-size:.55em;letter-spacing:0;line-height:1}
+.jlpt-essay,.jlpt-note{color:#222}
+.jlpt-essay-intro,.jlpt-note-intro{margin:0 0 17px!important;color:#ecece6;font:400 clamp(17px,1.85vw,21px)/1.9 'Klee One','Hiragino Mincho ProN',serif!important;letter-spacing:.045em}
+.jlpt-essay-paper,.jlpt-note-paper{border:1.5px solid #777;background:#fff;padding:clamp(22px,3.4vw,48px);font:400 clamp(18px,1.8vw,22px)/2.05 'Klee One','Hiragino Mincho ProN',serif;letter-spacing:.045em}
+.jlpt-essay-paper h3,.jlpt-essay-paper p,.jlpt-note-paper p{font:inherit!important;color:#222!important;white-space:normal!important}
+.jlpt-essay-title{text-align:center;margin:0 0 .65em!important}
+.jlpt-essay-author{text-align:right;margin:0 0 2.4em!important}
+.jlpt-essay-paragraph{text-indent:1.5em;margin:0 0 .45em!important}
+.jlpt-essay-paragraph.is-flush{text-indent:0}
+.jlpt-essay-paragraph:last-child{margin-bottom:0!important}
+.jlpt-note-paper{position:relative;font-family:'Yomogi','Klee One','Hiragino Mincho ProN',serif;padding-bottom:38px}
+.jlpt-note-recipient{margin:0 0 1.15em!important;letter-spacing:.15em}
+.jlpt-note-paragraph{text-indent:1em;margin:0!important}
+.jlpt-note-signature{text-align:right;margin:1.3em 0 0!important}
+.jlpt-note-paper::after{content:'';position:absolute;right:-1px;bottom:-1px;width:30px;height:30px;background:linear-gradient(135deg,#fff 0 48%,#777 49% 52%,#fff 53%);clip-path:polygon(100% 0,100% 100%,0 100%)}
+.jlpt-essay ruby,.jlpt-note ruby{ruby-position:over;white-space:nowrap}
+.jlpt-essay rt,.jlpt-note rt{font-size:.54em;letter-spacing:0;line-height:1}
+.jlpt-prose{color:#222;background:#fff;padding:clamp(20px,2.8vw,36px);font:400 clamp(18px,1.75vw,21px)/2 'Klee One','Hiragino Mincho ProN',serif;letter-spacing:.04em}
+.jlpt-prose-paragraph{font:inherit!important;color:#222!important;text-indent:1.5em;margin:0 0 .75em!important;white-space:normal!important}
+.jlpt-prose-paragraph:last-child{margin-bottom:0!important}
+.jlpt-prose ruby{ruby-position:over;white-space:nowrap}
+.jlpt-prose rt{font-size:.54em;letter-spacing:0;line-height:1}
+.jlpt-park-notice,.jlpt-email{color:#222}
+.jlpt-park-intro,.jlpt-email-intro{margin:0 0 19px!important;color:#ecece6;font:400 clamp(17px,1.85vw,21px)/1.9 'Klee One','Hiragino Mincho ProN',serif!important}
+.jlpt-park-paper{position:relative;border:1.5px solid #888;background:#fff;padding:clamp(38px,4vw,60px) clamp(24px,4vw,44px);font:400 clamp(18px,1.7vw,21px)/1.9 'Klee One','Hiragino Mincho ProN',serif}
+.jlpt-park-paper::before{content:'';position:absolute;inset:17px;background:radial-gradient(circle at top left,#aaa 0 8px,transparent 9px),radial-gradient(circle at top right,#aaa 0 8px,transparent 9px),radial-gradient(circle at bottom left,#aaa 0 8px,transparent 9px),radial-gradient(circle at bottom right,#aaa 0 8px,transparent 9px);pointer-events:none}
+.jlpt-park-title{font:600 clamp(22px,2.25vw,26px)/1.6 'Klee One','Hiragino Mincho ProN',serif;text-align:center;margin:0 0 1.9em}
+.jlpt-park-list{list-style:none;margin:0;padding:0 0 0 1.8em}
+.jlpt-park-item{position:relative;margin:0 0 1.5em}
+.jlpt-park-item:last-child{margin-bottom:0}
+.jlpt-park-item::before{content:'◆';position:absolute;left:-1.6em}
+.jlpt-park-item p{font:inherit!important;color:#222!important;margin:0!important;white-space:normal!important}
+.jlpt-park-sublist{list-style:'・  ';padding-left:2em;margin:.4em 0 0}
+.jlpt-park-sublist li{padding-left:.3em}
+.jlpt-email-paper{border-block:4px solid #aaa;background:#fff;padding:clamp(25px,3vw,42px);font:400 clamp(18px,1.8vw,22px)/1.85 'Klee One','Hiragino Mincho ProN',serif}
+.jlpt-email-paper p{font:inherit!important;color:#222!important;white-space:normal!important}
+.jlpt-email-recipient{margin:0 0 2em!important}
+.jlpt-email-paragraph{margin:0!important}
+.jlpt-email-signature{margin:2em 0 0!important}
 .is-jlpt-sample .question-card h2.book-heading.book-text-heading,.is-jlpt-sample .book-choice{letter-spacing:.08em;word-spacing:.22em}
 .is-sample-handwriting .passage-wrap{background:#fff;color:#222;border:1px solid #777;padding:clamp(22px,3vw,36px)}
 .is-sample-handwriting .passage-wrap p{font:400 clamp(18px,1.8vw,22px)/2 'Klee One','Hiragino Mincho ProN',serif;letter-spacing:.08em;color:#222;margin:0}

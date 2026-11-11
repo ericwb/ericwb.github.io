@@ -295,6 +295,66 @@ function renderPassageLayout(target, layout) {
     renderBookQuestionText(node, value, ruby, focus);
     return node;
   };
+  if (layout.kind === 'jlpt-essay') {
+    const section = element('section', 'jlpt-essay');
+    if (layout.intro) section.append(rich('p', 'jlpt-essay-intro', layout.intro, layout.introRuby));
+    const paper = element('div', 'jlpt-essay-paper');
+    paper.append(rich('h3', 'jlpt-essay-title', layout.title, layout.titleRuby));
+    paper.append(rich('p', 'jlpt-essay-author', layout.author, layout.authorRuby));
+    for (const [index, paragraph] of layout.paragraphs.entries())
+      paper.append(rich('p', `jlpt-essay-paragraph${layout.paragraphIndents?.[index] === false ? ' is-flush' : ''}`, paragraph, layout.paragraphRuby?.[index]));
+    section.append(paper);
+    target.replaceChildren(section);
+    return;
+  }
+  if (layout.kind === 'jlpt-note') {
+    const section = element('section', 'jlpt-note');
+    section.append(rich('p', 'jlpt-note-intro', layout.intro, layout.introRuby));
+    const paper = element('div', 'jlpt-note-paper');
+    paper.append(rich('p', 'jlpt-note-recipient', layout.recipient, layout.recipientRuby));
+    for (const [index, paragraph] of layout.paragraphs.entries())
+      paper.append(rich('p', 'jlpt-note-paragraph', paragraph, layout.paragraphRuby?.[index]));
+    paper.append(rich('p', 'jlpt-note-signature', layout.signature, layout.signatureRuby));
+    section.append(paper);
+    target.replaceChildren(section);
+    return;
+  }
+  if (layout.kind === 'jlpt-prose') {
+    const section = element('section', 'jlpt-prose');
+    for (const [index, paragraph] of layout.paragraphs.entries())
+      section.append(rich('p', 'jlpt-prose-paragraph', paragraph, layout.paragraphRuby?.[index]));
+    target.replaceChildren(section);
+    return;
+  }
+  if (layout.kind === 'jlpt-park-notice') {
+    const section = element('section', 'jlpt-park-notice');
+    section.append(rich('p', 'jlpt-park-intro', layout.intro));
+    const paper = element('div', 'jlpt-park-paper');
+    paper.append(rich('h3', 'jlpt-park-title', layout.title));
+    const list = element('ul', 'jlpt-park-list');
+    for (const item of layout.items) {
+      const row = element('li', 'jlpt-park-item');
+      row.append(rich('p', '', item.text));
+      if (item.subitems?.length) {
+        const sublist = element('ul', 'jlpt-park-sublist');
+        for (const subitem of item.subitems) sublist.append(rich('li', '', subitem));
+        row.append(sublist);
+      }
+      list.append(row);
+    }
+    paper.append(list);section.append(paper);target.replaceChildren(section);
+    return;
+  }
+  if (layout.kind === 'jlpt-email') {
+    const section = element('section', 'jlpt-email');
+    section.append(rich('p', 'jlpt-email-intro', layout.intro));
+    const paper = element('div', 'jlpt-email-paper');
+    paper.append(rich('p', 'jlpt-email-recipient', layout.recipient));
+    for (const paragraph of layout.paragraphs) paper.append(rich('p', 'jlpt-email-paragraph', paragraph));
+    paper.append(rich('p', 'jlpt-email-signature', layout.signature));
+    section.append(paper);target.replaceChildren(section);
+    return;
+  }
   if (layout.kind === 'sample-letter') {
     const section = element('section', 'jlpt-sample-letter');
     section.append(rich('p', 'jlpt-sample-letter-intro', layout.intro, layout.introRuby));
@@ -1293,8 +1353,8 @@ document.addEventListener('keydown', event => {
 updateHome();
 show('home');
 const publicBookSpecs = [
-  {id:'jlpt-n4-2012', version:'verified-choice-11-14'},
-  {id:'jlpt-n4-2016', version:'printed-choice-layout'},
+  {id:'jlpt-n4-2012', version:'essay-layout'},
+  {id:'jlpt-n4-2016', version:'essay-layout'},
   {id:'jlpt-n4-sample', version:'choice-layout-and-word-spacing'},
   {id:'n4-paper-29-2021', version:'printed-choice-layout'},
   {id:'n4-paper-30-2022', version:'printed-choice-layout'},
