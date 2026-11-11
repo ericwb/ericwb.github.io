@@ -718,6 +718,8 @@ function renderQuestion() {
   $('play-view').classList.toggle('is-jlpt-workbook', Boolean(current.publicExam || current.bookStyle === 'jlpt'));
   $('play-view').classList.toggle('is-public-exam', Boolean(current.publicExam && (!current.questionText || current.imageChoices || current.spokenChoices && current.choiceCount === 3)));
   $('play-view').classList.toggle('is-sou-matome', isSouMatome());
+  const sampleHandwriting = /^jlpt-n4-sample-0(20|21|22|23|24)$/.test(current.id);
+  $('play-view').classList.toggle('is-sample-handwriting', sampleHandwriting);
   $('play-view').classList.remove('has-answer');
   $('question-count').textContent = category === 'book'
     ? current.week && current.day ? bookPosition(current).toUpperCase() : `QUESTION ${current.number} / ${bookTotal()}`
@@ -760,7 +762,14 @@ function renderQuestion() {
   $('book-rich-answer').hidden = true;
   $('book-explanation-image').hidden = true;
   if (current.questionAsset && !current.noPrintedQuestion) showPrivateImage($('book-question-image'), current.questionAsset);
-  if (current.passageRuby || current.passageFocus) renderBookQuestionText($('question-passage'), current.passage ?? '', current.passageRuby, current.passageFocus);
+  if (sampleHandwriting && current.passage) {
+    $('question-passage').replaceChildren(...current.passage.split('\n').map(paragraph => {
+      const span = document.createElement('span');
+      span.className = 'jlpt-sample-handwriting-paragraph';
+      span.textContent = paragraph;
+      return span;
+    }));
+  } else if (current.passageRuby || current.passageFocus) renderBookQuestionText($('question-passage'), current.passage ?? '', current.passageRuby, current.passageFocus);
   else $('question-passage').textContent = current.passage ?? '';
   $('question-passage').hidden = Boolean(current.passageLayout);
   $('passage-layout').hidden = !current.passageLayout;
