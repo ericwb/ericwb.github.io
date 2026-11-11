@@ -144,10 +144,10 @@ function applyLibraryView() {
   });
   $('library-search-wrap').hidden = libraryTab === 'quick';
   $('private-import').hidden = libraryTab === 'quick';
-  $('import-private-label').hidden = libraryTab !== 'books';
+  $('import-private-label').hidden = libraryTab === 'quick';
   $('library-empty').hidden = libraryTab === 'quick' || visible > 0;
   $('library-scroll-hint').hidden = libraryTab === 'quick' || visible < 3;
-  $('library-empty').textContent = searching ? 'No matching materials.' : libraryTab === 'books' ? 'No study books yet. Import a private deck below.' : 'No practice tests available.';
+  $('library-empty').textContent = searching ? 'No matching materials.' : libraryTab === 'books' ? 'No study books yet. Import a private deck below.' : 'No practice tests yet. Import a private deck below.';
   const selected = cards.find(card => card.dataset.bookId === selectedBookId && !card.hidden);
   $('launch-row').hidden = libraryTab !== 'quick' && !selected;
 }
