@@ -7,8 +7,6 @@
 .book-illustration{position:relative;overflow:hidden;max-width:100%;margin:0 0 15px;background:#fff}
 .book-illustration[hidden]{display:none}
 .book-illustration img{position:absolute;max-width:none;height:auto}
-.book-choice-crop{display:block;position:relative;overflow:hidden;max-width:100%;background:#fff;flex:none}
-.book-choice-crop img{display:block;position:absolute;max-width:none;height:auto}
 .jlpt-sample-letter{color:#242424}
 .jlpt-sample-letter-intro{margin:0 0 14px!important;color:#ecece6;font:400 clamp(17px,2vw,22px)/1.9 'Klee One','Hiragino Mincho ProN',serif!important;letter-spacing:.09em}
 .jlpt-sample-letter-paper{border:2px solid #7b7b78;background:#fff;padding:clamp(18px,3vw,35px);font:400 clamp(16px,1.55vw,18px)/2.45 'Klee One','Hiragino Mincho ProN',serif;letter-spacing:.08em}
@@ -21,6 +19,7 @@
 .jlpt-sample-letter-signature{padding-right:3em}
 .jlpt-sample-letter ruby{ruby-position:over;white-space:nowrap}
 .jlpt-sample-letter rt{font-size:.55em;letter-spacing:0;line-height:1}
+.is-jlpt-sample .question-card h2.book-heading.book-text-heading,.is-jlpt-sample .book-choice{letter-spacing:.08em;word-spacing:.22em}
 .is-sample-handwriting .passage-wrap{background:#fff;color:#222;border:1px solid #777;padding:clamp(22px,3vw,36px)}
 .is-sample-handwriting .passage-wrap p{font:400 clamp(18px,1.8vw,22px)/2 'Klee One','Hiragino Mincho ProN',serif;letter-spacing:.08em;color:#222;margin:0}
 .jlpt-sample-handwriting-paragraph{display:block;text-indent:1.4em;margin:0 0 .7em}

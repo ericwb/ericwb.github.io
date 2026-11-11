@@ -716,8 +716,9 @@ function renderQuestion() {
   answered = false;
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
   $('play-view').classList.toggle('is-jlpt-workbook', Boolean(current.publicExam || current.bookStyle === 'jlpt'));
-  $('play-view').classList.toggle('is-public-exam', Boolean(current.publicExam && (!current.questionText || current.imageChoices || current.spokenChoices && current.choiceCount === 3)));
+  $('play-view').classList.toggle('is-public-exam', Boolean(current.publicExam && (current.choiceColumns || !current.questionText || current.imageChoices || current.spokenChoices && current.choiceCount === 3)));
   $('play-view').classList.toggle('is-sou-matome', isSouMatome());
+  $('play-view').classList.toggle('is-jlpt-sample', current.id.startsWith('jlpt-n4-sample-'));
   const sampleHandwriting = /^jlpt-n4-sample-0(20|21|22|23|24)$/.test(current.id);
   $('play-view').classList.toggle('is-sample-handwriting', sampleHandwriting);
   $('play-view').classList.remove('has-answer');
@@ -742,7 +743,7 @@ function renderQuestion() {
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
   $('question-prompt').classList.toggle('jlpt-schedule-prompt', current.id === 'jlpt-n4-2016-069' || current.id === 'jlpt-n4-2016-070');
   $('book-original').hidden = !current.questionAsset || Boolean(current.noPrintedQuestion);
-  $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && (!current.questionText || current.imageChoices && !current.choiceRegions));
+  $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && (!current.questionText || current.imageChoices));
   $('book-original').querySelector('summary').textContent = current.publicExam ? 'Printed question' : 'View original printed question';
   $('question-source').hidden = !current.publicExam || !privateDeck?.manifest.sourceUrl;
   const illustration = $('book-illustration');
@@ -786,28 +787,14 @@ function renderQuestion() {
     : current.id.startsWith('word-vocabulary-') ? 'Choose the written word · press 1–4 · S to skip'
     : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip';
   const choices = $('choices'); choices.replaceChildren();
-  choices.style.setProperty('--exam-choice-count', String(current.choiceCount || 4));
+  choices.style.setProperty('--exam-choice-count', String(current.choiceColumns || current.choiceCount || 4));
   if (current.questionAsset) {
     shownAnswer = current.answer;
     for (let index = 0; index < current.choiceCount; index++) {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'choice book-choice';
       if (current.imageChoices) {
-        if (current.choiceRegions?.[index]) {
-          const region = current.choiceRegions[index];
-          const crop = document.createElement('span');
-          crop.className = 'book-choice-crop';
-          crop.style.width = `${region.width}px`;
-          crop.style.aspectRatio = `${region.width} / ${region.height}`;
-          const image = document.createElement('img');
-          image.alt = '';
-          image.style.width = `${region.pageWidth / region.width * 100}%`;
-          image.style.left = `${-region.x / region.width * 100}%`;
-          image.style.top = `${-region.y / region.height * 100}%`;
-          showPrivateImage(image, current.questionAsset);
-          crop.append(image);
-          button.append(crop);
-        } else button.textContent = String(index + 1);
+        button.textContent = String(index + 1);
         button.setAttribute('aria-label', `Answer choice ${index + 1}`);
       } else if (current.questionText) {
         const content = document.createElement('span');
@@ -1285,7 +1272,7 @@ show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'short-title'},
   {id:'jlpt-n4-2016', version:'2018-title'},
-  {id:'jlpt-n4-sample', version:'printed-choices-and-letter'},
+  {id:'jlpt-n4-sample', version:'choice-layout-and-word-spacing'},
   {id:'n4-paper-29-2021', version:'printed-question-labels'},
   {id:'n4-paper-30-2022', version:'printed-question-labels'},
 ];
