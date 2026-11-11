@@ -339,23 +339,40 @@ function renderPassageLayout(target, layout) {
   }
   if (layout.kind === 'jlpt-prose') {
     const section = element('section', 'jlpt-prose');
-    for (const [index, paragraph] of layout.paragraphs.entries())
-      section.append(rich('p', 'jlpt-prose-paragraph', paragraph, layout.paragraphRuby?.[index]));
+    for (const [index, paragraph] of layout.paragraphs.entries()) {
+      const line = rich('p', 'jlpt-prose-paragraph', paragraph, layout.paragraphRuby?.[index]);
+      for (const marker of layout.markers?.filter(item => item.paragraph === index) || []) {
+        const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const textNode = walker.currentNode;
+          const at = textNode.textContent.indexOf(marker.text);
+          if (at < 0) continue;
+          const replacement = document.createDocumentFragment();
+          replacement.append(document.createTextNode(textNode.textContent.slice(0, at)));
+          const reference = element('span', 'jlpt-prose-reference');
+          reference.append(element('u', '', marker.text), element('small', '', marker.number));
+          replacement.append(reference, document.createTextNode(textNode.textContent.slice(at + marker.text.length)));
+          textNode.replaceWith(replacement);
+          break;
+        }
+      }
+      section.append(line);
+    }
     target.replaceChildren(section);
     return;
   }
   if (layout.kind === 'jlpt-park-notice') {
     const section = element('section', 'jlpt-park-notice');
-    section.append(rich('p', 'jlpt-park-intro', layout.intro));
+    section.append(rich('p', 'jlpt-park-intro', layout.intro, layout.introRuby));
     const paper = element('div', 'jlpt-park-paper');
-    paper.append(rich('h3', 'jlpt-park-title', layout.title));
+    paper.append(rich('h3', 'jlpt-park-title', layout.title, layout.titleRuby));
     const list = element('ul', 'jlpt-park-list');
-    for (const item of layout.items) {
+    for (const [index, item] of layout.items.entries()) {
       const row = element('li', 'jlpt-park-item');
-      row.append(rich('p', '', item.text));
+      row.append(rich('p', '', item.text, layout.itemRuby?.[index]));
       if (item.subitems?.length) {
         const sublist = element('ul', 'jlpt-park-sublist');
-        for (const subitem of item.subitems) sublist.append(rich('li', '', subitem));
+        for (const [subindex, subitem] of item.subitems.entries()) sublist.append(rich('li', '', subitem, layout.subitemRuby?.[index]?.[subindex]));
         row.append(sublist);
       }
       list.append(row);
@@ -365,11 +382,11 @@ function renderPassageLayout(target, layout) {
   }
   if (layout.kind === 'jlpt-email') {
     const section = element('section', 'jlpt-email');
-    section.append(rich('p', 'jlpt-email-intro', layout.intro));
+    section.append(rich('p', 'jlpt-email-intro', layout.intro, layout.introRuby));
     const paper = element('div', 'jlpt-email-paper');
-    paper.append(rich('p', 'jlpt-email-recipient', layout.recipient));
-    for (const paragraph of layout.paragraphs) paper.append(rich('p', 'jlpt-email-paragraph', paragraph));
-    paper.append(rich('p', 'jlpt-email-signature', layout.signature));
+    paper.append(rich('p', 'jlpt-email-recipient', layout.recipient, layout.recipientRuby));
+    for (const [index, paragraph] of layout.paragraphs.entries()) paper.append(rich('p', 'jlpt-email-paragraph', paragraph, layout.paragraphRuby?.[index]));
+    paper.append(rich('p', 'jlpt-email-signature', layout.signature, layout.signatureRuby));
     section.append(paper);target.replaceChildren(section);
     return;
   }
@@ -459,23 +476,23 @@ function renderPassageLayout(target, layout) {
   }
   if (layout.kind === 'sports-notice') {
     const notice = element('section', 'book-sports-notice');
-    notice.append(element('h3', '', layout.title), element('p', 'book-sports-date', layout.date),
-      element('p', '', `場所　${layout.venue}`), element('p', '', layout.intro));
+    notice.append(rich('h3', '', layout.title, layout.titleRuby), rich('p', 'book-sports-date', layout.date, layout.dateRuby),
+      element('p', '', `場所　${layout.venue}`), rich('p', '', layout.intro, layout.introRuby));
     const wrap = element('div', 'book-notice-table-wrap');
     const table = element('table', 'book-notice-table');
     const head = element('thead');
     const header = element('tr');
-    for (const label of layout.columns) header.append(element('th', '', label));
+    for (const [index, label] of layout.columns.entries()) header.append(rich('th', '', label, layout.columnRuby?.[index]));
     head.append(header);
     const body = element('tbody');
-    for (const row of layout.rows) {
+    for (const [rowIndex, row] of layout.rows.entries()) {
       const tr = element('tr');
-      for (const value of row) tr.append(element('td', '', value));
+      for (const [cellIndex, value] of row.entries()) tr.append(rich('td', '', value, layout.cellRuby?.[rowIndex]?.[cellIndex]));
       body.append(tr);
     }
     table.append(head, body); wrap.append(table); notice.append(wrap);
-    for (const note of layout.notes) notice.append(element('p', 'book-notice-note', note));
-    notice.append(element('p', 'book-notice-note', layout.footer));
+    for (const [index, note] of layout.notes.entries()) notice.append(rich('p', 'book-notice-note', note, layout.noteRuby?.[index]));
+    if (layout.footer) notice.append(rich('p', 'book-sports-footer', layout.footer, layout.footerRuby));
     target.replaceChildren(notice);
     return;
   }
@@ -1381,7 +1398,7 @@ document.addEventListener('keydown', event => {
 updateHome();
 show('home');
 const publicBookSpecs = [
-  {id:'jlpt-n4-2012', version:'essay-furigana-boxes'},
+  {id:'jlpt-n4-2012', version:'reading-ruby-markers'},
   {id:'jlpt-n4-2016', version:'essay-layout'},
   {id:'jlpt-n4-sample', version:'choice-layout-and-word-spacing'},
   {id:'n4-paper-29-2021', version:'printed-choice-layout'},

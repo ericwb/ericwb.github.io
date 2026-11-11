@@ -41,6 +41,11 @@
 .jlpt-prose-paragraph:last-child{margin-bottom:0!important}
 .jlpt-prose ruby{ruby-position:over;white-space:nowrap}
 .jlpt-prose rt{font-size:.54em;letter-spacing:0;line-height:1}
+.jlpt-prose-reference{display:inline-block;position:relative;white-space:nowrap;padding-bottom:.55em;text-indent:0}
+.jlpt-prose-reference u{text-decoration-thickness:1.5px;text-underline-offset:4px}
+.jlpt-prose-reference small{position:absolute;left:50%;bottom:-.18em;transform:translateX(-50%);font:400 .6em/1 'Klee One','Hiragino Mincho ProN',serif}
+.jlpt-note ruby,.jlpt-park-notice ruby,.jlpt-email ruby{ruby-position:over;white-space:nowrap}
+.jlpt-note rt,.jlpt-park-notice rt,.jlpt-email rt{font-size:.54em;line-height:1}
 .jlpt-park-notice,.jlpt-email{color:#222}
 .jlpt-park-intro,.jlpt-email-intro{margin:0 0 19px!important;color:#ecece6;font:400 clamp(17px,1.85vw,21px)/1.9 'Klee One','Hiragino Mincho ProN',serif!important}
 .jlpt-park-paper{position:relative;border:1.5px solid #888;background:#fff;padding:clamp(38px,4vw,60px) clamp(24px,4vw,44px);font:400 clamp(18px,1.7vw,21px)/1.9 'Klee One','Hiragino Mincho ProN',serif}
@@ -100,6 +105,9 @@
 .book-sports-date{text-align:center}
 .book-sports-notice .book-notice-table-wrap{margin:18px 0}
 .book-sports-notice .book-notice-table{min-width:620px}
+.book-sports-notice ruby{ruby-position:over;white-space:nowrap}
+.book-sports-notice rt{font-size:.54em;line-height:1}
+.book-sports-footer{text-align:right}
 .jlpt-printed-layout{background:#fff;color:#202321;border:1px solid #ccd0cf;padding:clamp(18px,3vw,32px);font:500 clamp(15px,1.55vw,18px)/1.75 'Noto Sans JP',sans-serif}
 .jlpt-printed-layout h3{text-align:center;font:700 clamp(20px,2.2vw,25px)/1.5 'Noto Sans JP',sans-serif;margin:10px 0 22px}
 .jlpt-printed-layout p{margin:10px 0;white-space:pre-wrap}
