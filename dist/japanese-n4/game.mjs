@@ -295,14 +295,32 @@ function renderPassageLayout(target, layout) {
     renderBookQuestionText(node, value, ruby, focus);
     return node;
   };
+  const decorateEssayBlanks = node => {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (walker.nextNode()) textNodes.push(walker.currentNode);
+    for (const textNode of textNodes) {
+      const parts = textNode.textContent.split(/(【\d+】|\[\d+\])/g);
+      if (parts.length === 1) continue;
+      const replacement = document.createDocumentFragment();
+      for (const part of parts) {
+        const number = /^(?:【|\[)(\d+)(?:】|\])$/.exec(part);
+        replacement.append(number ? element('strong', 'jlpt-essay-blank', number[1]) : document.createTextNode(part));
+      }
+      textNode.replaceWith(replacement);
+    }
+  };
   if (layout.kind === 'jlpt-essay') {
     const section = element('section', 'jlpt-essay');
     if (layout.intro) section.append(rich('p', 'jlpt-essay-intro', layout.intro, layout.introRuby));
     const paper = element('div', 'jlpt-essay-paper');
     paper.append(rich('h3', 'jlpt-essay-title', layout.title, layout.titleRuby));
     paper.append(rich('p', 'jlpt-essay-author', layout.author, layout.authorRuby));
-    for (const [index, paragraph] of layout.paragraphs.entries())
-      paper.append(rich('p', `jlpt-essay-paragraph${layout.paragraphIndents?.[index] === false ? ' is-flush' : ''}`, paragraph, layout.paragraphRuby?.[index]));
+    for (const [index, paragraph] of layout.paragraphs.entries()) {
+      const line = rich('p', `jlpt-essay-paragraph${layout.paragraphIndents?.[index] === false ? ' is-flush' : ''}`, paragraph, layout.paragraphRuby?.[index]);
+      decorateEssayBlanks(line);
+      paper.append(line);
+    }
     section.append(paper);
     target.replaceChildren(section);
     return;
@@ -706,6 +724,13 @@ function renderBookQuestionText(target, value, annotations = [], focus = '') {
   target.replaceChildren(...parts);
 }
 
+function elementChoiceNumber(number) {
+  const label = document.createElement('span');
+  label.className = 'book-choice-index';
+  label.textContent = number;
+  return label;
+}
+
 function nextRegularQuestion() {
   const deck = studyQuestions();
   let available = deck.filter(question => !round.skipped.has(question.id));
@@ -797,6 +822,8 @@ function renderQuestion() {
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
   $('play-view').classList.toggle('is-jlpt-workbook', Boolean(current.publicExam || current.bookStyle === 'jlpt'));
   $('play-view').classList.toggle('is-public-exam', Boolean((current.publicExam || current.bookStyle === 'jlpt') && (choiceColumns || !current.questionText || current.imageChoices || current.spokenChoices && current.choiceCount === 3)));
+  $('play-view').classList.toggle('is-single-column-text-choices', Boolean(choiceColumns === 1 && current.questionText && !current.imageChoices && !current.spokenChoices));
+  $('play-view').classList.toggle('is-printed-essay-choices', Boolean(current.id.startsWith('jlpt-n4-2012-0') && current.passageLayout?.kind === 'jlpt-essay'));
   $('play-view').classList.toggle('is-sou-matome', isSouMatome());
   $('play-view').classList.toggle('is-jlpt-sample', current.id.startsWith('jlpt-n4-sample-'));
   const sampleHandwriting = /^jlpt-n4-sample-0(20|21|22|23|24)$/.test(current.id);
@@ -883,6 +910,7 @@ function renderQuestion() {
         const content = document.createElement('span');
         renderBookQuestionText(content, current.questionText.choices[index], current.questionText.choiceRuby?.[index], current.questionText.choiceFocus?.[index]);
         if (current.spokenChoices) button.append(content);
+        else if (choiceColumns === 1) button.append(elementChoiceNumber(index + 1), content);
         else button.append(document.createTextNode(`${index + 1}  `), content);
       } else button.textContent = current.publicExam ? String(index + 1) : `Choice ${index + 1}`;
       if (current.publicExam) button.setAttribute('aria-label', `Answer choice ${index + 1}`);
@@ -1353,7 +1381,7 @@ document.addEventListener('keydown', event => {
 updateHome();
 show('home');
 const publicBookSpecs = [
-  {id:'jlpt-n4-2012', version:'essay-layout'},
+  {id:'jlpt-n4-2012', version:'essay-furigana-boxes'},
   {id:'jlpt-n4-2016', version:'essay-layout'},
   {id:'jlpt-n4-sample', version:'choice-layout-and-word-spacing'},
   {id:'n4-paper-29-2021', version:'printed-choice-layout'},

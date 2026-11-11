@@ -20,14 +20,15 @@
 .jlpt-sample-letter ruby{ruby-position:over;white-space:nowrap}
 .jlpt-sample-letter rt{font-size:.55em;letter-spacing:0;line-height:1}
 .jlpt-essay,.jlpt-note{color:#222}
-.jlpt-essay-intro,.jlpt-note-intro{margin:0 0 17px!important;color:#ecece6;font:400 clamp(17px,1.85vw,21px)/1.9 'Klee One','Hiragino Mincho ProN',serif!important;letter-spacing:.045em}
-.jlpt-essay-paper,.jlpt-note-paper{border:1.5px solid #777;background:#fff;padding:clamp(22px,3.4vw,48px);font:400 clamp(18px,1.8vw,22px)/2.05 'Klee One','Hiragino Mincho ProN',serif;letter-spacing:.045em}
+.jlpt-essay-intro,.jlpt-note-intro{margin:0 0 17px!important;color:#ecece6;font:400 clamp(17px,1.85vw,21px)/1.9 'Klee One','Hiragino Mincho ProN',serif!important;letter-spacing:.045em;word-spacing:.25em}
+.jlpt-essay-paper,.jlpt-note-paper{border:1.5px solid #777;background:#fff;padding:clamp(22px,3.4vw,48px);font:400 clamp(18px,1.8vw,22px)/2.05 'Klee One','Hiragino Mincho ProN',serif;letter-spacing:.045em;word-spacing:.25em}
 .jlpt-essay-paper h3,.jlpt-essay-paper p,.jlpt-note-paper p{font:inherit!important;color:#222!important;white-space:normal!important}
 .jlpt-essay-title{text-align:center;margin:0 0 .65em!important}
 .jlpt-essay-author{text-align:right;margin:0 0 2.4em!important}
 .jlpt-essay-paragraph{text-indent:1.5em;margin:0 0 .45em!important}
 .jlpt-essay-paragraph.is-flush{text-indent:0}
 .jlpt-essay-paragraph:last-child{margin-bottom:0!important}
+.jlpt-essay-blank{display:inline-grid;place-items:center;box-sizing:border-box;min-width:3.1em;height:1.5em;margin:0 .14em;border:1.5px solid #777;color:#161616;font:800 .88em/1 'Noto Sans JP',sans-serif;letter-spacing:0;text-indent:0;vertical-align:middle;white-space:nowrap}
 .jlpt-note-paper{position:relative;font-family:'Yomogi','Klee One','Hiragino Mincho ProN',serif;padding-bottom:38px}
 .jlpt-note-recipient{margin:0 0 1.15em!important;letter-spacing:.15em}
 .jlpt-note-paragraph{text-indent:1em;margin:0!important}
@@ -65,6 +66,9 @@
 .is-sample-handwriting .question-card h2.book-heading.book-text-heading{font:400 clamp(20px,2.1vw,25px)/1.8 'Klee One','Hiragino Mincho ProN',serif;letter-spacing:.04em}
 .is-sample-handwriting .book-choice{font:400 clamp(18px,1.7vw,22px)/1.6 'Klee One','Hiragino Mincho ProN',serif;letter-spacing:.04em}
 .book-choice{justify-content:flex-start;text-align:left;white-space:pre-wrap;font:600 clamp(16px,1.7vw,21px)/1.5 'Noto Sans JP',sans-serif;padding:12px 16px}
+#play-view.is-public-exam.is-single-column-text-choices .book-choice{justify-content:flex-start;text-align:left;padding-left:clamp(16px,3vw,30px)}
+.book-choice-index{flex:none;min-width:2.35em;text-align:left}
+#play-view.is-printed-essay-choices .book-choice{font:400 clamp(18px,1.8vw,22px)/1.55 'Klee One','Hiragino Mincho ProN',serif;letter-spacing:.04em;word-spacing:.2em}
 .is-book #feedback-explanation{white-space:pre-wrap}
 #passage-layout:not([hidden]){margin-top:12px}
 .book-notice{background:#f6f4ed;color:#172124;border:2px solid #a8aba8;box-shadow:0 4px 16px #0003;padding:clamp(16px,3vw,27px);font:500 clamp(14px,1.45vw,17px)/1.7 'Noto Sans JP',sans-serif}
