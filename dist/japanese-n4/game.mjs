@@ -819,6 +819,7 @@ function renderQuestion() {
         button.textContent = String(index + 1);
         button.setAttribute('aria-label', `Answer choice ${index + 1}`);
       } else if (current.questionText) {
+        if (!current.spokenChoices) button.classList.add('has-answer-text');
         const content = document.createElement('span');
         renderBookQuestionText(content, current.questionText.choices[index], current.questionText.choiceRuby?.[index], current.questionText.choiceFocus?.[index]);
         if (current.spokenChoices) button.append(content);
