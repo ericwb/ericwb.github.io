@@ -295,6 +295,18 @@ function renderPassageLayout(target, layout) {
     renderBookQuestionText(node, value, ruby, focus);
     return node;
   };
+  if (layout.kind === 'sample-letter') {
+    const section = element('section', 'jlpt-sample-letter');
+    section.append(rich('p', 'jlpt-sample-letter-intro', layout.intro, layout.introRuby));
+    const paper = element('div', 'jlpt-sample-letter-paper');
+    for (const [index, line] of layout.lines.entries())
+      paper.append(rich('p', 'jlpt-sample-letter-line', line, layout.lineRuby?.[index]));
+    paper.append(element('p', 'jlpt-sample-letter-date', layout.date));
+    paper.append(element('p', 'jlpt-sample-letter-signature', layout.signature));
+    section.append(paper);
+    target.append(section);
+    return;
+  }
   if (layout.kind === 'jlpt-layout') {
     const notice = element('section', `jlpt-printed-layout ${layout.variant || ''}`);
     if (layout.masthead) notice.append(rich('p', 'jlpt-layout-masthead', layout.masthead));
@@ -713,7 +725,7 @@ function renderQuestion() {
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
   $('question-prompt').classList.toggle('jlpt-schedule-prompt', current.id === 'jlpt-n4-2016-069' || current.id === 'jlpt-n4-2016-070');
   $('book-original').hidden = !current.questionAsset || Boolean(current.noPrintedQuestion);
-  $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && (!current.questionText || current.imageChoices));
+  $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && (!current.questionText || current.imageChoices && !current.choiceRegions));
   $('book-original').querySelector('summary').textContent = current.publicExam ? 'Printed question' : 'View original printed question';
   $('question-source').hidden = !current.publicExam || !privateDeck?.manifest.sourceUrl;
   const illustration = $('book-illustration');
@@ -757,7 +769,21 @@ function renderQuestion() {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'choice book-choice';
       if (current.imageChoices) {
-        button.textContent = String(index + 1);
+        if (current.choiceRegions?.[index]) {
+          const region = current.choiceRegions[index];
+          const crop = document.createElement('span');
+          crop.className = 'book-choice-crop';
+          crop.style.width = `${region.width}px`;
+          crop.style.aspectRatio = `${region.width} / ${region.height}`;
+          const image = document.createElement('img');
+          image.alt = '';
+          image.style.width = `${region.pageWidth / region.width * 100}%`;
+          image.style.left = `${-region.x / region.width * 100}%`;
+          image.style.top = `${-region.y / region.height * 100}%`;
+          showPrivateImage(image, current.questionAsset);
+          crop.append(image);
+          button.append(crop);
+        } else button.textContent = String(index + 1);
         button.setAttribute('aria-label', `Answer choice ${index + 1}`);
       } else if (current.questionText) {
         const content = document.createElement('span');
@@ -1235,7 +1261,7 @@ show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'short-title'},
   {id:'jlpt-n4-2016', version:'2018-title'},
-  {id:'jlpt-n4-sample', version:'sample-questions-2009-title'},
+  {id:'jlpt-n4-sample', version:'printed-choices-and-letter'},
   {id:'n4-paper-29-2021', version:'printed-question-labels'},
   {id:'n4-paper-30-2022', version:'printed-question-labels'},
 ];
