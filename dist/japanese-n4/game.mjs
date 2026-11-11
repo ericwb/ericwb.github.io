@@ -695,6 +695,25 @@ function renderBookProgress() {
   track.setAttribute('aria-label', `${seen - missed.size - skipped.size} correct, ${missed.size} incorrect, ${skipped.size} skipped, ${total - seen} unanswered of ${total} questions`);
 }
 
+function examChoiceColumns(question) {
+  if (question.choiceColumns) return question.choiceColumns;
+  if (question.bookStyle !== 'jlpt') return null;
+  if (question.spokenChoices || question.choiceCount === 3) return 3;
+  if (question.imageChoices) return 2;
+  const section = `${question.sourceSection || ''} ${question.sectionLabel || ''}`.toLowerCase();
+  const choices = Array.isArray(question.questionText?.choices) ? question.questionText.choices : [];
+  const longest = Math.max(0, ...choices.map(choice => String(choice?.text ?? choice ?? '').length));
+  if (question.category === 'reading' || question.category === 'listening') return 1;
+  if (question.category === 'vocabulary') {
+    if (/problem [45]|section 6/.test(section) || longest > 15) return 1;
+    return longest > 6 ? 2 : 4;
+  }
+  if (/problem 2/.test(section)) return 2;
+  if (/problem 3|section 7/.test(section)) return longest > 5 ? 2 : 4;
+  if (longest > 13) return 1;
+  return longest > 6 ? 2 : 4;
+}
+
 function renderQuestion() {
   stopAudio();
   clearPrivateImages();
@@ -714,9 +733,10 @@ function renderQuestion() {
   }
   round.lastId = current.id;
   answered = false;
+  const choiceColumns = examChoiceColumns(current);
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
   $('play-view').classList.toggle('is-jlpt-workbook', Boolean(current.publicExam || current.bookStyle === 'jlpt'));
-  $('play-view').classList.toggle('is-public-exam', Boolean(current.publicExam && (current.choiceColumns || !current.questionText || current.imageChoices || current.spokenChoices && current.choiceCount === 3)));
+  $('play-view').classList.toggle('is-public-exam', Boolean((current.publicExam || current.bookStyle === 'jlpt') && (choiceColumns || !current.questionText || current.imageChoices || current.spokenChoices && current.choiceCount === 3)));
   $('play-view').classList.toggle('is-sou-matome', isSouMatome());
   $('play-view').classList.toggle('is-jlpt-sample', current.id.startsWith('jlpt-n4-sample-'));
   const sampleHandwriting = /^jlpt-n4-sample-0(20|21|22|23|24)$/.test(current.id);
@@ -787,7 +807,7 @@ function renderQuestion() {
     : current.id.startsWith('word-vocabulary-') ? 'Choose the written word · press 1–4 · S to skip'
     : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip';
   const choices = $('choices'); choices.replaceChildren();
-  choices.style.setProperty('--exam-choice-count', String(current.choiceColumns || current.choiceCount || 4));
+  choices.style.setProperty('--exam-choice-count', String(choiceColumns || current.choiceCount || 4));
   if (current.questionAsset) {
     shownAnswer = current.answer;
     for (let index = 0; index < current.choiceCount; index++) {
@@ -1270,11 +1290,11 @@ document.addEventListener('keydown', event => {
 updateHome();
 show('home');
 const publicBookSpecs = [
-  {id:'jlpt-n4-2012', version:'short-title'},
-  {id:'jlpt-n4-2016', version:'2018-title'},
+  {id:'jlpt-n4-2012', version:'printed-choice-layout'},
+  {id:'jlpt-n4-2016', version:'printed-choice-layout'},
   {id:'jlpt-n4-sample', version:'choice-layout-and-word-spacing'},
-  {id:'n4-paper-29-2021', version:'printed-question-labels'},
-  {id:'n4-paper-30-2022', version:'printed-question-labels'},
+  {id:'n4-paper-29-2021', version:'printed-choice-layout'},
+  {id:'n4-paper-30-2022', version:'printed-choice-layout'},
 ];
 Promise.allSettled([
   loadPrivateDecks(),
