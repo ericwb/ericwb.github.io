@@ -750,7 +750,9 @@ function renderQuestion() {
   const stats = bookStats();
   renderBookProgress();
   $('question-category').textContent = current.questionAsset
-    ? (current.sectionLabel?.toUpperCase() || `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`)
+    ? (current.sectionLabel
+      ? `${current.sectionLabel}${/\bquestion\s+\d+/i.test(current.sectionLabel) ? '' : ` · Question ${current.localQuestion || current.number}`}`.toUpperCase()
+      : `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`)
     : current.id.startsWith('word-kanji-') ? 'KANJI · CHOOSE THE READING'
     : current.id.startsWith('word-vocabulary-') ? 'VOCABULARY · CHOOSE THE WRITTEN WORD'
     : LABELS[current.category].toUpperCase();
@@ -1290,7 +1292,7 @@ document.addEventListener('keydown', event => {
 updateHome();
 show('home');
 const publicBookSpecs = [
-  {id:'jlpt-n4-2012', version:'printed-choice-layout'},
+  {id:'jlpt-n4-2012', version:'ocr-choice-11-14'},
   {id:'jlpt-n4-2016', version:'printed-choice-layout'},
   {id:'jlpt-n4-sample', version:'choice-layout-and-word-spacing'},
   {id:'n4-paper-29-2021', version:'printed-choice-layout'},
