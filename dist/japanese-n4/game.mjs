@@ -477,7 +477,7 @@ function renderPassageLayout(target, layout) {
   if (layout.kind === 'sports-notice') {
     const notice = element('section', 'book-sports-notice');
     notice.append(rich('h3', '', layout.title, layout.titleRuby), rich('p', 'book-sports-date', layout.date, layout.dateRuby),
-      element('p', '', `場所　${layout.venue}`), rich('p', '', layout.intro, layout.introRuby));
+      element('p', 'book-sports-venue', `場所　${layout.venue}`), rich('p', '', layout.intro, layout.introRuby));
     const wrap = element('div', 'book-notice-table-wrap');
     const table = element('table', 'book-notice-table');
     const head = element('thead');
@@ -487,11 +487,28 @@ function renderPassageLayout(target, layout) {
     const body = element('tbody');
     for (const [rowIndex, row] of layout.rows.entries()) {
       const tr = element('tr');
-      for (const [cellIndex, value] of row.entries()) tr.append(rich('td', '', value, layout.cellRuby?.[rowIndex]?.[cellIndex]));
+      for (const [cellIndex, value] of row.entries()) {
+        if (cellIndex === 0 && rowIndex > 0 && layout.rows[rowIndex - 1][0] === value) continue;
+        const cell = rich('td', cellIndex === 0 ? 'book-sports-group' : '', value, layout.cellRuby?.[rowIndex]?.[cellIndex]);
+        if (cellIndex === 0) {
+          let span = 1;
+          while (layout.rows[rowIndex + span]?.[0] === value) span++;
+          cell.rowSpan = span;
+        }
+        tr.append(cell);
+      }
       body.append(tr);
     }
     table.append(head, body); wrap.append(table); notice.append(wrap);
-    for (const [index, note] of layout.notes.entries()) notice.append(rich('p', 'book-notice-note', note, layout.noteRuby?.[index]));
+    if (layout.noteBlocks) {
+      const notes = element('div', 'book-sports-notes');
+      for (const block of layout.noteBlocks) {
+        const group = element('div', `book-sports-note${block.warning ? ' is-warning' : ''}`);
+        for (const line of block.lines) group.append(rich('p', `book-sports-note-line indent-${line.indent || 0}`, line.text, line.ruby));
+        notes.append(group);
+      }
+      notice.append(notes);
+    } else for (const [index, note] of layout.notes.entries()) notice.append(rich('p', 'book-notice-note', note, layout.noteRuby?.[index]));
     if (layout.footer) notice.append(rich('p', 'book-sports-footer', layout.footer, layout.footerRuby));
     target.replaceChildren(notice);
     return;
@@ -1398,7 +1415,7 @@ document.addEventListener('keydown', event => {
 updateHome();
 show('home');
 const publicBookSpecs = [
-  {id:'jlpt-n4-2012', version:'reading-ruby-markers'},
+  {id:'jlpt-n4-2012', version:'source-verified-reading'},
   {id:'jlpt-n4-2016', version:'essay-layout'},
   {id:'jlpt-n4-sample', version:'choice-layout-and-word-spacing'},
   {id:'n4-paper-29-2021', version:'printed-choice-layout'},
