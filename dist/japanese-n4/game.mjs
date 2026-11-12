@@ -1256,15 +1256,13 @@ function downloadTemplate() {
 
 function updatePrivateDeck() {
   const count = privateDeck?.manifest.questions.length ?? 0;
-  const questionTextCount = privateDeck?.manifest.questions.filter(question => question.questionText).length ?? 0;
-  const privateCount = [...privateDecks.values()].filter(deck => !deck.publicBase).length;
   $('remove-private-deck').hidden = count === 0 || Boolean(privateDeck.publicBase);
   $('reset-book-progress').hidden = count === 0;
   $('book-source').hidden = !privateDeck?.publicBase || !privateDeck?.manifest.sourceUrl;
   $('private-deck-status').textContent = count
     ? privateDeck.publicBase
       ? `${bookTitle(privateDeck)}: ${count} questions. Your answers and progress stay in this browser.`
-      : `${privateCount} private book${privateCount === 1 ? '' : 's'} in this browser. Selected: ${bookTitle(privateDeck)} (${count} questions). ${questionTextCount === count ? 'Text questions with original scans available.' : 'Questions and printed answer keys appear as scan crops.'}`
+      : ''
     : 'Import a local book deck to practice it here. Files stay in this browser and are never uploaded.';
   updateHome();
 }

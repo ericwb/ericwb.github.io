@@ -31,3 +31,4 @@ main{width:min(1300px,100%);margin:auto;padding:28px 32px 60px}.page-head{displa
 #play-view .book-choice.has-answer-text{justify-content:flex-start;text-align:left}
 @media(max-width:680px){#play-view.is-public-exam #choices{grid-template-columns:repeat(min(2,var(--exam-choice-count)),minmax(0,1fr))}}
 @media(max-width:430px){#play-view.is-public-exam #choices{grid-template-columns:minmax(0,1fr)}}
+.private-import p:empty{display:none}
