@@ -692,6 +692,7 @@ function updateHome() {
       : `${count} question${count === 1 ? '' : 's'} in this set`;
   $('start').disabled = count === 0 || (category === 'book' && stats.complete);
   $('book-home-hero').hidden = category !== 'book' || !selectedCoverUrl();
+  $('book-source').hidden = category !== 'book' || !privateDeck?.publicBase || !privateDeck.manifest.sourceUrl;
   $('progress-art').hidden = category === 'book' && Boolean(selectedCoverUrl());
   $('progress-heading').textContent = category === 'book' ? 'BOOK PROGRESS'
     : category === 'all' ? 'ALL QUICK PRACTICE' : `${LABELS[category].toUpperCase()} PROGRESS`;
@@ -1258,7 +1259,6 @@ function updatePrivateDeck() {
   const count = privateDeck?.manifest.questions.length ?? 0;
   $('remove-private-deck').hidden = count === 0 || Boolean(privateDeck.publicBase);
   $('reset-book-progress').hidden = count === 0;
-  $('book-source').hidden = !privateDeck?.publicBase || !privateDeck?.manifest.sourceUrl;
   $('private-deck-status').textContent = count
     ? ''
     : 'Import a local book deck to practice it here. Files stay in this browser and are never uploaded.';

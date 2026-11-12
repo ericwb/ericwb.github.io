@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101b29">
   <meta name="description" content="Practice JLPT N4 kanji, vocabulary, grammar, reading, and listening with adaptive multiple-choice questions.">
   <title>Japanese N4 — Little Arcade</title>
-  <link rel="stylesheet" href="style.css?v=hide-empty-library-status">
+  <link rel="stylesheet" href="style.css?v=source-in-progress-panel">
   <link rel="stylesheet" href="rich-answer.css?v=dialogue-line-breaks">
   <link rel="stylesheet" href="book-text.css?v=source-verified-reading">
   <link rel="stylesheet" href="progress-markers.css?v=question-status">
@@ -47,10 +47,11 @@
           <p id="library-scroll-hint" class="library-scroll-hint" hidden>Scroll to see more ↓</p>
           <p id="library-empty" class="library-empty" hidden>No matching materials.</p>
           <div id="launch-row" class="launch-row"><span id="category-count">40 questions in this set</span><button id="start" class="primary" type="button">Start practicing <span aria-hidden="true">↗</span></button></div>
-          <div id="private-import" class="private-import" hidden><div><span class="eyebrow">YOUR LIBRARY</span><p id="private-deck-status" role="status">Import a local test or book deck to practice it here. Files stay in this browser and are never uploaded.</p><a id="book-source" href="https://www.jlpt.jp/e/samples/sampleindex.html" target="_blank" rel="noopener" hidden>Source: Official Worldwide Japanese-Language Proficiency Test Website ↗</a></div><div class="private-import-actions"><label id="import-private-label" class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset selected book</button><button id="remove-private-deck" class="secondary" type="button" hidden>Remove selected book</button></div></div>
+          <div id="private-import" class="private-import" hidden><div><span class="eyebrow">YOUR LIBRARY</span><p id="private-deck-status" role="status">Import a local test or book deck to practice it here. Files stay in this browser and are never uploaded.</p></div><div class="private-import-actions"><label id="import-private-label" class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset selected book</button><button id="remove-private-deck" class="secondary" type="button" hidden>Remove selected book</button></div></div>
         </div>
         <aside class="progress-panel" aria-label="Your progress">
           <span id="progress-heading" class="eyebrow">ALL QUICK PRACTICE</span><div id="progress-art" class="progress-art" aria-hidden="true"><span>日</span><span>本</span><span>語</span></div><div id="book-home-hero" class="book-home-hero" hidden><img id="book-home-cover" alt=""><div><strong id="book-home-title"></strong><span id="book-home-count"></span></div></div>
+          <a id="book-source" href="https://www.jlpt.jp/e/samples/sampleindex.html" target="_blank" rel="noopener" hidden>Source: Official Worldwide Japanese-Language Proficiency Test Website ↗</a>
           <div class="stat-grid"><div><strong id="stat-answered">0</strong><span>Answered</span></div><div><strong id="stat-accuracy">—</strong><span>Accuracy</span></div></div>
           <p id="review-note">Every answer shapes your practice. Questions you miss return sooner.</p>
           <div id="exam-home-report" class="exam-report" hidden></div>
@@ -85,6 +86,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=hide-selected-book-status"></script>
+<script type="module" src="game.mjs?v=source-in-progress-panel"></script>
 </body>
 </html>
