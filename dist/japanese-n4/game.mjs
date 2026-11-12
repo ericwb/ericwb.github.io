@@ -151,6 +151,10 @@ function applyLibraryView() {
   $('library-empty').textContent = searching ? 'No matching materials.' : libraryTab === 'books' ? 'No study books yet. Import a private deck below.' : 'No practice tests yet. Import a private deck below.';
   const selected = cards.find(card => card.dataset.bookId === selectedBookId && !card.hidden);
   $('launch-row').hidden = libraryTab !== 'quick' && !selected;
+  if (libraryTab !== 'quick') {
+    $('reset-book-progress').hidden = !selected;
+    $('remove-private-deck').disabled = !selected || Boolean(privateDeck?.publicBase);
+  }
 }
 function setLibraryTab(tab, chooseVisible = true) {
   libraryTab = tab;
@@ -680,6 +684,24 @@ function renderExamReport(target) {
 }
 
 function updateHome() {
+  const selectedCard = [...document.querySelectorAll('.book-category:not([hidden])')]
+    .find(card => card.dataset.bookId === selectedBookId);
+  if (libraryTab !== 'quick' && (category !== 'book' || !selectedCard)) {
+    $('category-count').textContent = '';
+    $('start').disabled = true;
+    $('book-home-hero').hidden = true;
+    $('book-source').hidden = true;
+    $('progress-art').hidden = true;
+    $('progress-heading').textContent = libraryTab === 'books' ? 'STUDY BOOKS' : 'PRACTICE TESTS';
+    $('stat-grid').hidden = true;
+    $('review-note').textContent = libraryTab === 'books'
+      ? 'Import a study book to see your progress.'
+      : 'Choose a practice test to see your progress.';
+    $('exam-home-report').hidden = true;
+    updateResume();
+    return;
+  }
+  $('stat-grid').hidden = false;
   const deck = studyQuestions();
   const scopedDeck = category === 'all' || category === 'book' ? deck : deck.filter(q => q.category === category);
   const count = scopedDeck.length;
