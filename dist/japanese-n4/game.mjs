@@ -186,10 +186,8 @@ function selectBook(id, reveal = true) {
   if (privateDeck.publicBase && privateDeck.manifest.sourceUrl) {
     const source = privateDeck.manifest.source || bookTitle(privateDeck);
     const sourceUrl = privateDeck.manifest.sourceUrl;
-    for (const id of ['book-source','question-source']) {
-      $(id).href = sourceUrl;
-      $(id).textContent = `Source: ${source} ↗`;
-    }
+    $('book-source').href = sourceUrl;
+    $('book-source').textContent = `Source: ${source} ↗`;
   }
   if (reveal) setLibraryTab(deckKind(privateDeck), false);
   updatePrivateDeck();
@@ -888,7 +886,6 @@ function renderQuestion() {
   $('book-original').hidden = !current.questionAsset || Boolean(current.noPrintedQuestion);
   $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && (!current.questionText || current.imageChoices));
   $('book-original').querySelector('summary').textContent = current.publicExam ? 'Printed question' : 'View original printed question';
-  $('question-source').hidden = !current.publicExam || !privateDeck?.manifest.sourceUrl;
   const illustration = $('book-illustration');
   illustration.hidden = !current.illustrationRegion;
   if (current.illustrationRegion) {
