@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Japanese Study icon">
+  <rect width="512" height="512" fill="#101b29"/>
+  <rect x="109" y="84" width="326" height="350" rx="52" fill="#f2a8a6" transform="rotate(7 272 259)"/>
+  <rect x="77" y="83" width="344" height="346" rx="55" fill="#b7e2ce"/>
+  <text x="249" y="333" text-anchor="middle" font-family="Hiragino Kaku Gothic ProN,Hiragino Sans,Noto Sans CJK JP,sans-serif" font-size="260" font-weight="800" fill="#172b3c">あ</text>
+  <rect x="159" y="369" width="180" height="12" rx="6" fill="#172b3c" opacity=".78"/>
+</svg>
