@@ -1062,20 +1062,26 @@ function answer(index) {
 function finishRound() {
   stopAudio();
   clearPrivateImages();
+  const restartingTest = category === 'book' && deckKind(privateDeck) === 'tests';
   $('result-correct').textContent = `${round.correct} / ${round.answered}`;
   $('result-reviews').textContent = String(category === 'book' ? bookJourney.queue.length : round.missed.size);
-  $('result-summary').textContent = category === 'book' && bookStats().complete
+  $('result-summary').textContent = restartingTest && bookStats().firstPassComplete
+    ? `All ${bookTotal()} test questions visited.`
+    : category === 'book' && bookStats().complete
     ? `Perfect ${bookTotal()}! You have answered every book question correctly.`
     : category === 'book' && bookStats().firstPassComplete
       ? `All ${bookTotal()} visited. ${bookJourney.queue.length} question${bookJourney.queue.length === 1 ? '' : 's'} remain in your review queue.`
       : round.correct >= round.answered * 0.8 ? 'A strong round. Keep building your recall.' : 'You made progress. The tricky questions will come back soon.';
-  $('result-note').textContent = category === 'book'
+  $('result-note').textContent = restartingTest
+    ? 'Restarting clears this test’s progress and begins a new attempt at question 1.'
+    : category === 'book'
     ? bookStats().complete ? 'Your book journey is complete. You can reset it from the home screen.'
       : bookStats().firstPassComplete ? 'The review queue repeats skipped and missed questions until each is answered correctly.'
         : `Skipped and missed book questions wait until you have reached question ${bookTotal()}.`
     : 'Missed questions stay in your review queue for the next round.';
   renderExamReport($('exam-result-report'));
-  $('again').hidden = category === 'book' && bookStats().complete;
+  $('again').hidden = category === 'book' && bookStats().complete && !restartingTest;
+  $('again').textContent = restartingTest ? 'Restart test →' : 'Practice again →';
   if (category === 'book') updatePrivateDeck(); else updateHome();
   refreshBookCards();
   show('result');
@@ -1307,30 +1313,44 @@ async function forgetPrivateBook() {
   }
 }
 
-function resetBookProgress() {
-  if (!privateDeck) return;
-  if (!confirm(`Reset progress for ${bookTitle(privateDeck)}? Its answers will be cleared and it will start at question 1.`)) return;
+function clearSelectedBookProgress() {
   const nextJourney = normalizeBookJourney(null, bookTotal());
   const ids = new Set(privateDeck.manifest.questions.map(question => question.id));
   const nextSaved = {...saved, progress:Object.fromEntries(Object.entries(saved.progress).filter(([id]) => !ids.has(id)))};
-  if (!write(bookJourneyKey(selectedBookId), nextJourney)) {
-    $('private-deck-status').textContent = 'Could not reset book progress. Browser storage is unavailable.';
-    return;
-  }
+  if (!write(bookJourneyKey(selectedBookId), nextJourney)) return false;
   if (!write(PROGRESS_KEY, nextSaved)) {
     write(bookJourneyKey(selectedBookId), bookJourney);
-    $('private-deck-status').textContent = 'Could not reset book progress. Browser storage is unavailable.';
-    return;
+    return false;
+  }
+  if (isScoredExam() && !write(examAttemptKey(selectedBookId), {answers:{}})) {
+    write(bookJourneyKey(selectedBookId), bookJourney);
+    write(PROGRESS_KEY, saved);
+    return false;
   }
   bookJourney = nextJourney;
   saved = nextSaved;
-  if (isScoredExam()) {
-    examAnswers = {};
-    write(examAttemptKey(selectedBookId), {answers:examAnswers});
-  }
+  examAnswers = {};
   updatePrivateDeck();
-  $('private-deck-status').textContent = `Book progress reset. Your next question is 1 of ${bookTotal()}.`;
   refreshBookCards();
+  return true;
+}
+
+function resetBookProgress() {
+  if (!privateDeck) return;
+  if (!confirm(`Reset progress for ${bookTitle(privateDeck)}? Its answers will be cleared and it will start at question 1.`)) return;
+  if (!clearSelectedBookProgress()) {
+    $('private-deck-status').textContent = 'Could not reset book progress. Browser storage is unavailable.';
+    return;
+  }
+  $('private-deck-status').textContent = `Book progress reset. Your next question is 1 of ${bookTotal()}.`;
+}
+
+function restartRound() {
+  if (category === 'book' && deckKind(privateDeck) === 'tests' && !clearSelectedBookProgress()) {
+    $('result-note').textContent = 'Could not restart the test. Browser storage is unavailable.';
+    return;
+  }
+  startRound();
 }
 
 document.querySelectorAll('.category').forEach(button => button.addEventListener('click', () => {
@@ -1368,7 +1388,7 @@ $('start').addEventListener('click', startRound);
 $('practice-home').addEventListener('click', returnHome);
 $('next').addEventListener('click', next);
 $('skip').addEventListener('click', skipQuestion);
-$('again').addEventListener('click', startRound);
+$('again').addEventListener('click', restartRound);
 $('results-home').addEventListener('click', () => show('home'));
 $('play-audio').addEventListener('click', playListening);
 $('sound').addEventListener('click', () => {
