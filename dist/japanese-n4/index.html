@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#101b29">
   <meta name="description" content="Practice JLPT N4 kanji, vocabulary, grammar, reading, and listening with adaptive multiple-choice questions.">
   <title>Japanese N4 — Little Arcade</title>
-  <link rel="stylesheet" href="style.css?v=source-in-progress-panel">
+  <link rel="stylesheet" href="style.css?v=practice-title">
   <link rel="stylesheet" href="rich-answer.css?v=dialogue-line-breaks">
   <link rel="stylesheet" href="book-text.css?v=source-verified-reading">
   <link rel="stylesheet" href="progress-markers.css?v=question-status">
@@ -60,7 +60,7 @@
     </section>
 
     <section id="play-view" class="view" hidden aria-labelledby="question-prompt">
-      <div class="play-top"><button id="practice-home" class="practice-home" type="button">← Main screen</button><span id="question-count">QUESTION 01</span></div>
+      <div class="play-top"><button id="practice-home" class="practice-home" type="button">← Main screen</button><strong id="practice-title" class="practice-title"></strong><span id="question-count">QUESTION 01</span></div>
       <div id="progress-track" class="progress-track" role="img" aria-label="Question progress" hidden></div>
       <article class="question-card">
         <div class="question-meta"><span id="question-category">KANJI</span><span id="repeat-label" hidden>↻ REVIEW</span></div>
@@ -86,6 +86,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=disabled-book-removal"></script>
+<script type="module" src="game.mjs?v=practice-title"></script>
 </body>
 </html>

@@ -863,6 +863,9 @@ function renderQuestion() {
   const sampleHandwriting = /^jlpt-n4-sample-0(20|21|22|23|24)$/.test(current.id);
   $('play-view').classList.toggle('is-sample-handwriting', sampleHandwriting);
   $('play-view').classList.remove('has-answer');
+  $('practice-title').textContent = category === 'book'
+    ? bookTitle(privateDeck)
+    : category === 'all' ? LABELS.all : `${LABELS[category]} practice`;
   $('question-count').textContent = category === 'book'
     ? current.week && current.day ? bookPosition(current).toUpperCase() : `QUESTION ${current.number} / ${bookTotal()}`
     : category === 'kanji' || category === 'vocabulary'
