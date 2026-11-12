@@ -1258,7 +1258,7 @@ function downloadTemplate() {
 
 function updatePrivateDeck() {
   const count = privateDeck?.manifest.questions.length ?? 0;
-  $('remove-private-deck').hidden = count === 0 || Boolean(privateDeck.publicBase);
+  $('remove-private-deck').disabled = count === 0 || Boolean(privateDeck.publicBase);
   $('reset-book-progress').hidden = count === 0;
   $('private-deck-status').textContent = count
     ? ''
