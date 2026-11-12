@@ -928,9 +928,9 @@ function renderQuestion() {
   $('next').hidden = true;
   $('skip').hidden = false;
   $('choice-hint').textContent = current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
-    : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press 1–4 · S to skip'
-    : current.id.startsWith('word-vocabulary-') ? 'Choose the written word · press 1–4 · S to skip'
-    : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip';
+    : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press A–D · S to skip'
+    : current.id.startsWith('word-vocabulary-') ? 'Choose the written word · press A–D · S to skip'
+    : current.category === 'listening' ? 'Play audio · press A–D to answer · S to skip' : 'Press A–D to answer · S to skip';
   const choices = $('choices'); choices.replaceChildren();
   choices.style.setProperty('--exam-choice-count', String(choiceColumns || current.choiceCount || 4));
   if (current.questionAsset) {
@@ -1405,7 +1405,9 @@ $('reset-book-progress').addEventListener('click', resetBookProgress);
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,textarea,select,[contenteditable]')) return;
   if (currentView !== 'play') return;
-  if (!answered && /^[1-4]$/.test(event.key) && Number(event.key) <= (current?.choiceCount || 4)) {event.preventDefault(); answer(Number(event.key) - 1);}
+  const choiceIndex = /^[1-4]$/.test(event.key) ? Number(event.key) - 1
+    : category !== 'book' && /^[a-d]$/i.test(event.key) ? event.key.toLowerCase().charCodeAt(0) - 97 : -1;
+  if (!answered && choiceIndex >= 0 && choiceIndex < (current?.choiceCount || 4)) {event.preventDefault(); answer(choiceIndex);}
   else if (!answered && event.key.toLowerCase() === 's') {event.preventDefault(); skipQuestion();}
   else if (answered && event.key === 'Enter') {event.preventDefault(); next();}
   else if (!answered && event.code === 'Space' && current?.category === 'listening') {event.preventDefault(); playListening();}
