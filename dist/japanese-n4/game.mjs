@@ -798,18 +798,19 @@ function renderBookProgress() {
   }
   const missed = new Set(bookJourney.missed);
   const skipped = new Set(bookJourney.skipped);
+  const showSkippedMarkers = deckKind(privateDeck) !== 'tests';
   const seen = Math.min(total, bookJourney.nextNumber - 1);
   for (let index = 0; index < total; index++) {
     const number = index + 1;
     const status = number > seen ? 'unanswered'
       : missed.has(number) ? 'wrong'
-      : skipped.has(number) ? 'skipped' : 'correct';
+      : skipped.has(number) ? (showSkippedMarkers ? 'skipped' : 'unanswered') : 'correct';
     const marker = track.children[index];
     if (marker.dataset.status !== status) {
       marker.dataset.status = status;
       marker.className = `progress-marker is-${status}`;
-      marker.title = `Question ${number}: ${status === 'wrong' ? 'incorrect' : status}`;
     }
+    marker.title = `Question ${number}: ${skipped.has(number) ? 'skipped (unanswered)' : status === 'wrong' ? 'incorrect' : status}`;
   }
   track.setAttribute('aria-label', `${seen - missed.size - skipped.size} correct, ${missed.size} incorrect, ${skipped.size} skipped, ${total - seen} unanswered of ${total} questions`);
 }
