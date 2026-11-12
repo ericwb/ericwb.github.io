@@ -1260,9 +1260,7 @@ function updatePrivateDeck() {
   $('reset-book-progress').hidden = count === 0;
   $('book-source').hidden = !privateDeck?.publicBase || !privateDeck?.manifest.sourceUrl;
   $('private-deck-status').textContent = count
-    ? privateDeck.publicBase
-      ? `${bookTitle(privateDeck)}: ${count} questions. Your answers and progress stay in this browser.`
-      : ''
+    ? ''
     : 'Import a local book deck to practice it here. Files stay in this browser and are never uploaded.';
   updateHome();
 }
