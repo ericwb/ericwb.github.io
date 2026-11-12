@@ -1290,6 +1290,7 @@ async function importPrivateBook(file) {
 async function forgetPrivateBook() {
   try {
     if (!privateDeck || privateDeck.publicBase) return;
+    if (!confirm(`Remove ${bookTitle(privateDeck)} from this browser? You can import the book again later.`)) return;
     await removePrivateDeck(selectedBookId);
     clearPrivateImages();
     privateDecks.delete(selectedBookId);
