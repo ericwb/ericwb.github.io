@@ -14,9 +14,9 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/seaquest/index.html`: underwater rescue, six-diver deliveries, oxygen management, sharks, submarines and a persistent surface patrol.
 - `dist/japanese-n4/index.html`: adaptive JLPT N4 practice with a personal question bank.
 
-## Japanese N4 study quest
+## Japanese Study
 
-Open `/japanese-n4/` or choose Japanese N4 in the arcade. Practice kanji, vocabulary, grammar, reading, listening, or a mix. Each round has ten multiple-choice questions with immediate explanations. A missed question returns after roughly three other answers; correct recall increases its interval. Progress, best score, and question-bank edits are saved in this browser's local storage.
+Open `/japanese-n4/` or choose Japanese Study in the arcade. Practice kanji, vocabulary, grammar, reading, listening, or a mix. Each round has ten multiple-choice questions with immediate explanations. A missed question returns after roughly three other answers; correct recall increases its interval. Progress, best score, and question-bank edits are saved in this browser's local storage.
 
 The Question bank screen lets you add, edit, and remove questions, import a JSON set, export the full deck, and download a JSON template. Each question needs a category, prompt, four choices, the zero-based correct-answer number (`0` = A), and an explanation. Reading questions also need `passage`. Listening questions need `audioText` for Japanese browser speech synthesis or `audioUrl` for a hosted recording. JSON imports accept either an array of questions or `{ "questions": [...] }`; matching IDs update existing questions. Export your bank as a backup if you change browsers or clear site data.
 
