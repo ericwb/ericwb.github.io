@@ -143,7 +143,7 @@ function applyLibraryView() {
     button.classList.toggle('is-active', active);
   });
   $('library-search-wrap').hidden = libraryTab === 'quick';
-  $('open-bank').hidden = libraryTab !== 'quick';
+  $('quick-actions').hidden = libraryTab !== 'quick';
   $('private-import').hidden = libraryTab === 'quick';
   $('import-private-label').hidden = libraryTab === 'quick';
   $('library-empty').hidden = libraryTab === 'quick' || visible > 0;
