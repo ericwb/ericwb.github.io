@@ -928,9 +928,9 @@ function renderQuestion() {
   $('next').hidden = true;
   $('skip').hidden = false;
   $('choice-hint').textContent = current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
-    : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press A–D · S to skip'
-    : current.id.startsWith('word-vocabulary-') ? 'Choose the written word · press A–D · S to skip'
-    : current.category === 'listening' ? 'Play audio · press A–D to answer · S to skip' : 'Press A–D to answer · S to skip';
+    : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press 1–4 · S to skip'
+    : current.id.startsWith('word-vocabulary-') ? 'Choose the written word · press 1–4 · S to skip'
+    : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip';
   const choices = $('choices'); choices.replaceChildren();
   choices.style.setProperty('--exam-choice-count', String(choiceColumns || current.choiceCount || 4));
   if (current.questionAsset) {
@@ -965,7 +965,7 @@ function renderQuestion() {
   order.forEach((choiceIndex, index) => {
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'choice';
-    const letter = document.createElement('span'); letter.className = 'choice-letter'; letter.textContent = 'ABCD'[index];
+    const letter = document.createElement('span'); letter.className = 'choice-letter'; letter.textContent = String(index + 1);
     const text = document.createElement('span'); text.textContent = current.choices[choiceIndex];
     button.append(letter, text);
     button.addEventListener('click', () => answer(index));
@@ -1033,7 +1033,7 @@ function answer(index) {
   });
   $('feedback-heading').textContent = correct ? '✓ Correct — nice work.'
     : current.answerOrder ? '↻ Keep this one close. Review the full order below.'
-    : `↻ Keep this one close. The answer is ${current.questionAsset ? shownAnswer + 1 : 'ABCD'[shownAnswer]}.`;
+    : `↻ Keep this one close. The answer is ${shownAnswer + 1}.`;
   $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
   $('feedback-explanation').textContent = current.questionAsset
     ? current.explanationText || (isSouMatome() ? `Correct answer: ${current.answer + 1}. ${current.questionText?.choices[current.answer] ?? ''}`
@@ -1425,8 +1425,7 @@ $('reset-book-progress').addEventListener('click', resetBookProgress);
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,textarea,select,[contenteditable]')) return;
   if (currentView !== 'play') return;
-  const choiceIndex = /^[1-4]$/.test(event.key) ? Number(event.key) - 1
-    : category !== 'book' && /^[a-d]$/i.test(event.key) ? event.key.toLowerCase().charCodeAt(0) - 97 : -1;
+  const choiceIndex = /^[1-4]$/.test(event.key) ? Number(event.key) - 1 : -1;
   if (!answered && choiceIndex >= 0 && choiceIndex < (current?.choiceCount || 4)) {event.preventDefault(); answer(choiceIndex);}
   else if (!answered && event.key.toLowerCase() === 's') {event.preventDefault(); skipQuestion();}
   else if (answered && event.key === 'Enter') {event.preventDefault(); next();}
