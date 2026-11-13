@@ -88,20 +88,24 @@ function quickJourneyFor(name, deck = questions()) {
   const eligible = deck.filter(question => name === 'all' || question.category === name);
   if (Number.isSafeInteger(current?.nextNumber) && current.nextNumber > 0) {
     return {nextNumber:current.nextNumber,
-      pendingId:eligible.some(question => question.id === current.pendingId) ? current.pendingId : null};
+      pendingId:eligible.some(question => question.id === current.pendingId) ? current.pendingId : null,
+      skippedIds:Array.isArray(current.skippedIds) ? current.skippedIds.filter(id => eligible.some(question => question.id === id)) : [],
+      answeredInCycle:current.answeredInCycle === true};
   }
   // Existing answer history predates this counter. Use it to retain the learner's place.
   const answered = name === 'all' ? 0 : eligible.reduce((sum, question) => sum + (saved.progress[question.id]?.seen || 0), 0);
-  return {nextNumber:answered + 1,pendingId:null};
+  return {nextNumber:answered + 1,pendingId:null,skippedIds:[],answeredInCycle:false};
 }
 function saveQuickJourney(name, journey) {
   quickJourneys[name] = {...journey};
   write(QUICK_JOURNEY_KEY, quickJourneys);
 }
-function advanceQuickJourney() {
+function advanceQuickJourney(answeredNow = false) {
   if (!round?.quickJourney) return;
   round.quickJourney.nextNumber = round.position + 1;
   round.quickJourney.pendingId = null;
+  round.quickJourney.skippedIds = [...round.skipped];
+  round.quickJourney.answeredInCycle ||= answeredNow;
   saveQuickJourney(category, round.quickJourney);
 }
 function updateResume() {
@@ -791,8 +795,15 @@ function nextRegularQuestion() {
   const deck = studyQuestions();
   let available = deck.filter(question => !round.skipped.has(question.id));
   if (!available.some(question => category === 'all' || question.category === category)) {
+    const skippedEveryQuestion = deck.filter(question => category === 'all' || question.category === category)
+      .every(question => round.skipped.has(question.id));
+    const resetSkipOnlyPass = skippedEveryQuestion && !round.quickJourney.answeredInCycle;
     round.skipped.clear();
     available = deck;
+    round.quickJourney.skippedIds = [];
+    round.quickJourney.answeredInCycle = false;
+    if (resetSkipOnlyPass) round.quickJourney.nextNumber = 1;
+    saveQuickJourney(category, round.quickJourney);
   }
   const activeCategories = CATEGORIES.filter(name => available.some(question => question.category === name));
   const practiceCategory = category === 'all'
@@ -1022,6 +1033,7 @@ function startRound() {
     mixOffset:Math.floor(Math.random() * CATEGORIES.length),
     showExamOnCompletion:category === 'book' && isScoredExam() && !bookStats().firstPassComplete,
     total:deck.filter(q => q.category === category).length};
+  if (quickJourney) round.skipped = new Set(quickJourney.skippedIds);
   show('play');
   renderQuestion();
 }
@@ -1034,6 +1046,14 @@ function skipQuestion() {
     bookJourney = recordBookSkip(bookJourney, current.number, bookTotal());
     write(bookJourneyKey(selectedBookId), bookJourney);
     if (firstPass) saveExamAnswer(current.number, null);
+    if (firstPass && !round.showExamOnCompletion && bookJourney.skipped.length === bookTotal()) {
+      if (!clearSelectedBookProgress()) {
+        $('choice-hint').textContent = 'Could not reset progress. Browser storage is unavailable.';
+        return;
+      }
+      renderQuestion();
+      return;
+    }
   } else {round.skipped.add(current.id);advanceQuickJourney();}
   if (round.showExamOnCompletion && bookStats().firstPassComplete) finishRound();
   else renderQuestion();
@@ -1079,7 +1099,7 @@ function answer(index) {
     write(bookJourneyKey(selectedBookId), bookJourney);
     if (firstPass) saveExamAnswer(current.number, correct);
   }
-  else {round.skipped.delete(current.id);advanceQuickJourney();}
+  else {round.skipped.delete(current.id);advanceQuickJourney(true);}
   round.answered++;
   if (correct) {
     round.correct++;
@@ -1409,7 +1429,6 @@ function resetBookProgress() {
     $('private-deck-status').textContent = 'Could not reset book progress. Browser storage is unavailable.';
     return;
   }
-  $('private-deck-status').textContent = `Book progress reset. Your next question is 1 of ${bookTotal()}.`;
 }
 
 function restartRound() {
