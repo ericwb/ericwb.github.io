@@ -4,6 +4,7 @@ import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} f
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
 import {renderRichAnswer} from './rich-answer.mjs';
 import {scoreN4Practice} from './exam-score.mjs';
+import {renderGenkiLayout} from './genki-layout.mjs?v=textbook-ocr-2';
 
 const $ = id => document.getElementById(id);
 const BANK_KEY = 'little-arcade-japanese-n4-bank';
@@ -886,10 +887,11 @@ function renderQuestion() {
   round.lastId = current.id;
   answered = false;
   const choiceColumns = examChoiceColumns(current);
-  const sourceFirst = current.sourceFirst === true || current.id.startsWith('private-genki-i-textbook-');
+  const genkiTextbook = current.id.startsWith('private-genki-i-textbook-');
+  const textbookPage = genkiTextbook ? Number(current.textbookPage || current.id.match(/-(\d{3})$/)?.[1]) : null;
+  const hasGenkiLayout = genkiTextbook && ([48,49,50,51].includes(textbookPage) || Array.isArray(current.ocrLines) && current.ocrLines.length > 0);
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
   $('play-view').classList.toggle('is-written', current.responseMode === 'written');
-  $('play-view').classList.toggle('is-source-first', sourceFirst);
   $('play-view').classList.toggle('is-jlpt-workbook', Boolean(current.publicExam || current.bookStyle === 'jlpt'));
   $('play-view').classList.toggle('is-public-exam', Boolean((current.publicExam || current.bookStyle === 'jlpt') && (choiceColumns || !current.questionText || current.imageChoices || current.spokenChoices && current.choiceCount === 3)));
   $('play-view').classList.toggle('is-single-column-text-choices', Boolean(choiceColumns === 1 && current.questionText && !current.imageChoices && !current.spokenChoices));
@@ -921,21 +923,31 @@ function renderQuestion() {
     ? !stats.firstPassComplete
     : !(saved.progress[current.id]?.lapses > 0);
   if (current.questionText) renderBookQuestionText($('question-prompt'), current.questionText.prompt, current.questionText.ruby, current.questionText.focus);
-  else $('question-prompt').textContent = sourceFirst
-    ? `Complete the exercises on textbook page ${current.sectionLabel?.match(/page\s+(\d+)/i)?.[1] ?? current.number}`
+  else $('question-prompt').textContent = genkiTextbook
+    ? `Complete the exercises on textbook page ${textbookPage}`
     : current.questionAsset ? (current.bookPrompt || `Book question ${current.number}`) : current.prompt;
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
   $('question-prompt').classList.toggle('jlpt-schedule-prompt', current.id === 'jlpt-n4-2016-069' || current.id === 'jlpt-n4-2016-070');
   $('book-original').hidden = !current.questionAsset || Boolean(current.noPrintedQuestion);
-  $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && (sourceFirst || (current.responseMode === 'written' ? current.showOriginal : (!current.questionText || current.imageChoices))));
-  $('book-original').classList.remove('is-zoomed');
-  $('book-original').querySelector('summary').textContent = sourceFirst ? 'Original textbook exercise' : current.publicExam ? 'Printed question' : 'View original printed question';
-  $('book-zoom').hidden = !sourceFirst;
-  $('book-zoom').textContent = 'Zoom scan';
-  $('book-ocr').hidden = !sourceFirst || !current.passage;
-  $('book-ocr').open = false;
-  $('book-ocr-text').textContent = sourceFirst ? current.passage ?? '' : '';
+  $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && !genkiTextbook && (current.responseMode === 'written' ? current.showOriginal : (!current.questionText || current.imageChoices)));
+  $('book-original').querySelector('summary').textContent = current.publicExam ? 'Printed question' : 'View original printed question';
+  $('genki-layout').hidden = !genkiTextbook;
+  if (hasGenkiLayout) {
+    renderGenkiLayout($('genki-layout'), {...current,textbookPage});
+    if (textbookPage === 50 && current.genkiFigureAsset) showPrivateImage($('genki-map'), current.genkiFigureAsset);
+    else if (textbookPage === 50) {
+      const map=$('genki-map');
+      map.hidden=true;
+      map.insertAdjacentElement('afterend',Object.assign(document.createElement('p'),{textContent:'Reimport the updated textbook deck to see the map for this exercise.'}));
+    }
+  }
+  else if (genkiTextbook) {
+    const note = document.createElement('p');
+    note.className = 'genki-reimport';
+    note.textContent = 'This imported copy uses the older OCR format. Reimport the updated Genki I Textbook Exercises deck to see the corrected text layout.';
+    $('genki-layout').replaceChildren(note);
+  } else $('genki-layout').replaceChildren();
   const illustration = $('book-illustration');
   illustration.hidden = !current.illustrationRegion;
   if (current.illustrationRegion) {
@@ -966,7 +978,7 @@ function renderQuestion() {
   $('passage-layout').hidden = !current.passageLayout;
   if (current.passageLayout) renderPassageLayout($('passage-layout'), current.passageLayout);
   else $('passage-layout').replaceChildren();
-  $('passage-wrap').hidden = sourceFirst || !(current.passage || current.passageLayout);
+  $('passage-wrap').hidden = genkiTextbook || !(current.passage || current.passageLayout);
   $('audio-wrap').hidden = current.category !== 'listening' && !current.audioAsset && !current.audioUrl;
   $('audio-wrap').querySelector('p').textContent = current.responseMode === 'written' ? 'Play the recording while completing the exercise.' : 'Play the audio, then choose an answer.';
   $('feedback').hidden = true;
@@ -1485,10 +1497,6 @@ $('practice-home').addEventListener('click', returnHome);
 $('next').addEventListener('click', next);
 $('skip').addEventListener('click', skipQuestion);
 $('reveal-written').addEventListener('click', revealWrittenAnswer);
-$('book-zoom').addEventListener('click', () => {
-  const zoomed = $('book-original').classList.toggle('is-zoomed');
-  $('book-zoom').textContent = zoomed ? 'Fit scan to screen' : 'Zoom scan';
-});
 $('again').addEventListener('click', restartRound);
 $('results-home').addEventListener('click', () => show('home'));
 $('play-audio').addEventListener('click', playListening);
