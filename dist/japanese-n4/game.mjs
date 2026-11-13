@@ -1406,17 +1406,25 @@ async function forgetPrivateBook() {
   try {
     if (!privateDeck || privateDeck.publicBase) return;
     if (!confirm(`Remove ${bookTitle(privateDeck)} from this browser? You can import the book again later.`)) return;
+    const tab = libraryTab;
     await removePrivateDeck(selectedBookId);
     clearPrivateImages();
     privateDecks.delete(selectedBookId);
     renderBookCategories();
-    if (privateDecks.size) selectBook(privateDecks.keys().next().value);
+    const next = [...privateDecks].find(([, deck]) => deckKind(deck) === tab);
+    if (next) selectBook(next[0], false);
     else {
+      selectedBookId = '';
+      write(SELECTED_BOOK_KEY, '');
       privateDeck = null;
       category = 'all';
-      document.querySelector('.category[data-category="all"]').click();
+      document.querySelectorAll('.category').forEach(button => {
+        button.classList.remove('is-active');
+        button.setAttribute('aria-pressed', 'false');
+      });
       updatePrivateDeck();
     }
+    setLibraryTab(tab, false);
   } catch (error) {
     $('private-deck-status').textContent = `Could not remove local deck: ${error.message}`;
   }
