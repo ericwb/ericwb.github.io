@@ -1,6 +1,6 @@
 import {STARTER_QUESTIONS} from './questions.mjs?v=word-lists-n4-n5';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
-import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=private-question-crops';
+import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=genki-written';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
 import {renderRichAnswer} from './rich-answer.mjs';
 import {scoreN4Practice} from './exam-score.mjs';
@@ -876,6 +876,7 @@ function renderQuestion() {
   answered = false;
   const choiceColumns = examChoiceColumns(current);
   $('play-view').classList.toggle('is-book', Boolean(current.questionAsset));
+  $('play-view').classList.toggle('is-written', current.responseMode === 'written');
   $('play-view').classList.toggle('is-jlpt-workbook', Boolean(current.publicExam || current.bookStyle === 'jlpt'));
   $('play-view').classList.toggle('is-public-exam', Boolean((current.publicExam || current.bookStyle === 'jlpt') && (choiceColumns || !current.questionText || current.imageChoices || current.spokenChoices && current.choiceCount === 3)));
   $('play-view').classList.toggle('is-single-column-text-choices', Boolean(choiceColumns === 1 && current.questionText && !current.imageChoices && !current.spokenChoices));
@@ -895,7 +896,8 @@ function renderQuestion() {
     : `QUESTION ${String(round.position).padStart(2,'0')}`;
   const stats = bookStats();
   renderBookProgress();
-  $('question-category').textContent = current.questionAsset
+  $('question-category').textContent = current.responseMode === 'written' ? current.sectionLabel.toUpperCase()
+    : current.questionAsset
     ? (current.sectionLabel
       ? `${current.sectionLabel}${/\bquestion\s+\d+/i.test(current.sectionLabel) ? '' : ` · Question ${current.localQuestion || current.number}`}`.toUpperCase()
       : `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`)
@@ -911,7 +913,7 @@ function renderQuestion() {
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
   $('question-prompt').classList.toggle('jlpt-schedule-prompt', current.id === 'jlpt-n4-2016-069' || current.id === 'jlpt-n4-2016-070');
   $('book-original').hidden = !current.questionAsset || Boolean(current.noPrintedQuestion);
-  $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && (!current.questionText || current.imageChoices));
+  $('book-original').open = Boolean(current.questionAsset && !current.noPrintedQuestion && (current.responseMode === 'written' ? current.showOriginal : (!current.questionText || current.imageChoices)));
   $('book-original').querySelector('summary').textContent = current.publicExam ? 'Printed question' : 'View original printed question';
   const illustration = $('book-illustration');
   illustration.hidden = !current.illustrationRegion;
@@ -944,16 +946,28 @@ function renderQuestion() {
   if (current.passageLayout) renderPassageLayout($('passage-layout'), current.passageLayout);
   else $('passage-layout').replaceChildren();
   $('passage-wrap').hidden = !(current.passage || current.passageLayout);
-  $('audio-wrap').hidden = current.category !== 'listening';
+  $('audio-wrap').hidden = current.category !== 'listening' && !current.audioAsset && !current.audioUrl;
+  $('audio-wrap').querySelector('p').textContent = current.responseMode === 'written' ? 'Play the recording while completing the exercise.' : 'Play the audio, then choose an answer.';
   $('feedback').hidden = true;
   $('audio-transcript').hidden = true;
   $('next').hidden = true;
   $('skip').hidden = false;
-  $('choice-hint').textContent = current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
+  $('choice-hint').textContent = current.responseMode === 'written' ? 'Write your answer, reveal the key, then mark your result · S to skip'
+    : current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
     : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press 1–4 · S to skip'
     : current.id.startsWith('word-vocabulary-') ? 'Choose the written word · press 1–4 · S to skip'
     : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip';
   const choices = $('choices'); choices.replaceChildren();
+  if (current.responseMode === 'written') $('feedback').after(choices);
+  else $('written-response').before(choices);
+  $('written-response').hidden = current.responseMode !== 'written';
+  $('written-text').value = '';
+  $('reveal-written').hidden = false;
+  if (current.responseMode === 'written') {
+    shownAnswer = 0;
+    $('question-prompt').focus({preventScroll:true});
+    return;
+  }
   choices.style.setProperty('--exam-choice-count', String(choiceColumns || current.choiceCount || 4));
   if (current.questionAsset) {
     shownAnswer = current.answer;
@@ -1025,6 +1039,30 @@ function skipQuestion() {
   else renderQuestion();
 }
 
+function revealWrittenAnswer() {
+  if (currentView !== 'play' || answered || current?.responseMode !== 'written') return;
+  $('reveal-written').hidden = true;
+  $('feedback-heading').textContent = 'Compare your answer with the key.';
+  $('feedback-explanation').textContent = 'Use the printed key to check your response.';
+  $('book-review-answer').hidden = true;
+  if (current.answerAsset) {
+    showPrivateImage($('book-answer-image'), current.answerAsset);
+    $('book-review-answer').hidden = false;
+  }
+  $('feedback').className = 'feedback';
+  $('feedback').hidden = false;
+  const choices = $('choices');
+  for (const [index, label] of ['I got it', 'Review again'].entries()) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'choice book-choice';
+    button.textContent = label;
+    button.addEventListener('click', () => answer(index));
+    choices.append(button);
+  }
+  $('choice-hint').textContent = 'Mark how you did to save your progress';
+}
+
 function answer(index) {
   if (currentView !== 'play' || answered || !current) return;
   answered = true;
@@ -1053,18 +1091,25 @@ function answer(index) {
     if (i === shownAnswer) button.classList.add('is-correct');
     if (i === index && !correct) button.classList.add('is-wrong');
   });
-  $('feedback-heading').textContent = correct ? '✓ Correct — nice work.'
+  $('feedback-heading').textContent = current.responseMode === 'written'
+    ? correct ? '✓ Marked correct.' : '↻ Added to your review queue.'
+    : correct ? '✓ Correct — nice work.'
     : current.answerOrder ? '↻ Keep this one close. Review the full order below.'
     : `↻ Keep this one close. The answer is ${shownAnswer + 1}.`;
   $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
-  $('feedback-explanation').textContent = current.questionAsset
+  $('feedback-explanation').textContent = current.responseMode === 'written'
+    ? 'Use the printed key to check your response.'
+    : current.questionAsset
     ? current.explanationText || (isSouMatome() ? `Correct answer: ${current.answer + 1}. ${current.questionText?.choices[current.answer] ?? ''}`
       : current.richAnswer ? '' : 'The printed answer key is shown below.'
       )
     : current.explanation;
   $('feedback-explanation').hidden = Boolean(current.richAnswer);
   $('book-review-answer').hidden = true;
-  if (!isSouMatome() && current.review && current.answerAsset && !current.richAnswer) {
+  if (current.responseMode === 'written' && current.answerAsset) {
+    showPrivateImage($('book-answer-image'), current.answerAsset);
+    $('book-review-answer').hidden = false;
+  } else if (!isSouMatome() && current.review && current.answerAsset && !current.richAnswer) {
     showPrivateImage($('book-answer-image'), current.answerAsset);
     $('book-review-answer').hidden = false;
   }
@@ -1410,6 +1455,7 @@ $('start').addEventListener('click', startRound);
 $('practice-home').addEventListener('click', returnHome);
 $('next').addEventListener('click', next);
 $('skip').addEventListener('click', skipQuestion);
+$('reveal-written').addEventListener('click', revealWrittenAnswer);
 $('again').addEventListener('click', restartRound);
 $('results-home').addEventListener('click', () => show('home'));
 $('play-audio').addEventListener('click', playListening);
@@ -1448,7 +1494,7 @@ document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,textarea,select,[contenteditable]')) return;
   if (currentView !== 'play') return;
   const choiceIndex = /^[1-4]$/.test(event.key) ? Number(event.key) - 1 : -1;
-  if (!answered && choiceIndex >= 0 && choiceIndex < (current?.choiceCount || 4)) {event.preventDefault(); answer(choiceIndex);}
+  if (!answered && current?.responseMode !== 'written' && choiceIndex >= 0 && choiceIndex < (current?.choiceCount ?? 4)) {event.preventDefault(); answer(choiceIndex);}
   else if (!answered && event.key.toLowerCase() === 's') {event.preventDefault(); skipQuestion();}
   else if (answered && event.key === 'Enter') {event.preventDefault(); next();}
   else if (!answered && event.code === 'Space' && current?.category === 'listening') {event.preventDefault(); playListening();}

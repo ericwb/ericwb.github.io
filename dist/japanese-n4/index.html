@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="book-text.css?v=source-verified-reading">
   <link rel="stylesheet" href="progress-markers.css?v=question-status">
   <link rel="stylesheet" href="library.css?v=tests-by-year">
+  <link rel="stylesheet" href="genki.css?v=written-exercises">
 </head>
 <body>
 <div id="app">
@@ -71,7 +72,8 @@
         <div id="book-illustration" class="book-illustration" hidden><img id="book-illustration-image" alt="Illustration printed with this listening question"></div>
         <details id="book-original" class="book-original" hidden><summary>View original printed question</summary><img id="book-question-image" class="book-question-image" alt="Printed question and answer choices"></details>
         <div id="choices" class="choices" role="group" aria-label="Answer choices"></div>
-        <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><div id="book-review-answer" class="book-review-answer" hidden><span>Answer for this question, from the next page’s key</span><img id="book-answer-image" alt="This review question’s number and correct answer in the book’s answer key"></div><p id="feedback-explanation"></p><div id="book-rich-answer" class="book-rich-answer" hidden></div><img id="book-explanation-image" class="book-explanation-image" alt="Related explanation from an earlier question in your private book" hidden><p id="audio-transcript" lang="ja" hidden></p></div>
+        <div id="written-response" class="written-response" hidden><label for="written-text">Your answer</label><textarea id="written-text" rows="6" lang="ja" placeholder="Write your answer here. It stays on this device while you work on this page."></textarea><button id="reveal-written" class="primary" type="button">Reveal answer</button></div>
+        <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><div id="book-review-answer" class="book-review-answer" hidden><span>Printed answer key</span><img id="book-answer-image" alt="Answer from the book’s answer key"></div><p id="feedback-explanation"></p><div id="book-rich-answer" class="book-rich-answer" hidden></div><img id="book-explanation-image" class="book-explanation-image" alt="Related explanation from an earlier question in your private book" hidden><p id="audio-transcript" lang="ja" hidden></p></div>
         <div class="question-footer"><span id="choice-hint">Press 1–4 to answer</span><button id="skip" class="secondary" type="button">Skip →</button><button id="next" class="primary" type="button" hidden>Next question →</button></div>
       </article>
     </section>
@@ -87,6 +89,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=empty-library-progress"></script>
+<script type="module" src="game.mjs?v=genki-written"></script>
 </body>
 </html>

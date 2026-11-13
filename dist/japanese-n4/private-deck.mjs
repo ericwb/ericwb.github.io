@@ -72,7 +72,7 @@ export async function parsePrivateDeck(file) {
   let manifest;
   try { manifest = JSON.parse(await file.slice(12, 12 + length).text()); }
   catch { throw Error('The private deck index could not be read.'); }
-  if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2, 3, 4, 5, 6, 7].includes(manifest.version)) throw Error('Unsupported private deck version.');
+  if (manifest?.format !== 'little-arcade-private-n4-deck' || ![1, 2, 3, 4, 5, 6, 7, 8].includes(manifest.version)) throw Error('Unsupported private deck version.');
   if (manifest.scoredExam != null && typeof manifest.scoredExam !== 'boolean') throw Error('The private deck scoring setting is invalid.');
   if (manifest.title != null && (typeof manifest.title !== 'string' || manifest.title.length > 100)) throw Error('The private deck title is invalid.');
   if (manifest.bookId != null && (typeof manifest.bookId !== 'string' || !/^[a-z0-9-]{1,60}$/.test(manifest.bookId))) throw Error('The private deck ID is invalid.');
@@ -88,8 +88,9 @@ export async function parsePrivateDeck(file) {
   for (const question of manifest.questions) {
     if (typeof question?.id !== 'string' || !/^private-[a-z0-9-]+-\d{3,4}$/.test(question.id) || ids.has(question.id) ||
         !Number.isInteger(question.number) || question.number < 1 || question.number > 1000 ||
-        !CATEGORIES.has(question.category) || ![2, 3, 4].includes(question.choiceCount) ||
-        !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.choiceCount ||
+        !CATEGORIES.has(question.category) ||
+        (question.responseMode === 'written' ? question.choiceCount !== 0 || question.answer !== 0 : ![2, 3, 4].includes(question.choiceCount) || !Number.isInteger(question.answer) || question.answer < 0 || question.answer >= question.choiceCount) ||
+        (question.responseMode != null && question.responseMode !== 'written') ||
         !manifest.assets[question.questionAsset] || !manifest.assets[question.explanationAsset] ||
         (question.illustrationAsset != null && !manifest.assets[question.illustrationAsset]) ||
         (question.spokenChoices != null && typeof question.spokenChoices !== 'boolean') ||
