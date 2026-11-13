@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="book-text.css?v=source-verified-reading">
   <link rel="stylesheet" href="progress-markers.css?v=question-status">
   <link rel="stylesheet" href="library.css?v=tests-by-year">
-  <link rel="stylesheet" href="genki.css?v=written-exercises">
+  <link rel="stylesheet" href="genki.css?v=source-first-textbook">
 </head>
 <body>
 <div id="app">
@@ -70,7 +70,8 @@
         <div id="audio-wrap" class="audio-wrap" hidden><div><span class="eyebrow">LISTEN FIRST</span><p>Play the audio, then choose an answer.</p></div><button id="play-audio" class="audio-button" type="button" aria-label="Play Japanese audio">▶ Play audio</button></div>
         <h2 id="question-prompt" lang="ja" tabindex="-1"></h2>
         <div id="book-illustration" class="book-illustration" hidden><img id="book-illustration-image" alt="Illustration printed with this listening question"></div>
-        <details id="book-original" class="book-original" hidden><summary>View original printed question</summary><img id="book-question-image" class="book-question-image" alt="Printed question and answer choices"></details>
+        <details id="book-original" class="book-original" hidden><summary>View original printed question</summary><button id="book-zoom" class="secondary book-zoom" type="button" hidden>Zoom scan</button><div class="book-scan-viewport"><img id="book-question-image" class="book-question-image" alt="Printed question and answer choices"></div></details>
+        <details id="book-ocr" class="book-ocr" hidden><summary>OCR text (may contain errors)</summary><pre id="book-ocr-text"></pre></details>
         <div id="choices" class="choices" role="group" aria-label="Answer choices"></div>
         <div id="written-response" class="written-response" hidden><label for="written-text">Your answer</label><textarea id="written-text" rows="6" lang="ja" placeholder="Write your answer here. It stays on this device while you work on this page."></textarea><button id="reveal-written" class="primary" type="button">Reveal answer</button></div>
         <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><div id="book-review-answer" class="book-review-answer" hidden><span>Printed answer key</span><img id="book-answer-image" alt="Answer from the book’s answer key"></div><p id="feedback-explanation"></p><div id="book-rich-answer" class="book-rich-answer" hidden></div><img id="book-explanation-image" class="book-explanation-image" alt="Related explanation from an earlier question in your private book" hidden><p id="audio-transcript" lang="ja" hidden></p></div>
@@ -89,6 +90,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=skip-only-reset"></script>
+<script type="module" src="game.mjs?v=source-first-textbook"></script>
 </body>
 </html>
