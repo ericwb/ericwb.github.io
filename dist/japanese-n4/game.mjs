@@ -911,13 +911,14 @@ function renderQuestion() {
     : `QUESTION ${String(round.position).padStart(2,'0')}`;
   const stats = bookStats();
   renderBookProgress();
+  $('question-category').hidden = current.id.startsWith('word-vocabulary-');
   $('question-category').textContent = current.responseMode === 'written' ? current.sectionLabel.toUpperCase()
     : current.questionAsset
     ? (current.sectionLabel
       ? `${current.sectionLabel}${/\bquestion\s+\d+/i.test(current.sectionLabel) ? '' : ` · Question ${current.localQuestion || current.number}`}`.toUpperCase()
       : `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`)
     : current.id.startsWith('word-kanji-') ? 'KANJI · CHOOSE THE READING'
-    : current.id.startsWith('word-vocabulary-') ? 'VOCABULARY · CHOOSE THE WRITTEN WORD'
+    : current.id.startsWith('word-vocabulary-') ? ''
     : LABELS[current.category].toUpperCase();
   $('repeat-label').hidden = category === 'book'
     ? !stats.firstPassComplete
@@ -988,7 +989,7 @@ function renderQuestion() {
   $('choice-hint').textContent = current.responseMode === 'written' ? 'Write your answer, reveal the key, then mark your result · S to skip'
     : current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
     : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press 1–4 · S to skip'
-    : current.id.startsWith('word-vocabulary-') ? 'Choose the written word · press 1–4 · S to skip'
+    : current.id.startsWith('word-vocabulary-') ? 'Press 1–4 to answer · S to skip'
     : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip';
   const choices = $('choices'); choices.replaceChildren();
   if (current.responseMode === 'written') $('feedback').after(choices);
