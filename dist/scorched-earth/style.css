@@ -58,8 +58,8 @@ canvas:focus-visible {
   display: none !important;
 }
 main {
-  max-width: 1320px;
-  margin: 20px auto;
+  max-width: 1800px;
+  margin: 12px auto;
   padding: 0 24px;
 }
 .stage {
@@ -616,9 +616,8 @@ dd {
     margin-top: 12px;
   }
 }
-/* Keep the firing controls in view on laptop-height windows. */
 .stage {
-  max-width: min(100%, calc(177.7778svh - 657.778px));
+  max-width: 100%;
   margin-inline: auto;
 }
 .stage:has(#setup:not([hidden])),
@@ -635,6 +634,48 @@ dd {
   .stage:has(#shop:not([hidden])),
   .stage:has(#results:not([hidden])) {
     min-height: min(560px, calc(100svh - 150px));
+  }
+}
+
+body > .arcade-header {
+  max-width: 1800px;
+}
+@media (min-width: 1000px) {
+  .stage:not(.arcade-is-fullscreen):has(> .toolbar:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(230px, 22vw, 330px);
+    align-items: stretch;
+  }
+  .stage:not(.arcade-is-fullscreen):has(> .toolbar:not([hidden])) > canvas {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .stage:not(.arcade-is-fullscreen):has(> .toolbar:not([hidden])) > .toolbar {
+    grid-column: 2;
+    grid-row: 1;
+    height: 100%;
+    overflow-y: auto;
+    border-top: 0;
+    border-left: 1px solid #e8e6d020;
+  }
+  .stage:not(.arcade-is-fullscreen) .aim-controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+  }
+  .stage:not(.arcade-is-fullscreen) .aim-controls > * {
+    min-width: 0;
+  }
+}
+@media (min-width: 1000px) and (max-width: 1150px) {
+  .stage:not(.arcade-is-fullscreen) .turn-heading {
+    gap: 6px;
+  }
+  .stage:not(.arcade-is-fullscreen) #turn-stats {
+    min-width: 0;
+  }
+  .stage:not(.arcade-is-fullscreen) .aim-controls {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
   }
 }
 
