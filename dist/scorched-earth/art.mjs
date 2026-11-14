@@ -781,11 +781,17 @@ export function tank(c, t, g, showName = true) {
     grad.addColorStop(1, t.shieldType === "super" ? "#c49ce377" : "#89dce25a");
     c.fillStyle = grad;
     c.beginPath();
-    c.arc(x, y - 7, r, Math.PI, TAU + 0.22);
+    c.arc(x, y - 7, r, 0, TAU);
     c.fill();
     c.strokeStyle = t.shieldType === "super" ? "#d2a5f6aa" : "#b2e5eb9a";
     c.lineWidth = 0.65;
     c.stroke();
+    // The shield is a sphere. Dirt hides the portions it occupies, while
+    // craters and tunnels reveal the lower arc as they open underneath it.
+    c.beginPath();
+    c.arc(x, y - 7, r + 2, 0, TAU);
+    c.clip();
+    c.drawImage(terrain(g), 0, 0, W, H);
     c.restore();
   }
   if (showName) {

@@ -30,7 +30,7 @@ import {
   TANK_TYPES,
   COLORS,
 } from "./catalog.mjs?v=scorch-landscape";
-import { render, tank as drawTank } from "./art.mjs?v=scorch-landscape";
+import { render, tank as drawTank } from "./art.mjs?v=full-shield";
 import { ArtilleryAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),
