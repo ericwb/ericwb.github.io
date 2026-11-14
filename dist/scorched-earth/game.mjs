@@ -57,6 +57,7 @@ let g = null,
   autoFast = true,
   inventoryKey = "",
   returnPanel = "",
+  lastPowerLimit = -1,
   selectedTanks = Array(10).fill("battle");
 preview.tanks.forEach((t, i) => {
   t.name = ["You", "CPU 1", "CPU 2", "CPU 3"][i];
@@ -69,6 +70,15 @@ const best = highScore(
 const money = (v) => "$" + Math.floor(v).toLocaleString();
 const manager = () =>
   g ? (g.phase === "defense" ? g.tanks[g.defender] : current(g)) : null;
+function drawPowerLimit(limit) {
+  const slider = $("power"),
+    width = slider.getBoundingClientRect().width;
+  if (!width) return false;
+  // The thumb's center travels between its two 8px insets, not the edges.
+  const stop = 8 + (width - 16) * (limit / 1000);
+  slider.style.background = `linear-gradient(to right, #477d7c 0 ${stop}px, #bd514c ${stop}px 100%)`;
+  return true;
+}
 const humanAim = () =>
   !!g && !g.paused && g.phase === "aim" && current(g).human;
 const humanManage = () =>
@@ -365,7 +375,8 @@ function sync() {
   $("angle").value = Math.round(t.angle);
   const powerLimit = maxPower(t);
   $("power").max = 1000;
-  $("power").style.background = `linear-gradient(to right, #477d7c 0 ${powerLimit / 10}%, #bd514c ${powerLimit / 10}% 100%)`;
+  if (powerLimit !== lastPowerLimit && drawPowerLimit(powerLimit))
+    lastPowerLimit = powerLimit;
   $("power").value = Math.round(t.power);
   $("angle-value").textContent =
     `${Math.round(Math.min(t.angle, 180 - t.angle))}° ${t.angle > 90 ? "←" : t.angle === 90 ? "↑" : "→"}`;
@@ -583,6 +594,14 @@ $("power").addEventListener("input", () => {
     current(g).power = Math.min(maxPower(current(g)), Number($("power").value));
   sync();
 });
+if (typeof ResizeObserver !== "undefined")
+  new ResizeObserver(() => {
+    if (g) drawPowerLimit(maxPower(manager()));
+  }).observe($("power"));
+else
+  window.addEventListener("resize", () => {
+    if (g) drawPowerLimit(maxPower(manager()));
+  });
 $("weapon").addEventListener("change", () => {
   if (humanAim()) selectWeapon(g, $("weapon").value);
   sync();
