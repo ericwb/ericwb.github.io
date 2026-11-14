@@ -295,7 +295,8 @@ export function startGame(config = readSetup()) {
   } catch {}
   closePanel();
   sync();
-  requestAnimationFrame(() => window.scrollTo(0, 0));
+  if (typeof window.scrollTo === "function")
+    requestAnimationFrame(() => window.scrollTo(0, 0));
   return g;
 }
 export function pause(on = !g?.paused) {
