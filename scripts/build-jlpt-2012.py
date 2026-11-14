@@ -157,6 +157,9 @@ for question in questions:
     question['questionText'] = {key: transcription[key] for key in ('prompt','choices','focus','ruby','choiceRuby','choiceFocus') if key in transcription}
     for key in ('passage','passageLayout','spokenChoices','imageChoices','noPrintedQuestion'):
         if key in transcription: question[key] = transcription[key]
+    if 55 <= question['number'] <= 59:
+        question['questionText']['prompt'] = ''
+        question['noPrintedPrompt'] = True
 assert len(transcriptions) == 87
 manifest = {
     'format':'little-arcade-public-n4-deck','version':1,

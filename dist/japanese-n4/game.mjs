@@ -1589,7 +1589,7 @@ document.addEventListener('keydown', event => {
 updateHome();
 show('home');
 const publicBookSpecs = [
-  {id:'jlpt-n4-2012', version:'source-verified-reading'},
+  {id:'jlpt-n4-2012', version:'source-verified-cloze-prompts'},
   {id:'jlpt-n4-2016', version:'cloze-prompt-handwriting'},
   {id:'jlpt-n4-sample', version:'choice-layout-and-word-spacing'},
   {id:'n4-paper-29-2021', version:'printed-choice-layout'},
