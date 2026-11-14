@@ -914,6 +914,7 @@ function renderQuestion() {
   $('play-view').classList.toggle('is-printed-essay-choices', Boolean(current.id.startsWith('jlpt-n4-2012-0') && current.passageLayout?.kind === 'jlpt-essay'));
   $('play-view').classList.toggle('is-sou-matome', isSouMatome());
   $('play-view').classList.toggle('is-jlpt-sample', current.id.startsWith('jlpt-n4-sample-'));
+  $('play-view').classList.toggle('is-handwritten-reading', current.id === 'jlpt-n4-2016-062' || current.id === 'jlpt-n4-2016-064');
   const sampleHandwriting = /^jlpt-n4-sample-0(20|21|22|23|24)$/.test(current.id);
   $('play-view').classList.toggle('is-sample-handwriting', sampleHandwriting);
   $('play-view').classList.remove('has-answer');
@@ -939,7 +940,7 @@ function renderQuestion() {
   else $('question-prompt').textContent = genkiTextbook
     ? `Complete the exercises on textbook page ${textbookPage}`
     : current.questionAsset ? (current.bookPrompt || `Book question ${current.number}`) : current.prompt;
-  $('question-prompt').hidden = current.category === 'listening' && /^音声を聞いて/u.test(current.questionText?.prompt || '');
+  $('question-prompt').hidden = Boolean(current.noPrintedPrompt) || current.category === 'listening' && /^音声を聞いて/u.test(current.questionText?.prompt || '');
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
   $('question-prompt').classList.toggle('jlpt-schedule-prompt', current.id === 'jlpt-n4-2016-069' || current.id === 'jlpt-n4-2016-070');
@@ -1589,7 +1590,7 @@ updateHome();
 show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'source-verified-reading'},
-  {id:'jlpt-n4-2016', version:'listening-illustrations-complete'},
+  {id:'jlpt-n4-2016', version:'cloze-prompt-handwriting'},
   {id:'jlpt-n4-sample', version:'choice-layout-and-word-spacing'},
   {id:'n4-paper-29-2021', version:'printed-choice-layout'},
   {id:'n4-paper-30-2022', version:'printed-choice-layout'},

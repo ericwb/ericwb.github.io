@@ -162,7 +162,7 @@ for local,(start,end) in enumerate(zip([68,132,195,285,374],[132,195,285,374,455
     if local==25:choices=['練習するためです','練習したようです','練習したいです','練習するそうです']
     else:choices=[re.sub(r' \d+$','',c) for c in choices]
     add('G',3,local,ANS_G[local-1],f'作文の [{local}] に 何を 入れますか。',choices,
-        crop('G',8,start,end),passage=composition,rubyRef=('G',8,start,end))
+        crop('G',8,start,end),passage=composition,rubyRef=('G',8,start,end),noPrintedPrompt=True)
 
 # Reading Problems 4–6. Most passages are native text; the printed notice,
 # handwritten memo, and schedule are retained as illustrations.
@@ -339,6 +339,7 @@ for n,ref in ruby_refs.items():
     if any(choice_ruby):qt['choiceRuby']=choice_ruby
 
 questions[62-1]['passage']=re.sub(r'^1２\n','',questions[62-1]['passage'])
+questions[64-1]['passage']=re.sub(r'^1４\n','',questions[64-1]['passage'])
 questions[62-1]['questionText']['focus']='私の楽しみ'
 questions[62-1]['passageFocus']='私の楽しみ'
 questions[65-1]['questionText']['focus']='「どうしよう。」'
