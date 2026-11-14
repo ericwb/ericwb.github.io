@@ -909,20 +909,16 @@ function renderQuestion() {
     : category === 'kanji' || category === 'vocabulary'
       ? `QUESTION ${String(round.position).padStart(2,'0')}${round.position <= round.total ? ` / ${round.total}` : ` · ${round.total} AVAILABLE`}`
     : `QUESTION ${String(round.position).padStart(2,'0')}`;
-  const stats = bookStats();
   renderBookProgress();
   $('question-category').hidden = current.id.startsWith('word-vocabulary-');
   $('question-category').textContent = current.responseMode === 'written' ? current.sectionLabel.toUpperCase()
     : current.questionAsset
     ? (current.sectionLabel
       ? `${current.sectionLabel}${/\bquestion\s+\d+/i.test(current.sectionLabel) ? '' : ` · Question ${current.localQuestion || current.number}`}`.toUpperCase()
-      : `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}${current.review ? ' REVIEW' : ''}`)
+      : `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}`)
     : current.id.startsWith('word-kanji-') ? 'KANJI · CHOOSE THE READING'
     : current.id.startsWith('word-vocabulary-') ? ''
     : LABELS[current.category].toUpperCase();
-  $('repeat-label').hidden = category === 'book'
-    ? !stats.firstPassComplete
-    : !(saved.progress[current.id]?.lapses > 0);
   if (current.questionText) renderBookQuestionText($('question-prompt'), current.questionText.prompt, current.questionText.ruby, current.questionText.focus);
   else $('question-prompt').textContent = genkiTextbook
     ? `Complete the exercises on textbook page ${textbookPage}`
