@@ -617,7 +617,7 @@ dd {
   }
 }
 .stage {
-  max-width: 100%;
+  max-width: min(100%, calc(177.7778dvh - 190px));
   margin-inline: auto;
 }
 .stage:has(#setup:not([hidden])),
@@ -639,44 +639,6 @@ dd {
 
 body > .arcade-header {
   max-width: 1800px;
-}
-@media (min-width: 1000px) {
-  .stage:not(.arcade-is-fullscreen):has(> .toolbar:not([hidden])) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(230px, 22vw, 330px);
-    align-items: stretch;
-  }
-  .stage:not(.arcade-is-fullscreen):has(> .toolbar:not([hidden])) > canvas {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .stage:not(.arcade-is-fullscreen):has(> .toolbar:not([hidden])) > .toolbar {
-    grid-column: 2;
-    grid-row: 1;
-    height: 100%;
-    overflow-y: auto;
-    border-top: 0;
-    border-left: 1px solid #e8e6d020;
-  }
-  .stage:not(.arcade-is-fullscreen) .aim-controls {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 14px;
-  }
-  .stage:not(.arcade-is-fullscreen) .aim-controls > * {
-    min-width: 0;
-  }
-}
-@media (min-width: 1000px) and (max-width: 1150px) {
-  .stage:not(.arcade-is-fullscreen) .turn-heading {
-    gap: 6px;
-  }
-  .stage:not(.arcade-is-fullscreen) #turn-stats {
-    min-width: 0;
-  }
-  .stage:not(.arcade-is-fullscreen) .aim-controls {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
 }
 
 .playback {
