@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Scorched Earth icon"><rect width="128" height="128" fill="#252236"/>
+      <path d="M0 92 35 72l31 21 28-17 34 17v35H0Z" fill="#6e5c48"/>
+      <path d="M11 83h35l8 12H5Z" fill="#879b68"/><path d="M28 77V62h8v16" stroke="#a7b889" stroke-width="5"/>
+      <path d="M78 87h39l7 12H71Z" fill="#ba765b"/><path d="M94 78V65h8v14" stroke="#dca37a" stroke-width="5"/>
+      <path d="M35 61Q61 10 99 59" fill="none" stroke="#ffdc89" stroke-width="4" stroke-dasharray="7 6"/>
+      <circle cx="97" cy="58" r="6" fill="#ffb352"/></svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Atlantis icon"><rect width="128" height="128" fill="#082633"/>
+      <path d="M0 94Q18 86 34 94T68 94T102 94T136 94v34H0Z" fill="#0a5670"/>
+      <path d="M17 103h94M9 115h110" stroke="#6ad2d2" stroke-width="6" stroke-linecap="round"/>
+      <path d="M24 80h80V65H92V51H78V38H50v13H36v14H24Z" fill="#d5b979"/>
+      <path d="M24 78h80M38 63h52M52 49h24" stroke="#f4dfaa" stroke-width="5"/>
+      <path d="M62 38V19" stroke="#ff8c69" stroke-width="7" stroke-linecap="round"/><circle cx="62" cy="15" r="5" fill="#ffcc76"/></svg>

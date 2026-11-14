@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Solitaire icon"><rect width="128" height="128" fill="#0c513c"/>
+      <rect x="27" y="19" width="74" height="96" rx="8" fill="#fff9ed" stroke="#dbcda9" stroke-width="4"/>
+      <text x="39" y="45" font-family="Georgia,serif" font-size="25" font-weight="bold" fill="#a7343e">A</text>
+      <path d="M64 78c-22-18-27-29-17-37 8-7 15-1 17 4 2-5 9-11 17-4 10 8 5 19-17 37Z" fill="#c1434a"/>
+      <path d="M38 103h52" stroke="#e6dac0" stroke-width="4"/></svg>

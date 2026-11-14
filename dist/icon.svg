@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Little Arcade icon"><rect width="128" height="128" fill="#101b29"/>
+      <g stroke="#f2a8a6" stroke-width="8" stroke-linecap="round">
+        <path d="M64 16v27M64 85v27M16 64h27M85 64h27M30 30l19 19M79 79l19 19M98 30 79 49M49 79 30 98"/>
+      </g><circle cx="64" cy="64" r="18" fill="#b7e2ce"/><circle cx="64" cy="64" r="7" fill="#101b29"/></svg>

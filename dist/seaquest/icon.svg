@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Seaquest icon"><rect width="128" height="128" fill="#08243a"/>
+      <path d="M0 29q31-8 62 0t66 0M0 103q31-8 62 0t66 0" fill="none" stroke="#2c718b" stroke-width="5"/>
+      <path d="M19 68q16-27 72-25 29 0 34 23-8 25-34 25H42Q25 88 19 68Z" fill="#6b8493" stroke="#b7cdd0" stroke-width="4"/>
+      <path d="M58 46V31h26v16" fill="#576b79" stroke="#b7cdd0" stroke-width="4"/>
+      <path d="M14 67 4 55m10 12L4 80" stroke="#b7cdd0" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="104" cy="65" r="5" fill="#f1cf88"/></svg>

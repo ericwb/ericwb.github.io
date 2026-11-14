@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Sopwith icon"><rect width="128" height="128" fill="#5d9bc5"/>
+      <path d="M0 102q44-12 76 3t52-4v27H0Z" fill="#4f7355"/>
+      <path d="M10 60h90l16-8-5 17-13-3H10Z" fill="#e8c371" stroke="#4d4133" stroke-width="4"/>
+      <path d="M35 42h53l-8 10H44Z" fill="#e8c371" stroke="#4d4133" stroke-width="4"/>
+      <path d="M45 52v15M79 52v15" stroke="#4d4133" stroke-width="4"/>
+      <path d="M22 64 10 74M99 60l14-10" stroke="#4d4133" stroke-width="4"/>
+      <circle cx="55" cy="75" r="6" fill="#3a3833"/><circle cx="88" cy="75" r="6" fill="#3a3833"/></svg>

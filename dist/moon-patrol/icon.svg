@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Moon Patrol icon"><rect width="128" height="128" fill="#171b31"/>
+      <circle cx="99" cy="29" r="20" fill="#f4e0a6"/><path d="M0 99q36-22 67-7t61-9v45H0Z" fill="#626b82"/>
+      <path d="M17 81h90l-12-19H39L25 73Z" fill="#eec867" stroke="#fff0b3" stroke-width="4"/>
+      <path d="M44 63V49h23l14 14" fill="none" stroke="#f7d681" stroke-width="5"/>
+      <circle cx="37" cy="88" r="13" fill="#151c2a" stroke="#c5d2d3" stroke-width="5"/>
+      <circle cx="91" cy="88" r="13" fill="#151c2a" stroke="#c5d2d3" stroke-width="5"/></svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Double Dragon icon"><rect width="128" height="128" fill="#1e1a2c"/>
+      <path d="M10 70 34 48l25 22-24 25Z" fill="#3977bb"/><path d="M118 70 94 48 69 70l24 25Z" fill="#cf4b50"/>
+      <path d="M29 58 49 36l13 10 2 27-17 13-18-9Z" fill="#6bace4" stroke="#c7e5f4" stroke-width="4"/>
+      <path d="M99 58 79 36 66 46l-2 27 17 13 18-9Z" fill="#f17c72" stroke="#ffd0ac" stroke-width="4"/>
+      <path d="m43 38 2-12m11 14 3-12m25 10-2-12m-11 14-3-12" stroke="#f6d6c0" stroke-width="5" stroke-linecap="round"/>
+      <path d="M48 88 64 104l16-16" fill="none" stroke="#f4d185" stroke-width="8" stroke-linecap="round"/></svg>
