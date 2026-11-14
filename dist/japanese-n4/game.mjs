@@ -5,6 +5,7 @@ import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, reco
 import {renderRichAnswer} from './rich-answer.mjs';
 import {scoreN4Practice} from './exam-score.mjs';
 import {renderGenkiLayout} from './genki-layout.mjs?v=textbook-ocr-2';
+import {PUBLIC_ANSWER_TRANSLATIONS} from './answer-translations.mjs?v=english-answer-notes';
 
 const $ = id => document.getElementById(id);
 const BANK_KEY = 'little-arcade-japanese-n4-bank';
@@ -1142,6 +1143,11 @@ function answer(index) {
     : current.answerOrder ? '↻ Keep this one close. Review the full order below.'
     : `↻ Keep this one close. The answer is ${shownAnswer + 1}.`;
   $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
+  const embeddedEnglish = current.explanationText?.match(/\bEnglish:\s*([\s\S]*)$/u)?.[1]?.trim();
+  const answerTranslation = category === 'book'
+    ? current.answerTranslation || PUBLIC_ANSWER_TRANSLATIONS[selectedBookId]?.[current.number] ||
+      (embeddedEnglish ? {sentence:embeddedEnglish} : null)
+    : null;
   $('feedback-explanation').textContent = current.responseMode === 'written'
     ? 'Use the printed key to check your response.'
     : current.questionAsset
@@ -1149,6 +1155,24 @@ function answer(index) {
       : current.richAnswer ? '' : 'The printed answer key is shown below.'
       )
     : current.explanation;
+  if (answerTranslation?.sentence && /\bEnglish:/u.test($('feedback-explanation').textContent))
+    $('feedback-explanation').textContent = $('feedback-explanation').textContent.replace(/\s*English:[\s\S]*$/u, '');
+  const translationPanel = $('answer-translation');
+  translationPanel.replaceChildren();
+  const translationLines = [
+    ['Word', answerTranslation?.word && (answerTranslation.wordSource || current.questionText?.focus) ? `${answerTranslation.wordSource || current.questionText.focus} — ${answerTranslation.word}` : answerTranslation?.word],
+    [current.category === 'reading' ? 'Question' : 'Sentence', answerTranslation?.sentence],
+    ['Correct choice', answerTranslation?.choice],
+  ];
+  for (const [label, value] of translationLines) {
+    if (!value) continue;
+    const line = document.createElement('p');
+    const title = document.createElement('strong');
+    title.textContent = `${label}: `;
+    line.append(title, document.createTextNode(value));
+    translationPanel.append(line);
+  }
+  translationPanel.hidden = !translationPanel.children.length;
   $('feedback-explanation').hidden = Boolean(current.richAnswer);
   $('book-review-answer').hidden = true;
   if (current.responseMode === 'written' && current.answerAsset) {
