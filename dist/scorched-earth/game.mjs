@@ -363,11 +363,13 @@ function sync() {
   $("turn-stats").textContent =
     `Energy ${Math.ceil(t.energy)} · ${money(t.cash)} · ${t.wins} wins${t.shield > 0 ? ` · shield ${Math.ceil(t.shield)}` : ""}`;
   $("angle").value = Math.round(t.angle);
-  $("power").max = maxPower(t);
+  const powerLimit = maxPower(t);
+  $("power").max = 1000;
+  $("power").style.background = `linear-gradient(to right, #477d7c 0 ${powerLimit / 10}%, #bd514c ${powerLimit / 10}% 100%)`;
   $("power").value = Math.round(t.power);
   $("angle-value").textContent =
     `${Math.round(Math.min(t.angle, 180 - t.angle))}° ${t.angle > 90 ? "←" : t.angle === 90 ? "↑" : "→"}`;
-  $("power-value").textContent = `${Math.round(t.power)} / ${maxPower(t)}`;
+  $("power-value").textContent = `${Math.round(t.power)} / ${powerLimit}`;
   for (const id of ["angle", "power", "weapon", "fire"]) $(id).disabled = !aim;
   $("fire").textContent = defense
     ? "Ready →"
