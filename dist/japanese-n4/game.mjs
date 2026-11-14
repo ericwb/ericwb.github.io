@@ -589,9 +589,15 @@ function chime(correct) {
   } catch {}
 }
 
+function setChoiceHint(message, keyboardOnly = false) {
+  const hint = $('choice-hint');
+  hint.textContent = message;
+  hint.classList.toggle('keyboard-only', keyboardOnly);
+}
+
 function playListening() {
   if (!current || current.category !== 'listening' || !soundOn) {
-    $('choice-hint').textContent = 'Turn sound on to play the listening question.';
+    setChoiceHint('Turn sound on to play the listening question.');
     return;
   }
   stopAudio();
@@ -628,13 +634,13 @@ function playListening() {
 
 function speakListening() {
   if (!current.audioText) {
-    $('choice-hint').textContent = current.publicExam
+    setChoiceHint(current.publicExam
       ? 'Official JLPT audio could not play. Open the source link on the main screen to listen there.'
-      : 'Audio could not play. Check this question’s audio URL in the question bank.';
+      : 'Audio could not play. Check this question’s audio URL in the question bank.');
     return;
   }
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-    $('choice-hint').textContent = 'Audio could not play. Add a working audio URL or use a browser with Japanese speech.';
+    setChoiceHint('Audio could not play. Add a working audio URL or use a browser with Japanese speech.');
     return;
   }
   const utterance = new SpeechSynthesisUtterance(current.audioText);
@@ -982,11 +988,11 @@ function renderQuestion() {
   $('audio-transcript').hidden = true;
   $('next').hidden = true;
   $('skip').hidden = false;
-  $('choice-hint').textContent = current.responseMode === 'written' ? 'Write your answer, reveal the key, then mark your result · S to skip'
+  setChoiceHint(current.responseMode === 'written' ? 'Write your answer, reveal the key, then mark your result · S to skip'
     : current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
     : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press 1–4 · S to skip'
     : current.id.startsWith('word-vocabulary-') ? 'Press 1–4 to answer · S to skip'
-    : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip';
+    : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip', true);
   const choices = $('choices'); choices.replaceChildren();
   if (current.responseMode === 'written') $('feedback').after(choices);
   else $('written-response').before(choices);
@@ -1067,7 +1073,7 @@ function skipQuestion() {
     if (firstPass) saveExamAnswer(current.number, null);
     if (firstPass && !round.showExamOnCompletion && bookJourney.skipped.length === bookTotal()) {
       if (!clearSelectedBookProgress()) {
-        $('choice-hint').textContent = 'Could not reset progress. Browser storage is unavailable.';
+        setChoiceHint('Could not reset progress. Browser storage is unavailable.');
         return;
       }
       renderQuestion();
@@ -1099,7 +1105,7 @@ function revealWrittenAnswer() {
     button.addEventListener('click', () => answer(index));
     choices.append(button);
   }
-  $('choice-hint').textContent = 'Mark how you did to save your progress';
+  setChoiceHint('Mark how you did to save your progress');
 }
 
 function answer(index) {
@@ -1160,7 +1166,7 @@ function answer(index) {
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
   $('next').hidden = false;
   $('next').textContent = category === 'book' && (bookStats().complete || round.showExamOnCompletion && bookStats().firstPassComplete) ? 'See results →' : 'Next question →';
-  $('choice-hint').textContent = 'Press Enter to continue';
+  setChoiceHint('Press Enter to continue', true);
   if (category === 'book') renderBookProgress();
   $('next').focus({preventScroll:true});
 }
