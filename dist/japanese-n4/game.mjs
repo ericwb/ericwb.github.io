@@ -910,14 +910,14 @@ function renderQuestion() {
       ? `QUESTION ${String(round.position).padStart(2,'0')}${round.position <= round.total ? ` / ${round.total}` : ` · ${round.total} AVAILABLE`}`
     : `QUESTION ${String(round.position).padStart(2,'0')}`;
   renderBookProgress();
-  $('question-category').hidden = current.id.startsWith('word-vocabulary-');
+  const singleSkillPractice = category !== 'all' && category !== 'book';
+  $('play-view').classList.toggle('is-single-skill-practice', singleSkillPractice);
+  document.querySelector('.question-meta').hidden = singleSkillPractice;
   $('question-category').textContent = current.responseMode === 'written' ? current.sectionLabel.toUpperCase()
     : current.questionAsset
     ? (current.sectionLabel
       ? `${current.sectionLabel}${/\bquestion\s+\d+/i.test(current.sectionLabel) ? '' : ` · Question ${current.localQuestion || current.number}`}`.toUpperCase()
       : `${current.day ? `DAY ${current.day} · ` : `WEEK ${current.week} · `}${LABELS[current.category].toUpperCase()}`)
-    : current.id.startsWith('word-kanji-') ? 'KANJI · CHOOSE THE READING'
-    : current.id.startsWith('word-vocabulary-') ? ''
     : LABELS[current.category].toUpperCase();
   if (current.questionText) renderBookQuestionText($('question-prompt'), current.questionText.prompt, current.questionText.ruby, current.questionText.focus);
   else $('question-prompt').textContent = genkiTextbook
