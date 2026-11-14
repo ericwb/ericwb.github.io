@@ -35,8 +35,9 @@ ANS_L=[1,3,2,4,3,3,3,1,1,2,4,2,2,4,3,2,2,1,3,2,1,3,3,1,2,3,2,1]
 assets={}; questions=[];ruby_refs={}
 
 def save_image(im,key):
-    im.convert('RGB').save(OUT/f'{key}.jpg',quality=88,optimize=True,subsampling=0)
-    assets[key]={'path':f'{key}.jpg','mimeType':'image/jpeg'}
+    filename='q073-complete.jpg' if key=='q073' else f'{key}.jpg'
+    im.convert('RGB').save(OUT/filename,quality=88,optimize=True,subsampling=0)
+    assets[key]={'path':filename,'mimeType':'image/jpeg'}
 
 def page_image(section,page):
     return Image.open(TMP/f'jlpt2016-{section}-{page}.png')
@@ -238,7 +239,7 @@ clip_starts={1:[157.3,224.4,311.7,378.9,446.8,533.8,616.8,675.0,771.4],
              2:[139.0,251.0,338.9,454.5,569.6,685.6,780.0,891.1],
              3:[87.0,123.0,157.0,204.0,235.0,272.3],
              4:[85.0,122.0,154.0,189.0,222.0,251.0,285.0,322.0,362.2]}
-visuals_1=[(3,65,625),(4,65,415),(4,415,760),(5,65,760),
+visuals_1=[(3,65,625),(4,65,415),(4,415,780),(5,65,760),
            (6,65,410),(6,410,765),(7,65,350),(7,350,765)]
 visuals_2=[(9,65,400),(9,434,610),(10,65,400),(10,434,610),
            (11,65,400),(11,434,610),(12,65,330)]
@@ -272,7 +273,7 @@ for problem,visuals,answers in [(1,visuals_1,ANS_L[:8]),(2,visuals_2,ANS_L[8:15]
            'spokenChoices':problem==3}
     if problem==2:extra['rubyRef']=('L',page,y0,y1)
     if problem==1 and local!=7 or problem==3:
-       visible_fraction={1:.60,2:.82,3:.94,4:.58,5:.94,6:.94,8:.78}.get(local,1) if problem==1 else 1
+       visible_fraction={1:.60,4:.58,8:.78}.get(local,1) if problem==1 else 1
        extra['illustrationRegion']={'x':0,'y':0,'width':image.width,
                                     'height':int(image.height*visible_fraction),'pageWidth':image.width}
     add('L',problem,local,answers[idx],
@@ -342,6 +343,9 @@ questions[62-1]['questionText']['focus']='私の楽しみ'
 questions[62-1]['passageFocus']='私の楽しみ'
 questions[65-1]['questionText']['focus']='「どうしよう。」'
 questions[67-1]['questionText']['focus']='お礼を言いました'
+questions[67-1]['questionText']['prompt']='なぜ②お礼を言いましたか。'
+for item in questions[67-1]['questionText'].get('ruby',[]):
+    if item['start']>=3:item['start']+=1
 for n in range(65,69):
     questions[n-1]['passageFocus']=['「どうしよう。」','お礼を言いました。']
 

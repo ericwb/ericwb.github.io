@@ -761,6 +761,19 @@ function renderBookQuestionText(target, value, annotations = [], focus = '') {
     .map(([start, length]) => [start, start + length]);
   const focused = (start, end) => focusRanges.some(([from, to]) => start >= from && end <= to);
   const parts = [];
+  let continuousUnderline = null;
+  function addPart(content, underlined) {
+    if (!underlined) {
+      continuousUnderline = null;
+      parts.push(content);
+      return;
+    }
+    if (!continuousUnderline) {
+      continuousUnderline = document.createElement('u');
+      parts.push(continuousUnderline);
+    }
+    continuousUnderline.append(content);
+  }
   let at = 0;
   function addText(start, end) {
     if (start >= end) return;
@@ -773,9 +786,7 @@ function renderBookQuestionText(target, value, annotations = [], focus = '') {
     for (let index = 0; index < boundaries.length - 1; index++) {
       const from = boundaries[index], to = boundaries[index + 1];
       const content = document.createTextNode(value.slice(from, to).replace(/([（(])[\s\u3000]*([）)])/g, '$1\u3000\u3000\u3000$2'));
-      if (focused(from, to)) {
-        const underline = document.createElement('u'); underline.append(content); parts.push(underline);
-      } else parts.push(content);
+      addPart(content, focused(from, to));
     }
   }
   for (const item of annotations || []) {
@@ -783,9 +794,7 @@ function renderBookQuestionText(target, value, annotations = [], focus = '') {
     const ruby = document.createElement('ruby');
     ruby.append(document.createTextNode(item.text));
     const reading = document.createElement('rt'); reading.textContent = item.reading; ruby.append(reading);
-    if (focused(item.start, item.start + item.text.length)) {
-      const underline = document.createElement('u'); underline.append(ruby); parts.push(underline);
-    } else parts.push(ruby);
+    addPart(ruby, focused(item.start, item.start + item.text.length));
     at = item.start + item.text.length;
   }
   addText(at, value.length);
@@ -930,6 +939,7 @@ function renderQuestion() {
   else $('question-prompt').textContent = genkiTextbook
     ? `Complete the exercises on textbook page ${textbookPage}`
     : current.questionAsset ? (current.bookPrompt || `Book question ${current.number}`) : current.prompt;
+  $('question-prompt').hidden = current.category === 'listening' && /^音声を聞いて/u.test(current.questionText?.prompt || '');
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
   $('question-prompt').classList.toggle('jlpt-schedule-prompt', current.id === 'jlpt-n4-2016-069' || current.id === 'jlpt-n4-2016-070');
@@ -1579,7 +1589,7 @@ updateHome();
 show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'source-verified-reading'},
-  {id:'jlpt-n4-2016', version:'essay-layout'},
+  {id:'jlpt-n4-2016', version:'listening-illustrations-complete'},
   {id:'jlpt-n4-sample', version:'choice-layout-and-word-spacing'},
   {id:'n4-paper-29-2021', version:'printed-choice-layout'},
   {id:'n4-paper-30-2022', version:'printed-choice-layout'},
