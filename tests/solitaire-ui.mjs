@@ -71,6 +71,7 @@ boardClick({ target: card() }); // A fresh card element after the first click re
 assert.match(elements.get('foundations').innerHTML, /aria-label="A♦"/);
 assert.equal(elements.get('moves').textContent, 1);
 assert.equal(elements.get('score').textContent, '15');
+assert.equal(elements.get('best').textContent, 'BEST 0', 'best score is updated only after a win');
 boardClick({ target: { dataset: { deal: '' }, closest() { return this; } } });
 assert.match(elements.get('stock').innerHTML, /stock-count">23</);
 assert.doesNotMatch(elements.get('waste').innerHTML, /deck-depth/);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {newGame,valid,rank,suit,canMove,deal,move,undo,hint,targetFoundation,nextAutoFoundationMove} from '../dist/solitaire/engine.mjs';
+import {newGame,valid,rank,suit,canMove,deal,move,undo,hint,targetFoundation,nextAutoFoundationMove,winTimeBonus} from '../dist/solitaire/engine.mjs';
 import {face} from '../dist/solitaire/cards.mjs';
 for(const r of [2,3,4,5,6,7,8,9,10])assert.equal((face(r-1).match(/class="face-pip/g)||[]).length,r);
 for(const r of [11,12,13])assert.match(face(r-1),/class="court-art"/);
@@ -33,3 +33,7 @@ assert(undo(auto));assert(!auto.won);assert(nextAutoFoundationMove(auto));
 auto.tableau[4].push({id:0,up:false});assert.equal(nextAutoFoundationMove(auto),null,'hidden cards prevent automatic finish');auto.tableau[4]=[];
 auto.stock.push(0);assert.equal(nextAutoFoundationMove(auto),null,'stock must be cleared first');
 console.log('PASS: auto finish follows legal foundation moves and waits for exposed cards and empty stock.');
+assert(winTimeBonus(60)>winTimeBonus(300),'faster wins earn more points');
+assert(winTimeBonus(300)>winTimeBonus(600),'time bonus continues to fall with longer play');
+assert.equal(winTimeBonus(0),winTimeBonus(30),'near-instant wins have a capped bonus');
+console.log('PASS: winning time bonus rewards faster games.');

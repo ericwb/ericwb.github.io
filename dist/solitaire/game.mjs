@@ -11,7 +11,8 @@ import {
   RED,
   suit,
   name,
-} from "./engine.mjs?v=auto-finish";
+  winTimeBonus,
+} from "./engine.mjs?v=time-score";
 import { face } from "./cards.mjs";
 const $ = (id) => document.getElementById(id);
 const stage = $("stage"),
@@ -141,24 +142,27 @@ function score() {
     } catch {}
   }
 }
+function formattedTime() {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
 function afterMove() {
   selected = null;
   lastCardClick = null;
-  score();
   tone(720);
-  render();
   if (game.won) {
+    const bonus = winTimeBonus(seconds);
+    game.score += bonus;
+    score();
     paused = true;
+    render();
     showPanel(
       "You cleared the table.",
-      "All four suits reached King. Your final score is " +
-        game.score.toLocaleString() +
-        ".",
+      `All four suits reached King in ${formattedTime()}. Time bonus: +${bonus.toLocaleString()}. Final score: ${game.score.toLocaleString()}.`,
       "Play again ↗",
     );
     tone(980);
     message("You won!");
-  }
+  } else render();
 }
 function autoFinish() {
   if (!game || paused || autoFinishing || !nextAutoFoundationMove(game)) return;

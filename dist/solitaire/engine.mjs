@@ -4,6 +4,8 @@ export const rank = (id) => (id % 13) + 1;
 export const suit = (id) => Math.floor(id / 13);
 export const name = (id) =>
   `${["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"][rank(id)]}${SUITS[suit(id)]}`;
+export const winTimeBonus = (seconds) =>
+  Math.round(100000 / Math.max(30, Math.floor(seconds)));
 const clone = (state) => ({
   stock: [...state.stock],
   waste: [...state.waste],
