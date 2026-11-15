@@ -160,6 +160,24 @@ export function targetFoundation(g, from, index) {
   if (id === undefined) return false;
   return move(g, from, index, { type: "foundation", index: suit(id) });
 }
+export function nextAutoFoundationMove(g) {
+  if (g.won || g.stock.length || g.tableau.some((pile) => pile.some((card) => !card.up)))
+    return null;
+  for (let column = 0; column < g.tableau.length; column++) {
+    const pile = g.tableau[column];
+    const index = pile.length - 1;
+    if (index < 0) continue;
+    const from = { type: "tableau", index: column };
+    const to = { type: "foundation", index: suit(pile[index].id) };
+    if (canMove(g, from, index, to)) return { from, index, to };
+  }
+  if (g.waste.length) {
+    const from = { type: "waste" };
+    const to = { type: "foundation", index: suit(top(g.waste)) };
+    if (canMove(g, from, 0, to)) return { from, index: 0, to };
+  }
+  return null;
+}
 export function hint(g) {
   for (let t = 0; t < 7; t++) {
     const pile = g.tableau[t];

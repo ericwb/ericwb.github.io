@@ -11,7 +11,7 @@ function element(id) {
     click() { listeners.click?.({ target: this }); },
   };
 }
-for (const id of ['best','score','moves','time','pause','undo','hint','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','overlay-tip','start','overlay','mode','draw-one','draw-three','board','new-game','sound','stage','actions','stats'])
+for (const id of ['best','score','moves','time','pause','undo','hint','auto-finish','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','overlay-tip','start','overlay','mode','draw-one','draw-three','board','new-game','sound','stage','actions','stats'])
   elements.set(id, element(id));
 const stage = elements.get('stage'), actions = elements.get('actions'), stats = elements.get('stats');
 const actionsHome = { insertBefore(node) { node.parentNode = this; } };
@@ -38,6 +38,7 @@ const oldRandom = Math.random;
 Math.random = () => 1 / 2 ** 32; // Seed 1 has A♦ face-up in column 2.
 await import('../dist/solitaire/game.mjs');
 assert.equal(elements.get('board').hidden, true, 'setup hides placeholder card positions');
+assert.equal(elements.get('auto-finish').disabled, true, 'auto finish waits for a game');
 assert.equal(elements.get('tableau').innerHTML, '');
 assert.equal(elements.get('start').hidden, true, 'setup uses the illustrated draw buttons');
 fullscreen = true;
@@ -52,6 +53,7 @@ assert.doesNotMatch(elements.get('waste').innerHTML, />WASTE</);
 elements.get('draw-one').click();
 Math.random = oldRandom;
 assert.equal(elements.get('board').hidden, false, 'dealing reveals the actual table');
+assert.equal(elements.get('auto-finish').disabled, true, 'auto finish waits for hidden cards and stock to clear');
 assert.match(elements.get('stock').innerHTML, /--deck-depth:12px/);
 assert.doesNotMatch(elements.get('waste').innerHTML, /deck-depth/);
 assert.doesNotMatch(elements.get('waste').innerHTML, />WASTE</);

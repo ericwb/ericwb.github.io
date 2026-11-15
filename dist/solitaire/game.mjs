@@ -6,11 +6,12 @@ import {
   canMove,
   hint,
   targetFoundation,
+  nextAutoFoundationMove,
   SUITS,
   RED,
   suit,
   name,
-} from "./engine.mjs";
+} from "./engine.mjs?v=auto-finish";
 import { face } from "./cards.mjs";
 const $ = (id) => document.getElementById(id);
 const stage = $("stage"),
@@ -39,7 +40,8 @@ let game = null,
   sound = true,
   audio = null,
   dragged = null,
-  lastCardClick = null;
+  lastCardClick = null,
+  autoFinishing = false;
 try {
   best = Number(localStorage.getItem("solitaire-best")) || 0;
 } catch {}
@@ -61,9 +63,10 @@ function render() {
   $("moves").textContent = game?.moves || "0";
   $("time").textContent =
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  $("pause").disabled = !game || game.won;
-  $("undo").disabled = !game?.history.length || paused;
-  $("hint").disabled = !game || paused || game.won;
+  $("pause").disabled = !game || game.won || autoFinishing;
+  $("undo").disabled = !game?.history.length || paused || autoFinishing;
+  $("hint").disabled = !game || paused || game.won || autoFinishing;
+  $("auto-finish").disabled = !game || paused || autoFinishing || !nextAutoFoundationMove(game);
   $("board").hidden = !game;
   if (!game) {
     $("start").hidden = true;
@@ -157,6 +160,33 @@ function afterMove() {
     message("You won!");
   }
 }
+function autoFinish() {
+  if (!game || paused || autoFinishing || !nextAutoFoundationMove(game)) return;
+  autoFinishing = true;
+  selected = null;
+  lastCardClick = null;
+  const currentGame = game;
+  message("Moving cards to the foundations…");
+  render();
+  const step = () => {
+    if (game !== currentGame || !autoFinishing) return;
+    const next = nextAutoFoundationMove(game);
+    if (!next) {
+      autoFinishing = false;
+      render();
+      message("Arrange the remaining cards, then use Auto finish again.");
+      return;
+    }
+    move(game, next.from, next.index, next.to);
+    afterMove();
+    if (game.won) {
+      autoFinishing = false;
+      return;
+    }
+    setTimeout(step, 110);
+  };
+  step();
+}
 function showPanel(title, copy, button) {
   $("overlay-title").textContent = title;
   $("overlay-copy").textContent = copy;
@@ -173,6 +203,7 @@ function start(draw = drawRule) {
   seconds = 0;
   selected = null;
   lastCardClick = null;
+  autoFinishing = false;
   $("overlay").hidden = true;
   $("pause").textContent = "Pause";
   message("Select a face-up card, then choose where it goes.");
@@ -180,7 +211,7 @@ function start(draw = drawRule) {
   tone(520);
 }
 function togglePause() {
-  if (!game || game.won) return;
+  if (!game || game.won || autoFinishing) return;
   paused = !paused;
   $("pause").textContent = paused ? "Resume" : "Pause";
   $("pause").setAttribute("aria-pressed", String(paused));
@@ -236,7 +267,7 @@ function attempt(to) {
   return false;
 }
 $("board").addEventListener("click", (e) => {
-  if (!game || paused) return;
+  if (!game || paused || autoFinishing) return;
   const el = e.target.closest("[data-deal],[data-type],[data-dest]");
   if (!el) return;
   if (el.dataset.deal !== undefined) {
@@ -274,7 +305,7 @@ $("board").addEventListener("click", (e) => {
   else if (to && selected) attempt(to);
 });
 $("board").addEventListener("dragstart", (e) => {
-  if (!game || paused) return;
+  if (!game || paused || autoFinishing) return;
   const el = e.target.closest("[data-type]");
   if (!el) return;
   dragged = { from: source(el), index: index(el) };
@@ -285,13 +316,14 @@ $("board").addEventListener("dragover", (e) => {
 });
 $("board").addEventListener("drop", (e) => {
   e.preventDefault();
-  if (!game || paused || !dragged) return;
+  if (!game || paused || autoFinishing || !dragged) return;
   const to = destination(e.target.closest("[data-dest]"));
   if (to && move(game, dragged.from, dragged.index, to)) afterMove();
   dragged = null;
 });
 $("board").addEventListener("dragend", () => (dragged = null));
 $("new-game").addEventListener("click", () => {
+  autoFinishing = false;
   game = null;
   selected = null;
   lastCardClick = null;
@@ -337,6 +369,7 @@ $("hint").addEventListener("click", () => {
     );
   }
 });
+$("auto-finish").addEventListener("click", autoFinish);
 $("sound").addEventListener("click", () => {
   sound = !sound;
   $("sound").textContent = sound ? "Sound on" : "Sound off";
@@ -349,6 +382,7 @@ document.addEventListener("keydown", (e) => {
   if (k === "n") $("new-game").click();
   if (k === "u") $("undo").click();
   if (k === "h") $("hint").click();
+  if (k === "a") $("auto-finish").click();
   if (k === "p") $("pause").click();
   if (k === "escape" && paused) togglePause();
 });
