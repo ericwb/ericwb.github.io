@@ -141,6 +141,8 @@ function updateResume() {
 }
 function applyLibraryView() {
   const searching = libraryQuery.trim().toLocaleLowerCase();
+  const favoriteActions = $(libraryTab === 'quick' ? 'quick-actions' : 'private-import').querySelector('.private-import-actions');
+  if ($('open-favorites').parentElement !== favoriteActions) favoriteActions.prepend($('open-favorites'));
   $('categories').dataset.libraryTab = libraryTab;
   document.querySelectorAll('.category:not(.book-category)').forEach(button => button.hidden = libraryTab !== 'quick');
   const cards = [...document.querySelectorAll('.book-category')];

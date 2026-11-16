@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="rich-answer.css?v=dialogue-line-breaks">
   <link rel="stylesheet" href="book-text.css?v=cloze-prompt-handwriting">
   <link rel="stylesheet" href="progress-markers.css?v=question-status">
-  <link rel="stylesheet" href="favorites.css?v=3">
+  <link rel="stylesheet" href="favorites.css?v=4">
   <link rel="stylesheet" href="library.css?v=tests-by-year">
   <link rel="stylesheet" href="genki.css?v=fit-textbook-map">
 </head>
@@ -37,7 +37,6 @@
         <div class="study-panel">
           <button id="resume-card" class="resume-card" type="button" hidden><span class="resume-icon" aria-hidden="true">↗</span><span><small>CONTINUE STUDYING</small><strong id="resume-title"></strong><span id="resume-detail"></span></span><span class="resume-action">Resume →</span></button>
           <div class="library-tabs" role="tablist" aria-label="Study materials"><button id="tab-quick" class="library-tab" type="button" role="tab" aria-selected="true" data-library-tab="quick">Quick practice</button><button id="tab-tests" class="library-tab" type="button" role="tab" aria-selected="false" data-library-tab="tests">Practice tests</button><button id="tab-books" class="library-tab" type="button" role="tab" aria-selected="false" data-library-tab="books">Study books</button></div>
-          <button id="open-favorites" class="secondary favorites-open" type="button">☆ Favorites <span id="favorites-count">0</span></button>
           <div id="library-search-wrap" class="library-search-wrap" hidden><input id="library-search" type="search" placeholder="Search all materials" aria-label="Search all materials" autocomplete="off"></div>
           <div id="categories" class="categories" role="group" aria-label="Study category">
             <button class="category is-active" data-category="all" type="button" aria-pressed="true"><span class="category-symbol">全</span><strong>Mixed practice</strong><small>All five skills</small></button>
@@ -50,8 +49,8 @@
           <p id="library-scroll-hint" class="library-scroll-hint" hidden>Scroll to see more ↓</p>
           <p id="library-empty" class="library-empty" hidden>No matching materials.</p>
           <div id="launch-row" class="launch-row"><span id="category-count">40 questions in this set</span><button id="start" class="primary" type="button">Start practicing <span aria-hidden="true">↗</span></button></div>
-          <div id="private-import" class="private-import" hidden><div><span class="eyebrow">YOUR LIBRARY</span><p id="private-deck-status" role="status">Import a local test or book deck to practice it here. Files stay in this browser and are never uploaded.</p></div><div class="private-import-actions"><label id="import-private-label" class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset selected book</button><button id="remove-private-deck" class="secondary" type="button" disabled>Remove selected book</button></div></div>
-          <div id="quick-actions" class="private-import" hidden><span class="eyebrow">YOUR QUESTIONS</span><div class="private-import-actions"><button id="open-bank" class="secondary" type="button">Question bank ↗</button></div></div>
+          <div id="private-import" class="private-import" hidden><p id="private-deck-status" role="status">Import a local test or book deck to practice it here. Files stay in this browser and are never uploaded.</p><div class="private-import-actions"><label id="import-private-label" class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset selected book</button><button id="remove-private-deck" class="secondary" type="button" disabled>Remove selected book</button></div></div>
+          <div id="quick-actions" class="private-import" hidden><div class="private-import-actions"><button id="open-favorites" class="secondary favorites-open" type="button">☆ Favorites <span id="favorites-count">0</span></button><button id="open-bank" class="secondary" type="button">Question bank ↗</button></div></div>
         </div>
         <aside class="progress-panel" aria-label="Your progress">
           <span id="progress-heading" class="eyebrow">ALL QUICK PRACTICE</span><div id="progress-art" class="progress-art" aria-hidden="true"><span>日</span><span>本</span><span>語</span></div><div id="book-home-hero" class="book-home-hero" hidden><img id="book-home-cover" alt=""><div><strong id="book-home-title"></strong><span id="book-home-count"></span></div></div>
@@ -94,6 +93,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=favorite-queue-remove-1"></script>
+<script type="module" src="game.mjs?v=favorites-bottom-1"></script>
 </body>
 </html>
