@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="rich-answer.css?v=dialogue-line-breaks">
   <link rel="stylesheet" href="book-text.css?v=cloze-prompt-handwriting">
   <link rel="stylesheet" href="progress-markers.css?v=question-status">
-  <link rel="stylesheet" href="favorites.css?v=1">
+  <link rel="stylesheet" href="favorites.css?v=2">
   <link rel="stylesheet" href="library.css?v=tests-by-year">
   <link rel="stylesheet" href="genki.css?v=fit-textbook-map">
 </head>
@@ -38,7 +38,7 @@
           <button id="resume-card" class="resume-card" type="button" hidden><span class="resume-icon" aria-hidden="true">↗</span><span><small>CONTINUE STUDYING</small><strong id="resume-title"></strong><span id="resume-detail"></span></span><span class="resume-action">Resume →</span></button>
           <div class="library-tabs" role="tablist" aria-label="Study materials"><button id="tab-quick" class="library-tab" type="button" role="tab" aria-selected="true" data-library-tab="quick">Quick practice</button><button id="tab-tests" class="library-tab" type="button" role="tab" aria-selected="false" data-library-tab="tests">Practice tests</button><button id="tab-books" class="library-tab" type="button" role="tab" aria-selected="false" data-library-tab="books">Study books</button></div>
           <button id="open-favorites" class="secondary favorites-open" type="button">☆ Favorites <span id="favorites-count">0</span></button>
-          <div id="library-search-wrap" class="library-search-wrap" hidden><label for="library-search">Find a test or book</label><input id="library-search" type="search" placeholder="Search all materials" autocomplete="off"></div>
+          <div id="library-search-wrap" class="library-search-wrap" hidden><input id="library-search" type="search" placeholder="Search all materials" aria-label="Search all materials" autocomplete="off"></div>
           <div id="categories" class="categories" role="group" aria-label="Study category">
             <button class="category is-active" data-category="all" type="button" aria-pressed="true"><span class="category-symbol">全</span><strong>Mixed practice</strong><small>All five skills</small></button>
             <button class="category" data-category="kanji" type="button" aria-pressed="false"><span class="category-symbol">漢</span><strong>Kanji</strong><small>Choose the reading</small></button>
