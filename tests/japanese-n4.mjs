@@ -2,9 +2,17 @@ import assert from 'node:assert/strict';
 import {STARTER_QUESTIONS} from '../dist/japanese-n4/questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from '../dist/japanese-n4/logic.mjs';
 
-assert.equal(STARTER_QUESTIONS.length, 1916);
+assert.equal(STARTER_QUESTIONS.length, 2016);
 assert.equal(STARTER_QUESTIONS.filter(q => q.category === 'kanji').length, 984);
 assert.equal(STARTER_QUESTIONS.filter(q => q.category === 'vocabulary').length, 908);
+const synonymQuestions = STARTER_QUESTIONS.filter(q => q.category === 'synonyms');
+assert.equal(synonymQuestions.length, 100);
+const vocabularyWords = new Set(STARTER_QUESTIONS.filter(q => q.category === 'vocabulary').map(q => q.choices[q.answer]));
+for (const question of synonymQuestions) {
+  assert.equal(normalizeQuestion(question).id, question.id);
+  for (const word of [question.prompt, ...question.choices]) assert.ok(vocabularyWords.has(word), `${word} is outside the N4 vocabulary set`);
+  assert.ok(!question.choices.includes(question.prompt), `${question.prompt} appears among its own choices`);
+}
 for (const category of ['grammar','reading','listening']) assert.equal(STARTER_QUESTIONS.filter(q => q.category === category).length, 8);
 for (const item of STARTER_QUESTIONS) assert.deepEqual(normalizeQuestion(item, item.id), {
   ...item, passage:item.passage ?? '', audioText:item.audioText ?? '', audioUrl:item.audioUrl ?? '',
@@ -16,7 +24,7 @@ for (const question of STARTER_QUESTIONS.filter(q => q.id.startsWith('word-'))) 
   if (question.category === 'kanji') {
     assert.match(question.prompt, /[\u3400-\u9fff]/);
     assert.match(question.choices[question.answer], /^[ぁ-ゖー]+$/);
-  } else {
+  } else if (question.category === 'vocabulary') {
     assert.match(question.prompt, /^[ぁ-ゖー]+$/);
     assert.match(question.choices[question.answer], /[\u3400-\u9fff]/);
   }

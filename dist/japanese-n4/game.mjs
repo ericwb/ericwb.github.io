@@ -20,7 +20,7 @@ const QUICK_JOURNEY_KEY = 'little-arcade-japanese-n4-quick-journey-v1';
 const FAVORITES_KEY = 'little-arcade-japanese-n4-favorites-v1';
 const DEFAULT_BOOK_ID = 'n4-n5-500';
 const bookTitle = deck => deck?.manifest.title || 'Study book';
-const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
+const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', synonyms:'Synonyms', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
 const starterIds = new Set(STARTER_QUESTIONS.map(q => q.id));
 const read = (key, fallback) => {try {return JSON.parse(localStorage.getItem(key)) ?? fallback;} catch {return fallback;}};
 const write = (key, value) => {try {localStorage.setItem(key, JSON.stringify(value)); return true;} catch {return false;}};
@@ -135,7 +135,7 @@ function updateResume() {
     $('resume-title').textContent = LABELS[last.category];
     const total = questions().filter(question => last.category === 'all' || question.category === last.category).length;
     const position = quickJourneyFor(last.category).nextNumber;
-    $('resume-detail').textContent = ['kanji','vocabulary'].includes(last.category) && position <= total
+    $('resume-detail').textContent = ['kanji','vocabulary','synonyms'].includes(last.category) && position <= total
       ? `Question ${position} of ${total}` : `Question ${position}`;
   }
 }
@@ -843,7 +843,7 @@ function updateHome() {
       : stats.complete ? `Perfect ${bookTotal()} complete` : stats.firstPassComplete
       ? `${stats.remaining} question${stats.remaining === 1 ? '' : 's'} to revisit (${stats.skipped} skipped)`
       : `Next: ${bookPosition(privateDeck?.manifest.questions.find(question => question.number === nextBookNumber(bookJourney, bookTotal())))}`
-    : ['kanji','vocabulary'].includes(category)
+    : ['kanji','vocabulary','synonyms'].includes(category)
       ? `Next: question ${quickJourneyFor(category, deck).nextNumber}${quickJourneyFor(category, deck).nextNumber <= count ? ` of ${count}` : ` · ${count} available`}`
       : `${count} question${count === 1 ? '' : 's'} in this set`;
   $('start').disabled = count === 0 || (category === 'book' && stats.complete && deckKind(privateDeck) !== 'tests');
@@ -1045,7 +1045,7 @@ function renderQuestion() {
     : category === 'all' ? LABELS.all : `${LABELS[category]} practice`;
   $('question-count').textContent = favoriteReview ? reviewEntries[reviewIndex].item.label.toUpperCase() : category === 'book'
     ? current.week && current.day ? bookPosition(current).toUpperCase() : `QUESTION ${current.number} / ${bookTotal()}`
-    : category === 'kanji' || category === 'vocabulary'
+    : ['kanji','vocabulary','synonyms'].includes(category)
       ? `QUESTION ${String(round.position).padStart(2,'0')}${round.position <= round.total ? ` / ${round.total}` : ` · ${round.total} AVAILABLE`}`
     : `QUESTION ${String(round.position).padStart(2,'0')}`;
   renderBookProgress();
@@ -1128,6 +1128,7 @@ function renderQuestion() {
     : current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
     : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press 1–4 · S to skip'
     : current.id.startsWith('word-vocabulary-') ? 'Press 1–4 to answer · S to skip'
+    : current.id.startsWith('word-synonym-') ? 'Choose the word with the same meaning · press 1–4 · S to skip'
     : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip', true);
   const choices = $('choices'); choices.replaceChildren();
   if (current.responseMode === 'written') $('feedback').after(choices);

@@ -1,9 +1,9 @@
-export const CATEGORIES = ['kanji', 'vocabulary', 'grammar', 'reading', 'listening'];
+export const CATEGORIES = ['kanji', 'vocabulary', 'synonyms', 'grammar', 'reading', 'listening'];
 
 export function normalizeQuestion(raw, fallbackId) {
   if (!raw || typeof raw !== 'object') throw Error('Each question must be an object.');
   const category = String(raw.category ?? '').toLowerCase().trim();
-  if (!CATEGORIES.includes(category)) throw Error('Category must be kanji, vocabulary, grammar, reading, or listening.');
+  if (!CATEGORIES.includes(category)) throw Error('Category must be kanji, vocabulary, synonyms, grammar, reading, or listening.');
   const prompt = String(raw.prompt ?? '').trim();
   const choices = raw.choices;
   const answer = Number(raw.answer);
