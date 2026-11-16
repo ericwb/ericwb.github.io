@@ -605,12 +605,27 @@ function resolvedFavorite(item) {
     : questions().find(q => q.id === item.id);
   return question ? {item, question, deck} : null;
 }
+function removeFavoriteFromList(key) {
+  const index = favorites.findIndex(item => item.key === key);
+  if (index < 0) return;
+  const next = favorites.filter(item => item.key !== key);
+  if (!write(FAVORITES_KEY, next)) {
+    $('favorites-status').textContent = 'Could not remove this favorite. Browser storage is unavailable.';
+    return;
+  }
+  favorites = next;
+  $('favorites-status').textContent = '';
+  renderFavorites();
+  const remaining = $('favorites-list').querySelectorAll('.favorite-remove');
+  (remaining[Math.min(index, remaining.length - 1)] || $('favorites-home')).focus();
+}
 function renderFavorites() {
   const list = $('favorites-list');
   list.replaceChildren();
   $('favorites-empty').hidden = favorites.length > 0;
   for (const item of favorites) {
     const resolved = resolvedFavorite(item);
+    const row = document.createElement('div'); row.className = 'favorites-row';
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'favorites-item';
     const title = document.createElement('strong'); title.textContent = item.title || 'Study question';
@@ -619,7 +634,12 @@ function renderFavorites() {
     button.append(title,label,preview);
     button.disabled = !resolved;
     if (resolved) button.addEventListener('click', () => openFavorite(item.key));
-    list.append(button);
+    const remove = document.createElement('button');
+    remove.type = 'button'; remove.className = 'favorite-remove'; remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', `Remove ${item.label || item.id} from favorites`);
+    remove.addEventListener('click', () => removeFavoriteFromList(item.key));
+    row.append(button, remove);
+    list.append(row);
   }
   updateFavoriteControls();
 }
@@ -639,6 +659,7 @@ function showFavorites() {
   favoriteReview = false;
   round = null;
   current = null;
+  $('favorites-status').textContent = '';
   renderFavorites();
   show('favorites');
 }

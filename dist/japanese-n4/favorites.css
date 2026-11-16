@@ -5,11 +5,15 @@
 .favorite-question:hover{background:#f0cf8940}
 .favorites-view{max-width:1000px;margin:auto}
 .favorites-list{display:grid;gap:10px;margin:22px 0 35px}
-.favorites-item{width:100%;text-align:left;border:1px solid #ffffff35;border-radius:12px;background:#ffffff0b;color:var(--ink);padding:16px 18px;display:grid;gap:5px;cursor:pointer}
+.favorites-row{display:flex;align-items:center;gap:10px;min-width:0}
+.favorites-item{flex:1;min-width:0;text-align:left;border:1px solid #ffffff35;border-radius:12px;background:#ffffff0b;color:var(--ink);padding:16px 18px;display:grid;gap:5px;cursor:pointer}
 .favorites-item:hover{border-color:var(--gold);background:#ffffff15}
 .favorites-item strong{font-size:16px}
 .favorites-item small{color:var(--mint)}
 .favorites-item span{color:var(--ink);opacity:.8;overflow-wrap:anywhere}
 .favorites-item:disabled{opacity:.55;cursor:default}
+.favorite-remove{flex:none;border:1px solid #ffffff35;border-radius:10px;background:#ffffff0b;color:var(--ink);padding:10px 13px;font-weight:700;cursor:pointer}
+.favorite-remove:hover{border-color:var(--pink);background:#ffffff15}
+.favorites-view #favorites-status:empty{display:none}
 .favorites-empty{color:var(--mint);margin:25px 0}
-@media(max-width:620px){.favorite-question{padding:7px 9px;font-size:11px}.favorites-item{padding:13px}}
+@media(max-width:620px){.favorite-question{padding:7px 9px;font-size:11px}.favorites-item{padding:13px}.favorite-remove{padding:9px}}
