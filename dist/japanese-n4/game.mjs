@@ -586,7 +586,7 @@ function updateFavoriteControls() {
   $('favorites-count').textContent = String(favorites.length);
   const active = Boolean(current && favorites.some(item => item.key === favoriteKey()));
   $('favorite-question').setAttribute('aria-pressed', String(active));
-  $('favorite-question').textContent = active ? '★ Favorited' : '☆ Favorite';
+  $('bookmark-action-label').textContent = active ? 'Bookmarked' : 'Bookmark';
 }
 function toggleFavorite() {
   if (!current || currentView !== 'play') return;
@@ -597,7 +597,7 @@ function toggleFavorite() {
       title:category === 'book' ? bookTitle(privateDeck) : `${LABELS[current.category]} practice`,
       label:category === 'book' ? bookPosition(current) : `${LABELS[current.category]} question`,
       preview:current.questionText?.prompt || current.prompt || current.bookPrompt || current.passage?.slice(0,120) || ''}];
-  if (!write(FAVORITES_KEY, next)) {setChoiceHint('Could not save favorites in this browser.'); return;}
+  if (!write(FAVORITES_KEY, next)) {setChoiceHint('Could not save bookmarks in this browser.'); return;}
   favorites = next;
   updateFavoriteControls();
 }
@@ -612,7 +612,7 @@ function removeFavoriteFromList(key) {
   if (index < 0) return;
   const next = favorites.filter(item => item.key !== key);
   if (!write(FAVORITES_KEY, next)) {
-    $('favorites-status').textContent = 'Could not remove this favorite. Browser storage is unavailable.';
+    $('favorites-status').textContent = 'Could not remove this bookmark. Browser storage is unavailable.';
     return;
   }
   favorites = next;
@@ -632,13 +632,13 @@ function renderFavorites() {
     button.type = 'button'; button.className = 'favorites-item';
     const title = document.createElement('strong'); title.textContent = item.title || 'Study question';
     const label = document.createElement('small'); label.textContent = item.label || item.id;
-    const preview = document.createElement('span'); preview.textContent = resolved ? item.preview : 'Material unavailable in this browser. Import it again to review this favorite.';
+    const preview = document.createElement('span'); preview.textContent = resolved ? item.preview : 'Material unavailable in this browser. Import it again to review this bookmark.';
     button.append(title,label,preview);
     button.disabled = !resolved;
     if (resolved) button.addEventListener('click', () => openFavorite(item.key));
     const remove = document.createElement('button');
     remove.type = 'button'; remove.className = 'favorite-remove'; remove.textContent = 'Remove';
-    remove.setAttribute('aria-label', `Remove ${item.label || item.id} from favorites`);
+    remove.setAttribute('aria-label', `Remove ${item.label || item.id} from bookmarks`);
     remove.addEventListener('click', () => removeFavoriteFromList(item.key));
     row.append(button, remove);
     list.append(row);
@@ -674,7 +674,7 @@ function openFavorite(key) {
   const entry = reviewEntries[reviewIndex];
   if (entry.deck) selectBook(entry.item.bookId, false);
   else category = 'all';
-  $('practice-home').textContent = '← Favorites';
+  $('practice-home').textContent = '← Bookmarks';
   show('play');
   renderQuestion();
 }
@@ -1040,7 +1040,7 @@ function renderQuestion() {
   const sampleHandwriting = /^jlpt-n4-sample-0(20|21|22|23|24)$/.test(current.id);
   $('play-view').classList.toggle('is-sample-handwriting', sampleHandwriting);
   $('play-view').classList.remove('has-answer');
-  $('practice-title').textContent = favoriteReview ? `Favorites · ${reviewEntries[reviewIndex].item.title}` : category === 'book'
+  $('practice-title').textContent = favoriteReview ? `Bookmarks · ${reviewEntries[reviewIndex].item.title}` : category === 'book'
     ? bookTitle(privateDeck)
     : category === 'all' ? LABELS.all : `${LABELS[category]} practice`;
   $('question-count').textContent = favoriteReview ? reviewEntries[reviewIndex].item.label.toUpperCase() : category === 'book'
@@ -1123,7 +1123,7 @@ function renderQuestion() {
   $('audio-transcript').hidden = true;
   $('next').hidden = true;
   $('skip').hidden = false;
-  $('skip').textContent = favoriteReview ? 'Next favorite →' : 'Skip →';
+  $('skip').textContent = favoriteReview ? 'Next bookmark →' : 'Skip →';
   setChoiceHint(favoriteReview ? 'Review only · your progress will not change' : current.responseMode === 'written' ? 'Write your answer, reveal the key, then mark your result · S to skip'
     : current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
     : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press 1–4 · S to skip'
@@ -1243,7 +1243,7 @@ function revealWrittenAnswer() {
     answered = true;
     $('skip').hidden = true;
     $('next').hidden = false;
-    $('next').textContent = 'Next favorite →';
+    $('next').textContent = 'Next bookmark →';
     setChoiceHint('Review only · your progress will not change');
     return;
   }
@@ -1343,7 +1343,7 @@ function answer(index) {
   $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
   $('next').hidden = false;
-  $('next').textContent = favoriteReview ? 'Next favorite →' : category === 'book' && (bookStats().complete || round.showExamOnCompletion && bookStats().firstPassComplete) ? 'See results →' : 'Next question →';
+  $('next').textContent = favoriteReview ? 'Next bookmark →' : category === 'book' && (bookStats().complete || round.showExamOnCompletion && bookStats().firstPassComplete) ? 'See results →' : 'Next question →';
   setChoiceHint('Press Enter to continue', true);
   if (category === 'book' && !favoriteReview) renderBookProgress();
   $('next').focus({preventScroll:true});

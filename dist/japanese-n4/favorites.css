@@ -1,9 +1,11 @@
 .favorites-open{display:inline-flex;align-items:center;gap:8px}
+.bookmark-icon{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 #quick-actions{justify-content:flex-end}
 #quick-actions .private-import-actions,#private-import .private-import-actions{margin-left:auto;justify-content:flex-end}
 .favorites-open span{color:var(--gold)}
-.favorite-question{margin-left:auto;border:1px solid #f0cf8977;border-radius:999px;background:#f0cf8916;color:var(--gold);padding:7px 12px;font:700 12px 'Outfit',sans-serif;letter-spacing:0;white-space:nowrap}
+.favorite-question{margin-left:auto;border:1px solid #f0cf8977;border-radius:999px;background:#f0cf8916;color:var(--gold);padding:7px 12px;font:700 12px 'Outfit',sans-serif;letter-spacing:0;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .favorite-question[aria-pressed="true"]{background:#f0cf8933;border-color:var(--gold)}
+.favorite-question[aria-pressed="true"] .bookmark-icon{fill:currentColor}
 .favorite-question:hover{background:#f0cf8940}
 .favorites-view{max-width:1000px;margin:auto}
 .favorites-list{display:grid;gap:10px;margin:22px 0 35px}

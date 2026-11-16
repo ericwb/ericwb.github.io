@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="rich-answer.css?v=dialogue-line-breaks">
   <link rel="stylesheet" href="book-text.css?v=cloze-prompt-handwriting">
   <link rel="stylesheet" href="progress-markers.css?v=question-status">
-  <link rel="stylesheet" href="favorites.css?v=5">
+  <link rel="stylesheet" href="favorites.css?v=6">
   <link rel="stylesheet" href="library.css?v=tests-by-year">
   <link rel="stylesheet" href="genki.css?v=fit-textbook-map">
 </head>
@@ -50,7 +50,7 @@
           <p id="library-empty" class="library-empty" hidden>No matching materials.</p>
           <div id="launch-row" class="launch-row"><span id="category-count">40 questions in this set</span><button id="start" class="primary" type="button">Start practicing <span aria-hidden="true">↗</span></button></div>
           <div id="private-import" class="private-import" hidden><p id="private-deck-status" role="status">Import a local test or book deck to practice it here. Files stay in this browser and are never uploaded.</p><div class="private-import-actions"><label id="import-private-label" class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset selected book</button><button id="remove-private-deck" class="secondary" type="button" disabled>Remove selected book</button></div></div>
-          <div id="quick-actions" class="private-import" hidden><div class="private-import-actions"><button id="open-favorites" class="secondary favorites-open" type="button">☆ Favorites <span id="favorites-count">0</span></button><button id="open-bank" class="secondary" type="button">Question bank ↗</button></div></div>
+          <div id="quick-actions" class="private-import" hidden><div class="private-import-actions"><button id="open-favorites" class="secondary favorites-open" type="button"><svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17L12 16l-7 4.5z"/></svg>Bookmarks <span id="favorites-count">0</span></button><button id="open-bank" class="secondary" type="button">Question bank ↗</button></div></div>
         </div>
         <aside class="progress-panel" aria-label="Your progress">
           <span id="progress-heading" class="eyebrow">ALL QUICK PRACTICE</span><div id="progress-art" class="progress-art" aria-hidden="true"><span>日</span><span>本</span><span>語</span></div><div id="book-home-hero" class="book-home-hero" hidden><img id="book-home-cover" alt=""><div><strong id="book-home-title"></strong><span id="book-home-count"></span></div></div>
@@ -66,7 +66,7 @@
       <div class="play-top"><button id="practice-home" class="practice-home" type="button">← Main screen</button><strong id="practice-title" class="practice-title"></strong><span id="question-count">QUESTION 01</span></div>
       <div id="progress-track" class="progress-track" role="img" aria-label="Question progress" hidden></div>
       <article class="question-card">
-        <div class="question-meta"><span id="question-category">KANJI</span><button id="favorite-question" class="favorite-question" type="button" aria-pressed="false">☆ Favorite</button></div>
+        <div class="question-meta"><span id="question-category">KANJI</span><button id="favorite-question" class="favorite-question" type="button" aria-pressed="false"><svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17L12 16l-7 4.5z"/></svg><span id="bookmark-action-label">Bookmark</span></button></div>
         <div id="passage-wrap" class="passage-wrap" hidden><span class="eyebrow">READ THIS</span><p id="question-passage" lang="ja"></p><div id="passage-layout" lang="ja" hidden></div></div>
         <div id="audio-wrap" class="audio-wrap" hidden><div><span class="eyebrow">LISTEN FIRST</span><p>Play the audio, then choose an answer.</p></div><button id="play-audio" class="audio-button" type="button" aria-label="Play Japanese audio">▶ Play audio</button></div>
         <h2 id="question-prompt" lang="ja" tabindex="-1"></h2>
@@ -80,7 +80,7 @@
       </article>
     </section>
 
-    <section id="favorites-view" class="view favorites-view" hidden aria-labelledby="favorites-heading"><div class="bank-heading"><div><span class="eyebrow">FOR LATER REVIEW</span><h2 id="favorites-heading">Favorite questions</h2></div><button id="favorites-home" class="secondary" type="button">← Main screen</button></div><p id="favorites-status" role="status"></p><p id="favorites-empty" class="favorites-empty" hidden>No favorites yet. Use ☆ Favorite on any question to save it here.</p><div id="favorites-list" class="favorites-list"></div></section>
+    <section id="favorites-view" class="view favorites-view" hidden aria-labelledby="favorites-heading"><div class="bank-heading"><div><span class="eyebrow">FOR LATER REVIEW</span><h2 id="favorites-heading">Bookmarks</h2></div><button id="favorites-home" class="secondary" type="button">← Main screen</button></div><p id="favorites-status" role="status"></p><p id="favorites-empty" class="favorites-empty" hidden>No bookmarks yet. Use Bookmark on any question to save it here.</p><div id="favorites-list" class="favorites-list"></div></section>
 
     <section id="result-view" class="view result-view" hidden aria-labelledby="result-heading"><div class="result-panel"><span class="eyebrow">BOOK COMPLETE</span><h2 id="result-heading">よくできました！</h2><p id="result-summary"></p><div class="result-numbers"><div><strong id="result-correct">0 / 0</strong><span>Correct answers</span></div><div><strong id="result-reviews">0</strong><span>Needs another look</span></div></div><div id="exam-result-report" class="exam-report" hidden></div><p id="result-note" class="result-note">Your book journey is complete.</p><div class="result-actions"><button id="again" class="primary" type="button">Practice again →</button><button id="results-home" class="secondary" type="button">Main screen</button></div></div></section>
 
@@ -93,6 +93,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=favorites-bottom-1"></script>
+<script type="module" src="game.mjs?v=bookmarks-1"></script>
 </body>
 </html>
