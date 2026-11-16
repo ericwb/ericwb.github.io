@@ -17,6 +17,7 @@ const SELECTED_BOOK_KEY = 'little-arcade-japanese-n4-selected-book';
 const LIBRARY_TAB_KEY = 'little-arcade-japanese-n4-library-tab';
 const LAST_STARTED_KEY = 'little-arcade-japanese-n4-last-started';
 const QUICK_JOURNEY_KEY = 'little-arcade-japanese-n4-quick-journey-v1';
+const FAVORITES_KEY = 'little-arcade-japanese-n4-favorites-v1';
 const DEFAULT_BOOK_ID = 'n4-n5-500';
 const bookTitle = deck => deck?.manifest.title || 'Study book';
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
@@ -48,6 +49,13 @@ let selectedBookId = read(SELECTED_BOOK_KEY, DEFAULT_BOOK_ID);
 let libraryTab = read(LIBRARY_TAB_KEY, 'quick');
 if (!['quick','tests','books'].includes(libraryTab)) libraryTab = 'quick';
 let libraryQuery = '';
+let favorites = read(FAVORITES_KEY, []);
+if (!Array.isArray(favorites)) favorites = [];
+favorites = favorites.filter(item => item && typeof item.key === 'string' && typeof item.id === 'string');
+let favoriteReview = false;
+let reviewEntries = [];
+let reviewIndex = 0;
+let favoriteOrigin = null;
 let privateUrls = [];
 const privateCoverUrls = new Map();
 
@@ -55,7 +63,7 @@ const bookTotal = () => privateDeck?.manifest.questions.length ?? BOOK_TOTAL;
 const bookStats = () => bookJourneyStats(bookJourney, bookTotal());
 const bookJourneyKey = id => id === DEFAULT_BOOK_ID ? BOOK_JOURNEY_KEY : `${BOOK_JOURNEY_KEY}:${id}`;
 const selectedCoverUrl = () => privateCoverUrls.get(selectedBookId) ?? null;
-const isSouMatome = () => selectedBookId === 'sou-matome-n4-kanji-kotoba';
+const isSouMatome = () => category === 'book' && selectedBookId === 'sou-matome-n4-kanji-kotoba';
 const isScoredExam = () => selectedBookId === 'jlpt-n4-2012' || selectedBookId === 'jlpt-n4-2016' || privateDeck?.manifest.scoredExam === true;
 const examAttemptKey = id => `${EXAM_ATTEMPT_KEY}:${id}`;
 function loadExamAnswers(id) {
@@ -562,9 +570,96 @@ function questions() {
 }
 
 function show(view) {
-  for (const name of ['home','play','result','bank']) $(name + '-view').hidden = name !== view;
+  for (const name of ['home','play','result','bank','favorites']) $(name + '-view').hidden = name !== view;
   currentView = view;
   $('app').classList.toggle('quiz-active', view === 'play');
+}
+
+function favoriteKey(question = current) {
+  return JSON.stringify([category === 'book' ? selectedBookId : 'quick', question.id]);
+}
+function updateFavoriteControls() {
+  $('favorites-count').textContent = String(favorites.length);
+  const active = Boolean(current && favorites.some(item => item.key === favoriteKey()));
+  $('favorite-question').setAttribute('aria-pressed', String(active));
+  $('favorite-question').textContent = active ? '★ Favorited' : '☆ Favorite';
+}
+function toggleFavorite() {
+  if (!current || currentView !== 'play') return;
+  const key = favoriteKey();
+  const next = favorites.some(item => item.key === key)
+    ? favorites.filter(item => item.key !== key)
+    : [...favorites, {key, id:current.id, bookId:category === 'book' ? selectedBookId : null,
+      title:category === 'book' ? bookTitle(privateDeck) : `${LABELS[current.category]} practice`,
+      label:category === 'book' ? bookPosition(current) : `${LABELS[current.category]} question`,
+      preview:current.questionText?.prompt || current.prompt || current.bookPrompt || current.passage?.slice(0,120) || ''}];
+  if (!write(FAVORITES_KEY, next)) {setChoiceHint('Could not save favorites in this browser.'); return;}
+  favorites = next;
+  updateFavoriteControls();
+}
+function resolvedFavorite(item) {
+  const deck = item.bookId ? privateDecks.get(item.bookId) : null;
+  const question = item.bookId ? deck?.manifest.questions.find(q => q.id === item.id)
+    : questions().find(q => q.id === item.id);
+  return question ? {item, question, deck} : null;
+}
+function renderFavorites() {
+  const list = $('favorites-list');
+  list.replaceChildren();
+  $('favorites-empty').hidden = favorites.length > 0;
+  for (const item of favorites) {
+    const resolved = resolvedFavorite(item);
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'favorites-item';
+    const title = document.createElement('strong'); title.textContent = item.title || 'Study question';
+    const label = document.createElement('small'); label.textContent = item.label || item.id;
+    const preview = document.createElement('span'); preview.textContent = resolved ? item.preview : 'Material unavailable in this browser. Import it again to review this favorite.';
+    button.append(title,label,preview);
+    button.disabled = !resolved;
+    if (resolved) button.addEventListener('click', () => openFavorite(item.key));
+    list.append(button);
+  }
+  updateFavoriteControls();
+}
+function showFavorites() {
+  stopAudio();
+  clearPrivateImages();
+  if (favoriteReview && favoriteOrigin) {
+    if (privateDecks.has(favoriteOrigin.selectedBookId)) selectBook(favoriteOrigin.selectedBookId, false);
+    category = favoriteOrigin.category;
+    document.querySelectorAll('.category').forEach(button => {
+      const active = button.dataset.category === category && (category !== 'book' || button.dataset.bookId === selectedBookId);
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+  }
+  favoriteOrigin = null;
+  favoriteReview = false;
+  round = null;
+  current = null;
+  renderFavorites();
+  show('favorites');
+}
+function openFavorite(key) {
+  reviewEntries = favorites.map(resolvedFavorite).filter(Boolean);
+  reviewIndex = reviewEntries.findIndex(entry => entry.item.key === key);
+  if (reviewIndex < 0) return;
+  favoriteOrigin = {category, selectedBookId};
+  favoriteReview = true;
+  const entry = reviewEntries[reviewIndex];
+  if (entry.deck) selectBook(entry.item.bookId, false);
+  else category = 'all';
+  $('practice-home').textContent = '← Favorites';
+  show('play');
+  renderQuestion();
+}
+function nextFavorite() {
+  while (++reviewIndex < reviewEntries.length && !favorites.some(item => item.key === reviewEntries[reviewIndex].item.key)) {}
+  if (reviewIndex >= reviewEntries.length) {showFavorites(); return;}
+  const entry = reviewEntries[reviewIndex];
+  if (entry.deck) selectBook(entry.item.bookId, false);
+  else category = 'all';
+  renderQuestion();
 }
 
 function stopAudio() {
@@ -831,7 +926,7 @@ function nextRegularQuestion() {
 
 function renderBookProgress() {
   const track = $('progress-track');
-  track.hidden = category !== 'book';
+  track.hidden = favoriteReview || category !== 'book';
   if (track.hidden) return;
   const total = bookTotal();
   if (track.children.length !== total) {
@@ -886,22 +981,23 @@ function examChoiceColumns(question) {
 function renderQuestion() {
   stopAudio();
   clearPrivateImages();
-  const pending = category !== 'book' && round.resumePendingId
+  const pending = !favoriteReview && category !== 'book' && round.resumePendingId
     ? studyQuestions().find(question => question.id === round.resumePendingId && (category === 'all' || question.category === category))
     : null;
-  current = category === 'book'
+  current = favoriteReview ? reviewEntries[reviewIndex]?.question : category === 'book'
     ? privateDeck?.manifest.questions.find(question => question.number === nextBookNumber(bookJourney, bookTotal()))
     : pending || nextRegularQuestion();
   if (!current) {show('home'); return;}
-  if (category !== 'book') {
+  if (!favoriteReview && category !== 'book') {
     round.presented++;
     round.position = round.quickJourney.nextNumber;
     round.quickJourney.pendingId = current.id;
     round.resumePendingId = null;
     saveQuickJourney(category, round.quickJourney);
   }
-  round.lastId = current.id;
+  if (!favoriteReview) round.lastId = current.id;
   answered = false;
+  updateFavoriteControls();
   const choiceColumns = examChoiceColumns(current);
   const genkiTextbook = current.id.startsWith('private-genki-i-textbook-');
   const textbookPage = genkiTextbook ? Number(current.textbookPage || current.id.match(/-(\d{3})$/)?.[1]) : null;
@@ -918,10 +1014,10 @@ function renderQuestion() {
   const sampleHandwriting = /^jlpt-n4-sample-0(20|21|22|23|24)$/.test(current.id);
   $('play-view').classList.toggle('is-sample-handwriting', sampleHandwriting);
   $('play-view').classList.remove('has-answer');
-  $('practice-title').textContent = category === 'book'
+  $('practice-title').textContent = favoriteReview ? `Favorites · ${reviewEntries[reviewIndex].item.title}` : category === 'book'
     ? bookTitle(privateDeck)
     : category === 'all' ? LABELS.all : `${LABELS[category]} practice`;
-  $('question-count').textContent = category === 'book'
+  $('question-count').textContent = favoriteReview ? reviewEntries[reviewIndex].item.label.toUpperCase() : category === 'book'
     ? current.week && current.day ? bookPosition(current).toUpperCase() : `QUESTION ${current.number} / ${bookTotal()}`
     : category === 'kanji' || category === 'vocabulary'
       ? `QUESTION ${String(round.position).padStart(2,'0')}${round.position <= round.total ? ` / ${round.total}` : ` · ${round.total} AVAILABLE`}`
@@ -929,7 +1025,8 @@ function renderQuestion() {
   renderBookProgress();
   const singleSkillPractice = category !== 'all' && category !== 'book';
   $('play-view').classList.toggle('is-single-skill-practice', singleSkillPractice);
-  document.querySelector('.question-meta').hidden = singleSkillPractice;
+  document.querySelector('.question-meta').hidden = false;
+  $('question-category').hidden = singleSkillPractice;
   $('question-category').textContent = current.responseMode === 'written' ? current.sectionLabel.toUpperCase()
     : current.questionAsset
     ? (current.sectionLabel
@@ -1000,7 +1097,8 @@ function renderQuestion() {
   $('audio-transcript').hidden = true;
   $('next').hidden = true;
   $('skip').hidden = false;
-  setChoiceHint(current.responseMode === 'written' ? 'Write your answer, reveal the key, then mark your result · S to skip'
+  $('skip').textContent = favoriteReview ? 'Next favorite →' : 'Skip →';
+  setChoiceHint(favoriteReview ? 'Review only · your progress will not change' : current.responseMode === 'written' ? 'Write your answer, reveal the key, then mark your result · S to skip'
     : current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
     : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press 1–4 · S to skip'
     : current.id.startsWith('word-vocabulary-') ? 'Press 1–4 to answer · S to skip'
@@ -1059,6 +1157,8 @@ function renderQuestion() {
 }
 
 function startRound() {
+  favoriteReview = false;
+  $('practice-home').textContent = '← Main screen';
   const deck = studyQuestions();
   if (!deck.some(q => category === 'all' || category === 'book' || q.category === category)) return;
   if (category === 'book' && bookStats().complete) return;
@@ -1077,6 +1177,7 @@ function startRound() {
 
 function skipQuestion() {
   if (currentView !== 'play' || answered || !current) return;
+  if (favoriteReview) {nextFavorite(); return;}
   stopAudio();
   if (category === 'book') {
     const firstPass = bookJourney.nextNumber <= bookTotal();
@@ -1108,6 +1209,14 @@ function revealWrittenAnswer() {
   }
   $('feedback').className = 'feedback';
   $('feedback').hidden = false;
+  if (favoriteReview) {
+    answered = true;
+    $('skip').hidden = true;
+    $('next').hidden = false;
+    $('next').textContent = 'Next favorite →';
+    setChoiceHint('Review only · your progress will not change');
+    return;
+  }
   const choices = $('choices');
   for (const [index, label] of ['I got it', 'Review again'].entries()) {
     const button = document.createElement('button');
@@ -1127,28 +1236,32 @@ function answer(index) {
   $('skip').hidden = true;
   stopAudio();
   const correct = index === shownAnswer;
-  saved.turn++;
-  recordAnswer(saved.progress, current.id, correct, saved.turn);
-  write(PROGRESS_KEY, saved);
-  if (category === 'book') {
-    const firstPass = bookJourney.nextNumber <= bookTotal();
-    bookJourney = recordBookAnswer(bookJourney, current.number, correct, bookTotal());
-    write(bookJourneyKey(selectedBookId), bookJourney);
-    if (firstPass) saveExamAnswer(current.number, correct);
+  if (!favoriteReview) {
+    saved.turn++;
+    recordAnswer(saved.progress, current.id, correct, saved.turn);
+    write(PROGRESS_KEY, saved);
+    if (category === 'book') {
+      const firstPass = bookJourney.nextNumber <= bookTotal();
+      bookJourney = recordBookAnswer(bookJourney, current.number, correct, bookTotal());
+      write(bookJourneyKey(selectedBookId), bookJourney);
+      if (firstPass) saveExamAnswer(current.number, correct);
+    }
+    else {round.skipped.delete(current.id);advanceQuickJourney(true);}
+    round.answered++;
+    if (correct) {
+      round.correct++;
+      round.missed.delete(current.id);
+    } else round.missed.add(current.id);
   }
-  else {round.skipped.delete(current.id);advanceQuickJourney(true);}
-  round.answered++;
-  if (correct) {
-    round.correct++;
-    round.missed.delete(current.id);
-  } else round.missed.add(current.id);
   chime(correct);
   [...$('choices').children].forEach((button, i) => {
     button.disabled = true;
     if (i === shownAnswer) button.classList.add('is-correct');
     if (i === index && !correct) button.classList.add('is-wrong');
   });
-  $('feedback-heading').textContent = current.responseMode === 'written'
+  $('feedback-heading').textContent = favoriteReview
+    ? correct ? '✓ Correct.' : `The answer is ${shownAnswer + 1}.`
+    : current.responseMode === 'written'
     ? correct ? '✓ Marked correct.' : '↻ Added to your review queue.'
     : correct ? '✓ Correct — nice work.'
     : current.answerOrder ? '↻ Keep this one close. Review the full order below.'
@@ -1200,9 +1313,9 @@ function answer(index) {
   $('audio-transcript').hidden = current.category !== 'listening' || !current.audioText;
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
   $('next').hidden = false;
-  $('next').textContent = category === 'book' && (bookStats().complete || round.showExamOnCompletion && bookStats().firstPassComplete) ? 'See results →' : 'Next question →';
+  $('next').textContent = favoriteReview ? 'Next favorite →' : category === 'book' && (bookStats().complete || round.showExamOnCompletion && bookStats().firstPassComplete) ? 'See results →' : 'Next question →';
   setChoiceHint('Press Enter to continue', true);
-  if (category === 'book') renderBookProgress();
+  if (category === 'book' && !favoriteReview) renderBookProgress();
   $('next').focus({preventScroll:true});
 }
 
@@ -1235,6 +1348,7 @@ function finishRound() {
 }
 
 function returnHome() {
+  if (favoriteReview) {showFavorites(); return;}
   stopAudio();
   clearPrivateImages();
   round = null;
@@ -1246,6 +1360,7 @@ function returnHome() {
 
 function next() {
   if (!answered || currentView !== 'play') return;
+  if (favoriteReview) {nextFavorite(); return;}
   if (category === 'book' && (bookStats().complete || round.showExamOnCompletion && bookStats().firstPassComplete)) finishRound();
   else renderQuestion();
 }
@@ -1539,6 +1654,9 @@ $('resume-card').addEventListener('click', () => {
   startRound();
 });
 $('start').addEventListener('click', startRound);
+$('open-favorites').addEventListener('click', showFavorites);
+$('favorites-home').addEventListener('click', () => {updateHome(); refreshBookCards(); show('home');});
+$('favorite-question').addEventListener('click', toggleFavorite);
 $('practice-home').addEventListener('click', returnHome);
 $('next').addEventListener('click', next);
 $('skip').addEventListener('click', skipQuestion);
@@ -1586,6 +1704,7 @@ document.addEventListener('keydown', event => {
   else if (answered && event.key === 'Enter') {event.preventDefault(); next();}
   else if (!answered && event.code === 'Space' && current?.category === 'listening') {event.preventDefault(); playListening();}
 });
+updateFavoriteControls();
 updateHome();
 show('home');
 const publicBookSpecs = [

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="rich-answer.css?v=dialogue-line-breaks">
   <link rel="stylesheet" href="book-text.css?v=cloze-prompt-handwriting">
   <link rel="stylesheet" href="progress-markers.css?v=question-status">
+  <link rel="stylesheet" href="favorites.css?v=1">
   <link rel="stylesheet" href="library.css?v=tests-by-year">
   <link rel="stylesheet" href="genki.css?v=fit-textbook-map">
 </head>
@@ -36,6 +37,7 @@
         <div class="study-panel">
           <button id="resume-card" class="resume-card" type="button" hidden><span class="resume-icon" aria-hidden="true">↗</span><span><small>CONTINUE STUDYING</small><strong id="resume-title"></strong><span id="resume-detail"></span></span><span class="resume-action">Resume →</span></button>
           <div class="library-tabs" role="tablist" aria-label="Study materials"><button id="tab-quick" class="library-tab" type="button" role="tab" aria-selected="true" data-library-tab="quick">Quick practice</button><button id="tab-tests" class="library-tab" type="button" role="tab" aria-selected="false" data-library-tab="tests">Practice tests</button><button id="tab-books" class="library-tab" type="button" role="tab" aria-selected="false" data-library-tab="books">Study books</button></div>
+          <button id="open-favorites" class="secondary favorites-open" type="button">☆ Favorites <span id="favorites-count">0</span></button>
           <div id="library-search-wrap" class="library-search-wrap" hidden><label for="library-search">Find a test or book</label><input id="library-search" type="search" placeholder="Search all materials" autocomplete="off"></div>
           <div id="categories" class="categories" role="group" aria-label="Study category">
             <button class="category is-active" data-category="all" type="button" aria-pressed="true"><span class="category-symbol">全</span><strong>Mixed practice</strong><small>All five skills</small></button>
@@ -65,7 +67,7 @@
       <div class="play-top"><button id="practice-home" class="practice-home" type="button">← Main screen</button><strong id="practice-title" class="practice-title"></strong><span id="question-count">QUESTION 01</span></div>
       <div id="progress-track" class="progress-track" role="img" aria-label="Question progress" hidden></div>
       <article class="question-card">
-        <div class="question-meta"><span id="question-category">KANJI</span></div>
+        <div class="question-meta"><span id="question-category">KANJI</span><button id="favorite-question" class="favorite-question" type="button" aria-pressed="false">☆ Favorite</button></div>
         <div id="passage-wrap" class="passage-wrap" hidden><span class="eyebrow">READ THIS</span><p id="question-passage" lang="ja"></p><div id="passage-layout" lang="ja" hidden></div></div>
         <div id="audio-wrap" class="audio-wrap" hidden><div><span class="eyebrow">LISTEN FIRST</span><p>Play the audio, then choose an answer.</p></div><button id="play-audio" class="audio-button" type="button" aria-label="Play Japanese audio">▶ Play audio</button></div>
         <h2 id="question-prompt" lang="ja" tabindex="-1"></h2>
@@ -79,6 +81,8 @@
       </article>
     </section>
 
+    <section id="favorites-view" class="view favorites-view" hidden aria-labelledby="favorites-heading"><div class="bank-heading"><div><span class="eyebrow">FOR YOUR TUTOR OR LATER REVIEW</span><h2 id="favorites-heading">Favorite questions</h2><p>Saved in this browser. Reviewing here does not change your study progress.</p></div><button id="favorites-home" class="secondary" type="button">← Main screen</button></div><p id="favorites-empty" class="favorites-empty" hidden>No favorites yet. Use ☆ Favorite on any question to save it here.</p><div id="favorites-list" class="favorites-list"></div></section>
+
     <section id="result-view" class="view result-view" hidden aria-labelledby="result-heading"><div class="result-panel"><span class="eyebrow">BOOK COMPLETE</span><h2 id="result-heading">よくできました！</h2><p id="result-summary"></p><div class="result-numbers"><div><strong id="result-correct">0 / 0</strong><span>Correct answers</span></div><div><strong id="result-reviews">0</strong><span>Needs another look</span></div></div><div id="exam-result-report" class="exam-report" hidden></div><p id="result-note" class="result-note">Your book journey is complete.</p><div class="result-actions"><button id="again" class="primary" type="button">Practice again →</button><button id="results-home" class="secondary" type="button">Main screen</button></div></div></section>
 
     <section id="bank-view" class="view" hidden aria-labelledby="bank-heading">
@@ -90,6 +94,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=2012-cloze-prompts"></script>
+<script type="module" src="game.mjs?v=favorites-1"></script>
 </body>
 </html>

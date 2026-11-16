@@ -1,0 +1,15 @@
+.favorites-open{margin-top:14px;display:inline-flex;align-items:center;gap:8px}
+.favorites-open span{color:var(--gold)}
+.favorite-question{margin-left:auto;border:1px solid #f0cf8977;border-radius:999px;background:#f0cf8916;color:var(--gold);padding:7px 12px;font:700 12px 'Outfit',sans-serif;letter-spacing:0;white-space:nowrap}
+.favorite-question[aria-pressed="true"]{background:#f0cf8933;border-color:var(--gold)}
+.favorite-question:hover{background:#f0cf8940}
+.favorites-view{max-width:1000px;margin:auto}
+.favorites-list{display:grid;gap:10px;margin:22px 0 35px}
+.favorites-item{width:100%;text-align:left;border:1px solid #ffffff35;border-radius:12px;background:#ffffff0b;color:var(--ink);padding:16px 18px;display:grid;gap:5px;cursor:pointer}
+.favorites-item:hover{border-color:var(--gold);background:#ffffff15}
+.favorites-item strong{font-size:16px}
+.favorites-item small{color:var(--mint)}
+.favorites-item span{color:var(--ink);opacity:.8;overflow-wrap:anywhere}
+.favorites-item:disabled{opacity:.55;cursor:default}
+.favorites-empty{color:var(--mint);margin:25px 0}
+@media(max-width:620px){.favorite-question{padding:7px 9px;font-size:11px}.favorites-item{padding:13px}}
