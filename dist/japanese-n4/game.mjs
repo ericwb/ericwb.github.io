@@ -1,4 +1,5 @@
-import {STARTER_QUESTIONS} from './questions.mjs?v=word-lists-n4-n5';
+import {STARTER_QUESTIONS} from './questions.mjs?v=synonyms-furigana';
+import {renderFurigana} from './furigana.mjs?v=1';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from './logic.mjs';
 import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} from './private-deck.mjs?v=genki-written';
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
@@ -565,6 +566,11 @@ function studyQuestions() {
   return category === 'book' ? (privateDeck?.manifest.questions ?? []) : questions();
 }
 
+// Readings for the built-in vocabulary set (written word → hiragana), used for furigana.
+const WORD_READINGS = new Map(STARTER_QUESTIONS.filter(q => q.id.startsWith('word-vocabulary-'))
+  .map(q => [q.choices[q.answer], q.prompt]));
+const showsFurigana = question => question?.category === 'synonyms';
+
 function questions() {
   const hidden = new Set(bank.hidden);
   return [
@@ -1063,6 +1069,8 @@ function renderQuestion() {
   else $('question-prompt').textContent = genkiTextbook
     ? `Complete the exercises on textbook page ${textbookPage}`
     : current.questionAsset ? (current.bookPrompt || `Book question ${current.number}`) : current.prompt;
+  if (!current.questionText && showsFurigana(current)) renderFurigana($('question-prompt'), current.prompt, WORD_READINGS.get(current.prompt));
+  $('play-view').classList.toggle('has-furigana', showsFurigana(current));
   $('question-prompt').hidden = Boolean(current.noPrintedPrompt) || current.category === 'listening' && /^音声を聞いて/u.test(current.questionText?.prompt || '');
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
@@ -1176,6 +1184,7 @@ function renderQuestion() {
     button.type = 'button'; button.className = 'choice';
     const letter = document.createElement('span'); letter.className = 'choice-letter'; letter.textContent = String(index + 1);
     const text = document.createElement('span'); text.textContent = current.choices[choiceIndex];
+    if (showsFurigana(current)) renderFurigana(text, current.choices[choiceIndex], WORD_READINGS.get(current.choices[choiceIndex]));
     button.append(letter, text);
     button.addEventListener('click', () => answer(index));
     choices.append(button);

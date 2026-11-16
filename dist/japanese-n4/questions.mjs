@@ -1,4 +1,4 @@
-import {WORD_QUESTIONS} from './word-questions.mjs';
+import {WORD_QUESTIONS} from './word-questions.mjs?v=synonyms-meals';
 
 // The remaining original practice items are modeled on N4 question types.
 const g = (id, prompt, choices, answer, explanation) => ({id, category:'grammar', prompt, choices, answer, explanation});

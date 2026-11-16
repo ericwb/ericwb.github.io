@@ -1,17 +1,25 @@
 import assert from 'node:assert/strict';
 import {STARTER_QUESTIONS} from '../dist/japanese-n4/questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from '../dist/japanese-n4/logic.mjs';
+import {furiganaSegments} from '../dist/japanese-n4/furigana.mjs';
 
-assert.equal(STARTER_QUESTIONS.length, 2016);
-assert.equal(STARTER_QUESTIONS.filter(q => q.category === 'kanji').length, 984);
-assert.equal(STARTER_QUESTIONS.filter(q => q.category === 'vocabulary').length, 908);
+assert.equal(STARTER_QUESTIONS.length, 2033);
+assert.equal(STARTER_QUESTIONS.filter(q => q.category === 'kanji').length, 989);
+assert.equal(STARTER_QUESTIONS.filter(q => q.category === 'vocabulary').length, 913);
 const synonymQuestions = STARTER_QUESTIONS.filter(q => q.category === 'synonyms');
-assert.equal(synonymQuestions.length, 100);
+assert.equal(synonymQuestions.length, 107);
 const vocabularyWords = new Set(STARTER_QUESTIONS.filter(q => q.category === 'vocabulary').map(q => q.choices[q.answer]));
 for (const question of synonymQuestions) {
   assert.equal(normalizeQuestion(question).id, question.id);
   for (const word of [question.prompt, ...question.choices]) assert.ok(vocabularyWords.has(word), `${word} is outside the N4 vocabulary set`);
   assert.ok(!question.choices.includes(question.prompt), `${question.prompt} appears among its own choices`);
+  for (const word of [question.prompt, ...question.choices]) {
+    const reading = STARTER_QUESTIONS.find(q => q.category === 'vocabulary' && q.choices[q.answer] === word).prompt;
+    const segments = furiganaSegments(word, reading);
+    assert.equal(segments.map(([text]) => text).join(''), word);
+    assert.equal(segments.map(([text, kana]) => kana ?? text).join(''), reading);
+    assert.ok(segments.every(([text, kana]) => !kana || /^[\u3400-\u9fff々]+$/u.test(text)), `${word} furigana covers kana`);
+  }
 }
 for (const category of ['grammar','reading','listening']) assert.equal(STARTER_QUESTIONS.filter(q => q.category === category).length, 8);
 for (const item of STARTER_QUESTIONS) assert.deepEqual(normalizeQuestion(item, item.id), {

@@ -26,6 +26,16 @@ for level in ('n4', 'n5'):
                 continue
             rows.append((written, reading, row['meaning'].strip(), level))
 
+# Words added to the upstream lists so they can be studied and paired as synonyms.
+EXTRA_WORDS = [
+    ('朝食', 'ちょうしょく', 'breakfast', 'n4'),
+    ('昼食', 'ちゅうしょく', 'lunch', 'n4'),
+    ('夕食', 'ゆうしょく', 'dinner, evening meal', 'n4'),
+    ('夕御飯', 'ゆうごはん', 'dinner, evening meal', 'n4'),
+    ('晩飯', 'ばんめし', 'dinner, evening meal (casual)', 'n4'),
+]
+rows.extend(EXTRA_WORDS)
+
 by_written = defaultdict(set)
 by_reading = defaultdict(set)
 for written, reading, _, _ in rows:
@@ -102,7 +112,9 @@ SYNONYM_GROUPS = [
     ('n', 'student', ['学生', '生徒'], ''),
     ('n', 'everyone', ['皆', '皆さん'], ''),
     ('n', 'house, home', ['家', 'お宅'], 'お宅 is the polite form.'),
-    ('n', 'dinner, evening meal', ['夕飯', '晩御飯'], ''),
+    ('n', 'breakfast', ['朝御飯', '朝食'], ''),
+    ('n', 'lunch', ['昼御飯', '昼食'], ''),
+    ('n', 'dinner, evening meal', ['夕飯', '晩御飯', '夕食', '夕御飯', '晩飯'], '晩飯 is casual.'),
     ('n', 'tonight, this evening', ['今夜', '今晩'], ''),
     ('n', 'recently, these days', ['最近', 'この頃'], ''),
     ('n', 'daytime', ['昼', '昼間'], ''),
@@ -137,7 +149,7 @@ SYNONYM_GROUPS = [
 ]
 # Groups whose meanings overlap enough that one should never be a wrong answer for the other.
 RELATED_GROUPS = [
-    {'baby', 'child'}, {'child', 'daughter'}, {'house, home', 'inside'},
+    {'baby', 'child'}, {'child', 'daughter'}, {'house, home', 'inside'}, {'lunch', 'daytime'},
     {'very, extremely', 'considerably, quite a lot'}, {'very, extremely', 'wonderful, amazing'},
     {'wonderful, amazing', 'beautiful'}, {'to say', 'to let someone know, to tell'},
     {'tonight, this evening', 'dinner, evening meal'},
@@ -169,7 +181,10 @@ for pos, gloss, members, note in SYNONYM_GROUPS:
             'prompt':word,
             'choices':choices,
             'answer':choices.index(answer),
-            'explanation':f'{word}（{reading}） and {answer}（{vocabulary[answer][0]}） both mean “{gloss}.”' + (f' {note}' if note else ''),
+            'explanation':f'{word}（{reading}） and {answer}（{vocabulary[answer][0]}） both mean “{gloss}.”'
+                + (f' Also: {"、".join(f"{w}（{vocabulary[w][0]}）" for w in members if w not in (word, answer))}.'
+                   if len(members) > 2 else '')
+                + (f' {note}' if note else ''),
         })
         synonym_count += 1
 

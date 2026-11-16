@@ -48,3 +48,4 @@ main{width:min(1300px,100%);margin:auto;padding:28px 32px 60px}.page-head{displa
 @media (max-width:800px), (pointer:coarse){#app.quiz-active .topbar{display:none}}
 @media (max-width:800px), (pointer:coarse){#choice-hint.keyboard-only{display:none}.question-footer{margin-top:14px}}
 .category[data-category="all"]{grid-column:1/-1;min-height:96px}
+#play-view.has-furigana ruby{ruby-position:over}#play-view.has-furigana rt{font-size:.58em;letter-spacing:0;line-height:1}
