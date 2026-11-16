@@ -129,7 +129,7 @@ function updateResume() {
     const number = nextBookNumber(journey, total);
     $('resume-title').textContent = bookTitle(deck);
     $('resume-detail').textContent = deckKind(deck) === 'tests' && bookJourneyStats(journey, total).firstPassComplete
-      ? 'Restart test from question 1'
+      ? `Question 1 of ${total}`
       : number <= total ? `Question ${number} of ${total}` : 'Review missed questions';
   } else if (quick) {
     $('resume-title').textContent = LABELS[last.category];
@@ -816,16 +816,14 @@ function updateHome() {
   const count = scopedDeck.length;
   const stats = bookStats();
   $('category-count').textContent = category === 'book'
-    ? deckKind(privateDeck) === 'tests' && stats.firstPassComplete ? `${bookTotal()} questions visited · ready to restart`
+    ? deckKind(privateDeck) === 'tests' && stats.firstPassComplete ? `Next: question 1 of ${bookTotal()}`
       : stats.complete ? `Perfect ${bookTotal()} complete` : stats.firstPassComplete
       ? `${stats.remaining} question${stats.remaining === 1 ? '' : 's'} to revisit (${stats.skipped} skipped)`
       : `Next: ${bookPosition(privateDeck?.manifest.questions.find(question => question.number === nextBookNumber(bookJourney, bookTotal())))}`
     : ['kanji','vocabulary'].includes(category)
       ? `Next: question ${quickJourneyFor(category, deck).nextNumber}${quickJourneyFor(category, deck).nextNumber <= count ? ` of ${count}` : ` · ${count} available`}`
       : `${count} question${count === 1 ? '' : 's'} in this set`;
-  const restartingTest = category === 'book' && deckKind(privateDeck) === 'tests' && stats.firstPassComplete;
-  $('start-label').textContent = restartingTest ? 'Restart test' : 'Start practicing';
-  $('start').disabled = count === 0 || (category === 'book' && stats.complete && !restartingTest);
+  $('start').disabled = count === 0 || (category === 'book' && stats.complete && deckKind(privateDeck) !== 'tests');
   $('book-home-hero').hidden = category !== 'book' || !selectedCoverUrl();
   $('book-source').hidden = category !== 'book' || !privateDeck?.publicBase || !privateDeck.manifest.sourceUrl;
   $('progress-art').hidden = category === 'book' && Boolean(selectedCoverUrl());
@@ -1177,7 +1175,7 @@ function startRound() {
   round = {presented:0, answered:0, correct:0, missed:new Set(), skipped:new Set(), lastId:null,
     quickJourney,resumePendingId:quickJourney?.pendingId ?? null,position:0,
     mixOffset:Math.floor(Math.random() * CATEGORIES.length),
-    showExamOnCompletion:category === 'book' && isScoredExam() && !bookStats().firstPassComplete,
+    showExamOnCompletion:category === 'book' && deckKind(privateDeck) === 'tests' && !bookStats().firstPassComplete,
     total:deck.filter(q => q.category === category).length};
   if (quickJourney) round.skipped = new Set(quickJourney.skippedIds);
   show('play');
@@ -1342,7 +1340,7 @@ function finishRound() {
       ? `All ${bookTotal()} visited. ${bookJourney.queue.length} question${bookJourney.queue.length === 1 ? '' : 's'} remain in your review queue.`
       : round.correct >= round.answered * 0.8 ? 'A strong round. Keep building your recall.' : 'You made progress. The tricky questions will come back soon.';
   $('result-note').textContent = restartingTest
-    ? 'Restarting clears this test’s progress and begins a new attempt at question 1.'
+    ? 'This test’s progress has been cleared. You can take it again from question 1.'
     : category === 'book'
     ? bookStats().complete ? 'Your book journey is complete. You can reset it from the home screen.'
       : bookStats().firstPassComplete ? 'The review queue repeats skipped and missed questions until each is answered correctly.'
@@ -1350,7 +1348,9 @@ function finishRound() {
     : 'Missed questions stay in your review queue for the next round.';
   renderExamReport($('exam-result-report'));
   $('again').hidden = category === 'book' && bookStats().complete && !restartingTest;
-  $('again').textContent = restartingTest ? 'Restart test →' : 'Practice again →';
+  $('again').textContent = 'Practice again →';
+  if (restartingTest && !clearSelectedBookProgress())
+    $('result-note').textContent = 'Could not clear this test’s progress. Browser storage is unavailable.';
   if (category === 'book') updatePrivateDeck(); else updateHome();
   refreshBookCards();
   show('result');
@@ -1624,10 +1624,6 @@ function resetBookProgress() {
 }
 
 function restartRound() {
-  if (category === 'book' && deckKind(privateDeck) === 'tests' && !clearSelectedBookProgress()) {
-    $('result-note').textContent = 'Could not restart the test. Browser storage is unavailable.';
-    return;
-  }
   startRound();
 }
 
