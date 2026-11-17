@@ -4,7 +4,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 
 - `dist/index.html`: game-selection screen.
 - `dist/frogs-and-flies.html`: Frogs and Flies, with CPU difficulty, local multiplayer and a secret classic mode (Ctrl+Shift+C).
-- `dist/fishing-derby/index.html`: Fishing Derby, with a race to 99 pounds, six fish depths, first-hook reel priority, shark steals, CPU difficulty and local two-player play.
+- `dist/fishing-derby/index.html`: Fishing Derby, with a race to 99 pounds, six fish depths, first-hook reel priority, line tension, a rare trophy fish, weed beds, shark steals, CPU difficulty and local two-player play.
 - `dist/sopwith/index.html`: Sopwith, a modern biplane game with flight, dogfights, bombing runs, runway resupply and a sunset victory flight.
 
 - `dist/cosmic-ark/index.html`: meteor defense and planetary creature rescue.
@@ -55,13 +55,15 @@ Sopwith is an independent browser reimagining of David L. Clark’s game. The ga
 
 ## Fishing Derby
 
-Play at https://ericwb.github.io/fishing-derby/ . Original Canvas artwork and game code, based on the 1980 Activision manual. Six fish rows score 2/2/4/4/6/6 pounds; the first hook gets exclusive fast-reel priority. A shark can steal a hooked fish, and fish respawn from their original side. The first angler to reach 99 wins, followed by a catch celebration and result screen.
+Play at https://ericwb.github.io/fishing-derby/ . Original Canvas artwork and game code, based on the 1980 Activision manual. Six fish rows score 2/2/4/4/6/6 pounds; the first hook gets exclusive fast-reel priority. A shark can steal a hooked fish, and fish respawn from their original side. The first angler to reach 99 wins, followed by a catch celebration and a result screen with each angler's catch tally.
+
+Reeling while a hooked fish makes a run strains the line. A LINE meter under the catch status turns amber, then red; at full strain the line snaps, the fish bolts free and nothing scores. Heavier fish strain faster: a held reel never snaps a 2 lb fish but nearly always snaps a 6 lb one, so ease off during runs. A golden 10 lb trophy fish occasionally cruises fast along the lakebed (first after 18–38 s, then every 28–50 s) and fights hardest. Mirrored weed beds near the bottom of each angler's water slow the hook, slow a hooked fish's ascent and add strain. The CPU eases off its line too; Easy and Normal sometimes reel greedily and snap.
 
 You vs CPU offers Easy, Normal and Hard. Local two-player mode uses WASD + Space and arrows + Enter. Against the CPU, either WASD or arrows moves your hook and Space reels. P/Esc pauses. Touch controls and standard gamepads are supported. The optional precise-bite setting uses the original expert-style smaller bite window. CPU difficulties add different reaction speed, aim and pacing; Easy favors shallower fish.
 
 No runtime dependencies or ROM files. The artwork on the arcade chooser is a rendered capture from the same drawing code as the game. `dist/fishing-derby/credits.txt` records the manual reference and shared splash attribution.
 
-Checks: `node tests/fishing-derby.mjs` tests hook/catch/reel/shark/respawn/scoring/win rules and complete CPU derbies. `node tests/fishing-derby-ui.mjs` tests keyboard, touch, multiplayer input isolation, pause/resume, results and canvas-state balance with a mocked DOM. Artwork was rendered and inspected using native Canvas; browser interaction/audio still need a live playtest.
+Checks: `node tests/fishing-derby.mjs` tests hook/catch/reel/shark/respawn/scoring/win rules, line tension and snaps, the trophy fish, weed beds and complete CPU derbies. `node tests/fishing-derby-ui.mjs` tests keyboard, touch, multiplayer input isolation, pause/resume, results, records, announcements and canvas-state balance with a mocked DOM. Artwork was rendered and inspected using native Canvas; browser interaction/audio still need a live playtest.
 
 ## Cosmic Ark
 
@@ -143,7 +145,7 @@ Demolition Derby: finish in the top three to advance through the eight events. S
 Loose derby wheels now collide with cars and keep rolling after impacts. Round-six campers take four times the damage; previous placing determines the next race grid. Oval roads are 235 units wide and figure-eight roads 220.
 Arena rounds engage reverse faster, with stronger braking and reverse acceleration.
 
-All twelve games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby records human catches, excluding CPU scores.
+All twelve games save personal best scores in browser local storage. Records are local to the browser/profile and survive reloads; clearing site data clears them. Fishing Derby instead keeps wins, losses and the fastest win for each CPU difficulty (`fishing-derby-records`); two-player games are not recorded, and the arcade card shows total wins against the CPU (`fishing-derby-wins`).
 
 
 ## Moon Patrol

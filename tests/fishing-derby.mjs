@@ -1,6 +1,6 @@
-import assert from 'node:assert/strict';import {createGame,step,hookFish,landFish,priority,mouth,cpuInput,ROWS,SURFACE,GOAL,W}from'../dist/fishing-derby/model.mjs';
+import assert from 'node:assert/strict';import {createGame,step,hookFish,landFish,snapLine,priority,mouth,cpuInput,inWeeds,WEEDS,ROWS,SURFACE,GOAL,W,TROPHY_Y,TROPHY_WEIGHT}from'../dist/fishing-derby/model.mjs';
 function quiet(){const g=createGame({mode:'local',seed:11});g.shark.x=-2000;for(const f of g.fish){f.state='waiting';f.wait=9999}return g}function ticks(g,n,input=[{},{}]){for(let i=0;i<n;i++)step(g,1/120,input)}
-let g=createGame();assert.equal(g.fish.length,12);assert.deepEqual([...new Set(g.fish.map(f=>f.row))],[0,1,2,3,4,5]);for(const f of g.fish)assert.equal(f.weight,f.row<2?2:f.row<4?4:6);assert.equal(GOAL,99);
+let g=createGame();assert.equal(g.fish.length,13);const regular=g.fish.filter(f=>!f.trophy);assert.equal(regular.length,12);assert.deepEqual([...new Set(regular.map(f=>f.row))],[0,1,2,3,4,5]);for(const f of regular)assert.equal(f.weight,f.row<2?2:f.row<4?4:6);assert.equal(GOAL,99);
 g=quiet();ticks(g,1000,[{x:-1,y:1},{}]);assert.equal(g.players[0].x,g.players[0].minX);assert.equal(g.players[0].y,710);ticks(g,1000,[{x:1,y:-1},{}]);assert.equal(g.players[0].x,g.players[0].maxX);assert.equal(g.players[0].y,SURFACE+28);
 for(const precise of [false,true]){g=quiet();g.precision=precise;const f=g.fish[0];Object.assign(f,{state:'free',x:300,y:ROWS[0],speed:0,phase:0});const m=mouth(f);Object.assign(g.players[0],{x:m.x+15,y:m.y});step(g,.001);assert.equal(g.players[0].fish,precise?null:f.id,'Bite handicap is wrong')}
 g=quiet();const a=g.players[0],b=g.players[1],f0=g.fish[10],f1=g.fish[11];Object.assign(a,{x:300,y:650});Object.assign(b,{x:900,y:650});f0.state=f1.state='free';assert(hookFish(g,b,f1));assert(hookFish(g,a,f0));assert(!hookFish(g,a,f1));assert.equal(priority(g),b);ticks(g,12,[{reel:true},{reel:true}]);assert(b.reeling,'First hook lost reel priority');assert(!a.reeling,'Second hook incorrectly got fast reeling');assert.equal(a.score,0);assert(landFish(g,b));assert.equal(b.score,6);assert.equal(priority(g),a);const y=a.y;ticks(g,12,[{reel:true},{}]);assert(a.reeling,'Reel priority did not transfer after landing');
@@ -17,9 +17,9 @@ console.log('PASS: six depth rows and weights, hook movement/bite precision, fir
 for(const weight of [2,4,6]){
  const q=quiet(),angler=q.players[0],fish=q.fish.find(f=>f.weight===weight);
  Object.assign(angler,{x:380,y:670});fish.state='free';hookFish(q,angler,fish);
- let min=angler.x,max=angler.x,slowest=Infinity,fastest=0,priorX=angler.x,sawLeft=false,sawRight=false,facing=new Set();
+ let min=angler.x,max=angler.x,slowest=Infinity,fastest=0,priorX=angler.x,sawLeft=false,sawRight=false,facing=new Set(),slack=false;
  for(let i=0;i<120*25&&angler.fish!==null;i++){
-  const y=angler.y;step(q,1/120,[{reel:true},{}]);
+  if(angler.tension>.6)slack=true;else if(angler.tension<.25)slack=false;const y=angler.y;step(q,1/120,[{reel:!slack},{}]);
   if(angler.fish===null)break;
   const rise=(y-angler.y)*120;slowest=Math.min(slowest,rise);fastest=Math.max(fastest,rise);
   min=Math.min(min,angler.x);max=Math.max(max,angler.x);sawLeft ||= angler.x<priorX;sawRight ||= angler.x>priorX;priorX=angler.x;
@@ -31,9 +31,9 @@ for(const weight of [2,4,6]){
  assert.equal(facing.size,2,'Hooked fish must turn to swim both ways');
  assert(max-min>80&&sawLeft&&sawRight,'Hooked fish must visibly tug in both directions');
  assert(fastest-slowest>100&&slowest<-30,'Strong fish runs must take line back against the reel');
- assert.equal(angler.caught,1,'A struggling fish could not be landed');assert.equal(angler.score,weight);
+ assert.equal(angler.caught,1,'A struggling fish could not be landed');assert.equal(angler.score,weight);assert.equal(angler.snapped,0,'Easing off must protect the line');assert.deepEqual(angler.catches,[weight]);
 }
-console.log('PASS: hooked fish tug sideways, resist reeling in bursts, stay attached and land at every weight');
+console.log('PASS: hooked fish tug sideways, resist reeling in bursts, stay attached and land at every weight when the angler eases off');
 
 // A lakebed boot is a shared, scoreless catch, with normal first-hook reel priority.
 {
@@ -45,3 +45,36 @@ console.log('PASS: hooked fish tug sideways, resist reeling in bursts, stay atta
  Object.assign(q.players[1],{fish:null,x:b.x,y:b.y-42});step(q,.001);assert(q.players[1].boot,'Second player cannot snag the boot');const frozen=JSON.stringify(b);q.state='paused';ticks(q,20);assert.equal(JSON.stringify(b),frozen);
 }
 console.log('PASS: reachable lakebed boot, snagging, slow haul, shared reel priority, no score/catch credit, toss and alternating return, pause.');
+
+// Line tension: reeling through runs strains the line; heavy fish snap a line that is never eased.
+{
+ const fight=(weight,seed,reel)=>{const q=quiet(),p=q.players[0],f=q.fish.find(f=>f.weight===weight);f.phase=seed;Object.assign(p,{x:300,y:670});f.state='free';hookFish(q,p,f);let peak=0;for(let i=0;i<120*30&&p.fish!==null;i++){step(q,1/120,[{reel:reel(p)},{}]);peak=Math.max(peak,p.tension)}return {q,p,f,peak}};
+ for(let seed=0;seed<6;seed++){const {p,peak}=fight(2,seed,()=>true);assert.equal(p.caught,1,'Light fish should survive a held reel');assert(peak>0,'Reeling a run must build tension')}
+ let snaps=0;for(let seed=0;seed<6;seed++){const {q,p,f}=fight(6,seed,()=>true);if(p.snapped){snaps++;assert.equal(p.fish,null);assert.equal(p.score,0);assert.equal(p.caught,0);assert.equal(p.tension,0);assert.equal(f.state==='fleeing'||f.state==='free'||f.state==='waiting',true,'Snapped fish must swim free')}}
+ assert.equal(snaps,6,'Holding the reel through every run must snap a 6 lb line');
+ const {p:idle}=fight(6,1,()=>false);assert.equal(idle.snapped,0,'Slack line never snaps');assert.equal(idle.tension<.05,true,'Tension relaxes without reeling');
+ // A snapped fish bolts away, cannot be rehooked during its run, then swims normally.
+ const q=quiet(),p=q.players[0],f=q.fish[4];f.state='free';Object.assign(p,{x:300,y:ROWS[2]});hookFish(q,p,f);assert(snapLine(q,p));assert.equal(f.state,'fleeing');assert.equal(p.snapped,1);assert(p.cooldown>0);const x=f.x;Object.assign(p,{cooldown:0});const m=mouth(f);Object.assign(p,{x:m.x,y:m.y});step(q,1/120);assert.equal(p.fish,null,'Fleeing fish must not be rehooked');assert(Math.abs(f.x-x)>1);for(let i=0;i<120&&f.state==='fleeing';i++)step(q,1/120,[{y:-1},{}]);assert(['free','waiting'].includes(f.state));
+ // The CPU eases off (normal, hard) and the snapped counter reaches the result screen.
+ const cpu=quiet();cpu.mode='cpu';cpu.difficulty='hard';const c=cpu.players[1],cf=cpu.fish.find(f=>f.weight===6&&!f.trophy);cf.state='free';Object.assign(c,{x:900,y:670});hookFish(cpu,c,cf);for(let i=0;i<120*30&&c.fish!==null;i++)step(cpu,1/120,[{},{}]);assert.equal(c.snapped,0,'Hard CPU must manage line tension');assert.equal(c.caught,1);
+}
+console.log('PASS: line tension builds while reeling through runs, light fish are forgiving, held reels snap heavy fish, slack relaxes, snapped fish flee unscored, hard CPU eases off');
+
+// Trophy fish: rare, lakebed lane, alternating random sides, 10 lb, long respawn.
+{
+ const q=quiet(),t=q.fish.find(f=>f.trophy);assert(createGame().fish.find(f=>f.trophy).state==='waiting','Trophy must start hidden');assert.equal(t.weight,TROPHY_WEIGHT);
+ t.wait=.001;q.events=[];step(q,.002);assert.equal(t.state,'free');assert(q.events.some(e=>e.type==='trophy'),'Trophy arrival must be announced');assert.equal(t.y,TROPHY_Y);assert.equal(t.x,t.dir>0?-70:W+70);
+ const p=q.players[0];t.x=300;t.dir=1;const m=mouth(t);Object.assign(p,{x:m.x,y:m.y});step(q,.001);assert.equal(p.fish,t.id,'Trophy fish must be reachable');assert(landFish(q,p));assert.equal(p.score,TROPHY_WEIGHT);assert.deepEqual(p.catches,[TROPHY_WEIGHT]);
+ for(let i=0;i<200;i++)step(q,1/120);assert.equal(t.state,'waiting');assert(t.wait>=25,'Trophy respawn must be rare');
+}
+console.log('PASS: trophy fish starts hidden, announces arrival, swims the lakebed lane, is reachable, scores 10 lb and respawns rarely');
+
+// Weed beds: mirrored in each half, slow an unhooked hook and a hooked fish's ascent.
+{
+ assert.equal(WEEDS.length,2);assert.equal(WEEDS[0].x+WEEDS[0].w/2,W-(WEEDS[1].x+WEEDS[1].w/2),'Weed beds must mirror');
+ const q=quiet(),p=q.players[0],bed=WEEDS[0];q.boot.state='waiting';q.boot.wait=9999;assert(inWeeds(bed.x+10,bed.top+20));assert(!inWeeds(bed.x+10,bed.top-20));
+ Object.assign(p,{x:bed.x+20,y:690});let x=p.x;ticks(q,12,[{x:1},{}]);const slow=p.x-x;Object.assign(p,{x:250,y:690});x=p.x;ticks(q,12,[{x:1},{}]);const fast=p.x-x;assert(slow<fast*.6,'Weeds must slow the hook');
+ const rise=(px)=>{const r=quiet(),a=r.players[0],f=r.fish[10];f.state='free';Object.assign(a,{x:px,y:680});hookFish(r,a,f);f.phase=Math.PI;f.age=0;a.tension=0;const y=a.y;ticks(r,12,[{},{}]);return y-a.y};
+ assert(rise(bed.x+48)<rise(250),'Weeds must slow a hooked fish');
+}
+console.log('PASS: mirrored weed beds slow hook movement and hooked-fish ascent');
