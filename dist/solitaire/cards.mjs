@@ -14,7 +14,6 @@ const pipLayouts = {
 };
 
 function courtArt(r, s) {
-  const ink = s === 0 || s === 2 ? "#28384a" : "#b53531";
   const robe = r === 12 ? "#b63739" : r === 13 ? "#253d77" : "#29766c";
   const gold = "#d7ad54";
   const motif = r === 12
@@ -32,9 +31,9 @@ function courtArt(r, s) {
     <g fill="${gold}">${motif}</g>
     <path d="M12 65l-6-24m66 24 6-24" stroke="${gold}" stroke-width="3"/>
     <circle cx="42" cy="66" r="3" fill="${gold}"/>
-    <text x="42" y="78" text-anchor="middle" font-size="13" stroke="none" fill="${ink}">${SUITS[s]}</text>
+    <text x="42" y="78" text-anchor="middle" font-size="13" stroke="none" fill="currentColor">${SUITS[s]}</text>
   </g>`;
-  return `<svg class="court-art" viewBox="0 0 84 166" aria-hidden="true"><rect x="1" y="1" width="82" height="164" rx="3" fill="#fffefa" stroke="${ink}" stroke-width="1.6"/><g>${portrait}</g><g transform="translate(84 166) rotate(180)">${portrait}</g><path d="M9 83h66" stroke="${gold}" stroke-width="2"/></svg>`;
+  return `<svg class="court-art" viewBox="0 0 84 166" aria-hidden="true"><rect x="1" y="1" width="82" height="164" rx="3" fill="#fffefa" stroke="currentColor" stroke-width="1.6"/><g>${portrait}</g><g transform="translate(84 166) rotate(180)">${portrait}</g><path d="M9 83h66" stroke="${gold}" stroke-width="2"/></svg>`;
 }
 
 export function face(id) {

@@ -13,7 +13,7 @@ import {
   name,
   winTimeBonus,
 } from "./engine.mjs?v=time-score";
-import { face } from "./cards.mjs";
+import { face } from "./cards.mjs?v=solitaire-decks";
 const $ = (id) => document.getElementById(id);
 const stage = $("stage"),
   actions = $("actions"),
@@ -51,8 +51,54 @@ try {
   best = Number(localStorage.getItem("solitaire-best")) || 0;
 } catch {}
 $("best").textContent = `BEST ${best.toLocaleString()}`;
+// Start-screen previews use the same card faces as the table, scaled down.
+for (const el of document.querySelectorAll?.("[data-face]") ?? []) {
+  const id = Number(el.dataset.face);
+  el.classList.add(`s${suit(id)}`);
+  el.setAttribute("aria-hidden", "true");
+  el.innerHTML = `<span class="mini-real">${face(id)}</span>`;
+}
+const DECKS = ["classic", "crimson", "deco", "four-color"];
+function deckButtons() {
+  return [...($("deck-choices").querySelectorAll?.("[data-deck]") ?? [])];
+}
+function chooseDeck(deck, save = true) {
+  if (!DECKS.includes(deck)) return;
+  stage.dataset.deck = deck;
+  for (const b of deckButtons()) {
+    const on = b.dataset.deck === deck;
+    b.setAttribute("aria-checked", String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+  if (save)
+    try {
+      localStorage.setItem("solitaire-deck", deck);
+    } catch {}
+}
+let savedDeck = null;
+try {
+  savedDeck = localStorage.getItem("solitaire-deck");
+} catch {}
+chooseDeck(DECKS.includes(savedDeck) ? savedDeck : "classic", false);
+$("deck-choices").addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-deck]");
+  if (!b) return;
+  chooseDeck(b.dataset.deck);
+  tone(620);
+});
+$("deck-choices").addEventListener("keydown", (e) => {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const at = DECKS.indexOf(stage.dataset.deck);
+  const next = DECKS[(at + step + DECKS.length) % DECKS.length];
+  chooseDeck(next);
+  deckButtons()
+    .find((b) => b.dataset.deck === next)
+    ?.focus();
+});
 function card(id, source, index, extra = "") {
-  return `<button class="card ${RED[suit(id)] ? "red" : ""} ${selected?.type === source?.type && selected?.pile === (source?.index ?? 0) && selected?.index === index ? "selected" : ""}" draggable="true" data-type="${source.type}" data-pile="${source.index ?? ""}" data-index="${index}" ${extra} aria-label="${name(id)}">${face(id)}</button>`;
+  return `<button class="card s${suit(id)} ${RED[suit(id)] ? "red" : ""} ${selected?.type === source?.type && selected?.pile === (source?.index ?? 0) && selected?.index === index ? "selected" : ""}" draggable="true" data-type="${source.type}" data-pile="${source.index ?? ""}" data-index="${index}" ${extra} aria-label="${name(id)}">${face(id)}</button>`;
 }
 function slot(type, index, text = "") {
   return `<button class="slot" data-dest="${type}" data-pile="${index}" aria-label="Empty ${type} ${index + 1}">${text}</button>`;

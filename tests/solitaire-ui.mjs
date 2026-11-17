@@ -11,7 +11,7 @@ function element(id) {
     click() { listeners.click?.({ target: this }); },
   };
 }
-for (const id of ['best','score','moves','time','pause','undo','hint','auto-finish','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','overlay-tip','start','overlay','mode','draw-one','draw-three','board','new-game','sound','stage','actions','stats'])
+for (const id of ['best','score','moves','time','pause','undo','hint','auto-finish','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','overlay-tip','start','overlay','mode','draw-one','draw-three','board','new-game','sound','stage','actions','stats','deck-choices'])
   elements.set(id, element(id));
 const stage = elements.get('stage'), actions = elements.get('actions'), stats = elements.get('stats');
 const actionsHome = { insertBefore(node) { node.parentNode = this; } };
@@ -97,4 +97,15 @@ assert.equal(elements.get('mode').hidden, true, 'pause hides draw choice');
 assert.equal(elements.get('start').hidden, false, 'pause keeps the resume button');
 elements.get('start').click();
 assert.equal(elements.get('overlay').hidden, true);
+const deckChoice = (deck) => ({ dataset: { deck }, closest() { return this; } });
+assert.equal(stage.dataset.deck, 'classic', 'the classic deck is the default');
+assert.match(elements.get('tableau').innerHTML, /class="card s\d/, 'cards carry their suit for deck colors');
+let savedDeck;
+globalThis.localStorage.setItem = (key, value) => { if (key === 'solitaire-deck') savedDeck = value; };
+elements.get('deck-choices').listeners.click({ target: deckChoice('four-color') });
+assert.equal(stage.dataset.deck, 'four-color');
+assert.equal(savedDeck, 'four-color', 'the deck choice is remembered');
+elements.get('deck-choices').listeners.click({ target: deckChoice('bogus') });
+assert.equal(stage.dataset.deck, 'four-color', 'unknown decks are ignored');
+console.log('PASS: deck choice.');
 console.log('PASS: illustrated draw rules, clean setup felt, fullscreen controls, foundation move and pile depth.');
