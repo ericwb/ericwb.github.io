@@ -525,6 +525,41 @@ for (const options of [
   );
   assert(g.tanks.every((t) => t.cash >= 0));
 }
+// Bedrock: with the dirt blasted away down to the floor, shells must still
+// detonate at the bottom instead of tunneling through and vanishing.
+for (const tunneling of [true, false]) {
+  const g = createGame({ seed: 5, players: 2, humans: 2, wind: 0, tunneling });
+  beginRound(g);
+  const t = current(g),
+    cx = Math.min(W - 20, t.x + 40);
+  for (let x = cx - 6; x <= cx + 6; x++)
+    for (let y = 0; y < H - 2; y++) g.terrain[y * W + x] = 0;
+  t.weapon = "baby";
+  fire(g);
+  const p = g.projectiles[0];
+  Object.assign(p, { x: cx, y: 40, vx: 0, vy: 300 });
+  let exploded = false;
+  for (let i = 0; i < 600 && g.phase === "flight"; i++) {
+    step(g, 1 / 60);
+    exploded ||= g.events.some((e) => e.type === "explosion");
+  }
+  assert(exploded, `shell explodes on bedrock (tunneling ${tunneling})`);
+  assert(p.y <= H - 2, "shell never passes below the floor");
+}
+{
+  const g = createGame({ seed: 6, players: 2, humans: 2, wind: 0 });
+  beginRound(g);
+  g.phase = "flight";
+  const hogX = Math.round(W / 2);
+  g.burrowers.push({ x: hogX, y: H - 6, vx: 0, vy: 400, age: 0, owner: 0, kind: "sandhog", life: 3.2 });
+  g.events.length = 0;
+  step(g, 1 / 30);
+  assert.equal(g.burrowers.length, 0);
+  assert(
+    g.events.some((e) => e.type === "explosion"),
+    "sandhog detonates when it reaches bedrock",
+  );
+}
 // Talking tanks: deaths always speak, modes are respected, bubbles expire,
 // and chatter draws from its own random stream so battles stay identical.
 {

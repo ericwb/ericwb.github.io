@@ -1053,6 +1053,16 @@ function updateShell(g, p, dt) {
       } else impact(g, p, target);
       break;
     }
+    // The bottom rows are indestructible bedrock: nothing tunnels through it,
+    // even when the dirt above has been blasted away.
+    if (p.y >= H - 2) {
+      p.y = H - 2;
+      if (p.warheadRadius) {
+        explode(g, p.x, p.y, p.warheadRadius, p.owner);
+        p.dead = true;
+      } else impact(g, p);
+      break;
+    }
     if (occupied(g, p.x, p.y)) {
       p.penetration += (Math.hypot(p.vx, p.vy) * dt) / steps;
       const instant =
@@ -1233,6 +1243,11 @@ export function step(g, dt) {
     } else b.vy += 8 * dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
+    // Sandhogs that dig down to bedrock detonate there instead of vanishing.
+    if (b.y >= H - 2) {
+      b.y = H - 2;
+      if (b.kind === "sandhog" && b.age < b.life) b.age = b.life;
+    }
     circleEarth(g, b.x, b.y, 5, false);
     if (b.age >= b.life && b.kind === "sandhog")
       explode(g, b.x, b.y, 24, b.owner);
