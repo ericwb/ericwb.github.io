@@ -42,7 +42,11 @@ let game = null,
   audio = null,
   dragged = null,
   lastCardClick = null,
-  autoFinishing = false;
+  autoFinishing = false,
+  celebration = null,
+  foundationSizes = [0, 0, 0, 0];
+const BLOOM_WAVE = 1300,
+  BLOOM_TOTAL = 2100;
 try {
   best = Number(localStorage.getItem("solitaire-best")) || 0;
 } catch {}
@@ -114,6 +118,7 @@ function render() {
         }</div>`,
     )
     .join("");
+  foundationSizes = game.foundations.map((pile) => pile.length);
 }
 function tone(freq = 590) {
   if (!sound) return;
@@ -150,20 +155,109 @@ function afterMove() {
   lastCardClick = null;
   tone(720);
   if (game.won) {
+    const pile = Math.max(0, foundationSizes.indexOf(12));
     const bonus = winTimeBonus(seconds);
     game.score += bonus;
     score();
     paused = true;
     render();
-    showPanel(
-      "You cleared the table.",
-      `All four suits reached King in ${formattedTime()}. Time bonus: +${bonus.toLocaleString()}. Final score: ${game.score.toLocaleString()}.`,
-      "Play again ↗",
-    );
-    tone(980);
     message("You won!");
+    const wonGame = game;
+    celebrateWin(pile, () => {
+      if (game !== wonGame) return;
+      showPanel(
+        "You cleared the table.",
+        `All four suits reached King in ${formattedTime()}. Time bonus: +${bonus.toLocaleString()}. Final score: ${game.score.toLocaleString()}.`,
+        "Play again ↗",
+      );
+    });
   } else render();
 }
+function chime() {
+  [660, 880, 1046, 1318].forEach((freq, i) =>
+    setTimeout(() => tone(freq), 120 + i * 110),
+  );
+}
+function stopCelebration() {
+  const c = celebration;
+  if (!c) return;
+  celebration = null;
+  clearTimeout(c.timer);
+  c.layer.remove();
+  for (const el of c.lit) {
+    el.classList.remove("gild");
+    el.style.removeProperty("--gild-delay");
+  }
+}
+// Gold-leaf bloom: a ripple of gold light spreads from the foundation that
+// took the last card, edging every card and slot in gold as it passes and
+// leaving a faint suit watermark on the felt before the win panel appears.
+function celebrateWin(pile, done) {
+  chime();
+  const from = $("foundations").children?.[pile];
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (reduced || !from || !stage.getBoundingClientRect) return done();
+  const box = stage.getBoundingClientRect(),
+    origin = from.getBoundingClientRect(),
+    left = box.left + stage.clientLeft,
+    top = box.top + stage.clientTop,
+    width = stage.clientWidth,
+    height = stage.clientHeight,
+    x = origin.left + origin.width / 2 - left,
+    y = origin.top + origin.height / 2 - top,
+    reach = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
+  const layer = document.createElement("div");
+  layer.className = "win-bloom";
+  layer.setAttribute("aria-hidden", "true");
+  layer.innerHTML = '<div class="bloom-suits"></div><div class="bloom-ring"></div>';
+  if (!layer.animate) return done();
+  stage.append(layer);
+  const [suits, ring] = layer.children;
+  Object.assign(ring.style, {
+    left: `${x - reach}px`,
+    top: `${y - reach}px`,
+    width: `${reach * 2}px`,
+    height: `${reach * 2}px`,
+  });
+  ring.animate(
+    [
+      { transform: "scale(0)", opacity: 1 },
+      { transform: "scale(.7)", opacity: 1, offset: 0.7 },
+      { transform: "scale(1)", opacity: 0 },
+    ],
+    { duration: BLOOM_WAVE, fill: "forwards" },
+  );
+  suits.animate(
+    [
+      { clipPath: `circle(0px at ${x}px ${y}px)` },
+      { clipPath: `circle(${reach}px at ${x}px ${y}px)` },
+    ],
+    { duration: BLOOM_WAVE, fill: "forwards" },
+  );
+  suits.animate(
+    [
+      { opacity: 0 },
+      { opacity: 0.3, offset: 0.12 },
+      { opacity: 0.3, offset: 0.6 },
+      { opacity: 0 },
+    ],
+    { duration: BLOOM_TOTAL - 100, fill: "forwards" },
+  );
+  const lit = [...$("board").querySelectorAll(".card,.slot")];
+  for (const el of lit) {
+    const r = el.getBoundingClientRect(),
+      d = Math.hypot(r.left + r.width / 2 - left - x, r.top + r.height / 2 - top - y);
+    el.style.setProperty("--gild-delay", `${Math.round((d / reach) * BLOOM_WAVE)}ms`);
+    el.classList.add("gild");
+  }
+  const finish = () => {
+    if (celebration?.layer !== layer) return;
+    stopCelebration();
+    done();
+  };
+  celebration = { layer, lit, finish, timer: setTimeout(finish, BLOOM_TOTAL) };
+}
+stage.addEventListener?.("pointerdown", () => celebration?.finish());
 function autoFinish() {
   if (!game || paused || autoFinishing || !nextAutoFoundationMove(game)) return;
   autoFinishing = true;
@@ -201,6 +295,7 @@ function showPanel(title, copy, button) {
   $("overlay-tip").hidden = !!game;
 }
 function start(draw = drawRule) {
+  stopCelebration();
   drawRule = draw;
   game = newGame({ draw });
   paused = false;
@@ -327,6 +422,7 @@ $("board").addEventListener("drop", (e) => {
 });
 $("board").addEventListener("dragend", () => (dragged = null));
 $("new-game").addEventListener("click", () => {
+  stopCelebration();
   autoFinishing = false;
   game = null;
   selected = null;
@@ -381,6 +477,10 @@ $("sound").addEventListener("click", () => {
   if (sound) tone();
 });
 document.addEventListener("keydown", (e) => {
+  if (celebration) {
+    celebration.finish();
+    return;
+  }
   if (["INPUT", "SELECT", "BUTTON"].includes(e.target?.tagName)) return;
   const k = e.key.toLowerCase();
   if (k === "n") $("new-game").click();
