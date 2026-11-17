@@ -5,7 +5,8 @@ import {
   COLORS,
   BRAINS,
   TANK_TYPES,
-} from "./catalog.mjs?v=scorch-landscape";
+  TALK,
+} from "./catalog.mjs?v=talking-tanks";
 export const W = 640,
   H = 360,
   TOP = 18;
@@ -26,7 +27,12 @@ export const DEFAULTS = {
   tunneling: true,
   landscape: "random",
   interest: 0.05,
+  talk: "all",
 };
+export const TALK_MODES = ["off", "computers", "all"];
+// Chance that a tank comments on each shot; dying tanks always speak.
+const TALK_ATTACK_CHANCE = 0.35,
+  TALK_SECONDS = 2.6;
 export function random(g) {
   let n = g.seed | 0;
   n ^= n << 13;
@@ -50,15 +56,18 @@ export function createGame(options = {}) {
   ])
     config[k] = clamp(Number(config[k]) || 0, a, b);
   config.humans = Math.min(config.players, config.humans);
+  if (!TALK_MODES.includes(config.talk)) config.talk = DEFAULTS.talk;
   if (!BRAINS.includes(config.brain)) config.brain = "Tosser";
   config.tankTypes = Array.from({ length: 10 }, (_, id) =>
     TANK_TYPES.some((t) => t.id === options.tankTypes?.[id])
       ? options.tankTypes[id]
       : "battle",
   );
+  const seed = (options.seed ?? Date.now()) >>> 0 || 173;
   const g = {
     config,
-    seed: (options.seed ?? Date.now()) >>> 0 || 173,
+    seed,
+    talkSeed: (seed ^ 0x5bd1e995) >>> 0 || 911,
     round: 0,
     time: 0,
     phase: "shop",
@@ -76,6 +85,7 @@ export function createGame(options = {}) {
     traces: [],
     events: [],
     messages: [],
+    speech: [],
     shot: 0,
     active: 0,
     shopIndex: 0,
@@ -217,6 +227,7 @@ export function beginRound(g) {
   g.fires = [];
   g.traces = [];
   g.particles = [];
+  g.speech = [];
   g.roundWinner = null;
   g.shot = 0;
   g.turnCount = 0;
@@ -281,6 +292,34 @@ export function defenseDone(g) {
 function event(g, type, data = {}) {
   g.events.push({ type, ...data });
   if (g.events.length > 128) g.events.shift();
+}
+// Talk draws from its own random stream so chatter never changes the battle.
+function talkRandom(g) {
+  let n = g.talkSeed | 0;
+  n ^= n << 13;
+  n ^= n >>> 17;
+  n ^= n << 5;
+  g.talkSeed = n >>> 0 || 911;
+  return g.talkSeed / 4294967296;
+}
+export function say(g, t, kind) {
+  const mode = g.config.talk;
+  if (mode === "off" || (mode === "computers" && t.human)) return false;
+  if (kind === "attack" && talkRandom(g) >= TALK_ATTACK_CHANCE) return false;
+  const lines = TALK[kind];
+  if (!lines?.length) return false;
+  const text = lines[Math.floor(talkRandom(g) * lines.length)];
+  g.speech = g.speech.filter((s) => s.tank !== t.id);
+  g.speech.push({
+    tank: t.id,
+    x: t.x,
+    y: t.y,
+    text,
+    kind,
+    until: g.time + TALK_SECONDS,
+  });
+  event(g, "talk", { tank: t.id, kind });
+  return true;
 }
 function message(g, text) {
   g.messages.push({ text, until: g.time + 3.5 });
@@ -507,6 +546,7 @@ export function damage(g, t, amount, owner, kind = "blast") {
       kind: "death",
     });
     message(g, `${t.name} destroyed`);
+    say(g, t, "death");
   }
 }
 export function explode(
@@ -595,6 +635,7 @@ export function fire(g) {
   g.quiet = 0;
   g.lastShooter = t.id;
   event(g, "shot", { x: t.x, y: t.y });
+  say(g, t, "attack");
   const charge = Math.min(9, t.inventory.battery, Math.max(0, t.charge | 0));
   if (w.kind === "plasma") {
     t.inventory.battery -= charge;
@@ -1150,6 +1191,7 @@ export function step(g, dt) {
   g.time += dt;
   g.shake = Math.max(0, (g.shake || 0) - dt * 5);
   g.messages = g.messages.filter((m) => m.until > g.time);
+  g.speech = g.speech.filter((s) => s.until > g.time);
   for (const t of g.tanks) t.recoil = Math.max(0, t.recoil - dt * 4);
   for (const b of g.blasts) b.age += dt;
   g.blasts = g.blasts.filter((b) => b.age < b.duration);

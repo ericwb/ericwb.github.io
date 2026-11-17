@@ -92,6 +92,11 @@ export class ArtilleryAudio {
     } else if (type === "round") {
       for (const [i, n] of [261.6, 329.6, 392, 523.2].entries())
         this.tone(n, n, 0.35, 0.05, "triangle", i * 0.13);
+    } else if (type === "talk") {
+      // Two quick square-wave syllables, pitched down for a dying tank.
+      const base = e.kind === "death" ? 260 : 420;
+      this.tone(base, base * 1.25, 0.06, 0.018, "square", 0.05);
+      this.tone(base * 1.1, base * 0.85, 0.07, 0.018, "square", 0.13);
     } else if (type === "napalm") {
       this.noise(1.2, 0.15, 1800);
     }

@@ -6,7 +6,7 @@ import {
   groundAt,
   occupied,
   clamp,
-} from "./model.mjs?v=scorch-landscape";
+} from "./model.mjs?v=talking-tanks";
 const TAU = Math.PI * 2;
 const palettes = {
   desert: {
@@ -903,6 +903,63 @@ function blast(c, b, g) {
     }
   c.restore();
 }
+// Comic-style speech bubble above a tank; follows it while it is alive.
+function speech(c, s, g) {
+  const t = g.tanks[s.tank],
+    tx = t?.alive ? t.x : s.x,
+    ty = t?.alive ? t.y : s.y,
+    left = s.until - g.time,
+    fade = clamp(left / 0.4, 0, 1),
+    pop = clamp((2.6 - left) / 0.12, 0, 1),
+    size = 6.2;
+  c.save();
+  c.globalAlpha = fade;
+  c.font = `600 ${size}px system-ui, sans-serif`;
+  const textW = c.measureText(s.text)?.width ?? s.text.length * size * 0.5,
+    w = textW + 10,
+    h = 13,
+    // Lift above a deployed parachute so the canopy stays visible.
+    lift = t?.alive && t.chute ? 54 : 37,
+    y = Math.max(TOP + 16, ty - lift - h),
+    x = clamp(tx - w / 2, 3, W - w - 3),
+    tip = clamp(tx, x + 5, x + w - 5),
+    below = y + h > ty - 12,
+    r = 4;
+  c.translate(tx, y + h);
+  c.scale(0.6 + 0.4 * pop, 0.6 + 0.4 * pop);
+  c.translate(-tx, -(y + h));
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  if (!below) {
+    c.lineTo(tip + 3, y + h);
+    c.lineTo(tip, y + h + 5);
+    c.lineTo(tip - 3, y + h);
+  }
+  c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+  c.fillStyle = s.kind === "death" ? "#2a1d1cee" : "#f6f1dfee";
+  c.fill();
+  c.strokeStyle = t?.color || "#e8e6d2";
+  c.lineWidth = 0.9;
+  c.stroke();
+  label(
+    c,
+    s.text,
+    x + w / 2,
+    y + 9,
+    size,
+    s.kind === "death" ? "#f0d9c4" : "#1d2328",
+    "center",
+  );
+  c.restore();
+}
 export function render(c, g, { hud = true } = {}) {
   c.save();
   c.scale(c.canvas.width / W, c.canvas.height / H);
@@ -986,6 +1043,7 @@ export function render(c, g, { hud = true } = {}) {
     }
   }
   for (const b of g.blasts) blast(c, b, g);
+  for (const s of g.speech || []) speech(c, s, g);
   const wallColors = {
     concrete: "#e7e8dc",
     rubber: "#ee8072",

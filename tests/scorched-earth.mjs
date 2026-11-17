@@ -525,6 +525,50 @@ for (const options of [
   );
   assert(g.tanks.every((t) => t.cash >= 0));
 }
+// Talking tanks: deaths always speak, modes are respected, bubbles expire,
+// and chatter draws from its own random stream so battles stay identical.
+{
+  const g = createGame({ seed: 77, players: 3, humans: 1, talk: "all" });
+  beginRound(g);
+  damage(g, g.tanks[1], 999, 0);
+  assert.equal(g.speech.length, 1);
+  assert.equal(g.speech[0].tank, 1);
+  assert.equal(g.speech[0].kind, "death");
+  assert(g.events.some((e) => e.type === "talk" && e.kind === "death"));
+  for (let i = 0; i < 200; i++) step(g, 1 / 60);
+  assert.equal(g.speech.length, 0, "speech bubbles expire");
+
+  const quiet = createGame({ seed: 77, players: 3, humans: 1, talk: "off" });
+  beginRound(quiet);
+  damage(quiet, quiet.tanks[1], 999, 0);
+  assert.equal(quiet.speech.length, 0);
+
+  const cpuOnly = createGame({ seed: 77, players: 3, humans: 1, talk: "computers" });
+  beginRound(cpuOnly);
+  damage(cpuOnly, cpuOnly.tanks[0], 999, 1);
+  damage(cpuOnly, cpuOnly.tanks[2], 999, 1);
+  assert.deepEqual(cpuOnly.speech.map((s) => s.tank), [2]);
+
+  assert.equal(createGame({ talk: "shout" }).config.talk, "all");
+
+  const play = (talk) => {
+    const b = createGame({ seed: 4242, players: 4, humans: 0, rounds: 1, talk });
+    beginRound(b);
+    let talked = 0;
+    for (let i = 0; i < 6000 && b.phase !== "roundOver"; i++) {
+      if (b.phase === "defense") defenseDone(b);
+      step(b, 1 / 60);
+      talked += b.events.splice(0).filter((e) => e.type === "talk").length;
+    }
+    return { seed: b.seed, energy: b.tanks.map((t) => t.energy), talked };
+  };
+  const loud = play("all"),
+    silent = play("off");
+  assert(loud.talked > 0, "CPU tanks chatter during a battle");
+  assert.equal(silent.talked, 0);
+  assert.equal(loud.seed, silent.seed, "talk never consumes battle randomness");
+  assert.deepEqual(loud.energy, silent.energy);
+}
 console.log(
-  "PASS: original catalog/prices, inventory economy, energy/power, all 33 weapon resolutions, destructible/added/suspended terrain, falls/parachutes, shield rules, batteries/fuel/guidance, MIRV apex split/fizzle, harmless tracers, lasers/plasma, walls, hotseat turns, auto defense, round progression and physically simulated full matches.",
+  "PASS: original catalog/prices, inventory economy, energy/power, all 33 weapon resolutions, destructible/added/suspended terrain, falls/parachutes, shield rules, batteries/fuel/guidance, MIRV apex split/fizzle, harmless tracers, lasers/plasma, walls, hotseat turns, auto defense, round progression, talking tanks and physically simulated full matches.",
 );

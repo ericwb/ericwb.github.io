@@ -19,7 +19,7 @@ import {
   standings,
   W,
   H,
-} from "./model.mjs?v=scorch-landscape";
+} from "./model.mjs?v=talking-tanks";
 import {
   ITEMS,
   WEAPONS,
@@ -29,9 +29,9 @@ import {
   BRAIN_DESCRIPTIONS,
   TANK_TYPES,
   COLORS,
-} from "./catalog.mjs?v=scorch-landscape";
-import { render, tank as drawTank } from "./art.mjs?v=full-shield";
-import { ArtilleryAudio } from "./audio.mjs";
+} from "./catalog.mjs?v=talking-tanks";
+import { render, tank as drawTank } from "./art.mjs?v=talking-tanks";
+import { ArtilleryAudio } from "./audio.mjs?v=talking-tanks";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -282,6 +282,7 @@ function readSetup() {
     "walls",
     "viscosity",
     "suspend",
+    "talk",
   ])
     config[id] = $(id).value;
   for (const id of ["changingWind", "traces", "tunneling"])

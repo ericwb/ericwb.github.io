@@ -210,6 +210,8 @@ Checks: `node tests/scorched-earth.mjs` covers terrain, all weapons, equipment, 
 
 Scorched Earth setup offers individual human tank choices with a live preview: battle tank, classic tank, tank destroyer or fixed gun emplacement. Choices persist across rounds and visits. Mobile types share combat stats; emplacements cannot buy/use fuel but still fall with collapsing terrain. CPUs use varied chassis. Tests cover saved selections, hotseat independence, round persistence and fuel restrictions.
 
+Scorched Earth tanks talk: speech bubbles appear on about a third of shots and on every destruction, with a short synthesized chirp. Battlefield & economy offers All tanks, CPU only or Off (saved with other settings). Lines are newly written and use a separate random stream, so chatter never alters battle outcomes; tests verify modes, expiry and identical simulations with talk on or off.
+
 Scorched Earth landscapes now render finer strata, mineral grains, surface snow/soil, exposed crater faces and atmospheric depth across desert, alpine, night and volcanic settings. Terrain holes remain driven by the same destructible world bitmap.
 
 ## Solitaire
