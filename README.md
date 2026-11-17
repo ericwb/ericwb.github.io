@@ -212,6 +212,8 @@ Scorched Earth setup offers individual human tank choices with a live preview: b
 
 Scorched Earth tanks talk: speech bubbles appear on about a third of shots and on every destruction, with a short synthesized chirp. Battlefield & economy offers All tanks, CPU only or Off (saved with other settings). Lines are newly written and use a separate random stream, so chatter never alters battle outcomes; tests verify modes, expiry and identical simulations with talk on or off.
 
+Scorched Earth effects are more realistic: explosions grow fireballs that cool to embers, throw sparks and clods of earth that land on the terrain, and leave drifting, wind-blown smoke plumes and charred crater rims; guns flash and smoke when they fire; blasts briefly light the landscape. Terrain is lit per pixel from the sun's side, with shaded far faces, cave roofs and deeper earth. The sky has a softly glowing sun and volumetric cumulus clouds. All effects live in `art.mjs` with their own randomness, so the game model and simulations are unchanged.
+
 Scorched Earth landscapes now render finer strata, mineral grains, surface snow/soil, exposed crater faces and atmospheric depth across desert, alpine, night and volcanic settings. Terrain holes remain driven by the same destructible world bitmap.
 
 ## Solitaire

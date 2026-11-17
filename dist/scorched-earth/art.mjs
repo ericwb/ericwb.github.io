@@ -137,11 +137,68 @@ function terrain(g) {
     cached = { canvas: c, ctx, image, rgb, seed: g.landSeed, version: -1 };
     cache.set(g, cached);
   }
-  if (cached.version !== g.terrainVersion) {
+  const fx = effects.get(g),
+    serial = fx?.scorchSerial ?? 0;
+  if (cached.version !== g.terrainVersion || cached.scorch !== serial) {
+    // Blackened, irregular char around new explosion craters is painted
+    // into the base colours once, so old scorches cost nothing later.
+    const base = cached.rgb;
+    for (const sc of fx?.scorches || []) {
+      if (sc.id <= (cached.baked || 0)) continue;
+      const reach = sc.r + 7,
+        x0 = Math.max(0, Math.floor((sc.x - reach) * 2)),
+        x1 = Math.min(W * 2 - 1, Math.ceil((sc.x + reach) * 2)),
+        y0 = Math.max(0, Math.floor((sc.y - reach) * 2)),
+        y1 = Math.min(H * 2 - 1, Math.ceil((sc.y + reach) * 2));
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          const band = Math.hypot(x / 2 - sc.x, y / 2 - sc.y) - sc.r;
+          if (band < -4 || band > 7) continue;
+          const at = (y * W * 2 + x) * 4,
+            ragged = 0.6 + noise(x * 0.35, y * 0.35, sc.r | 0) * 0.8,
+            k = clamp(0.5 * ragged * (band < 0 ? 1 : 1 - band / 7), 0, 0.62);
+          base[at] = base[at] * (1 - k) + 26 * k;
+          base[at + 1] = base[at + 1] * (1 - k) + 20 * k;
+          base[at + 2] = base[at + 2] * (1 - k) + 18 * k;
+        }
+    }
+    cached.baked = serial;
     const d = cached.image.data;
     d.set(cached.rgb);
-    const exposed = new Int16Array(W);
+    const exposed = new Int16Array(W),
+      lightMap = new Float32Array(W * H),
+      T = g.terrain,
+      // Running distances (in pixels) to open air straight up, up-right and
+      // to the left; one pass each keeps rebuilds cheap after every crater.
+      up = new Uint8Array(W * H),
+      diag = new Uint8Array(W * H),
+      left = new Uint8Array(W * H);
     for (let x = 0; x < W; x++) exposed[x] = groundAt(g, x);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        if (!T[i]) continue;
+        up[i] = y && T[i - W] ? Math.min(99, up[i - W] + 1) : 1;
+        diag[i] =
+          y && x < W - 1 && T[i - W + 1] ? Math.min(99, diag[i - W + 1] + 1) : 1;
+        left[i] = x ? (T[i - 1] ? Math.min(99, left[i - 1] + 1) : 1) : 99;
+      }
+    // Earth with open air toward the sun (upper right) is lit, faces with air
+    // only on the shadow side fall into shade, deeper earth sits in its own
+    // shadow and cave roofs are dark.
+    for (let y = TOP; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        if (!T[i]) continue;
+        let f = 1;
+        const sun = Math.min(up[i] * 1.1, diag[i] * 1.3);
+        if (sun <= 6) f += 0.17 * (1 - (sun - 1) / 6);
+        if (left[i] <= 5) f -= 0.24 * (1 - (left[i] - 1) / 5);
+        f *= 1 - 0.24 * Math.min(1, (y - exposed[x]) / 170);
+        if (y < H - 1 && !T[i + W]) f *= 0.7;
+        else if (y > exposed[x] && up[i] === 1) f *= 0.84;
+        lightMap[i] = f;
+      }
     for (let y = 0; y < H * 2; y++)
       for (let x = 0; x < W * 2; x++) {
         const at = (y * W * 2 + x) * 4;
@@ -163,15 +220,17 @@ function terrain(g) {
             d[at + 1] = Math.min(255, d[at + 1] * 1.13);
             d[at + 2] = Math.min(255, d[at + 2] * 1.1);
           }
-          if (xx > 0 && yy > exposed[xx] && !g.terrain[yy * W + xx - 1]) {
-            d[at] *= 0.84;
-            d[at + 1] *= 0.84;
-            d[at + 2] *= 0.84;
+          const f = lightMap[yy * W + xx];
+          if (f !== 1) {
+            d[at] *= f;
+            d[at + 1] *= f;
+            d[at + 2] *= f;
           }
         }
       }
     cached.ctx.putImageData(cached.image, 0, 0);
     cached.version = g.terrainVersion;
+    cached.scorch = serial;
   }
   return cached.canvas;
 }
@@ -234,16 +293,28 @@ function sky(c, g) {
   glow.addColorStop(1, "#ffce9800");
   c.fillStyle = glow;
   c.fillRect(300, 0, 340, 290);
-  ellipse(
-    c,
-    sunX,
-    sunY,
-    g.theme === "night" ? 13 : 20,
-    g.theme === "night" ? 13 : 20,
-    p.sun,
-  );
   if (g.theme === "night") {
+    ellipse(c, sunX, sunY, 13, 13, p.sun);
+    // Faint maria on the lit limb, then the earthshine-shadowed disc.
+    ellipse(c, sunX + 6, sunY + 3, 2.4, 1.8, "#c9c6ae");
+    ellipse(c, sunX + 4, sunY - 6, 1.6, 1.3, "#d2cfb8");
     ellipse(c, sunX - 6, sunY - 4, 11, 11, "#263349");
+  } else {
+    // Wide bloom, then a disc with soft limb darkening.
+    const bloom = c.createRadialGradient(sunX, sunY, 14, sunX, sunY, 60);
+    bloom.addColorStop(0, p.sun + "55");
+    bloom.addColorStop(1, p.sun + "00");
+    c.fillStyle = bloom;
+    c.fillRect(sunX - 60, sunY - 60, 120, 120);
+    const disc = c.createRadialGradient(sunX - 3, sunY - 3, 2, sunX, sunY, 20);
+    disc.addColorStop(0, "#fffdf4");
+    disc.addColorStop(0.6, p.sun);
+    disc.addColorStop(0.92, p.sun + "f0");
+    disc.addColorStop(1, p.sun + "00");
+    c.fillStyle = disc;
+    c.beginPath();
+    c.arc(sunX, sunY, 20, 0, TAU);
+    c.fill();
   }
   // Three distant ridges share one terrain vocabulary, but atmospheric
   // perspective reduces contrast and detail with distance.
@@ -315,29 +386,42 @@ function sky(c, g) {
       c.fillRect(0, 195, W, 140);
     }
   }
-  // Broken, thin cloud bands drift with wind without becoming oval objects.
-  for (let i = 0; i < 7; i++) {
-    const x =
-        ((hash(i, 5, g.landSeed) * 900 + g.time * g.wind * 0.002) % 850) - 100,
-      y = 49 + hash(i, 8, g.landSeed) * 66,
-      width = 42 + hash(i, 2, 9) * 100;
-    c.save();
-    c.globalAlpha = g.theme === "night" ? 0.09 : 0.15;
-    for (let j = 0; j < 4; j++) {
-      const yy = y + j * 1.25,
-        w = width * (1 - j * 0.17);
-      line(
-        c,
-        x + j * 8,
-        yy,
-        x + w,
-        yy + Math.sin(j * 2) * 0.7,
-        "#eee5d8",
-        j === 1 ? 0.85 : 0.45,
-      );
+  // Soft cumulus drift with the wind: shaded undersides, sunlit tops.
+  const tint = {
+      desert: ["255,228,204", "118,108,128"],
+      alpine: ["246,249,250", "126,146,164"],
+      night: ["128,144,170", "40,52,74"],
+      volcanic: ["196,150,142", "70,52,64"],
+    }[g.theme] || ["246,240,232", "120,120,136"],
+    lit = puffSprite("cloud-lit-" + g.theme, tint[0]),
+    shade = puffSprite("cloud-shade-" + g.theme, tint[1]),
+    strength = g.theme === "night" ? 0.35 : g.theme === "volcanic" ? 0.6 : 0.75;
+  c.save();
+  for (let i = 0; i < 6; i++) {
+    const span = 70 + hash(i, 2, g.landSeed) * 90,
+      x =
+        ((((hash(i, 5, g.landSeed) * 900 + g.time * g.wind * 0.01) % 900) +
+          900) %
+          900) -
+        130,
+      y = 46 + hash(i, 8, g.landSeed) * 70,
+      lumps = Math.round(span / 8);
+    for (const [img, dy, alpha] of [
+      [shade, 3, 0.55],
+      [lit, 0, 0.8],
+    ]) {
+      c.globalAlpha = alpha * strength;
+      for (let j = 0; j < lumps; j++) {
+        const u = j / (lumps - 1),
+          px = x + u * span,
+          // Taller in the middle, flatter at the ends: a cumulus profile.
+          rr = (10 + Math.sin(u * Math.PI) * 12) * (0.8 + hash(i, j, 41) * 0.4),
+          py = y - Math.sin(u * Math.PI) * 6 + hash(j, i, 77) * 3;
+        c.drawImage(img, px - rr, py - rr + dy, rr * 2, rr * 1.5);
+      }
     }
-    c.restore();
   }
+  c.restore();
 }
 export function tank(c, t, g, showName = true) {
   if (!t.alive) return;
@@ -855,52 +939,27 @@ function blast(c, b, g) {
     c.restore();
     return;
   }
-  const r = b.r * Math.min(1, age * 4),
-    dirt = ["dirt", "riot"].includes(b.kind);
+  // Earth-moving blasts are drawn entirely as dust and clods by the effects
+  // layer; explosive ones get a brief white-hot core under the fireball.
+  if (["dirt", "riot"].includes(b.kind)) return;
+  const heat = Math.max(0, 1 - age * 3.2) * 0.85;
+  if (heat <= 0) return;
+  const r = Math.max(1, b.r * (0.3 + 0.4 * Math.min(1, age * 7)));
+  const mid =
+    b.color && b.kind !== "death"
+      ? b.color.slice(0, 7) +
+        Math.round(heat * 200)
+          .toString(16)
+          .padStart(2, "0")
+      : `rgba(255,214,138,${heat * 0.85})`;
   c.save();
-  if (!dirt) {
-    c.globalCompositeOperation = "screen";
-    const glow = c.createRadialGradient(
-      b.x,
-      b.y,
-      0,
-      b.x,
-      b.y,
-      Math.max(1, r * 1.4),
-    );
-    glow.addColorStop(0, b.color || "#fff4bd");
-    glow.addColorStop(0.2, b.color || "#ffd477");
-    glow.addColorStop(0.65, b.color ? b.color + "99" : "#ee713caa");
-    glow.addColorStop(1, "#cf3e1000");
-    c.globalAlpha = Math.max(0, 1 - age * 1.1);
-    c.fillStyle = glow;
-    c.fillRect(b.x - r * 1.4, b.y - r * 1.4, r * 2.8, r * 2.8);
-  }
-  c.globalCompositeOperation = "source-over";
-  for (let i = 0; i < 32; i++) {
-    const a = hash(i, 1, b.x) * TAU,
-      s = 0.3 + hash(i, 2, b.y) * 0.8,
-      dist = r * s,
-      px = b.x + Math.cos(a) * dist,
-      py = b.y + Math.sin(a) * dist + age * age * 28,
-      sz = (dirt ? 1.8 : 1) * (1 - age) + 0.25;
-    c.globalAlpha = (1 - age) * 0.9;
-    c.fillStyle = dirt ? "#c4a37c" : i % 3 ? "#ffbe64" : "#fff1ca";
-    c.fillRect(px, py, sz, sz * 0.8);
-  }
-  if (!dirt)
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * TAU,
-        rr = r * (0.65 + hash(i, 4, b.x) * 0.25);
-      ellipse(
-        c,
-        b.x + Math.cos(a) * rr * 0.7,
-        b.y + Math.sin(a) * rr * 0.6 - age * 15,
-        r * 0.16,
-        r * 0.13,
-        `rgba(61,49,46,${Math.sin(age * Math.PI) * 0.14})`,
-      );
-    }
+  c.globalCompositeOperation = "lighter";
+  const core = c.createRadialGradient(b.x, b.y, 0, b.x, b.y, r);
+  core.addColorStop(0, `rgba(255,252,236,${heat})`);
+  core.addColorStop(0.35, mid);
+  core.addColorStop(1, "rgba(255,110,40,0)");
+  c.fillStyle = core;
+  c.fillRect(b.x - r, b.y - r, r * 2, r * 2);
   c.restore();
 }
 // Comic-style speech bubble above a tank; follows it while it is alive.
@@ -960,9 +1019,378 @@ function speech(c, s, g) {
   );
   c.restore();
 }
+// ---------------------------------------------------------------------------
+// Visual-only effects: fireballs, smoke, flying earth, sparks, muzzle flashes
+// and scorched ground. They live outside the game model and use their own
+// randomness, so battles stay deterministic.
+const effects = new WeakMap(),
+  sprites = new Map();
+const rnd = (a, b) => a + (b - a) * Math.random();
+// Soft, lumpy puff textures. Several offset blobs per sprite keep smoke and
+// cloud edges irregular instead of perfectly round.
+function puffSprite(key, rgb, lumps = 7) {
+  let s = sprites.get(key);
+  if (s) return s;
+  s = makeCanvas(64, 64);
+  const x = s.getContext("2d");
+  for (let i = 0; i <= lumps; i++) {
+    const a = hash(i, 3, key.length) * TAU,
+      d = i ? 7 + hash(i, 4, 9) * 9 : 0,
+      cx = 32 + Math.cos(a) * d,
+      cy = 32 + Math.sin(a) * d * 0.8,
+      r = i ? 12 + hash(i, 5, 2) * 8 : 24,
+      grad = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+    grad.addColorStop(0, `rgba(${rgb},${i ? 0.42 : 0.7})`);
+    grad.addColorStop(0.55, `rgba(${rgb},${i ? 0.22 : 0.32})`);
+    grad.addColorStop(1, `rgba(${rgb},0)`);
+    x.fillStyle = grad;
+    x.fillRect(0, 0, 64, 64);
+  }
+  sprites.set(key, s);
+  return s;
+}
+function fireSprite(key, stops) {
+  let s = sprites.get(key);
+  if (s) return s;
+  s = makeCanvas(64, 64);
+  const x = s.getContext("2d"),
+    grad = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, color] of stops) grad.addColorStop(at, color);
+  x.fillStyle = grad;
+  x.fillRect(0, 0, 64, 64);
+  sprites.set(key, s);
+  return s;
+}
+const hotFire = () =>
+  fireSprite("fire-hot", [
+    [0, "rgba(255,244,206,1)"],
+    [0.22, "rgba(255,206,112,0.95)"],
+    [0.55, "rgba(246,128,44,0.55)"],
+    [1, "rgba(170,44,12,0)"],
+  ]);
+const ember = () =>
+  fireSprite("fire-ember", [
+    [0, "rgba(214,86,34,0.8)"],
+    [0.5, "rgba(130,40,22,0.45)"],
+    [1, "rgba(60,22,18,0)"],
+  ]);
+function effectState(g) {
+  let s = effects.get(g);
+  if (!s || g.time < s.time - 0.001) {
+    s = {
+      time: g.time,
+      land: null,
+      seen: new WeakSet(),
+      puffs: [],
+      flames: [],
+      bits: [],
+      flashes: [],
+      scorches: [],
+      scorchSerial: 0,
+      recoil: [],
+    };
+    effects.set(g, s);
+  }
+  return s;
+}
+function earthColor(p) {
+  const k = Math.random();
+  return `rgb(${p.rock.map((v, i) => Math.round(v + (p.light[i] - v) * k)).join()})`;
+}
+function spawnBlast(g, s, b) {
+  const p = palettes[g.theme] || palettes.desert,
+    r = Math.max(4, b.r),
+    x = b.x,
+    y = b.y;
+  if (["laser", "disrupter"].includes(b.kind)) return;
+  const dirt = ["dirt", "riot", "charge"].includes(b.kind),
+    plasma = b.kind === "plasma",
+    death = b.kind === "death",
+    scale = Math.sqrt(r / 30);
+  // Flung earth: clods follow ballistic arcs and come to rest on the ground.
+  const clods = Math.min(60, (dirt ? 18 : 12) + r * 0.5);
+  for (let i = 0; i < clods; i++) {
+    const a = -Math.PI * rnd(0.08, 0.92),
+      v = rnd(50, 170) * scale;
+    s.bits.push({
+      x: x + rnd(-r, r) * 0.3,
+      y: y + rnd(-r, r) * 0.2,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v,
+      size: rnd(0.6, 1.7),
+      color: earthColor(p),
+      age: 0,
+      life: rnd(1.6, 2.8),
+    });
+  }
+  if (death)
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI * rnd(0.15, 0.85),
+        v = rnd(60, 150);
+      s.bits.push({
+        x,
+        y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        size: rnd(1, 2.2),
+        color: b.color || "#555",
+        age: 0,
+        life: rnd(2.2, 3.4),
+        spin: true,
+      });
+    }
+  // Dust instead of flame for earth-moving weapons.
+  if (dirt) {
+    const dust = p.light.join();
+    for (let i = 0; i < Math.min(14, 4 + r / 6); i++)
+      s.puffs.push({
+        x: x + rnd(-r, r) * 0.6,
+        y: y + rnd(-r, r) * 0.4,
+        vx: rnd(-8, 8),
+        vy: rnd(-14, -4),
+        r: r * rnd(0.2, 0.4),
+        grow: rnd(4, 9),
+        buoy: -3,
+        age: -rnd(0, 0.15),
+        life: rnd(1.2, 2.2),
+        alpha: 0.4,
+        key: "dust-" + g.theme,
+        rgb: dust,
+      });
+    return;
+  }
+  s.flashes.push({ x, y, r, age: 0, life: 0.3 + r / 260, cool: plasma });
+  if (plasma) return;
+  s.scorchSerial++;
+  s.scorches.push({ x, y, r, id: s.scorchSerial });
+  if (s.scorches.length > 80) s.scorches.shift();
+  // Fireball lobes rise and cool from white-yellow to deep red embers.
+  for (let i = 0; i < Math.min(28, 6 + r / 3); i++) {
+    const a = rnd(0, TAU),
+      d = r * rnd(0, 0.5);
+    s.flames.push({
+      // Big blasts stack many lobes; dim each so the core doesn't blow out.
+      heat: Math.min(1, 30 / r),
+      x: x + Math.cos(a) * d,
+      y: y + Math.sin(a) * d * 0.7,
+      vx: rnd(-10, 10),
+      vy: rnd(-34, -8) * scale,
+      r: r * rnd(0.22, 0.48),
+      grow: r * rnd(0.25, 0.6),
+      age: -rnd(0, 0.08),
+      life: rnd(0.45, 0.9) * (death ? 1.4 : 1),
+    });
+  }
+  // Sparks streak outward and arc down.
+  for (let i = 0; i < Math.min(40, 8 + r / 3); i++) {
+    const a = rnd(0, TAU),
+      v = rnd(90, 260) * scale;
+    s.bits.push({
+      x,
+      y,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v - 40,
+      size: 0.5,
+      age: 0,
+      life: rnd(0.25, 0.7),
+      spark: true,
+    });
+  }
+  // A dark column of smoke follows the flame and drifts with the wind.
+  const tone = death ? "34,30,30" : "74,66,62";
+  for (let i = 0; i < Math.min(30, 8 + r / 3); i++)
+    s.puffs.push({
+      x: x + rnd(-r, r) * 0.5,
+      y: y + rnd(-r, r) * 0.3,
+      vx: rnd(-10, 10),
+      // A spread of rise speeds stretches the cloud into a plume.
+      vy: rnd(-40, -6) * scale,
+      r: r * rnd(0.14, 0.3),
+      grow: rnd(4, 10) * scale,
+      buoy: -rnd(2, 12),
+      age: -rnd(0.12, 0.6),
+      life: rnd(2.4, 4.4) * (death ? 1.4 : 1),
+      alpha: death ? 0.55 : 0.38,
+      key: "smoke-" + tone,
+      rgb: tone,
+    });
+}
+function spawnMuzzle(s, t) {
+  const a = (t.angle * Math.PI) / 180,
+    x = t.x + Math.cos(a) * 12,
+    y = t.y - 7 - Math.sin(a) * 12;
+  s.flashes.push({ x, y, r: 7, age: 0, life: 0.14, muzzle: true, a });
+  for (let i = 0; i < 5; i++)
+    s.puffs.push({
+      x: x + Math.cos(a) * i * 1.5,
+      y: y - Math.sin(a) * i * 1.5,
+      vx: Math.cos(a) * rnd(10, 26),
+      vy: -Math.sin(a) * rnd(10, 26) - 4,
+      r: rnd(1.6, 3),
+      grow: rnd(4, 7),
+      buoy: -4,
+      age: 0,
+      life: rnd(0.9, 1.6),
+      alpha: 0.5,
+      key: "smoke-gun",
+      rgb: "170,164,152",
+    });
+}
+function updateEffects(g) {
+  const s = effectState(g),
+    dt = clamp(g.time - s.time, 0, 0.1);
+  s.time = g.time;
+  if (s.land !== g.landSeed) {
+    s.land = g.landSeed;
+    s.puffs = [];
+    s.flames = [];
+    s.bits = [];
+    s.flashes = [];
+    s.scorches = [];
+    s.scorchSerial++;
+  }
+  for (const b of g.blasts)
+    if (!s.seen.has(b)) {
+      s.seen.add(b);
+      spawnBlast(g, s, b);
+    }
+  for (const t of g.tanks) {
+    const before = s.recoil[t.id] ?? 0;
+    if (t.alive && t.recoil > before + 0.5) spawnMuzzle(s, t);
+    s.recoil[t.id] = t.recoil;
+  }
+  if (!dt) return s;
+  // Burning napalm sends up thin, wind-blown smoke.
+  for (const f of g.fires)
+    if (Math.random() < dt * 2.2)
+      s.puffs.push({
+        x: f.x,
+        y: f.y - 4,
+        vx: 0,
+        vy: rnd(-16, -8),
+        r: rnd(2, 3.5),
+        grow: rnd(4, 8),
+        buoy: -6,
+        age: 0,
+        life: rnd(1.6, 2.6),
+        alpha: 0.42,
+        key: "smoke-74,66,62",
+        rgb: "74,66,62",
+      });
+  const drift = g.wind * 0.08;
+  for (const q of s.puffs) {
+    q.age += dt;
+    if (q.age < 0) continue;
+    q.vx += (drift - q.vx) * dt * 0.7;
+    q.vy += q.buoy * dt;
+    q.vy *= 1 - dt * 0.6;
+    q.x += q.vx * dt;
+    q.y += q.vy * dt;
+    q.r += q.grow * dt;
+  }
+  for (const q of s.flames) {
+    q.age += dt;
+    if (q.age < 0) continue;
+    q.vx += (drift * 0.5 - q.vx) * dt;
+    q.x += q.vx * dt;
+    q.y += q.vy * dt;
+    q.r += q.grow * dt;
+  }
+  for (const q of s.bits) {
+    q.age += dt;
+    if (q.rest) continue;
+    q.vy += (q.spark ? 220 : 260) * dt;
+    q.vx += g.wind * 0.02 * dt;
+    q.x += q.vx * dt;
+    q.y += q.vy * dt;
+    if (!q.spark && q.vy > 0 && occupied(g, q.x, q.y)) {
+      q.y = groundAt(g, q.x, q.y - 4) - 0.4;
+      q.rest = true;
+    }
+  }
+  for (const f of s.flashes) f.age += dt;
+  s.puffs = s.puffs.filter((q) => q.age < q.life && q.y > -60).slice(-450);
+  s.flames = s.flames.filter((q) => q.age < q.life).slice(-200);
+  s.bits = s.bits
+    .filter((q) => q.age < q.life && q.x > -20 && q.x < W + 20 && q.y < H + 10)
+    .slice(-600);
+  s.flashes = s.flashes.filter((f) => f.age < f.life);
+  return s;
+}
+function drawEffects(c, s) {
+  c.save();
+  // Smoke first so flames glow through it.
+  for (const q of s.puffs) {
+    if (q.age < 0) continue;
+    const u = q.age / q.life,
+      a = q.alpha * Math.min(1, q.age / 0.25) * Math.min(1, (1 - u) / 0.45);
+    if (a <= 0.01) continue;
+    c.globalAlpha = a;
+    c.drawImage(puffSprite(q.key, q.rgb), q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
+  }
+  // Screen blending brightens like light but saturates softly, so stacked
+  // flame lobes keep their colour instead of clipping to white.
+  c.globalCompositeOperation = "screen";
+  for (const q of s.flames) {
+    if (q.age < 0) continue;
+    const u = q.age / q.life,
+      hot = (1 - u) ** 2,
+      cool = u * (1 - u) * 2.4;
+    c.globalAlpha = hot * 0.75 * q.heat;
+    c.drawImage(hotFire(), q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
+    c.globalAlpha = cool * 0.6;
+    c.drawImage(ember(), q.x - q.r, q.y - q.r, q.r * 2, q.r * 2);
+  }
+  c.globalCompositeOperation = "lighter";
+  for (const q of s.bits) {
+    if (!q.spark) continue;
+    const a = 1 - q.age / q.life;
+    c.globalAlpha = a;
+    line(c, q.x, q.y, q.x - q.vx * 0.025, q.y - q.vy * 0.025, "#ffd99a", 0.55);
+  }
+  c.globalCompositeOperation = "source-over";
+  for (const q of s.bits) {
+    if (q.spark) continue;
+    c.globalAlpha = Math.min(1, (1 - q.age / q.life) * 3);
+    c.fillStyle = q.color;
+    const w = q.size * (q.spin ? 0.6 + Math.abs(Math.sin(q.age * 14)) : 1);
+    c.fillRect(q.x - w / 2, q.y - q.size / 2, w, q.size * 0.8);
+  }
+  c.restore();
+}
+// Explosions briefly light the surrounding landscape.
+function drawFlashes(c, s) {
+  if (!s.flashes.length) return;
+  c.save();
+  c.globalCompositeOperation = "lighter";
+  for (const f of s.flashes) {
+    const k = (1 - f.age / f.life) ** 2,
+      R = f.muzzle ? 16 : f.r * 4.5,
+      grad = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, R);
+    const col = f.cool ? "150,200,255" : "255,196,128";
+    grad.addColorStop(0, `rgba(${col},${(f.muzzle ? 0.8 : 0.42) * k})`);
+    grad.addColorStop(0.35, `rgba(${col},${(f.muzzle ? 0.25 : 0.16) * k})`);
+    grad.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = grad;
+    c.fillRect(f.x - R, f.y - R, R * 2, R * 2);
+    if (!f.muzzle && f.r > 55) {
+      c.fillStyle = `rgba(255,232,205,${0.1 * k * Math.min(1, f.r / 120)})`;
+      c.fillRect(0, 0, W, H);
+    }
+  }
+  c.restore();
+}
+function vignette(c) {
+  const grad = c.createRadialGradient(W / 2, H * 0.55, H * 0.35, W / 2, H * 0.55, W * 0.72);
+  grad.addColorStop(0, "rgba(8,10,16,0)");
+  grad.addColorStop(1, "rgba(8,10,16,0.32)");
+  c.fillStyle = grad;
+  c.fillRect(0, 0, W, H);
+}
 export function render(c, g, { hud = true } = {}) {
   c.save();
   c.scale(c.canvas.width / W, c.canvas.height / H);
+  const fxs = updateEffects(g);
   sky(c, g);
   if (g.shake) {
     c.translate(
@@ -1043,6 +1471,9 @@ export function render(c, g, { hud = true } = {}) {
     }
   }
   for (const b of g.blasts) blast(c, b, g);
+  drawEffects(c, fxs);
+  drawFlashes(c, fxs);
+  vignette(c);
   for (const s of g.speech || []) speech(c, s, g);
   const wallColors = {
     concrete: "#e7e8dc",

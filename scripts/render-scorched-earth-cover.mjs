@@ -18,6 +18,7 @@ const game = createGame({
   landscape: "desert",
   wind: 40,
   traces: true,
+  talk: "off",
 });
 game.active = 0;
 const shooter = game.tanks[0],
@@ -32,12 +33,13 @@ shooter.inventory.babyNuke = 1;
 game.tanks[2].shield = 100;
 game.tanks[2].shieldType = "shield";
 fire(game);
+// Render every step so smoke, fire and debris effects develop naturally.
+const full = createCanvas(1280, 720);
 for (let i = 0; i < 2000; i++) {
   step(game, 1 / 120);
-  if (game.blasts.some((b) => b.r > 60 && b.age > 0.1)) break;
+  render(full.getContext("2d"), game, { hud: false });
+  if (game.blasts.some((b) => b.r > 60 && b.age > 0.3)) break;
 }
-const full = createCanvas(1280, 720);
-render(full.getContext("2d"), game, { hud: false });
 const cover = createCanvas(1200, 600);
 cover.getContext("2d").drawImage(full, 0, 50, 1280, 640, 0, 0, 1200, 600);
 await writeFile(

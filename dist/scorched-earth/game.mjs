@@ -30,7 +30,7 @@ import {
   TANK_TYPES,
   COLORS,
 } from "./catalog.mjs?v=talking-tanks";
-import { render, tank as drawTank } from "./art.mjs?v=talking-tanks";
+import { render, tank as drawTank } from "./art.mjs?v=realistic-fx";
 import { ArtilleryAudio } from "./audio.mjs?v=talking-tanks";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),
