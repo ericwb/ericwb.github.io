@@ -748,331 +748,828 @@ function bodyTone(hex, amount) {
   const n = parseInt(hex.slice(1), 16);
   return `rgb(${[16, 8, 0].map((shift) => clamp(((n >> shift) & 255) + amount, 0, 255)).join(",")})`;
 }
-function carGlass(c, x, y, w, h, front = true) {
-  const bevel = Math.min(3, w * 0.3),
-    glass = c.createLinearGradient(x, y, x + w, y + h);
-  glass.addColorStop(0, "#627b80");
-  glass.addColorStop(0.28, "#30494e");
-  glass.addColorStop(0.65, "#192a30");
-  glass.addColorStop(1, "#263b40");
+function toneAlpha(hex, amount, alpha) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${[16, 8, 0].map((shift) => clamp(((n >> shift) & 255) + amount, 0, 255)).join(",")},${alpha})`;
+}
+function luminance(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return (
+    (((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255
+  );
+}
+// Sun sits to the upper left, matching the tire-stack shadows.
+const SUN = { x: -0.55, y: -0.83 };
+// Greenhouse layout in body units (rear -30 … front +30, sides ±15):
+// ws = windshield [roof edge, cowl], roof span, rg = rear glass [deck, roof edge].
+const SEDAN = {
+  ws: [5, 12],
+  roof: [-11, 5],
+  rg: [-17, -11],
+  nose: 4,
+  tail: 4,
+  doors: [-12, -1, 10],
+  chrome: true,
+};
+const CAR_STYLES = {
+  sedan: SEDAN,
+  midsize: { ...SEDAN, chrome: false, nose: 5 },
+  fullsedan: { ...SEDAN, quad: true, nose: 3, tail: 3 },
+  boxsedan: { ...SEDAN, quad: true, nose: 1.5, tail: 1.5, crease: true },
+  coupe: {
+    ws: [3, 12],
+    roof: [-8, 3],
+    rg: [-19, -8],
+    nose: 5,
+    tail: 5,
+    doors: [-8, 9],
+    chrome: true,
+  },
+  muscle: {
+    ws: [4, 12],
+    roof: [-8, 4],
+    rg: [-16, -8],
+    nose: 3,
+    tail: 3,
+    doors: [-8, 9],
+    chrome: true,
+    stripes: true,
+    scoop: true,
+  },
+  hatchback: {
+    ws: [6, 13],
+    roof: [-16, 6],
+    rg: [-25, -16],
+    nose: 5,
+    tail: 3,
+    doors: [-13, -2, 10],
+  },
+  wagon: {
+    ws: [7, 14],
+    roof: [-24, 7],
+    rg: [-28, -24],
+    nose: 4,
+    tail: 2,
+    doors: [-14, -2, 10],
+    chrome: true,
+    rails: true,
+  },
+  suv: {
+    ws: [8, 15],
+    roof: [-24, 8],
+    rg: [-28, -24],
+    nose: 3,
+    tail: 2,
+    doors: [-14, -2, 11],
+    rails: true,
+    rack: true,
+  },
+  shortsuv: {
+    ws: [7, 14],
+    roof: [-21, 7],
+    rg: [-25, -21],
+    nose: 3,
+    tail: 2,
+    doors: [-7, 11],
+    rails: true,
+    spare: true,
+  },
+  minivan: {
+    ws: [11, 20],
+    roof: [-25, 11],
+    rg: [-28, -25],
+    nose: 7,
+    tail: 2.5,
+    doors: [-14, -1, 11],
+    rails: true,
+  },
+  van: {
+    ws: [15, 22],
+    roof: [-29, 15],
+    rg: null,
+    nose: 4,
+    tail: 1,
+    doors: [-4, 15],
+    vents: true,
+  },
+  pickup: {
+    ws: [10, 15],
+    roof: [-3, 10],
+    rg: [-5, -3],
+    nose: 3,
+    tail: 1,
+    doors: [0, 11],
+    chrome: true,
+    bed: -7,
+  },
+  boxtruck: {
+    ws: [21, 26],
+    roof: [15, 21],
+    rg: null,
+    nose: 3,
+    tail: 0.5,
+    doors: [15, 22],
+    box: 13,
+  },
+  schoolbus: {
+    ws: [18, 23],
+    roof: [-29, 18],
+    rg: null,
+    nose: 2,
+    tail: 1,
+    doors: [],
+    bus: true,
+  },
+};
+Object.assign(CAR_STYLES, {
+  fullwagon: { ...CAR_STYLES.wagon, quad: true },
+  woodwagon: { ...CAR_STYLES.wagon, quad: true, wood: true },
+  longpickup: { ...CAR_STYLES.pickup, bed: -6 },
+  minivanlong: { ...CAR_STYLES.minivan, doors: [-16, -2, 11] },
+});
+function bodyPath(c, front, rear, top, bottom, s, skew) {
+  const fr = 2 + s.nose,
+    rr = 2 + s.tail,
+    fTop = front - skew[0],
+    fBottom = front - skew[1];
   c.beginPath();
-  c.moveTo(x + (front ? 0 : bevel), y);
-  c.lineTo(x + w - (front ? bevel : 0), y + 1);
-  c.lineTo(x + w - (front ? bevel : 0), y + h - 1);
-  c.lineTo(x + (front ? 0 : bevel), y + h);
+  c.moveTo(rear + rr, top + 0.6);
+  // A faint coke-bottle bulge over the wheel arches.
+  c.bezierCurveTo(
+    rear * 0.4,
+    top - 0.5,
+    front * 0.4,
+    top - 0.5,
+    fTop - fr,
+    top + 0.6,
+  );
+  c.quadraticCurveTo(fTop, top + 0.9, fTop, top + fr + 0.8);
+  c.quadraticCurveTo(
+    (fTop + fBottom) / 2 + s.nose * 0.22,
+    (top + bottom) / 2,
+    fBottom,
+    bottom - fr - 0.8,
+  );
+  c.quadraticCurveTo(fBottom, bottom - 0.9, fBottom - fr, bottom - 0.6);
+  c.bezierCurveTo(
+    front * 0.4,
+    bottom + 0.5,
+    rear * 0.4,
+    bottom + 0.5,
+    rear + rr,
+    bottom - 0.6,
+  );
+  c.quadraticCurveTo(rear, bottom - 0.9, rear, bottom - rr - 0.8);
+  c.quadraticCurveTo(
+    rear - s.tail * 0.15,
+    (top + bottom) / 2,
+    rear,
+    top + rr + 0.8,
+  );
+  c.quadraticCurveTo(rear, top + 0.9, rear + rr, top + 0.6);
   c.closePath();
-  c.fillStyle = glass;
-  c.fill();
-  c.strokeStyle = "#182b2d";
-  c.lineWidth = 0.8;
+}
+function carGlass(c, x0, x1, w0, w1, curve) {
+  // Trapezoid of glass between x0 (half-width w0) and x1 (half-width w1).
+  c.beginPath();
+  c.moveTo(x0, -w0);
+  c.lineTo(x1, -w1);
+  c.quadraticCurveTo(x1 + curve, 0, x1, w1);
+  c.lineTo(x0, w0);
+  c.quadraticCurveTo(x0 + curve * 0.6, 0, x0, -w0);
+  c.closePath();
+}
+function glassFill(c, x0, x1, light) {
+  const glass = c.createLinearGradient(x0, -12, x1, 12);
+  glass.addColorStop(0, light ? "#9fb5b6" : "#7f9799");
+  glass.addColorStop(0.3, "#4c6266");
+  glass.addColorStop(0.7, "#2a3a3e");
+  glass.addColorStop(1, "#4f6569");
+  return glass;
+}
+function tire(c, steer) {
+  const rubber = c.createLinearGradient(0, -3.2, 0, 3.2);
+  rubber.addColorStop(0, "#0d100f");
+  rubber.addColorStop(0.3, "#2c302d");
+  rubber.addColorStop(0.55, "#353935");
+  rubber.addColorStop(1, "#0e1110");
+  c.save();
+  if (steer) c.rotate(steer);
+  rounded(c, -6.6, -3.2, 13.2, 6.4, 2.4, rubber);
+  c.strokeStyle = "rgba(92,98,90,0.55)";
+  c.lineWidth = 0.4;
+  c.beginPath();
+  for (let t = -5.2; t <= 5.2; t += 1.3) {
+    c.moveTo(t, -2.9);
+    c.lineTo(t + 0.3, 2.9);
+  }
   c.stroke();
-  line(c, x + 1, y + 2, x + w - 2, y + 3, "#c4d2c647", 0.7);
+  c.restore();
 }
 function car(c, g, o) {
   if (o.retired) return;
-  const speed = Math.hypot(o.vx, o.vy),
-    d = o.dents;
+  const d = o.dents,
+    shape = dimensions(o),
+    sx = shape.length / 30,
+    sy = shape.width / 16,
+    s = CAR_STYLES[o.vehicle] ?? SEDAN,
+    rnd = (n) => {
+      const v = Math.sin((o.id + 1) * 91.73 + n * 12.9898) * 43758.5453;
+      return v - Math.floor(v);
+    },
+    damage = d[0] + d[1] + d[2] + d[3],
+    alive = o.alive,
+    base = s.bus
+      ? alive
+        ? "#e0b444"
+        : "#7f7a5c"
+      : alive
+        ? o.color
+        : "#5c5c50",
+    front = 30 - d[0] * 13,
+    rear = -30 + d[2] * 10,
+    top = -15 + d[3] * 6,
+    bottom = 15 - d[1] * 6,
+    skew = [d[0] * 4 * rnd(1), d[0] * 4 * (1 - rnd(1))],
+    cos = Math.cos(o.a),
+    sin = Math.sin(o.a),
+    // Sun direction in the car's own frame, so highlights stay put as it turns.
+    lx = SUN.x * cos + SUN.y * sin,
+    ly = -SUN.x * sin + SUN.y * cos,
+    ws = s.ws && [Math.min(s.ws[0], front - 6), Math.min(s.ws[1], front - 3)],
+    roof0 = s.roof[0] < rear + 2 ? rear + 1.5 : s.roof[0],
+    roof1 = Math.min(s.roof[1], ws[0]);
   c.save();
   c.translate(o.x, o.y);
+  // Soft shadow cast down-right in world space.
+  for (const [k, alpha] of [
+    [5.5, 0.16],
+    [3.5, 0.24],
+  ]) {
+    c.save();
+    c.translate(k * 0.7, k);
+    c.rotate(o.a);
+    c.scale(sx, sy);
+    c.fillStyle = `rgba(22,15,8,${alpha})`;
+    bodyPath(c, front + 2, rear - 2, top - 2, bottom + 2, s, skew);
+    c.fill();
+    c.restore();
+  }
   c.rotate(o.a);
-  const shape = dimensions(o);
-  c.scale(shape.length / 30, shape.width / 16);
-  rounded(c, -30, -14, 64, 33, 6, "#1f211b55");
+  c.scale(sx, sy);
   if (o.boosting) {
     const flicker = 8 + Math.sin(g.time * 70 + o.id) * 5;
     ellipse(c, -40, 0, 13 + flicker, 7, "#e4c47c77");
     ellipse(c, -36, 0, 10 + flicker, 4, "#f4ddb4");
   }
   for (const x of o.vehicle === "boxtruck" ? [-22, -10, 20] : [-19, 18])
-    for (const y of [-14.8, 14.8]) {
-      if (o.wheels?.[(x > 0 ? 0 : 2) + (y > 0 ? 1 : 0)] <= 0) continue;
+    for (const y of [-13.4, 13.4]) {
+      if (o.wheels?.[(x > 0 ? 0 : 2) + (y > 0 ? 1 : 0)] <= 0) {
+        // A bare hub where the wheel tore off.
+        ellipse(c, x, y * 0.9, 3, 2.4, "#3a3c37");
+        continue;
+      }
       c.save();
       c.translate(x, y);
-      if (x > 0) c.rotate(o.steer * 0.4);
-      rounded(c, -6.5, -3, 13, 6, 1.8, "#141a19");
-      for (let tread = -4; tread <= 4; tread += 2)
-        line(c, tread, -2.5, tread + 1, 2.5, "#363b35", 0.6);
-      line(c, -4, -2, 4, -2, "#77786a", 0.7);
+      tire(c, x > 0 ? o.steer * 0.4 : 0);
       c.restore();
     }
-  const front = 30 - d[0] * 13,
-    rear = -30 + d[2] * 10,
-    top = -15 + d[3] * 6,
-    bottom = 15 - d[1] * 6;
-  rounded(c, rear - 3, -14, front - rear + 6, 28, 3, "#3c4844");
-  const paint = c.createLinearGradient(0, top, 0, bottom),
-    base = o.alive ? o.color : "#5c5c50";
-  paint.addColorStop(0, bodyTone(base, -12));
-  paint.addColorStop(0.12, bodyTone(base, 22));
-  paint.addColorStop(0.35, base);
-  paint.addColorStop(0.72, bodyTone(base, -9));
-  paint.addColorStop(1, bodyTone(base, -48));
-  // Tapered corners and pinched wheel arches give the shell a stamped-metal outline.
-  c.beginPath();
-  c.moveTo(rear + 6, top);
-  c.lineTo(-23 + d[2] * 5, top);
-  c.quadraticCurveTo(-19, top + 1.5, -14, top);
-  c.lineTo(13, top);
-  c.quadraticCurveTo(18, top + 1.3, 23 - d[0] * 5, top);
-  c.lineTo(front - 5, top + 1);
-  c.quadraticCurveTo(front, top + 2, front, top + 6);
-  c.lineTo(front, bottom - 6);
-  c.quadraticCurveTo(front, bottom - 1, front - 5, bottom);
-  c.lineTo(23 - d[0] * 5, bottom);
-  c.quadraticCurveTo(18, bottom - 1.5, 13, bottom);
-  c.lineTo(-14, bottom);
-  c.quadraticCurveTo(-19, bottom - 1.5, -24 + d[2] * 5, bottom);
-  c.lineTo(rear + 5, bottom);
-  c.quadraticCurveTo(rear, bottom - 1, rear, bottom - 6);
-  c.lineTo(rear, top + 6);
-  c.quadraticCurveTo(rear, top + 1, rear + 6, top);
-  c.closePath();
+  // Paint: rounded crown across the body, falling away at both ends.
+  bodyPath(c, front, rear, top, bottom, s, skew);
+  const paint = c.createLinearGradient(0, top, 0, bottom);
+  paint.addColorStop(0, bodyTone(base, -50));
+  paint.addColorStop(0.1, bodyTone(base, -6));
+  paint.addColorStop(0.3, bodyTone(base, 16));
+  paint.addColorStop(0.5, bodyTone(base, 8));
+  paint.addColorStop(0.75, bodyTone(base, -6));
+  paint.addColorStop(0.92, bodyTone(base, -22));
+  paint.addColorStop(1, bodyTone(base, -58));
   c.fillStyle = paint;
   c.fill();
-  c.strokeStyle = bodyTone(base, -45);
-  c.lineWidth = 0.8;
-  c.stroke();
-  line(c, rear + 6, top + 2, front - 6, top + 2, bodyTone(base, 43), 0.8);
-  line(c, rear + 6, bottom - 1, front - 6, bottom - 1, "#14211e80", 1);
-  // Long hood creases and a shallow crown catch light without a racing stripe.
-  const hoodShade = c.createLinearGradient(14, 0, front, 0);
-  hoodShade.addColorStop(0, bodyTone(base, -13));
-  hoodShade.addColorStop(0.35, bodyTone(base, 14));
-  hoodShade.addColorStop(1, bodyTone(base, -6));
-  if (front > 17) {
-    rounded(
-      c,
-      16,
-      top + 3,
-      Math.max(1, front - 19),
-      bottom - top - 6,
-      2,
-      hoodShade,
-    );
-    line(c, 17, top + 3, front - 4, top + 4, "#f5edcc33", 0.7);
-    line(c, 17, bottom - 3, front - 4, bottom - 4, "#14211e55", 0.7);
-  }
-  // Each body style has its own roofline, cabin and cargo details.
-  const type =
-      {
-        fullsedan: "sedan",
-        boxsedan: "sedan",
-        fullwagon: "wagon",
-        woodwagon: "wagon",
-        longpickup: "pickup",
-        shortsuv: "suv",
-        minivanlong: "minivan",
-      }[o.vehicle] ??
-      o.vehicle ??
-      "sedan",
-    roof = c.createLinearGradient(0, -12, 0, 12);
-  roof.addColorStop(0, bodyTone(base, -14));
-  roof.addColorStop(0.2, bodyTone(base, 28));
-  roof.addColorStop(0.5, bodyTone(base, 8));
-  roof.addColorStop(1, bodyTone(base, -25));
-  if (type === "minivan") {
-    rounded(c, -25, -13, 43, 26, 6, roof);
-    carGlass(c, 9, -12, 10, 24);
-    carGlass(c, -26, -11, 9, 22, false);
-    for (const y of [-12, 9])
-      for (const x of [-15, -3]) rounded(c, x, y, 10, 3, 1, "#243f40");
-    line(c, -10, -14, 7, -14, "#d9e2b977", 1);
-    line(c, -10, 14, 7, 14, "#d9e2b977", 1);
-    line(c, -7, -13, -7, 13, "#243b3b55", 1);
-    rounded(c, -13, -8, 18, 16, 4, roof);
-  } else if (type === "schoolbus") {
-    rounded(
-      c,
-      rear + 2,
-      top + 1,
-      front - rear - 7,
-      bottom - top - 2,
-      4,
-      o.alive ? "#e1bb62" : "#8d8765",
-    );
-    for (const y of [-13, 13]) {
-      line(c, rear + 4, y, 17, y, "#4a4931", 2);
-      for (let x = rear + 5; x < 16; x += 6)
-        rounded(c, x, y > 0 ? 10 : -14, 4, 4, 1, "#243f41");
-    }
-    for (const x of [-23, -13, -3, 7]) line(c, x, -8, x, 8, "#a68a4955", 1);
-    rounded(c, 18, -12, 7, 24, 2, "#243f41");
-    line(c, 26, -11, 26, 11, "#6b613c", 1);
-    rounded(c, -6, -5, 7, 10, 1, "#c8b77f");
-    text(c, "SCHOOL", 7, 2, 5, "#534b2f", "center");
-    rounded(c, -27, -5, 5, 10, 1, "#6b6042");
-    c.fillStyle = "#b9634a";
-    c.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      c.lineTo(-3 + Math.cos(a) * 4, 19 + Math.sin(a) * 4);
-    }
-    c.closePath();
-    c.fill();
-    for (const y of [-10, 10]) {
-      ellipse(c, front - 3, y, 1.7, 1.7, "#f3e2aa");
-      ellipse(c, rear + 3, y, 1.7, 1.7, "#ad5b43");
-    }
-  } else if (type === "pickup") {
-    rounded(c, rear + 3, -12, 23 - d[2] * 4, 24, 2, "#35483e");
-    for (const y of [-8, -4, 0, 4, 8])
-      line(c, rear + 5, y, -6, y, "#88917b55", 1);
+  c.save();
+  c.clip();
+  const ends = c.createLinearGradient(rear, 0, front, 0);
+  ends.addColorStop(0, "rgba(12,10,8,0.35)");
+  ends.addColorStop(0.1, "rgba(12,10,8,0)");
+  ends.addColorStop(0.9, "rgba(12,10,8,0)");
+  ends.addColorStop(1, "rgba(12,10,8,0.3)");
+  c.fillStyle = ends;
+  c.fillRect(-40, -20, 80, 40);
+  const sun = c.createLinearGradient(lx * 30, ly * 15, -lx * 30, -ly * 15);
+  sun.addColorStop(0, "rgba(255,246,222,0.2)");
+  sun.addColorStop(0.5, "rgba(255,246,222,0)");
+  sun.addColorStop(1, "rgba(14,10,6,0.24)");
+  c.fillStyle = sun;
+  c.fillRect(-40, -20, 80, 40);
+  // Type-specific panels that sit on the body shell.
+  if (s.wood)
     for (const side of [-1, 1]) {
-      rounded(c, -24, side < 0 ? -11 : 6, 11, 5, 2, "#526054");
+      const y0 = side < 0 ? top + 0.8 : bottom - 3.6,
+        wood = c.createLinearGradient(0, y0, 0, y0 + 2.8);
+      wood.addColorStop(0, "#5a3a20");
+      wood.addColorStop(0.5, "#8b5e36");
+      wood.addColorStop(1, "#5d3c22");
+      rounded(c, rear + 3, y0, ws[1] - rear - 4, 2.8, 0.8, wood);
+      c.strokeStyle = "#3c26144d";
+      c.lineWidth = 0.35;
+      c.beginPath();
+      for (let k = 0; k < 3; k++) {
+        const yy = y0 + 0.7 + k * 0.7;
+        c.moveTo(rear + 4, yy);
+        c.bezierCurveTo(-10, yy + 0.3, 0, yy - 0.3, ws[1] - 2, yy + 0.1);
+      }
+      c.stroke();
       line(
         c,
-        -23,
-        side < 0 ? -10 : 7,
-        -15,
-        side < 0 ? -10 : 7,
-        "#abb29c55",
+        rear + 3,
+        side < 0 ? y0 + 2.9 : y0 - 0.1,
+        ws[1] - 1,
+        side < 0 ? y0 + 2.9 : y0 - 0.1,
+        "#e2d8bccc",
+        0.45,
+      );
+    }
+  if (s.bed !== undefined) {
+    const x0 = rear + 2.6,
+      x1 = s.bed,
+      floor = c.createLinearGradient(x0, 0, x1, 0);
+    floor.addColorStop(0, "#2c2f2b");
+    floor.addColorStop(1, "#1d201e");
+    rounded(c, x0, -11.6, x1 - x0, 23.2, 1, floor);
+    for (let y = -9; y <= 9; y += 3)
+      line(c, x0 + 0.5, y, x1 - 0.5, y, "#4c4f48", 0.7);
+    for (const y of [-11.6, 11.6]) ellipse(c, -19, y, 5, 2.4, "#373b36");
+    line(c, x0, -11.6, x0, 11.6, bodyTone(base, -40), 1);
+    line(c, rear + 1.1, -4, rear + 1.1, 4, "#c4c1ab", 0.8);
+    line(c, x1 + 0.4, -12, x1 + 0.4, 12, "#0e100f88", 0.9);
+  }
+  if (s.box !== undefined) {
+    const box = c.createLinearGradient(0, -16, 0, 16);
+    box.addColorStop(0, "#8c8a7d");
+    box.addColorStop(0.15, "#dcd8c8");
+    box.addColorStop(0.55, "#cfcbbb");
+    box.addColorStop(1, "#7b796e");
+    rounded(
+      c,
+      rear - 0.5,
+      top - 1,
+      s.box - rear + 0.5,
+      bottom - top + 2,
+      1,
+      alive ? box : "#6d6f66",
+    );
+    for (let x = rear + 3; x < s.box - 1; x += 3.4) {
+      line(c, x, top + 0.2, x, bottom - 0.2, "#ffffff40", 0.6);
+      line(c, x + 0.6, top + 0.2, x + 0.6, bottom - 0.2, "#30302a33", 0.6);
+    }
+    for (const y of [top - 0.2, bottom + 0.2])
+      for (let x = rear + 1; x < s.box; x += 2.4)
+        ellipse(c, x, y, 0.35, 0.35, "#5c5b52");
+    line(c, s.box + 0.4, -14, s.box + 0.4, 14, "#141716", 1.4);
+  }
+  if (s.bus) {
+    for (const y of [-13.6, 13.6])
+      line(c, rear + 1, y, ws[1], y, "#1d1f1c", 1.1);
+    // Hood stub is narrower than the body.
+    rounded(
+      c,
+      ws[1] + 1,
+      -9,
+      front - ws[1] - 2,
+      18,
+      2.5,
+      toneAlpha(base, 10, 0.9),
+    );
+    for (const y of [-12.8, 12.8])
+      rounded(c, ws[1] + 1, y - 2, front - ws[1] - 3, 4, 1.5, "#1b1d1a");
+  }
+  if (s.stripes) {
+    const stripe = luminance(base) > 0.55 ? "#1e2422c8" : "#efe9d6cc";
+    for (const y of [-4.2, 1.6]) {
+      c.fillStyle = stripe;
+      c.fillRect(rear, y, front - rear, 2.6);
+    }
+  }
+  // Hood: centre crease, cowl vent and a specular glint on the sun side.
+  if (!s.bus && !s.box) {
+    const h0 = ws[1] + 1.2;
+    if (front - h0 > 4) {
+      line(c, h0 + 1, -0.6, front - 2, -0.6, toneAlpha(base, 40, 0.55), 0.6);
+      line(c, h0 + 1, 0.6, front - 2, 0.6, "rgba(10,10,8,0.22)", 0.6);
+      if (s.crease)
+        for (const y of [-7, 7])
+          line(c, h0 + 1, y, front - 2, y, "rgba(10,10,8,0.18)", 0.5);
+      line(c, h0 - 0.2, -11, h0 - 0.2, 11, "rgba(8,10,10,0.55)", 0.9);
+    }
+    if (s.scoop && front - h0 > 9) {
+      const sc = (h0 + front) / 2;
+      rounded(c, sc - 3.5, -3.6, 7, 7.2, 1.8, bodyTone(base, 18));
+      rounded(c, sc + 2.2, -2.8, 1.2, 5.6, 0.5, "#111413");
+    }
+  }
+  if (s.rg && s.rg[0] - rear > 5) {
+    // Trunk lid seam.
+    line(c, s.rg[0] - 1.2, -11, s.rg[0] - 1.2, 11, "rgba(8,10,10,0.4)", 0.7);
+    line(c, rear + 2.5, -10, rear + 2.5, 10, "rgba(8,10,10,0.3)", 0.6);
+  }
+  // Door seams and handles on the shoulder between glass and body edge.
+  for (const x of s.doors)
+    for (const y of [top, bottom]) {
+      const inner = y < 0 ? -11.8 : 11.8;
+      line(
+        c,
+        x,
+        y + (y < 0 ? 0.5 : -0.5),
+        x - 0.4,
+        inner,
+        "rgba(8,10,10,0.5)",
+        0.6,
+      );
+      line(
+        c,
+        x - 3.5,
+        (y + inner) / 2,
+        x - 1.8,
+        (y + inner) / 2,
+        "#d8d6c4aa",
         0.7,
       );
     }
-    line(c, rear + 5, -10, rear + 5, 10, "#b2b69e66", 1);
-    rounded(c, -3, -13, 20, 26, 3, roof);
-    carGlass(c, 12, -11, 7, 22);
-    rounded(c, -5, -9, 4, 18, 1, "#263b3b");
-    line(c, 20, -12, 20, 12, "#30413a99", 1);
-    line(c, rear + 2, -13, -5, -13, "#d8dfb977", 2);
-    line(c, rear + 2, 13, -5, 13, "#d8dfb977", 2);
-  } else if (type === "van") {
-    rounded(c, rear + 2, top + 1, front - rear - 7, bottom - top - 2, 3, roof);
-    rounded(c, 15, -12, 8, 24, 2, "#244249");
-    line(c, 24, -11, 24, 11, "#20383288", 1);
-    for (const y of [-9, 9]) line(c, rear + 6, y, 10, y, "#ecdfb650", 1);
-    rounded(c, -10, -6, 9, 12, 2, "#52675b");
-    line(c, rear + 3, -12, rear + 3, 12, "#263d3588", 1);
-  } else if (type === "boxtruck") {
-    rounded(
-      c,
-      rear + 1,
-      top - 1,
-      43 - d[2] * 4,
-      bottom - top + 2,
-      1,
-      "#d0c6a3",
-    );
-    rounded(
-      c,
-      rear + 3,
-      top + 1,
-      39 - d[2] * 4,
-      bottom - top - 2,
-      1,
-      o.alive ? "#bcb79b" : "#71776b",
-    );
-    for (const x of [-24, -17, -10, -3, 4])
-      line(c, x, top + 3, x, bottom - 3, "#e9dfc144", 1);
-    rounded(c, 15, -13, front - 15, 26, 3, roof);
-    rounded(c, 22, -11, 5, 22, 1, "#244249");
-    line(c, 13, -15, 13, 15, "#263b3399", 2);
-    line(c, rear + 2, top, rear + 2, bottom, "#526254", 2);
-  } else if (type === "wagon" || type === "suv") {
-    rounded(c, -22, -12, 37, 24, 4, roof);
-    carGlass(c, 8, -11, 8, 22);
-    carGlass(c, -24, -11, 8, 22, false);
-    for (const y of [-13, 13]) {
-      line(c, -15, y, 6, y, "#222f2e", 2);
-      line(c, -12, y - 1, 3, y - 1, "#c7ceb266", 1);
-    }
-    for (const x of [-9, 1]) line(c, x, -11, x, 11, "#ecdfb633", 1);
-    if (type === "suv") {
-      rounded(c, -13, -9, 13, 18, 2, "#384f4b");
-      for (const y of [-9, 9]) line(c, -19, y, 5, y, "#d1d5bd", 1.5);
-    }
-  } else if (type === "hatchback") {
-    rounded(c, -18, -12, 30, 24, 5, roof);
-    carGlass(c, 8, -11, 8, 22);
-    carGlass(c, -23, -11, 13, 22, false);
-    line(c, -25, -13, -25, 13, "#d2d7b4", 2);
-    rounded(c, -6, -7, 11, 14, 3, "#344f4b");
-  } else {
-    const sporty = type === "coupe" || type === "muscle";
-    carGlass(c, sporty ? 0 : 3, -12, sporty ? 15 : 12, 24);
-    carGlass(c, sporty ? -19 : -17, -11, 9, 22, false);
-    rounded(c, sporty ? -11 : -8, -12, sporty ? 13 : 13, 24, 3, roof);
-    if (type === "muscle") {
-      for (const y of [-6, 3]) {
-        c.fillStyle = "#233c38aa";
-        c.fillRect(17, y, front - 18, 3);
-        c.fillRect(rear + 3, y, 8, 3);
-      }
-      rounded(c, 19, -5, 7, 10, 2, "#465649");
-    }
-    if (type === "coupe") {
-      rounded(c, 13, -10, front - 16, 20, 3, roof);
-      line(c, 14, -8, front - 4, -7, "#efdfb655", 1);
-      for (const y of [-13, 13]) line(c, -3, y, 7, y, "#e4d9af77", 1.4);
-      line(c, -22, -15, -22, 15, "#203b3b", 3);
-      rounded(c, -9, -8, 9, 16, 3, "#344f4b");
-    }
-    line(c, 5, -10, 12, -9, "#b6d1c2aa", 2);
-    line(c, -16, -9, -11, -8, "#b6d1c255", 1);
-    line(c, 16, -12, 16, 12, "#30413a88", 1);
-    line(c, -20, -13, -20, 13, "#25383188", 1);
+  c.restore();
+  c.strokeStyle = bodyTone(base, -70);
+  c.lineWidth = 0.7;
+  bodyPath(c, front, rear, top, bottom, s, skew);
+  c.stroke();
+  // Greenhouse: glass footprint, then the roof panel on top.
+  const gw = s.bus || s.box || s.vents ? 12.6 : 11.4,
+    rw = s.bus || s.box || s.vents ? 12.6 : 9.2,
+    glassRear = s.rg ? Math.max(s.rg[0], rear + 1) : roof0;
+  carGlass(
+    c,
+    glassRear,
+    ws[1],
+    s.rg ? 10.6 : gw,
+    gw,
+    s.bus || s.box ? 0.3 : 1.6,
+  );
+  c.fillStyle = glassFill(c, glassRear, ws[1], false);
+  c.fill();
+  c.save();
+  c.clip();
+  // Dashboard band and sky reflections on the windshield.
+  line(c, ws[1] - 1.1, -11, ws[1] - 1.1, 11, "#0b1214", 1.4);
+  c.fillStyle = "rgba(220,235,232,0.22)";
+  c.beginPath();
+  c.moveTo(ws[0] + 1.5, -12);
+  c.lineTo(ws[0] + 4.5, -12);
+  c.lineTo(ws[1] - 1.5, 4);
+  c.lineTo(ws[1] - 3.5, 4);
+  c.closePath();
+  c.fill();
+  c.fillStyle = "rgba(220,235,232,0.12)";
+  c.fillRect(
+    ws[0],
+    -12.5 * Math.sign(ly || 1) - (ly < 0 ? 0 : -2),
+    ws[1] - ws[0],
+    2,
+  );
+  if (s.rg) {
+    c.fillStyle = "rgba(220,235,232,0.14)";
+    c.beginPath();
+    c.moveTo(s.rg[0] + 1, 2);
+    c.lineTo(s.rg[0] + 2.5, 2);
+    c.lineTo(s.rg[1], -9);
+    c.lineTo(s.rg[1] - 1.2, -9);
+    c.closePath();
+    c.fill();
   }
-  if (["fullsedan", "boxsedan", "fullwagon", "woodwagon"].includes(o.vehicle)) {
-    line(c, front - 3, -7, front - 3, 7, "#233b36", 2);
-    for (const y of [-10, -6, 6, 10])
-      rounded(c, front - 3, y - 1, 2, 2, 1, "#f5e2ae");
-    if (o.vehicle === "woodwagon")
-      for (const y of [-14, 12])
-        rounded(c, rear + 5, y, front - rear - 17, 2, 0, "#815d3c");
-    if (o.vehicle === "boxsedan") {
-      line(c, 17, -10, front - 3, -10, "#eee2b499", 1);
-      line(c, 17, 10, front - 3, 10, "#eee2b499", 1);
-    }
-  }
-  for (let i = 0; i < 2; i++)
-    if (o.bumpers?.[i] !== false) {
-      c.save();
-      c.translate(i ? rear - 2 : front + 2, 0);
-      c.rotate((o.bumperWear?.[i] ?? 0) * (i ? -0.3 : 0.3));
-      line(c, 0, -13, 0, 13, "#c9c7ae", 3);
-      c.restore();
-    }
   if (d[0] > 0.25) {
-    for (let i = 0; i < 7; i++) {
-      const a = (i * Math.PI * 2) / 7;
-      line(c, 8, -3, 8 + Math.cos(a) * 8, -3 + Math.sin(a) * 8, "#c1d3c2", 0.7);
+    // Spiderwebbed windshield from a hard frontal hit.
+    const cx = (ws[0] + ws[1]) / 2,
+      cy = (rnd(3) - 0.5) * 12,
+      spokes = 6 + Math.floor(rnd(4) * 4);
+    c.strokeStyle = "rgba(225,236,230,0.7)";
+    c.lineWidth = 0.35;
+    c.beginPath();
+    for (let i = 0; i < spokes; i++) {
+      const a = (i / spokes) * TAU + rnd(10 + i),
+        r = 4 + rnd(20 + i) * 6 * d[0];
+      c.moveTo(cx, cy);
+      c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
     }
+    c.moveTo(cx + 2.2, cy);
+    c.ellipse(cx, cy, 2.2, 2.2, 0, 0, TAU);
+    c.stroke();
+  }
+  c.restore();
+  const roofPaint = c.createLinearGradient(0, -rw, 0, rw);
+  roofPaint.addColorStop(0, bodyTone(base, -30));
+  roofPaint.addColorStop(0.18, bodyTone(base, 16));
+  roofPaint.addColorStop(0.5, bodyTone(base, 26));
+  roofPaint.addColorStop(0.85, bodyTone(base, 0));
+  roofPaint.addColorStop(1, bodyTone(base, -36));
+  rounded(
+    c,
+    roof0,
+    -rw,
+    roof1 - roof0,
+    rw * 2,
+    s.bus || s.vents || s.box ? 1.5 : 3.2,
+    s.box ? bodyTone(base, 10) : roofPaint,
+  );
+  const glint = c.createRadialGradient(
+    (roof0 + roof1) / 2 + lx * 5,
+    ly * 5,
+    0,
+    (roof0 + roof1) / 2 + lx * 5,
+    ly * 5,
+    Math.min(9, (roof1 - roof0) * 0.6),
+  );
+  glint.addColorStop(0, "rgba(255,250,236,0.32)");
+  glint.addColorStop(1, "rgba(255,250,236,0)");
+  rounded(c, roof0, -rw, roof1 - roof0, rw * 2, 3, glint);
+  line(
+    c,
+    roof1 - 0.2,
+    -rw + 1,
+    roof1 - 0.2,
+    rw - 1,
+    "rgba(255,248,230,0.35)",
+    0.5,
+  );
+  // B-pillars cross the side glass.
+  if (!s.bus && !s.vents && !s.box)
+    for (const x of s.doors.slice(1, -1).length
+      ? s.doors.slice(1, -1)
+      : [(roof0 + roof1) / 2])
+      for (const y of [-1, 1])
+        rounded(
+          c,
+          x - 1.4,
+          y > 0 ? rw - 0.4 : -gw,
+          1.8,
+          gw - rw + 0.4,
+          0.3,
+          bodyTone(base, -20),
+        );
+  if (s.rails)
+    for (const y of [-rw + 1, rw - 1]) {
+      line(c, roof0 + 1.5, y, roof1 - 1.5, y, "#1c201e", 1.1);
+      line(c, roof0 + 1.5, y - 0.4, roof1 - 1.5, y - 0.4, "#8d918599", 0.4);
+    }
+  if (s.rack)
+    for (const x of [roof0 + 4, roof1 - 6])
+      line(c, x, -rw + 1, x, rw - 1, "#20231f", 1.1);
+  if (s.vents) {
+    for (let x = roof0 + 3; x < roof1 - 2; x += 4.5) {
+      line(c, x, -rw + 1.5, x, rw - 1.5, toneAlpha(base, 30, 0.5), 0.6);
+      line(c, x + 0.7, -rw + 1.5, x + 0.7, rw - 1.5, "rgba(8,10,10,0.25)", 0.6);
+    }
+    rounded(c, -10, -3.5, 7, 7, 1, "#4a4e48");
+    line(c, -9, -2, -4, -2, "#8c8f84", 0.6);
+  }
+  if (s.bus) {
+    for (const x of [-20, 4]) {
+      rounded(c, x, -3.5, 7, 7, 0.8, "#c9c4a8");
+      rounded(c, x + 0.8, -2.7, 5.4, 5.4, 0.5, "#9a9478");
+    }
+    // Side window row along the roof edge.
+    for (let x = rear + 3; x < ws[0] - 2; x += 5.2)
+      for (const y of [-13.1, 11.5]) rounded(c, x, y, 3.8, 1.6, 0.4, "#1d2e31");
+    for (const [x, y, col] of [
+      [roof1 - 1.5, -11, "#e2a33a"],
+      [roof1 - 1.5, 11, "#e2a33a"],
+      [roof1 - 4.5, -11, "#c53d2c"],
+      [roof1 - 4.5, 11, "#c53d2c"],
+      [roof0 + 1.5, -11, "#c53d2c"],
+      [roof0 + 1.5, 11, "#c53d2c"],
+    ])
+      ellipse(c, x, y, 1, 1, col);
+    c.save();
+    c.translate(roof1 - 7, 0);
+    c.scale(1 / sx, 1 / sy);
+    c.rotate(Math.PI / 2);
+    text(c, "SCHOOL BUS", 0, 2, 4.2, "#1d1f1c", "center");
+    c.restore();
+    // Folding stop arm on the driver's side.
+    c.save();
+    c.translate(12, -18.2);
+    c.fillStyle = "#f0ebe0";
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + Math.PI / 8;
+      c.lineTo(Math.cos(a) * 3.4, Math.sin(a) * 3.4);
+    }
+    c.fill();
+    c.fillStyle = "#b8352a";
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + Math.PI / 8;
+      c.lineTo(Math.cos(a) * 2.8, Math.sin(a) * 2.8);
+    }
+    c.fill();
+    c.restore();
+  }
+  if (s.spare) {
+    ellipse(c, rear - 1.5, 0, 2.6, 6.5, "#171a19");
+    ellipse(c, rear - 1.5, 0, 1.6, 4, "#3a3d39");
+  }
+  // Side mirrors at the base of the A-pillars.
+  for (const y of [-1, 1]) {
+    const mx = ws[1] - 3,
+      my = y * (s.bus || s.box ? 16.5 : 16);
+    rounded(
+      c,
+      mx - 1.6,
+      my - 1.3,
+      3.4,
+      2.6,
+      0.8,
+      s.bus || s.box ? "#1c1e1b" : bodyTone(base, -10),
+    );
+    line(c, mx - 1.4, my + y * 0.9, mx + 1.4, my + y * 0.9, "#0d1213", 0.6);
+  }
+  // Grille, headlamps and taillamps.
+  const fx = Math.min(front - skew[0], front - skew[1]),
+    headBroken = d[0] > 0.55;
+  if (!s.bus) {
+    rounded(c, fx - 1.8, -6.5, 1.8, 13, 0.6, "#121615");
+    for (let y = -5.5; y <= 5.5; y += 1.6)
+      line(c, fx - 1.7, y, fx - 0.2, y, s.chrome ? "#b9b8a9" : "#3d423f", 0.5);
+  }
+  const lamp = (x, y, w, h) => {
+    const lens = c.createRadialGradient(x + w * 0.6, y, 0, x + w / 2, y, h);
+    lens.addColorStop(0, headBroken ? "#3a3c35" : "#fffbe8");
+    lens.addColorStop(0.5, headBroken ? "#2d2f2a" : "#e9e0b6");
+    lens.addColorStop(1, headBroken ? "#1c1e1b" : "#8f8b74");
+    rounded(c, x, y - h / 2, w, h, Math.min(w, h) * 0.4, lens);
+    if (headBroken) line(c, x, y - h / 2, x + w, y + h / 2, "#b9bba899", 0.4);
+  };
+  for (const y of [-1, 1]) {
+    if (s.quad) {
+      lamp(front - skew[y < 0 ? 0 : 1] - 2.6, y * 8.2, 2.4, 2.6);
+      lamp(front - skew[y < 0 ? 0 : 1] - 2.6, y * 11.2, 2.4, 2.6);
+    } else lamp(front - skew[y < 0 ? 0 : 1] - 2.8, y * 9.6, 2.6, s.bus ? 3 : 5);
+    const tail = c.createLinearGradient(rear, 0, rear + 2.6, 0);
+    tail.addColorStop(0, o.brake ? "#ff7a5c" : "#c4473a");
+    tail.addColorStop(1, o.brake ? "#d23d2b" : "#6e1f19");
+    rounded(c, rear + 0.3, y * 10 - 3, 2.4, 6, 0.8, tail);
+    if (o.brake) ellipse(c, rear - 1, y * 10, 3.2, 3.6, "rgba(255,84,60,0.22)");
+  }
+  // Bumpers: chrome on the older cars, black plastic on modern ones.
+  for (let i = 0; i < 2; i++) {
+    const bx = i ? rear - 1.4 : fx + 1.4;
+    if (o.bumpers?.[i] === false) {
+      for (const y of [-7, 7])
+        rounded(c, bx - 1, y - 0.8, 2, 1.6, 0.3, "#3f423d");
+      continue;
+    }
+    c.save();
+    c.translate(bx, 0);
+    c.rotate((o.bumperWear?.[i] ?? 0) * (i ? -0.3 : 0.3));
+    const bump = c.createLinearGradient(-1.7, 0, 1.7, 0);
+    if (s.chrome) {
+      bump.addColorStop(0, "#5d5f58");
+      bump.addColorStop(0.35, "#f4f2e6");
+      bump.addColorStop(0.6, "#b6b5a8");
+      bump.addColorStop(1, "#45473f");
+    } else {
+      bump.addColorStop(0, "#151817");
+      bump.addColorStop(0.45, "#3d413d");
+      bump.addColorStop(1, "#141716");
+    }
+    rounded(c, -1.6, -13.2, 3.2, 26.4, 1.5, bump);
+    c.restore();
+  }
+  // Damage: crumple creases, scraped primer and rust, buckled hood.
+  c.save();
+  bodyPath(c, front, rear, top, bottom, s, skew);
+  c.clip();
+  const crease = (x0, y0, x1, y1, k) => {
+    // Short zig-zag fold, lit on one side and shadowed on the other.
+    c.lineWidth = 0.6;
+    for (const [dx, col] of [
+      [0, "rgba(10,9,7,0.32)"],
+      [0.6, toneAlpha(base, 40, 0.4)],
+    ]) {
+      c.strokeStyle = col;
+      c.beginPath();
+      for (let t = 0; t <= 4; t++) {
+        const f = t / 4,
+          j = (rnd(k + t) - 0.5) * 1.3;
+        c.lineTo(
+          x0 + (x1 - x0) * f + (y1 === y0 ? 0 : j) + dx,
+          y0 + (y1 - y0) * f + (y1 === y0 ? j : 0) + dx,
+        );
+      }
+      c.stroke();
+    }
+  };
+  if (d[0] > 0.08) {
+    const depth = 3 + d[0] * 9;
+    const zone = c.createLinearGradient(fx - depth, 0, fx, 0);
+    zone.addColorStop(0, "rgba(14,12,9,0)");
+    zone.addColorStop(1, `rgba(14,12,9,${0.15 + d[0] * 0.3})`);
+    c.fillStyle = zone;
+    c.fillRect(fx - depth, -16, depth + 2, 32);
+    for (let k = 0; k < 1 + d[0] * 3; k++) {
+      const x = fx - 1.5 - rnd(30 + k) * depth;
+      crease(x, -13, x + (rnd(40 + k) - 0.5) * 3, 13, 50 + k * 7);
+    }
+  }
+  if (d[2] > 0.08) {
+    const depth = 3 + d[2] * 7;
+    for (let k = 0; k < 1 + d[2] * 3; k++) {
+      const x = rear + 1.5 + rnd(60 + k) * depth;
+      crease(x, -13, x + (rnd(70 + k) - 0.5) * 3, 13, 80 + k * 7);
+    }
+  }
+  for (const [i, edge, dir] of [
+    [1, bottom, -1],
+    [3, top, 1],
+  ])
+    if (d[i] > 0.08) {
+      const center = (rnd(90 + i) - 0.5) * 24,
+        span = 10 + d[i] * 18,
+        depth = 2 + d[i] * 5;
+      const dent = c.createRadialGradient(
+        center,
+        edge,
+        0,
+        center,
+        edge,
+        span * 0.7,
+      );
+      dent.addColorStop(0, `rgba(14,12,9,${0.2 + d[i] * 0.3})`);
+      dent.addColorStop(1, "rgba(14,12,9,0)");
+      c.fillStyle = dent;
+      c.fillRect(center - span, edge - 8, span * 2, 16);
+      for (let k = 0; k < 1 + d[i] * 2; k++) {
+        const y = edge + dir * (0.8 + rnd(100 + i * 10 + k) * depth);
+        crease(
+          center - span / 2 + rnd(120 + k) * 3,
+          y,
+          center + span / 2 - rnd(130 + k) * 3,
+          y,
+          140 + i * 20 + k * 5,
+        );
+      }
+    }
+  // Scrapes through the paint to grey primer and bare steel, with rust spots.
+  const scrapes = Math.floor(damage * 5 + (100 - o.health) / 18);
+  for (let k = 0; k < scrapes; k++) {
+    const x = (rnd(200 + k) - 0.5) * 56,
+      y = (rnd(300 + k) - 0.5) * 26,
+      len = 3 + rnd(400 + k) * 7,
+      a = (rnd(500 + k) - 0.5) * 0.7;
+    line(
+      c,
+      x,
+      y,
+      x + Math.cos(a) * len,
+      y + Math.sin(a) * len,
+      k % 3 ? "rgba(196,194,180,0.55)" : "rgba(128,126,116,0.6)",
+      0.45 + rnd(600 + k) * 0.5,
+    );
+    if (k % 4 === 3)
+      ellipse(
+        c,
+        x,
+        y,
+        1 + rnd(700 + k),
+        0.8 + rnd(800 + k) * 0.6,
+        "rgba(122,62,30,0.55)",
+      );
   }
   if (d[0] > 0.55) {
-    rounded(c, front - 9, -8, 9, 16, 2, "#273733");
-    for (let y = -6; y < 8; y += 4)
-      line(c, front - 8, y, front - 2, y, "#837b60", 1.5);
+    // Hood tented up along its centre with a gap at the cowl.
+    const h0 = Math.min(ws[1] + 1.5, fx - 4),
+      peak = (rnd(5) - 0.5) * 6;
+    c.fillStyle = "rgba(255,248,230,0.18)";
+    c.beginPath();
+    c.moveTo(h0, -10);
+    c.lineTo((h0 + fx) / 2, peak);
+    c.lineTo(fx, -11);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "rgba(10,9,7,0.3)";
+    c.beginPath();
+    c.moveTo(h0, 10);
+    c.lineTo((h0 + fx) / 2, peak);
+    c.lineTo(fx, 11);
+    c.closePath();
+    c.fill();
+    line(c, h0 + 0.3, -10, h0 + 0.3, 10, "#090b0a", 1.2);
   }
-  for (const side of [-1, 1]) {
-    line(c, -4, side * 13, 0, side * 13, "#d6d7c28c", 0.8);
-    if (type === "sedan" || type === "wagon" || type === "suv")
-      line(c, -15, side * 13, -11, side * 13, "#d6d7c27a", 0.8);
+  if (!alive) {
+    // Scorched paint spreading from the engine bay.
+    const char = c.createRadialGradient(20, 0, 0, 20, 0, 34);
+    char.addColorStop(0, "rgba(16,12,9,0.75)");
+    char.addColorStop(0.5, "rgba(26,20,14,0.4)");
+    char.addColorStop(1, "rgba(26,20,14,0)");
+    c.fillStyle = char;
+    c.fillRect(-40, -20, 80, 40);
   }
-  // Mirrors and door seams remain visible at gameplay scale.
-  for (const y of [-1, 1]) {
-    rounded(c, 6, y > 0 ? 15 : -18, 5, 3, 1, "#354d46");
-    line(c, -5, y * 14, 6, y * 14, "#243c3766", 1);
-  }
-  for (const y of [-9, 9]) {
-    rounded(c, front - 2, y - 3, 3, 6, 1, d[0] > 0.55 ? "#55584b" : "#ece2b0");
-    rounded(c, rear - 2, y - 3, 3, 6, 1, o.brake ? "#ff8667" : "#9b5848");
-  }
-  for (let i = 0; i < 4; i++)
-    if (d[i] > 0.1) {
-      c.save();
-      c.rotate((i * Math.PI) / 2);
-      for (let j = 0; j < 3; j++)
-        line(
-          c,
-          18 - j * 4,
-          -8 + j * 4,
-          26 - d[i] * 6,
-          0 + j * 3,
-          "#21312f77",
-          1.3,
-        );
-      c.restore();
-    }
   for (const m of o.mudSpots ?? []) {
     c.fillStyle = "#35281d";
     c.beginPath();
@@ -1095,28 +1592,42 @@ function car(c, g, o) {
       1,
     );
   }
+  c.restore();
   if (o.damageFlash > 0) {
     c.globalAlpha = (o.damageFlash / 0.16) * 0.5;
-    rounded(c, rear, -15, front - rear, 30, 5, "#fff1c2");
+    bodyPath(c, front, rear, top, bottom, s, skew);
+    c.fillStyle = "#fff1c2";
+    c.fill();
     c.globalAlpha = 1;
   }
-  if (type === "schoolbus") c.translate(-17, 0);
-  c.rotate(Math.PI / 2);
-  text(
-    c,
-    o.preview
+  // Spray-painted derby number on the roof, kept upright against the scale.
+  const label = o.preview
       ? "00"
       : o.isRig
         ? "TOW"
         : o.id === 0
           ? "00"
           : String(o.id).padStart(2, "0"),
-    0,
-    4,
-    11,
-    o.alive ? "#243c3d" : "#b7b29b",
-    "center",
-  );
+    nx =
+      s.box !== undefined
+        ? (rear + s.box) / 2
+        : s.bus
+          ? -6
+          : (roof0 + roof1) / 2,
+    size = clamp((s.box !== undefined ? 20 : roof1 - roof0) * sx * 0.72, 7, 11);
+  c.save();
+  c.translate(nx, 0);
+  c.scale(1 / sx, 1 / sy);
+  c.rotate(Math.PI / 2);
+  c.font = `800 ${size}px sans-serif`;
+  c.textAlign = "center";
+  c.lineJoin = "round";
+  c.lineWidth = 2;
+  c.strokeStyle = alive ? "rgba(18,22,21,0.85)" : "rgba(18,22,21,0.5)";
+  c.strokeText(label, 0, size * 0.36);
+  c.fillStyle = alive ? "#f6f1e2" : "#a9a593";
+  c.fillText(label, 0, size * 0.36);
+  c.restore();
   c.restore();
   if (
     o.alive &&

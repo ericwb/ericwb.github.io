@@ -10,7 +10,7 @@ import {
   selectVehicle,
   beginRound,
 } from "./model.mjs?v=rounded-figure-eight";
-import { render, renderVehiclePreview } from "./art.mjs?v=rounded-figure-eight";
+import { render, renderVehiclePreview } from "./art.mjs?v=realistic-cars";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
