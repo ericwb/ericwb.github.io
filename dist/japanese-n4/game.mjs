@@ -43,6 +43,7 @@ let shownAnswer = 0;
 let answered = false;
 let currentView = 'home';
 let audio = null;
+let activeSpeech = null;
 let audioContext = null;
 let privateDeck = null;
 let privateDecks = new Map();
@@ -693,9 +694,19 @@ function nextFavorite() {
   renderQuestion();
 }
 
+function setAudioButtonPlaying(playing) {
+  const button = $('play-audio');
+  button.disabled = playing;
+  button.classList.toggle('is-playing', playing);
+  button.textContent = playing ? 'Playing audio…' : '▶ Play audio';
+  button.setAttribute('aria-label', playing ? 'Japanese audio is playing' : 'Play Japanese audio');
+}
+
 function stopAudio() {
   if (audio) {audio.pause(); audio.currentTime = 0; audio = null;}
+  activeSpeech = null;
   window.speechSynthesis?.cancel();
+  setAudioButtonPlaying(false);
 }
 
 function chime(correct) {
@@ -731,29 +742,38 @@ function playListening() {
   if (current.audioUrl || current.audioAsset) {
     const url = current.audioAsset ? privateAssetUrl(privateDeck, current.audioAsset) : current.audioUrl;
     if (current.audioAsset && url.startsWith('blob:')) privateUrls.push(url);
-    audio = new Audio(url);
+    const clipAudio = new Audio(url);
+    audio = clipAudio;
+    setAudioButtonPlaying(true);
+    clipAudio.addEventListener('pause', () => {
+      if (audio === clipAudio) setAudioButtonPlaying(false);
+    });
+    clipAudio.addEventListener('ended', () => {
+      if (audio === clipAudio) setAudioButtonPlaying(false);
+    });
     if (Number.isFinite(current.audioStart)) {
       const clip = current;
-      audio.addEventListener('loadedmetadata', () => {
-        if (audio && current === clip) {
-          audio.currentTime = clip.audioStart;
-          audio.play().catch(fallback);
+      clipAudio.addEventListener('loadedmetadata', () => {
+        if (audio === clipAudio && current === clip) {
+          clipAudio.currentTime = clip.audioStart;
+          clipAudio.play().catch(fallback);
         }
       }, {once:true});
-      audio.addEventListener('timeupdate', () => {
-        if (audio && current === clip && audio.currentTime >= clip.audioEnd) audio.pause();
+      clipAudio.addEventListener('timeupdate', () => {
+        if (audio === clipAudio && current === clip && clipAudio.currentTime >= clip.audioEnd) clipAudio.pause();
       });
     }
     let fallbackStarted = false;
     const fallback = () => {
-      if (fallbackStarted) return;
+      if (fallbackStarted || audio !== clipAudio) return;
       fallbackStarted = true;
       audio = null;
+      setAudioButtonPlaying(false);
       speakListening();
     };
-    audio.addEventListener('error', fallback, {once:true});
-    if (Number.isFinite(current.audioStart)) audio.load();
-    else audio.play().catch(fallback);
+    clipAudio.addEventListener('error', fallback, {once:true});
+    if (Number.isFinite(current.audioStart)) clipAudio.load();
+    else clipAudio.play().catch(fallback);
     return;
   }
   speakListening();
@@ -775,7 +795,17 @@ function speakListening() {
   utterance.rate = 0.86;
   const voice = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith('ja'));
   if (voice) utterance.voice = voice;
-  speechSynthesis.speak(utterance);
+  activeSpeech = utterance;
+  const finish = () => {
+    if (activeSpeech !== utterance) return;
+    activeSpeech = null;
+    setAudioButtonPlaying(false);
+  };
+  utterance.onend = finish;
+  utterance.onerror = finish;
+  setAudioButtonPlaying(true);
+  try {speechSynthesis.speak(utterance);}
+  catch {finish(); setChoiceHint('Audio could not play. Check this question’s audio source.');}
 }
 
 function renderExamReport(target) {

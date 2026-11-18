@@ -1,0 +1,4 @@
+.audio-button.is-playing,
+.audio-button:disabled{border-color:#9ba9ad;background:#9ba9ad36;color:#c3ced0;cursor:default;opacity:.8}
+.audio-button.is-playing:hover,
+.audio-button:disabled:hover{background:#9ba9ad36}
