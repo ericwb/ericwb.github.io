@@ -265,9 +265,10 @@ for problem,visuals,answers in [(1,visuals_1,ANS_L[:8]),(2,visuals_2,ANS_L[8:15]
     if problem==1:choices=choices_1.get(local,['1','2','3','4'])
     elif problem==2:choices=choices_2[idx]
     else:choices=['1','2','3']
+    # Problem 3, question 2: choice 3 speaks through 156.1s, beyond the usual 2s cutoff.
     extra={'audioUrl':audio_base+str(problem)+'.mp3',
            'audioStart':clip_starts[problem][idx],
-           'audioEnd':clip_starts[problem][idx+1]-2,
+           'audioEnd':156.5 if problem==3 and local==2 else clip_starts[problem][idx+1]-2,
            'noPrintedQuestion':problem==3,
            'imageChoices':problem==1 and local in (2,3,5,6) or problem==3,
            'spokenChoices':problem==3}
