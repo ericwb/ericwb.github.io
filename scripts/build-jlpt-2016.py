@@ -290,6 +290,16 @@ for idx in range(8):
 assert len(questions)==98
 assert [sum(q['category']==cat for q in questions) for cat in ('vocabulary','grammar','reading','listening')]==[35,25,10,28]
 assert all(q['questionText']['prompt'] and len(q['questionText']['choices'])==q['choiceCount'] and all(q['questionText']['choices']) for q in questions)
+# Spoken choices follow the official 2018 N4 listening script:
+# https://www.jlpt.jp/samples/sample2018/pdf/N4script.pdf
+# Picture choices are short descriptions of the printed illustrations.
+listening_options=json.loads((ROOT/'scripts/jlpt-2018-listening-options.json').read_text())
+assert set(map(int,listening_options))==set(range(71,99))
+for number,options in listening_options.items():
+    q=questions[int(number)-1]
+    assert q['category']=='listening' and len(options)==q['choiceCount']
+    assert all(len(option)==2 and all(option) for option in options)
+    q['listeningOptions']=[{'ja':japanese,'en':english} for japanese,english in options]
 for n in range(51,56):
     q=questions[n-1]
     star_slot=q['questionText']['prompt'].split('★')[0].count('＿＿')

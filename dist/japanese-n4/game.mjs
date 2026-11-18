@@ -1128,6 +1128,8 @@ function renderQuestion() {
   $('audio-wrap').hidden = current.category !== 'listening' && !current.audioAsset && !current.audioUrl;
   $('audio-wrap').querySelector('p').textContent = current.responseMode === 'written' ? 'Play the recording while completing the exercise.' : 'Play the audio, then choose an answer.';
   $('feedback').hidden = true;
+  $('listening-choice-review').hidden = true;
+  $('listening-choice-review').replaceChildren();
   $('audio-transcript').hidden = true;
   $('next').hidden = true;
   $('skip').hidden = false;
@@ -1337,6 +1339,36 @@ function answer(index) {
     translationPanel.append(line);
   }
   translationPanel.hidden = !translationPanel.children.length;
+  const listeningReview = $('listening-choice-review');
+  listeningReview.replaceChildren();
+  if (current.category === 'listening' && Array.isArray(current.listeningOptions)
+      && current.listeningOptions.length === current.choiceCount) {
+    const heading = document.createElement('h3');
+    heading.textContent = 'What each option says';
+    listeningReview.append(heading);
+    current.listeningOptions.forEach((option, choiceIndex) => {
+      const row = document.createElement('div');
+      row.className = 'listening-choice-review-row';
+      if (choiceIndex === shownAnswer) row.classList.add('is-correct');
+      if (choiceIndex === index && !correct) row.classList.add('is-wrong');
+      const number = document.createElement('span');
+      number.className = 'listening-choice-review-number';
+      number.textContent = String(choiceIndex + 1);
+      const words = document.createElement('div');
+      const japanese = document.createElement('div');
+      japanese.className = 'listening-choice-review-japanese';
+      japanese.lang = 'ja';
+      japanese.textContent = option.ja;
+      const english = document.createElement('div');
+      english.className = 'listening-choice-review-english';
+      english.lang = 'en';
+      english.textContent = option.en;
+      words.append(japanese, english);
+      row.append(number, words);
+      listeningReview.append(row);
+    });
+  }
+  listeningReview.hidden = !listeningReview.children.length;
   $('feedback-explanation').hidden = Boolean(current.richAnswer);
   $('book-review-answer').hidden = true;
   if (current.responseMode === 'written' && current.answerAsset) {
@@ -1747,7 +1779,7 @@ updateHome();
 show('home');
 const publicBookSpecs = [
   {id:'jlpt-n4-2012', version:'source-verified-cloze-prompts'},
-  {id:'jlpt-n4-2016', version:'listening-q87-complete'},
+  {id:'jlpt-n4-2016', version:'listening-option-review'},
   {id:'jlpt-n4-sample', version:'choice-layout-and-word-spacing'},
   {id:'n4-paper-29-2021', version:'printed-choice-layout'},
   {id:'n4-paper-30-2022', version:'printed-choice-layout'},

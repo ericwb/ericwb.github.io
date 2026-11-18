@@ -1,0 +1,9 @@
+.listening-choice-review{display:grid;gap:6px;margin-top:12px}
+.listening-choice-review[hidden]{display:none}
+.listening-choice-review h3{margin:0 0 2px;font:700 13px 'Outfit',sans-serif;color:#a9e6ca;letter-spacing:.02em}
+.listening-choice-review-row{display:grid;grid-template-columns:25px minmax(0,1fr);gap:9px;align-items:start;padding:7px 9px;border:1px solid #ffffff26;border-radius:8px;background:#0c1d2c55}
+.listening-choice-review-row.is-correct{border-color:#a9e6ca88;background:#a9e6ca12}
+.listening-choice-review-row.is-wrong{border-color:#f2a8a688;background:#f2a8a610}
+.listening-choice-review-number{display:grid;place-items:center;width:22px;height:22px;border-radius:5px;background:#ffffff18;color:#f0cf89;font:700 12px 'Outfit',sans-serif}
+.listening-choice-review-japanese{font:15px/1.4 'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;overflow-wrap:anywhere}
+.listening-choice-review-english{margin-top:2px;color:#cbd9d3;font:13px/1.4 'Outfit',sans-serif}

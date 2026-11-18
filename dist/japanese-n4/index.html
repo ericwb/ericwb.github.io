@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="favorites.css?v=6">
   <link rel="stylesheet" href="library.css?v=tests-by-year">
   <link rel="stylesheet" href="genki.css?v=fit-textbook-map">
+  <link rel="stylesheet" href="listening-review.css?v=1">
 </head>
 <body>
 <div id="app">
@@ -76,7 +77,7 @@
         <details id="book-original" class="book-original" hidden><summary>View original printed question</summary><img id="book-question-image" class="book-question-image" alt="Printed question and answer choices"></details>
         <div id="choices" class="choices" role="group" aria-label="Answer choices"></div>
         <div id="written-response" class="written-response" hidden><label for="written-text">Your answer</label><textarea id="written-text" rows="6" lang="ja" placeholder="Write your answer here. It stays on this device while you work on this page."></textarea><button id="reveal-written" class="primary" type="button">Reveal answer</button></div>
-        <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><div id="book-review-answer" class="book-review-answer" hidden><span>Printed answer key</span><img id="book-answer-image" alt="Answer from the book’s answer key"></div><p id="feedback-explanation"></p><div id="answer-translation" class="answer-translation" hidden></div><div id="book-rich-answer" class="book-rich-answer" hidden></div><img id="book-explanation-image" class="book-explanation-image" alt="Related explanation from an earlier question in your private book" hidden><p id="audio-transcript" lang="ja" hidden></p></div>
+        <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><div id="book-review-answer" class="book-review-answer" hidden><span>Printed answer key</span><img id="book-answer-image" alt="Answer from the book’s answer key"></div><p id="feedback-explanation"></p><div id="answer-translation" class="answer-translation" hidden></div><div id="listening-choice-review" class="listening-choice-review" hidden></div><div id="book-rich-answer" class="book-rich-answer" hidden></div><img id="book-explanation-image" class="book-explanation-image" alt="Related explanation from an earlier question in your private book" hidden><p id="audio-transcript" lang="ja" hidden></p></div>
         <div class="question-footer"><span id="choice-hint">Press 1–4 to answer</span><button id="skip" class="secondary" type="button">Skip →</button><button id="next" class="primary" type="button" hidden>Next question →</button></div>
       </article>
     </section>
@@ -94,6 +95,6 @@
     </section>
   </main>
 </div>
-<script type="module" src="game.mjs?v=listening-q87-audio"></script>
+<script type="module" src="game.mjs?v=listening-option-review"></script>
 </body>
 </html>
