@@ -11,7 +11,6 @@ import {PUBLIC_ANSWER_TRANSLATIONS} from './answer-translations.mjs?v=english-an
 const $ = id => document.getElementById(id);
 const BANK_KEY = 'little-arcade-japanese-n4-bank';
 const PROGRESS_KEY = 'little-arcade-japanese-n4-progress';
-const SOUND_KEY = 'little-arcade-japanese-n4-sound';
 const BOOK_JOURNEY_KEY = 'little-arcade-japanese-n4-book-journey-v1';
 const EXAM_ATTEMPT_KEY = 'little-arcade-japanese-n4-exam-attempt-v1';
 const SELECTED_BOOK_KEY = 'little-arcade-japanese-n4-selected-book';
@@ -35,7 +34,6 @@ let quickJourneys = read(QUICK_JOURNEY_KEY, {});
 if (!quickJourneys || typeof quickJourneys !== 'object' || Array.isArray(quickJourneys)) quickJourneys = {};
 let bookJourney = normalizeBookJourney(read(BOOK_JOURNEY_KEY, null));
 let examAnswers = {};
-let soundOn = read(SOUND_KEY, true) !== false;
 let category = 'all';
 let round = null;
 let current = null;
@@ -710,7 +708,6 @@ function stopAudio() {
 }
 
 function chime(correct) {
-  if (!soundOn) return;
   try {
     audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
     const oscillator = audioContext.createOscillator();
@@ -734,10 +731,7 @@ function setChoiceHint(message, keyboardOnly = false) {
 }
 
 function playListening() {
-  if (!current || current.category !== 'listening' || !soundOn) {
-    setChoiceHint('Turn sound on to play the listening question.');
-    return;
-  }
+  if (!current || current.category !== 'listening') return;
   stopAudio();
   if (current.audioUrl || current.audioAsset) {
     const url = current.audioAsset ? privateAssetUrl(privateDeck, current.audioAsset) : current.audioUrl;
@@ -1764,14 +1758,6 @@ $('reveal-written').addEventListener('click', revealWrittenAnswer);
 $('again').addEventListener('click', restartRound);
 $('results-home').addEventListener('click', () => show('home'));
 $('play-audio').addEventListener('click', playListening);
-$('sound').addEventListener('click', () => {
-  soundOn = !soundOn; write(SOUND_KEY, soundOn);
-  if (!soundOn) stopAudio();
-  $('sound').textContent = soundOn ? 'Sound on' : 'Sound off';
-  $('sound').setAttribute('aria-pressed', String(soundOn));
-});
-$('sound').textContent = soundOn ? 'Sound on' : 'Sound off';
-$('sound').setAttribute('aria-pressed', String(soundOn));
 $('fullscreen').addEventListener('click', async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
