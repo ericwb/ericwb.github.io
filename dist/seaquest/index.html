@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071d30"><meta name="description" content="Seaquest reimagined: dive for six treasure divers, fight off sharks and submarines, and surface before your oxygen runs out."><title>Seaquest — Little Arcade</title><link rel="stylesheet" href="style.css"><style id="arcade-screen-styles">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071d30"><meta name="description" content="Seaquest reimagined: dive for six treasure divers, fight off sharks and submarines, and surface before your oxygen runs out."><title>Seaquest — Little Arcade</title><link rel="stylesheet" href="style.css"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><style id="arcade-screen-styles">
 #fullscreen {
   display: inline-block !important;
   white-space: nowrap;
@@ -188,7 +188,23 @@
 .arcade-is-fullscreen > #predator-note {
   top: calc(var(--arcade-tools-height, 54px) + 140px) !important;
 }
-</style><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"></head>
+
+/* Fit the game to the window outside full screen (see fit() in fullscreen.js). */
+[data-arcade-fullscreen].arcade-fit:not(.arcade-is-fullscreen) {
+  box-sizing: border-box;
+  width: var(--arcade-fit-width) !important;
+  max-width: none !important;
+  margin-left: calc((100% - var(--arcade-fit-width)) / 2) !important;
+  margin-right: calc((100% - var(--arcade-fit-width)) / 2) !important;
+}
+/* A short stage keeps its menus reachable by scrolling inside them. */
+[data-arcade-fullscreen] > .overlay,
+[data-arcade-fullscreen] > .menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-items: safe center;
+}
+</style></head>
 <body>
 <header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Seaquest</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="true" type="button">Sound on</button><button id="pause" type="button" disabled>Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header>
 <main><div class="heading"><div><span class="eyebrow">ACTIVISION CLASSIC REIMAGINED</span><h1>SEAQUEST<span class="dot">.</span></h1><p>Six divers. One breath. A whole ocean against you.</p></div><div class="record">PERSONAL BEST <strong id="best">0</strong></div></div>
@@ -237,6 +253,60 @@
       );
       stage.style.setProperty("--arcade-aspect", String(ratio));
     }
+    // Outside full screen, size the stage so the whole game fits the window:
+    // narrower on short screens (laptops, phones in landscape), wider than the
+    // page column on large monitors. The stage keeps its own aspect ratio.
+    let fitFrame = 0;
+    function fit() {
+      fitFrame = 0;
+      stage.classList.remove("arcade-fit");
+      if (expanded) return;
+      const parent = stage.parentElement;
+      const parentStyle = getComputedStyle(parent);
+      const parentWidth =
+        parent.clientWidth -
+        parseFloat(parentStyle.paddingLeft) -
+        parseFloat(parentStyle.paddingRight);
+      const viewWidth = document.documentElement.clientWidth;
+      const viewHeight = window.innerHeight;
+      const gutter = viewWidth < 700 ? 10 : 24;
+      const maxWidth = Math.max(parentWidth, viewWidth - gutter * 2);
+      const box = canvas.getBoundingClientRect();
+      if (!box.width || !box.height || !parentWidth) return;
+      const ratio = box.width / box.height;
+      // Everything stacked with the canvas inside the stage (instrument bars,
+      // borders); overlays and absolutely positioned layers do not count.
+      let extra = stage.offsetHeight - stage.clientHeight;
+      for (const child of stage.children) {
+        if (child === canvas || child === tools) continue;
+        const style = getComputedStyle(child);
+        if (style.display === "none" || /absolute|fixed/.test(style.position))
+          continue;
+        if (/overlay|menu|panel/.test(child.className)) continue;
+        extra += child.getBoundingClientRect().height;
+      }
+      // Touch controls under the stage must stay on screen with it.
+      if (touch && touch.parentNode !== stage && touch.offsetHeight)
+        extra += Math.min(
+          touch.getBoundingClientRect().height + 12,
+          viewHeight * 0.4,
+        );
+      const top = stage.getBoundingClientRect().top + window.scrollY;
+      // On short screens, let the page scroll its heading away; otherwise keep
+      // the game below the heading so it is fully visible on arrival.
+      const above = viewHeight < 560 ? 0 : Math.min(top, viewHeight * 0.35);
+      const height = viewHeight - above - 12 - extra;
+      const width = Math.round(
+        Math.max(280, Math.min(maxWidth, height * ratio)),
+      );
+      if (Math.abs(width - parentWidth) < 2) return;
+      stage.style.setProperty("--arcade-fit-width", `${width}px`);
+      stage.classList.add("arcade-fit");
+    }
+    function scheduleFit() {
+      if (!fitFrame && typeof requestAnimationFrame === "function")
+        fitFrame = requestAnimationFrame(fit);
+    }
     function sync() {
       stage.classList.toggle("arcade-is-fullscreen", expanded);
       document.body.classList.toggle("arcade-fullscreen-open", expanded);
@@ -256,6 +326,7 @@
       if (!expanded && touch && touch.parentNode === stage)
         touchParent.insertBefore(touch, touchNext);
       resize();
+      scheduleFit();
     }
     async function leave() {
       expanded = false;
@@ -307,6 +378,15 @@
     document.addEventListener("fullscreenchange", nativeChanged);
     document.addEventListener("webkitfullscreenchange", nativeChanged);
     window.addEventListener("resize", resize);
+    window.addEventListener("resize", scheduleFit);
+    window.addEventListener("load", scheduleFit);
+    // Menus opening, fonts loading and touch controls appearing all move the
+    // stage; refit when the page column or the stage contents change size.
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(scheduleFit);
+      observer.observe(stage.parentElement);
+      if (touch) observer.observe(touch);
+    }
     document.addEventListener(
       "keydown",
       (e) => {

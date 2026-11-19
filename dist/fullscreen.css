@@ -186,3 +186,19 @@
 .arcade-is-fullscreen > #predator-note {
   top: calc(var(--arcade-tools-height, 54px) + 140px) !important;
 }
+
+/* Fit the game to the window outside full screen (see fit() in fullscreen.js). */
+[data-arcade-fullscreen].arcade-fit:not(.arcade-is-fullscreen) {
+  box-sizing: border-box;
+  width: var(--arcade-fit-width) !important;
+  max-width: none !important;
+  margin-left: calc((100% - var(--arcade-fit-width)) / 2) !important;
+  margin-right: calc((100% - var(--arcade-fit-width)) / 2) !important;
+}
+/* A short stage keeps its menus reachable by scrolling inside them. */
+[data-arcade-fullscreen] > .overlay,
+[data-arcade-fullscreen] > .menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-items: safe center;
+}

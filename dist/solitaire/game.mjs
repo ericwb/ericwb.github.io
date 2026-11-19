@@ -109,6 +109,12 @@ function deckDepth(count) {
   const side = Math.min(3, Math.ceil(depth / 4));
   return `<span class="deck-depth" style="--deck-depth:${depth}px;--deck-side:${side}px" aria-hidden="true"></span>`;
 }
+let fanScale = 1;
+if (typeof ResizeObserver === "function" && $("stock"))
+  new ResizeObserver(() => {
+    const next = Math.max(1, ($("stock").offsetWidth || 92) / 92);
+    if (game && Math.abs(next - fanScale) > 0.02) render();
+  }).observe($("stock"));
 function render() {
   $("score").textContent = game?.score.toLocaleString() || "0";
   $("moves").textContent = game?.moves || "0";
@@ -140,6 +146,8 @@ function render() {
         `<div class="pile">${pile.length ? card(pile.at(-1), { type: "foundation", index: i }, pile.length - 1, `data-dest="foundation"`) : slot("foundation", i, SUITS[i])}</div>`,
     )
     .join("");
+  // Fan spacing grows with the cards so each index stays readable.
+  fanScale = Math.max(1, ($("stock")?.offsetWidth || 92) / 92);
   $("tableau").innerHTML = game.tableau
     .map(
       (pile, i) =>
@@ -149,7 +157,7 @@ function render() {
                 .map((c, j) => {
                   const y = pile
                     .slice(0, j)
-                    .reduce((v, o) => v + (o.up ? 34 : 18), 0);
+                    .reduce((v, o) => v + Math.round((o.up ? 34 : 18) * fanScale), 0);
                   return c.up
                     ? card(
                         c.id,

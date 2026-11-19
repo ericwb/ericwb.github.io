@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="A modern browser remake of Fishing Derby. Race to land 99 pounds, reel past the shark, and challenge the CPU or a friend."><title>Fishing Derby — Little Arcade</title><link rel="stylesheet" href="style.css?v=tension-lines"><style id="arcade-screen-styles">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="A modern browser remake of Fishing Derby. Race to land 99 pounds, reel past the shark, and challenge the CPU or a friend."><title>Fishing Derby — Little Arcade</title><link rel="stylesheet" href="style.css?v=tension-lines"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><style id="arcade-screen-styles">
 #fullscreen {
   display: inline-block !important;
   white-space: nowrap;
@@ -187,7 +187,23 @@
 .arcade-is-fullscreen > #predator-note {
   top: calc(var(--arcade-tools-height, 54px) + 140px) !important;
 }
-</style><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"></head><body><header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Fishing Derby</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="false" type="button">Sound on</button><button id="pause" disabled type="button">Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header><main><section class="stage menu-open" id="stage" aria-label="Fishing Derby game"><canvas id="game" width="1200" height="800" tabindex="0" aria-label="Two anglers fishing from opposite piers. Use WASD or arrows to position your hook, and Space to reel."></canvas><div class="menu" id="menu"><div class="panel"><p class="eyebrow">ACTIVISION’S 1980 CLASSIC, REIMAGINED</p><h1 id="menu-title">Gone <em>fishing.</em></h1><p class="intro" id="intro">Two piers. One hungry shark.<br>Land 99 pounds before your rival does.</p><div class="settings" id="settings"><label>YOUR OPPONENT<select id="mode"><option value="cpu">You vs CPU</option><option value="local">Two players</option></select></label><label id="difficulty-label">CPU DIFFICULTY<select id="difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label><label class="precision"><input id="precision" type="checkbox"> Precise bites <span>(original expert handicap)</span></label></div><div id="result" hidden></div><button class="start" id="start">LET’S FISH <span>→</span></button><p class="keys" id="controls"><b>WASD / arrows</b> to move your hook · <b>Space</b> to reel<br>Two players: <b>WASD + Space</b> and <b>arrows + Enter</b></p><p class="hint" id="menu-hint">Bigger fish live deeper. Ease off the reel when your line strains, or it snaps.</p></div></div><div id="announcement" class="sr-only" role="status" aria-live="polite"></div></section><p class="arcade-page-best"><span id="best" aria-label="Your record against the CPU" style="align-self:center;font-size:11px;color:#dfd3b5;white-space:nowrap">NORMAL · 0W 0L · NO WINS YET</span></p><section class="under-game"><div><strong>Go deep. Watch the shark. Mind your line.</strong><p>Get your bait near a fish’s mouth. A hooked fish rises slowly; hold your reel button to bring it up faster. If you hook second, fast reeling unlocks when the first catch is landed or eaten. Reeling while a fish makes a run strains your line: watch the LINE meter, and let go when it turns red, or the line snaps and the fish escapes. Heavier fish strain it faster.</p></div><details><summary>Controls & original rules</summary><p>Player 1: WASD (or arrows against the CPU), Space to reel. Player 2: arrows, Enter to reel. P or Esc pauses. A connected gamepad also works: left stick / D-pad, primary button to reel.</p><p>There are six fish rows. The top pair are worth 2 lb, the middle pair 4 lb, and the bottom pair 6 lb. Move sideways while reeling to steer around the shark. A stolen fish scores nothing. First to 99 lb wins; there is no time limit. Watch for the black boot on the lakebed: it takes a slow haul and scores no points. Weed beds near the bottom slow your hook and strain your line. Now and then a golden 10 lb trophy fish cruises fast along the lakebed; it fights hardest of all.</p><p>Wins, losses and your fastest win are saved for each CPU difficulty in this browser.</p><p>Independent remake with new artwork and audio. Original game by David Crane / Activision. <a href="https://www.atariage.com/manual_html_page.php?SoftwareLabelID=182" target="_blank" rel="noopener">Read the original manual ↗</a> · <a href="credits.txt">Credits</a></p></details></section><div class="touch-controls" aria-label="Touch controls"><div class="control-set"><span id="p1-label">YOU</span><div class="dpad"><button data-player="0" data-key="up" aria-label="Player one raise line">↑</button><button data-player="0" data-key="left" aria-label="Player one move left">←</button><button data-player="0" data-key="down" aria-label="Player one lower line">↓</button><button data-player="0" data-key="right" aria-label="Player one move right">→</button></div><button class="reel" data-player="0" data-key="reel">HOLD TO REEL</button></div><div class="control-set" id="p2-touch" hidden><span>PLAYER 2</span><div class="dpad"><button data-player="1" data-key="up" aria-label="Player two raise line">↑</button><button data-player="1" data-key="left" aria-label="Player two move left">←</button><button data-player="1" data-key="down" aria-label="Player two lower line">↓</button><button data-player="1" data-key="right" aria-label="Player two move right">→</button></div><button class="reel" data-player="1" data-key="reel">HOLD TO REEL</button></div></div></main><script type="module" src="game.mjs?v=tension-lines"></script><script id="arcade-screen-controls">
+
+/* Fit the game to the window outside full screen (see fit() in fullscreen.js). */
+[data-arcade-fullscreen].arcade-fit:not(.arcade-is-fullscreen) {
+  box-sizing: border-box;
+  width: var(--arcade-fit-width) !important;
+  max-width: none !important;
+  margin-left: calc((100% - var(--arcade-fit-width)) / 2) !important;
+  margin-right: calc((100% - var(--arcade-fit-width)) / 2) !important;
+}
+/* A short stage keeps its menus reachable by scrolling inside them. */
+[data-arcade-fullscreen] > .overlay,
+[data-arcade-fullscreen] > .menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-items: safe center;
+}
+</style></head><body><header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Fishing Derby</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="false" type="button">Sound on</button><button id="pause" disabled type="button">Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header><main><section class="stage menu-open" id="stage" aria-label="Fishing Derby game"><canvas id="game" width="1200" height="800" tabindex="0" aria-label="Two anglers fishing from opposite piers. Use WASD or arrows to position your hook, and Space to reel."></canvas><div class="menu" id="menu"><div class="panel"><p class="eyebrow">ACTIVISION’S 1980 CLASSIC, REIMAGINED</p><h1 id="menu-title">Gone <em>fishing.</em></h1><p class="intro" id="intro">Two piers. One hungry shark.<br>Land 99 pounds before your rival does.</p><div class="settings" id="settings"><label>YOUR OPPONENT<select id="mode"><option value="cpu">You vs CPU</option><option value="local">Two players</option></select></label><label id="difficulty-label">CPU DIFFICULTY<select id="difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label><label class="precision"><input id="precision" type="checkbox"> Precise bites <span>(original expert handicap)</span></label></div><div id="result" hidden></div><button class="start" id="start">LET’S FISH <span>→</span></button><p class="keys" id="controls"><b>WASD / arrows</b> to move your hook · <b>Space</b> to reel<br>Two players: <b>WASD + Space</b> and <b>arrows + Enter</b></p><p class="hint" id="menu-hint">Bigger fish live deeper. Ease off the reel when your line strains, or it snaps.</p></div></div><div id="announcement" class="sr-only" role="status" aria-live="polite"></div></section><p class="arcade-page-best"><span id="best" aria-label="Your record against the CPU" style="align-self:center;font-size:11px;color:#dfd3b5;white-space:nowrap">NORMAL · 0W 0L · NO WINS YET</span></p><section class="under-game"><div><strong>Go deep. Watch the shark. Mind your line.</strong><p>Get your bait near a fish’s mouth. A hooked fish rises slowly; hold your reel button to bring it up faster. If you hook second, fast reeling unlocks when the first catch is landed or eaten. Reeling while a fish makes a run strains your line: watch the LINE meter, and let go when it turns red, or the line snaps and the fish escapes. Heavier fish strain it faster.</p></div><details><summary>Controls & original rules</summary><p>Player 1: WASD (or arrows against the CPU), Space to reel. Player 2: arrows, Enter to reel. P or Esc pauses. A connected gamepad also works: left stick / D-pad, primary button to reel.</p><p>There are six fish rows. The top pair are worth 2 lb, the middle pair 4 lb, and the bottom pair 6 lb. Move sideways while reeling to steer around the shark. A stolen fish scores nothing. First to 99 lb wins; there is no time limit. Watch for the black boot on the lakebed: it takes a slow haul and scores no points. Weed beds near the bottom slow your hook and strain your line. Now and then a golden 10 lb trophy fish cruises fast along the lakebed; it fights hardest of all.</p><p>Wins, losses and your fastest win are saved for each CPU difficulty in this browser.</p><p>Independent remake with new artwork and audio. Original game by David Crane / Activision. <a href="https://www.atariage.com/manual_html_page.php?SoftwareLabelID=182" target="_blank" rel="noopener">Read the original manual ↗</a> · <a href="credits.txt">Credits</a></p></details></section><div class="touch-controls" aria-label="Touch controls"><div class="control-set"><span id="p1-label">YOU</span><div class="dpad"><button data-player="0" data-key="up" aria-label="Player one raise line">↑</button><button data-player="0" data-key="left" aria-label="Player one move left">←</button><button data-player="0" data-key="down" aria-label="Player one lower line">↓</button><button data-player="0" data-key="right" aria-label="Player one move right">→</button></div><button class="reel" data-player="0" data-key="reel">HOLD TO REEL</button></div><div class="control-set" id="p2-touch" hidden><span>PLAYER 2</span><div class="dpad"><button data-player="1" data-key="up" aria-label="Player two raise line">↑</button><button data-player="1" data-key="left" aria-label="Player two move left">←</button><button data-player="1" data-key="down" aria-label="Player two lower line">↓</button><button data-player="1" data-key="right" aria-label="Player two move right">→</button></div><button class="reel" data-player="1" data-key="reel">HOLD TO REEL</button></div></div></main><script type="module" src="game.mjs?v=tension-lines"></script><script id="arcade-screen-controls">
 (() => {
   function initialize() {
     const button = document.getElementById("fullscreen");
@@ -229,6 +245,60 @@
       );
       stage.style.setProperty("--arcade-aspect", String(ratio));
     }
+    // Outside full screen, size the stage so the whole game fits the window:
+    // narrower on short screens (laptops, phones in landscape), wider than the
+    // page column on large monitors. The stage keeps its own aspect ratio.
+    let fitFrame = 0;
+    function fit() {
+      fitFrame = 0;
+      stage.classList.remove("arcade-fit");
+      if (expanded) return;
+      const parent = stage.parentElement;
+      const parentStyle = getComputedStyle(parent);
+      const parentWidth =
+        parent.clientWidth -
+        parseFloat(parentStyle.paddingLeft) -
+        parseFloat(parentStyle.paddingRight);
+      const viewWidth = document.documentElement.clientWidth;
+      const viewHeight = window.innerHeight;
+      const gutter = viewWidth < 700 ? 10 : 24;
+      const maxWidth = Math.max(parentWidth, viewWidth - gutter * 2);
+      const box = canvas.getBoundingClientRect();
+      if (!box.width || !box.height || !parentWidth) return;
+      const ratio = box.width / box.height;
+      // Everything stacked with the canvas inside the stage (instrument bars,
+      // borders); overlays and absolutely positioned layers do not count.
+      let extra = stage.offsetHeight - stage.clientHeight;
+      for (const child of stage.children) {
+        if (child === canvas || child === tools) continue;
+        const style = getComputedStyle(child);
+        if (style.display === "none" || /absolute|fixed/.test(style.position))
+          continue;
+        if (/overlay|menu|panel/.test(child.className)) continue;
+        extra += child.getBoundingClientRect().height;
+      }
+      // Touch controls under the stage must stay on screen with it.
+      if (touch && touch.parentNode !== stage && touch.offsetHeight)
+        extra += Math.min(
+          touch.getBoundingClientRect().height + 12,
+          viewHeight * 0.4,
+        );
+      const top = stage.getBoundingClientRect().top + window.scrollY;
+      // On short screens, let the page scroll its heading away; otherwise keep
+      // the game below the heading so it is fully visible on arrival.
+      const above = viewHeight < 560 ? 0 : Math.min(top, viewHeight * 0.35);
+      const height = viewHeight - above - 12 - extra;
+      const width = Math.round(
+        Math.max(280, Math.min(maxWidth, height * ratio)),
+      );
+      if (Math.abs(width - parentWidth) < 2) return;
+      stage.style.setProperty("--arcade-fit-width", `${width}px`);
+      stage.classList.add("arcade-fit");
+    }
+    function scheduleFit() {
+      if (!fitFrame && typeof requestAnimationFrame === "function")
+        fitFrame = requestAnimationFrame(fit);
+    }
     function sync() {
       stage.classList.toggle("arcade-is-fullscreen", expanded);
       document.body.classList.toggle("arcade-fullscreen-open", expanded);
@@ -248,6 +318,7 @@
       if (!expanded && touch && touch.parentNode === stage)
         touchParent.insertBefore(touch, touchNext);
       resize();
+      scheduleFit();
     }
     async function leave() {
       expanded = false;
@@ -299,6 +370,15 @@
     document.addEventListener("fullscreenchange", nativeChanged);
     document.addEventListener("webkitfullscreenchange", nativeChanged);
     window.addEventListener("resize", resize);
+    window.addEventListener("resize", scheduleFit);
+    window.addEventListener("load", scheduleFit);
+    // Menus opening, fonts loading and touch controls appearing all move the
+    // stage; refit when the page column or the stage contents change size.
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(scheduleFit);
+      observer.observe(stage.parentElement);
+      if (touch) observer.observe(touch);
+    }
     document.addEventListener(
       "keydown",
       (e) => {
