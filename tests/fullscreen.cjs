@@ -193,21 +193,26 @@ function environment({
   for (const file of files) {
     const s = fs.readFileSync("dist/" + file, "utf8");
     assert(s.includes('id="fullscreen"'), file);
+    // Solitaire has no sound or pause; its header keeps only Full screen.
+    const controls = file.startsWith("solitaire/")
+      ? ["fullscreen"]
+      : ["sound", "pause", "fullscreen"];
     const pauseTag = s.match(/<button\b[^>]*id="pause"[^>]*>/)?.[0];
-    assert(
-      /\bdisabled\b/.test(pauseTag),
-      "Pause must initially be disabled: " + file,
-    );
+    if (controls.includes("pause"))
+      assert(
+        /\bdisabled\b/.test(pauseTag),
+        "Pause must initially be disabled: " + file,
+      );
     const header = s.match(
       /<header class="arcade-header">([\s\S]*?)<\/header>/,
     )?.[1];
     assert(header, "Missing common header: " + file);
     assert.deepEqual(
       [...header.matchAll(/<button\b[^>]*id="([^"]+)"/g)].map((m) => m[1]),
-      ["sound", "pause", "fullscreen"],
+      controls,
       "Control order differs: " + file,
     );
-    for (const id of ["sound", "pause", "fullscreen"])
+    for (const id of controls)
       assert.equal(
         [...s.matchAll(new RegExp('id="' + id + '"', "g"))].length,
         1,
@@ -218,7 +223,8 @@ function environment({
       "Fullscreen must have a text label: " + file,
     );
     assert(
-      /id="pause"[^>]*>\s*Pause\s*<\/button\s*>/.test(header),
+      !controls.includes("pause") ||
+        /id="pause"[^>]*>\s*Pause\s*<\/button\s*>/.test(header),
       "Pause must have the same label: " + file,
     );
 

@@ -38,7 +38,6 @@ let game = null,
   paused = false,
   seconds = 0,
   best = 0,
-  sound = true,
   audio = null,
   dragged = null,
   lastCardClick = null,
@@ -115,12 +114,20 @@ if (typeof ResizeObserver === "function" && $("stock"))
     const next = Math.max(1, ($("stock").offsetWidth || 92) / 92);
     if (game && Math.abs(next - fanScale) > 0.02) render();
   }).observe($("stock"));
+let tableauHeight = 0;
+if (typeof ResizeObserver === "function" && $("tableau"))
+  new ResizeObserver(() => {
+    const next = $("tableau").clientHeight;
+    if (game && Math.abs(next - tableauHeight) > 4) {
+      tableauHeight = next;
+      render();
+    }
+  }).observe($("tableau"));
 function render() {
   $("score").textContent = game?.score.toLocaleString() || "0";
   $("moves").textContent = game?.moves || "0";
   $("time").textContent =
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  $("pause").disabled = !game || game.won || autoFinishing;
   $("undo").disabled = !game?.history.length || paused || autoFinishing;
   $("hint").disabled = !game || paused || game.won || autoFinishing;
   $("auto-finish").disabled = !game || paused || autoFinishing || !nextAutoFoundationMove(game);
@@ -148,16 +155,26 @@ function render() {
     .join("");
   // Fan spacing grows with the cards so each index stays readable.
   fanScale = Math.max(1, ($("stock")?.offsetWidth || 92) / 92);
+  // A column taller than the tableau tightens its fan so it stays on the felt.
+  const room =
+    ($("tableau")?.clientHeight || 0) - ($("stock")?.offsetHeight || 0) - 6;
+  const fanFor = (pile) => {
+    const total = pile
+      .slice(0, -1)
+      .reduce((v, o) => v + (o.up ? 34 : 18) * fanScale, 0);
+    return room > 0 && total > room ? (fanScale * room) / total : fanScale;
+  };
   $("tableau").innerHTML = game.tableau
     .map(
       (pile, i) =>
         `<div class="column" data-dest="tableau" data-pile="${i}">${
           pile.length
             ? pile
-                .map((c, j) => {
+                .map((c, j, all) => {
+                  const fan = j ? fanFor(all) : fanScale;
                   const y = pile
                     .slice(0, j)
-                    .reduce((v, o) => v + Math.round((o.up ? 34 : 18) * fanScale), 0);
+                    .reduce((v, o) => v + Math.floor((o.up ? 34 : 18) * fan), 0);
                   return c.up
                     ? card(
                         c.id,
@@ -175,7 +192,6 @@ function render() {
   foundationSizes = game.foundations.map((pile) => pile.length);
 }
 function tone(freq = 590) {
-  if (!sound) return;
   try {
     audio ??= new (window.AudioContext || window.webkitAudioContext)();
     const o = audio.createOscillator(),
@@ -358,24 +374,9 @@ function start(draw = drawRule) {
   lastCardClick = null;
   autoFinishing = false;
   $("overlay").hidden = true;
-  $("pause").textContent = "Pause";
   message("Select a face-up card, then choose where it goes.");
   render();
   tone(520);
-}
-function togglePause() {
-  if (!game || game.won || autoFinishing) return;
-  paused = !paused;
-  $("pause").textContent = paused ? "Resume" : "Pause";
-  $("pause").setAttribute("aria-pressed", String(paused));
-  if (paused)
-    showPanel(
-      "Game paused.",
-      "Your cards and time are waiting.",
-      "Resume game →",
-    );
-  else $("overlay").hidden = true;
-  render();
 }
 function source(el) {
   const type = el?.dataset.type;
@@ -489,13 +490,9 @@ $("new-game").addEventListener("click", () => {
   );
   render();
 });
-$("start").addEventListener("click", () => {
-  if (game && paused && !game.won) togglePause();
-  else start();
-});
+$("start").addEventListener("click", () => start());
 $("draw-one").addEventListener("click", () => start(1));
 $("draw-three").addEventListener("click", () => start(3));
-$("pause").addEventListener("click", togglePause);
 $("undo").addEventListener("click", () => {
   if (!paused && undo(game)) {
     selected = null;
@@ -524,12 +521,6 @@ $("hint").addEventListener("click", () => {
   }
 });
 $("auto-finish").addEventListener("click", autoFinish);
-$("sound").addEventListener("click", () => {
-  sound = !sound;
-  $("sound").textContent = sound ? "Sound on" : "Sound off";
-  $("sound").setAttribute("aria-pressed", String(sound));
-  if (sound) tone();
-});
 document.addEventListener("keydown", (e) => {
   if (celebration) {
     celebration.finish();
@@ -541,8 +532,6 @@ document.addEventListener("keydown", (e) => {
   if (k === "u") $("undo").click();
   if (k === "h") $("hint").click();
   if (k === "a") $("auto-finish").click();
-  if (k === "p") $("pause").click();
-  if (k === "escape" && paused) togglePause();
 });
 setInterval(() => {
   if (game && !paused && !game.won) {

@@ -11,7 +11,7 @@ function element(id) {
     click() { listeners.click?.({ target: this }); },
   };
 }
-for (const id of ['best','score','moves','time','pause','undo','hint','auto-finish','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','overlay-tip','start','overlay','mode','draw-one','draw-three','board','new-game','sound','stage','actions','stats','deck-choices'])
+for (const id of ['best','score','moves','time','undo','hint','auto-finish','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','overlay-tip','start','overlay','mode','draw-one','draw-three','board','new-game','stage','actions','stats','deck-choices'])
   elements.set(id, element(id));
 const stage = elements.get('stage'), actions = elements.get('actions'), stats = elements.get('stats');
 const actionsHome = { insertBefore(node) { node.parentNode = this; } };
@@ -92,11 +92,6 @@ assert.match(elements.get('stock').innerHTML, /stock-count">24</);
 boardClick({ target: { dataset: { deal: '' }, closest() { return this; } } });
 assert.match(elements.get('stock').innerHTML, /stock-count">21</);
 assert.match(elements.get('waste').innerHTML, /--deck-depth:1px/);
-elements.get('pause').click();
-assert.equal(elements.get('mode').hidden, true, 'pause hides draw choice');
-assert.equal(elements.get('start').hidden, false, 'pause keeps the resume button');
-elements.get('start').click();
-assert.equal(elements.get('overlay').hidden, true);
 const deckChoice = (deck) => ({ dataset: { deck }, closest() { return this; } });
 assert.equal(stage.dataset.deck, 'classic', 'the classic deck is the default');
 assert.match(elements.get('tableau').innerHTML, /class="card s\d/, 'cards carry their suit for deck colors');
