@@ -486,3 +486,85 @@ h2 em {
 .solitaire-art{background:#124b3d}.solitaire .art-caption{background:#173e34df;color:#f4e3bd}.solitaire .tags span:first-child,.solitaire .play{color:#efd092}
 .seaquest-art{background:#0d5268}.seaquest .art-caption{background:#08283be0;color:#f4d396}.seaquest .tags span:first-child,.seaquest .play{color:#9ee4d4}
 .japanese-art{background:#172738}.japanese .art-caption{background:#1b3146e8;color:#f2b9b2}.japanese .tags span:first-child,.japanese .play{color:#b7e2ce}
+
+/* Fit the shelf to the screen. Large monitors scale the whole page up
+   (--arcade-zoom, set in arcade.js); shorter screens narrow the cards so a
+   whole card stays in view. */
+header,
+main {
+  zoom: var(--arcade-zoom, 1);
+}
+@media (min-width: 761px) {
+  .arcade-carousel {
+    --card-width: min(640px, 76vw, max(400px, (100svh - 480px) * 2));
+  }
+}
+/* Phones on their side: picture and text side by side, sized to the height. */
+@media (max-height: 560px) and (orientation: landscape) {
+  header {
+    padding: 8px 24px;
+  }
+  main {
+    padding: 4px 24px 4px;
+  }
+  .intro {
+    min-height: 0;
+    margin-bottom: 0;
+  }
+  h1 {
+    font-size: 18px;
+  }
+  .arcade-carousel {
+    --card-width: min(720px, 80vw);
+    margin-inline: -24px;
+  }
+  .games {
+    gap: 14px;
+    padding: 6px 24px 6px;
+    scroll-padding-inline: 24px;
+  }
+  .game-card {
+    flex-direction: row;
+    height: max(220px, calc(100svh - 136px));
+  }
+  .art {
+    width: 48%;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  .art img {
+    object-fit: cover;
+  }
+  .card-body {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    padding: 12px 16px;
+    grid-template-rows: 10px auto minmax(0, 1fr) 28px 28px;
+    row-gap: 5px;
+  }
+  h2 {
+    font-size: 24px;
+  }
+  .card-body p {
+    font-size: 11px;
+    line-height: 1.45;
+    overflow: hidden;
+  }
+  .tags {
+    gap: 8px;
+    font-size: 7px;
+    overflow: hidden;
+  }
+  .card-bottom > span:first-child {
+    font-size: 8px;
+  }
+  .carousel-controls {
+    height: 34px;
+  }
+  .carousel-arrow {
+    width: 30px;
+    height: 30px;
+    font-size: 17px;
+  }
+}

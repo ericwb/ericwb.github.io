@@ -1,3 +1,27 @@
+// Scale the shelf so it fills the window's height on larger screens, while
+// the selected card keeps to about 80% of the width so its neighbours show.
+function fitArcadeZoom() {
+  const root = document.documentElement;
+  const main = document.querySelector('main');
+  const card = document.querySelector('.game-card');
+  if (!root?.style || !main?.getBoundingClientRect || !card) return;
+  const measure = () => main.getBoundingClientRect().bottom + window.scrollY;
+  root.style.setProperty('--arcade-zoom', '1');
+  const height = measure();
+  const width = card.getBoundingClientRect().width;
+  if (!height || !width) return;
+  let zoom = Math.min(window.innerHeight / (height + 6), (window.innerWidth * 0.8) / width, 2.5);
+  zoom = Math.max(1, Math.floor(zoom * 100) / 100);
+  root.style.setProperty('--arcade-zoom', String(zoom));
+  // Viewport units inside a zoomed page differ between browsers; back off if
+  // the result still spills past the bottom of the window.
+  const after = measure();
+  if (zoom > 1 && after > window.innerHeight)
+    root.style.setProperty('--arcade-zoom', String(Math.max(1, Math.floor(zoom * (window.innerHeight - 6) / after * 100) / 100)));
+}
+fitArcadeZoom();
+window.addEventListener('resize', fitArcadeZoom);
+document.fonts?.ready?.then(fitArcadeZoom);
 (() => {
   const carousel = document.querySelector('.arcade-carousel');
   const shelf = carousel.querySelector('.games');
