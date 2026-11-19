@@ -42,10 +42,13 @@ let game = null,
   dragged = null,
   lastCardClick = null,
   autoFinishing = false,
-  celebration = null,
-  foundationSizes = [0, 0, 0, 0];
-const BLOOM_WAVE = 1300,
-  BLOOM_TOTAL = 2100;
+  celebration = null;
+const BLOOM_WAVE = 1300, // one ripple across the table
+  BLOOM_GAP = 280, // start of one ripple to the next
+  BLOOM_SWEEPS = 13, // one ripple per pile
+  BLOOM_NOTES = [523, 587, 659, 784, 880, 1046, 1175, 1318, 1568, 1760, 2093, 2349, 2637],
+  BLOOM_GILD = 700, // how long each card or slot glows
+  BLOOM_TOTAL = (BLOOM_SWEEPS - 1) * BLOOM_GAP + BLOOM_WAVE + BLOOM_GILD;
 try {
   best = Number(localStorage.getItem("solitaire-best")) || 0;
 } catch {}
@@ -189,7 +192,6 @@ function render() {
         }</div>`,
     )
     .join("");
-  foundationSizes = game.foundations.map((pile) => pile.length);
 }
 function tone(freq = 590) {
   try {
@@ -225,7 +227,6 @@ function afterMove() {
   lastCardClick = null;
   tone(720);
   if (game.won) {
-    const pile = Math.max(0, foundationSizes.indexOf(12));
     const bonus = winTimeBonus(seconds);
     game.score += bonus;
     score();
@@ -233,7 +234,7 @@ function afterMove() {
     render();
     message("You won!");
     const wonGame = game;
-    celebrateWin(pile, () => {
+    celebrateWin(() => {
       if (game !== wonGame) return;
       showPanel(
         "You cleared the table.",
@@ -252,80 +253,120 @@ function stopCelebration() {
   const c = celebration;
   if (!c) return;
   celebration = null;
-  clearTimeout(c.timer);
+  for (const t of c.timers) clearTimeout(t);
+  for (const a of c.glows) a.cancel();
   c.layer.remove();
-  for (const el of c.lit) {
-    el.classList.remove("gild");
-    el.style.removeProperty("--gild-delay");
-  }
 }
-// Gold-leaf bloom: a ripple of gold light spreads from the foundation that
-// took the last card, edging every card and slot in gold as it passes and
-// leaving a faint suit watermark on the felt before the win panel appears.
-function celebrateWin(pile, done) {
-  chime();
-  const from = $("foundations").children?.[pile];
+// Gold-leaf bloom: ripples of gold light sweep the table corner to corner,
+// starting at the foundation that took the last card. Each sweep edges every
+// card and slot in gold, over a faint suit watermark on the felt, before the
+// win panel appears.
+function celebrateWin(done) {
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (reduced || !from || !stage.getBoundingClientRect) return done();
+  if (reduced || !stage.getBoundingClientRect) {
+    chime();
+    return done();
+  }
   const box = stage.getBoundingClientRect(),
-    origin = from.getBoundingClientRect(),
     left = box.left + stage.clientLeft,
     top = box.top + stage.clientTop,
     width = stage.clientWidth,
-    height = stage.clientHeight,
-    x = origin.left + origin.width / 2 - left,
-    y = origin.top + origin.height / 2 - top,
-    reach = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
+    height = stage.clientHeight;
   const layer = document.createElement("div");
   layer.className = "win-bloom";
   layer.setAttribute("aria-hidden", "true");
-  layer.innerHTML = '<div class="bloom-suits"></div><div class="bloom-ring"></div>';
-  if (!layer.animate) return done();
+  layer.innerHTML = '<div class="bloom-suits"></div>';
+  if (!layer.animate) {
+    chime();
+    return done();
+  }
   stage.append(layer);
-  const [suits, ring] = layer.children;
-  Object.assign(ring.style, {
-    left: `${x - reach}px`,
-    top: `${y - reach}px`,
-    width: `${reach * 2}px`,
-    height: `${reach * 2}px`,
+  // One ripple blooms from every pile in turn, travelling around the table:
+  // the foundations from the rightmost King leftward, the waste and stock,
+  // then the tableau columns left to right.
+  const piles = [
+    ...[...$("foundations").children].reverse(),
+    $("waste"),
+    $("stock"),
+    ...$("tableau").children,
+  ];
+  const sweeps = piles.slice(0, BLOOM_SWEEPS).map((el) => {
+    const r = (el.firstElementChild ?? el).getBoundingClientRect();
+    return [r.left + r.width / 2 - left, r.top + r.height / 2 - top];
   });
-  ring.animate(
-    [
-      { transform: "scale(0)", opacity: 1 },
-      { transform: "scale(.7)", opacity: 1, offset: 0.7 },
-      { transform: "scale(1)", opacity: 0 },
-    ],
-    { duration: BLOOM_WAVE, fill: "forwards" },
-  );
+  const [x0, y0] = sweeps[0],
+    reach0 = Math.hypot(Math.max(x0, width - x0), Math.max(y0, height - y0));
+  const suits = layer.firstChild;
   suits.animate(
     [
-      { clipPath: `circle(0px at ${x}px ${y}px)` },
-      { clipPath: `circle(${reach}px at ${x}px ${y}px)` },
+      { clipPath: `circle(0px at ${x0}px ${y0}px)` },
+      { clipPath: `circle(${reach0}px at ${x0}px ${y0}px)` },
     ],
     { duration: BLOOM_WAVE, fill: "forwards" },
   );
   suits.animate(
     [
       { opacity: 0 },
-      { opacity: 0.3, offset: 0.12 },
-      { opacity: 0.3, offset: 0.6 },
+      { opacity: 0.3, offset: 0.06 },
+      { opacity: 0.3, offset: 0.8 },
       { opacity: 0 },
     ],
     { duration: BLOOM_TOTAL - 100, fill: "forwards" },
   );
-  const lit = [...$("board").querySelectorAll(".card,.slot")];
-  for (const el of lit) {
-    const r = el.getBoundingClientRect(),
-      d = Math.hypot(r.left + r.width / 2 - left - x, r.top + r.height / 2 - top - y);
-    el.style.setProperty("--gild-delay", `${Math.round((d / reach) * BLOOM_WAVE)}ms`);
-    el.classList.add("gild");
-  }
+  const lit = [...$("board").querySelectorAll(".card,.slot")].map((el) => {
+    const r = el.getBoundingClientRect();
+    return [el, r.left + r.width / 2 - left, r.top + r.height / 2 - top];
+  });
+  const glows = [],
+    timers = [];
+  sweeps.forEach(([x, y], k) => {
+    const start = k * BLOOM_GAP,
+      reach = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
+    const ring = document.createElement("div");
+    ring.className = "bloom-ring";
+    Object.assign(ring.style, {
+      left: `${x - reach}px`,
+      top: `${y - reach}px`,
+      width: `${reach * 2}px`,
+      height: `${reach * 2}px`,
+    });
+    layer.append(ring);
+    ring.animate(
+      [
+        { transform: "scale(0)", opacity: 1 },
+        { transform: "scale(.7)", opacity: 1, offset: 0.7 },
+        { transform: "scale(1)", opacity: 0 },
+      ],
+      { duration: BLOOM_WAVE, delay: start, fill: "both" },
+    );
+    for (const [el, cx, cy] of lit)
+      glows.push(
+        el.animate(
+          [
+            {},
+            {
+              borderColor: "#efd092",
+              boxShadow: "0 0 0 2px #efd092, 0 0 24px #f7c769b0",
+              offset: 0.35,
+            },
+            {},
+          ],
+          {
+            duration: BLOOM_GILD,
+            delay: start + (Math.hypot(cx - x, cy - y) / reach) * BLOOM_WAVE,
+            easing: "ease-out",
+          },
+        ),
+      );
+    timers.push(setTimeout(() => tone(BLOOM_NOTES[k] ?? 2637), start + 60));
+  });
   const finish = () => {
     if (celebration?.layer !== layer) return;
     stopCelebration();
     done();
   };
-  celebration = { layer, lit, finish, timer: setTimeout(finish, BLOOM_TOTAL) };
+  timers.push(setTimeout(finish, BLOOM_TOTAL));
+  celebration = { layer, glows, timers, finish };
 }
 stage.addEventListener?.("pointerdown", () => celebration?.finish());
 function autoFinish() {
