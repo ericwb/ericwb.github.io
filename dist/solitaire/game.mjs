@@ -42,7 +42,8 @@ let game = null,
   dragged = null,
   lastCardClick = null,
   autoFinishing = false,
-  celebration = null;
+  celebration = null,
+  dealing = null;
 const BLOOM_WAVE = 1300, // one ripple across the table
   BLOOM_GAP = 280, // start of one ripple to the next
   BLOOM_SWEEPS = 13, // one ripple per pile
@@ -418,6 +419,101 @@ function start(draw = drawRule) {
   message("Select a face-up card, then choose where it goes.");
   render();
   tone(520);
+  // Wait for the table's resize observers to settle the layout before dealing.
+  const token = ++dealQueued;
+  if (typeof requestAnimationFrame === "function") {
+    $("tableau").classList?.add("pre-deal");
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => token === dealQueued && animateDeal()),
+    );
+  }
+}
+// 27 gaps + flight + flip ≈ 5 seconds for the full deal.
+const DEAL_GAP = 155, // one card leaving the stock to the next
+  DEAL_FLIGHT = 500, // stock to tableau
+  DEAL_FLIP = 260; // face-up cards turn over after landing
+let dealQueued = 0;
+function finishDeal() {
+  dealQueued++;
+  $("tableau").classList?.remove("pre-deal");
+  const d = dealing;
+  if (!d) return;
+  dealing = null;
+  for (const t of d.timers) clearTimeout(t);
+  for (const a of d.anims) a.finish();
+  for (const el of d.covers) el.remove();
+}
+// Deal the tableau from the stock the traditional way, one card to each
+// column across and then the next row, turning each column's top card face up
+// as it lands.
+function animateDeal() {
+  finishDeal();
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const stock = $("stock").querySelector?.(".card");
+  if (reduced || !stock?.animate) return;
+  const s = stock.getBoundingClientRect();
+  const columns = [...$("tableau").children].map((col) => [...col.querySelectorAll(".card")]);
+  const order = [];
+  for (let row = 0; row < 7; row++)
+    for (let col = row; col < 7; col++) if (columns[col][row]) order.push(columns[col][row]);
+  const anims = [],
+    timers = [],
+    covers = [],
+    fly = "cubic-bezier(.2,.7,.3,1)";
+  order.forEach((el, i) => {
+    const r = el.getBoundingClientRect(),
+      start = `translate(${s.left - r.left}px, ${s.top - r.top}px) rotate(-6deg)`,
+      delay = i * DEAL_GAP;
+    if (el.classList.contains("back")) {
+      anims.push(
+        el.animate(
+          [
+            { transform: start, opacity: 0, easing: fly },
+            { opacity: 1, offset: 0.08 },
+            { transform: "none", opacity: 1 },
+          ],
+          { duration: DEAL_FLIGHT, delay, fill: "backwards" },
+        ),
+      );
+    } else {
+      const landed = DEAL_FLIGHT / (DEAL_FLIGHT + DEAL_FLIP),
+        turned = landed + (1 - landed) / 2,
+        cover = document.createElement("span");
+      cover.className = "deal-back";
+      el.append(cover);
+      covers.push(cover);
+      const options = { duration: DEAL_FLIGHT + DEAL_FLIP, delay, fill: "backwards" };
+      anims.push(
+        el.animate(
+          [
+            { transform: start, opacity: 0, easing: fly },
+            { opacity: 1, offset: 0.08 },
+            { transform: "none", offset: landed, easing: "ease-in" },
+            { transform: "scaleX(0)", offset: turned, easing: "ease-out" },
+            { transform: "none", opacity: 1 },
+          ],
+          options,
+        ),
+        cover.animate(
+          [
+            { opacity: 1 },
+            { opacity: 1, offset: turned },
+            { opacity: 0, offset: turned },
+            { opacity: 0 },
+          ],
+          options,
+        ),
+      );
+    }
+    timers.push(setTimeout(() => tone(330 + (i % 7) * 18), delay + DEAL_FLIGHT - 40));
+  });
+  const d = { anims, timers, covers };
+  timers.push(
+    setTimeout(() => {
+      if (dealing === d) finishDeal();
+    }, (order.length - 1) * DEAL_GAP + DEAL_FLIGHT + DEAL_FLIP),
+  );
+  dealing = d;
 }
 function source(el) {
   const type = el?.dataset.type;
@@ -462,6 +558,10 @@ function attempt(to) {
   return false;
 }
 $("board").addEventListener("click", (e) => {
+  if (dealing) {
+    finishDeal();
+    return;
+  }
   if (!game || paused || autoFinishing) return;
   const el = e.target.closest("[data-deal],[data-type],[data-dest]");
   if (!el) return;
@@ -500,7 +600,7 @@ $("board").addEventListener("click", (e) => {
   else if (to && selected) attempt(to);
 });
 $("board").addEventListener("dragstart", (e) => {
-  if (!game || paused || autoFinishing) return;
+  if (!game || paused || autoFinishing || dealing) return;
   const el = e.target.closest("[data-type]");
   if (!el) return;
   dragged = { from: source(el), index: index(el) };
@@ -519,6 +619,7 @@ $("board").addEventListener("drop", (e) => {
 $("board").addEventListener("dragend", () => (dragged = null));
 $("new-game").addEventListener("click", () => {
   stopCelebration();
+  finishDeal();
   autoFinishing = false;
   game = null;
   selected = null;
@@ -575,10 +676,25 @@ document.addEventListener("keydown", (e) => {
   if (k === "a") $("auto-finish").click();
 });
 setInterval(() => {
-  if (game && !paused && !game.won) {
+  if (game && !paused && !game.won && !dealing) {
     seconds++;
     $("time").textContent =
       `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }
 }, 1000);
 render();
+// Preview the win animation: open /solitaire/?win for a table one move from
+// winning. Move the King of Clubs to its foundation (or press A) to finish.
+if (new URLSearchParams(globalThis.location?.search).has("win")) {
+  start(1);
+  finishDeal();
+  game.stock = [];
+  game.foundations = [0, 1, 2, 3].map((s) =>
+    Array.from({ length: s === 2 ? 12 : 13 }, (_, r) => s * 13 + r),
+  );
+  game.tableau = Array.from({ length: 7 }, (_, i) =>
+    i === 3 ? [{ id: 38, up: true }] : [],
+  );
+  render();
+  message("Preview: move the King of Clubs to its foundation to win.");
+}
