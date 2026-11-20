@@ -21,3 +21,4 @@
 .favorites-view #favorites-status:empty{display:none}
 .favorites-empty{color:var(--mint);margin:25px 0}
 @media(max-width:620px){.favorite-question{padding:7px 9px;font-size:11px}.favorites-item{padding:13px}.favorite-remove{padding:9px}}
+.furigana-toggle{margin-left:auto;border:1px solid #b7e2ce55;border-radius:999px;background:#b7e2ce12;color:var(--muted);padding:7px 12px;font:700 12px 'Outfit',sans-serif;letter-spacing:0;white-space:nowrap}.furigana-toggle b{color:var(--muted)}.furigana-toggle:hover{background:#b7e2ce26}.furigana-toggle[aria-pressed="true"]{border-color:var(--mint);background:#b7e2ce2e;color:var(--mint)}.furigana-toggle[aria-pressed="true"] b{color:var(--mint)}.furigana-toggle[hidden]{display:none}.furigana-toggle:not([hidden])+.favorite-question{margin-left:0}@media(max-width:620px){.furigana-toggle{padding:7px 9px;font-size:11px}}

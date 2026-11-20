@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="rich-answer.css?v=dialogue-line-breaks">
   <link rel="stylesheet" href="book-text.css?v=cloze-prompt-handwriting">
   <link rel="stylesheet" href="progress-markers.css?v=question-status">
-  <link rel="stylesheet" href="favorites.css?v=6">
+  <link rel="stylesheet" href="favorites.css?v=8">
   <link rel="stylesheet" href="library.css?v=tests-by-year">
   <link rel="stylesheet" href="genki.css?v=fit-textbook-map">
   <link rel="stylesheet" href="listening-review.css?v=1">
@@ -69,7 +69,7 @@
       <div class="play-top"><button id="practice-home" class="practice-home" type="button">← Main screen</button><strong id="practice-title" class="practice-title"></strong><span id="question-count">QUESTION 01</span></div>
       <div id="progress-track" class="progress-track" role="img" aria-label="Question progress" hidden></div>
       <article class="question-card">
-        <div class="question-meta"><span id="question-category">KANJI</span><button id="favorite-question" class="favorite-question" type="button" aria-pressed="false"><svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17L12 16l-7 4.5z"/></svg><span id="bookmark-action-label">Bookmark</span></button></div>
+        <div class="question-meta"><span id="question-category">KANJI</span><button id="furigana-toggle" class="furigana-toggle" type="button" aria-pressed="false" hidden>ふ Furigana: <b id="furigana-state">Off</b></button><button id="favorite-question" class="favorite-question" type="button" aria-pressed="false"><svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17L12 16l-7 4.5z"/></svg><span id="bookmark-action-label">Bookmark</span></button></div>
         <div id="passage-wrap" class="passage-wrap" hidden><span class="eyebrow">READ THIS</span><p id="question-passage" lang="ja"></p><div id="passage-layout" lang="ja" hidden></div></div>
         <div id="audio-wrap" class="audio-wrap" hidden><div><span class="eyebrow">LISTEN FIRST</span><p>Play the audio, then choose an answer.</p></div><button id="play-audio" class="audio-button" type="button" aria-label="Play Japanese audio">▶ Play audio</button></div>
         <h2 id="question-prompt" lang="ja" tabindex="-1"></h2>
@@ -97,6 +97,6 @@
   </main>
 </div>
 <script src="screen-fit.js?v=1"></script>
-<script type="module" src="game.mjs?v=no-sound-toggle"></script>
+<script type="module" src="game.mjs?v=furigana-in-quiz"></script>
 </body>
 </html>

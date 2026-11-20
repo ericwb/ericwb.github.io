@@ -18,6 +18,7 @@ const LIBRARY_TAB_KEY = 'little-arcade-japanese-n4-library-tab';
 const LAST_STARTED_KEY = 'little-arcade-japanese-n4-last-started';
 const QUICK_JOURNEY_KEY = 'little-arcade-japanese-n4-quick-journey-v1';
 const FAVORITES_KEY = 'little-arcade-japanese-n4-favorites-v1';
+const FURIGANA_KEY = 'little-arcade-japanese-n4-furigana-v1';
 const DEFAULT_BOOK_ID = 'n4-n5-500';
 const bookTitle = deck => deck?.manifest.title || 'Study book';
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', synonyms:'Synonyms', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
@@ -568,7 +569,24 @@ function studyQuestions() {
 // Readings for the built-in vocabulary set (written word → hiragana), used for furigana.
 const WORD_READINGS = new Map(STARTER_QUESTIONS.filter(q => q.id.startsWith('word-vocabulary-'))
   .map(q => [q.choices[q.answer], q.prompt]));
-const showsFurigana = question => question?.category === 'synonyms';
+let furiganaOn = read(FURIGANA_KEY, false) === true;
+const showsFurigana = question => furiganaOn && supportsFurigana(question);
+const supportsFurigana = question => question?.category === 'synonyms' && !question.questionText;
+function renderFuriganaToggle() {
+  $('furigana-toggle').hidden = !supportsFurigana(current);
+  $('furigana-toggle').setAttribute('aria-pressed', String(furiganaOn));
+  $('furigana-state').textContent = furiganaOn ? 'On' : 'Off';
+}
+// Draw (or clear) readings over the current prompt and choices without reshuffling them.
+function applyFurigana() {
+  renderFuriganaToggle();
+  if (!supportsFurigana(current)) return;
+  const on = showsFurigana(current);
+  const paint = (target, word) => on ? renderFurigana(target, word, WORD_READINGS.get(word)) : (target.textContent = word);
+  paint($('question-prompt'), current.prompt);
+  document.querySelectorAll('#choices [data-choice-index]').forEach(span => paint(span, current.choices[Number(span.dataset.choiceIndex)]));
+  $('play-view').classList.toggle('has-furigana', on);
+}
 
 function questions() {
   const hidden = new Set(bank.hidden);
@@ -1093,8 +1111,9 @@ function renderQuestion() {
   else $('question-prompt').textContent = genkiTextbook
     ? `Complete the exercises on textbook page ${textbookPage}`
     : current.questionAsset ? (current.bookPrompt || `Book question ${current.number}`) : current.prompt;
-  if (!current.questionText && showsFurigana(current)) renderFurigana($('question-prompt'), current.prompt, WORD_READINGS.get(current.prompt));
+  if (showsFurigana(current)) renderFurigana($('question-prompt'), current.prompt, WORD_READINGS.get(current.prompt));
   $('play-view').classList.toggle('has-furigana', showsFurigana(current));
+  renderFuriganaToggle();
   $('question-prompt').hidden = Boolean(current.noPrintedPrompt) || current.category === 'listening' && /^音声を聞いて/u.test(current.questionText?.prompt || '');
   $('question-prompt').classList.toggle('book-heading', Boolean(current.questionAsset));
   $('question-prompt').classList.toggle('book-text-heading', Boolean(current.questionText));
@@ -1209,7 +1228,7 @@ function renderQuestion() {
     const button = document.createElement('button');
     button.type = 'button'; button.className = 'choice';
     const letter = document.createElement('span'); letter.className = 'choice-letter'; letter.textContent = String(index + 1);
-    const text = document.createElement('span'); text.textContent = current.choices[choiceIndex];
+    const text = document.createElement('span'); text.textContent = current.choices[choiceIndex]; text.dataset.choiceIndex = choiceIndex;
     if (showsFurigana(current)) renderFurigana(text, current.choices[choiceIndex], WORD_READINGS.get(current.choices[choiceIndex]));
     button.append(letter, text);
     button.addEventListener('click', () => answer(index));
@@ -1749,6 +1768,11 @@ $('resume-card').addEventListener('click', () => {
 });
 $('start').addEventListener('click', startRound);
 $('open-favorites').addEventListener('click', showFavorites);
+$('furigana-toggle').addEventListener('click', () => {
+  furiganaOn = !furiganaOn;
+  write(FURIGANA_KEY, furiganaOn);
+  applyFurigana();
+});
 $('favorites-home').addEventListener('click', () => {updateHome(); refreshBookCards(); show('home');});
 $('favorite-question').addEventListener('click', toggleFavorite);
 $('practice-home').addEventListener('click', returnHome);
