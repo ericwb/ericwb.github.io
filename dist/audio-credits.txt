@@ -6,3 +6,8 @@ Pond background calls: Frogs Croaking in Pond by JesseQuinnMedia.
 Source: https://pixabay.com/sound-effects/nature-frogs-croaking-in-pond-314080/
 License: Pixabay Content License, https://pixabay.com/service/license-summary/
 Three short excerpts starting at 55.0s, 51.5s and 34.2s; filtered, gently gated, amplified, and faded. Played intermittently rather than as a continuous chorus.
+
+Solitaire card sounds (shuffle, place, slide, shove, fan): Casino Audio 1.1 by Kenney Vleugels (Kenney.nl).
+Source: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+License: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
+Files in dist/solitaire/sounds/: card-shuffle (first 1.3 s), card-place-1 to 4, card-slide-1/4/5/7, card-shove-1 and card-fan-1; converted to mono MP3, leading silence trimmed, shortened with a fade-out, and peak-levelled.

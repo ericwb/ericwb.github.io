@@ -390,6 +390,7 @@ function glide(before, drawn) {
       dy = from.top - now.top,
       turn = (!was || was.back) && !el.classList.contains("back");
     if (Math.abs(dx) + Math.abs(dy) < 1 && !turn) continue;
+    if (turn && !drawn) sfx.flip(0.08);
     const ease = "cubic-bezier(.2,.7,.3,1)";
     if (!turn) {
       el.animate(
@@ -437,6 +438,73 @@ function tone(freq = 590) {
     o.stop(audio.currentTime + 0.11);
   } catch {}
 }
+// Card sounds are recordings from Kenney's Casino Audio pack (CC0; see
+// audio-credits.txt). They are fetched up front, decoded once the page has
+// an audio context, and played with a touch of random pitch so repeats
+// don't sound identical.
+const CARD_SOUNDS = {
+  shuffle: { files: ["shuffle"], level: 0.45 },
+  place: { files: ["place-1", "place-2", "place-3", "place-4"], level: 0.4 },
+  flip: { files: ["slide-1", "slide-2", "slide-3", "slide-4"], level: 0.35 },
+  shove: { files: ["shove"], level: 0.35 },
+  fan: { files: ["fan"], level: 0.35 },
+};
+const soundData = {},
+  soundBuffers = {};
+if (globalThis.location && typeof fetch === "function")
+  for (const { files } of Object.values(CARD_SOUNDS))
+    for (const file of files)
+      soundData[file] = fetch(`sounds/${file}.mp3?v=kenney-casino`)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .catch(() => null);
+function sound() {
+  audio ??= new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === "suspended") audio.resume?.();
+  return audio;
+}
+function cardBuffer(file) {
+  const a = sound();
+  return (soundBuffers[file] ??= Promise.resolve(soundData[file])
+    .then((data) => data && a.decodeAudioData(data.slice(0)))
+    .catch(() => null));
+}
+// Decode everything on the first touch or click, so the shuffle that
+// follows a Draw choice is ready to play.
+document.addEventListener?.(
+  "pointerdown",
+  () => {
+    try {
+      for (const file of Object.keys(soundData)) cardBuffer(file);
+    } catch {}
+  },
+  { once: true, capture: true },
+);
+function playCard(kind, at = 0) {
+  try {
+    const { files, level } = CARD_SOUNDS[kind],
+      file = files[Math.floor(Math.random() * files.length)],
+      a = sound(),
+      when = a.currentTime + at;
+    cardBuffer(file).then((buffer) => {
+      if (!buffer) return;
+      const src = a.createBufferSource(),
+        gain = a.createGain();
+      src.buffer = buffer;
+      src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.08;
+      gain.gain.value = level;
+      src.connect(gain).connect(a.destination);
+      src.start(Math.max(when, a.currentTime));
+    });
+  } catch {}
+}
+const sfx = {
+  shuffle: (at) => playCard("shuffle", at),
+  place: (at) => playCard("place", at),
+  flip: (at) => playCard("flip", at),
+  shove: (at) => playCard("shove", at),
+  fan: (at) => playCard("fan", at),
+};
+const SHUFFLE_TIME = 1250; // the deal waits for the shuffle to finish
 function message(s) {
   $("message").textContent = s;
 }
@@ -455,7 +523,7 @@ function formattedTime() {
 function afterMove(animate = true) {
   selected = null;
   countGame();
-  tone(720);
+  sfx.place();
   if (game.won) {
     let summary;
     recordWin();
@@ -665,7 +733,7 @@ function start(draw = drawRule, { preview = false } = {}) {
   $("overlay").hidden = true;
   message("Select a face-up card, then choose where it goes.");
   render();
-  tone(520);
+  if (!preview) sfx.shuffle();
   // Wait for the table's resize observers to settle the layout before dealing.
   const token = ++dealQueued;
   if (typeof requestAnimationFrame === "function") {
@@ -676,7 +744,7 @@ function start(draw = drawRule, { preview = false } = {}) {
     );
   }
 }
-// 27 gaps + flight + flip ≈ 5 seconds for the full deal.
+// After the shuffle, 27 gaps + flight + flip ≈ 5 seconds for the full deal.
 const DEAL_GAP = 155, // one card leaving the stock to the next
   DEAL_FLIGHT = 500, // stock to tableau
   DEAL_FLIP = 260; // face-up cards turn over after landing
@@ -715,7 +783,7 @@ function animateDeal() {
   order.forEach((el, i) => {
     const r = el.getBoundingClientRect(),
       start = `translate(${s.left - r.left}px, ${s.top - r.top}px) rotate(-6deg)`,
-      delay = i * DEAL_GAP;
+      delay = SHUFFLE_TIME + i * DEAL_GAP;
     if (el.classList.contains("back")) {
       anims.push(
         el.animate(
@@ -759,14 +827,17 @@ function animateDeal() {
     }
     timers.push(
       setTimeout(() => showStock(total - i - 1), delay),
-      setTimeout(() => tone(330 + (i % 7) * 18), delay + DEAL_FLIGHT - 40),
+      setTimeout(() => sfx.place(), delay + DEAL_FLIGHT - 40),
+      ...(el.classList.contains("back")
+        ? []
+        : [setTimeout(() => sfx.flip(), delay + DEAL_FLIGHT + DEAL_FLIP * 0.3)]),
     );
   });
   const d = { anims, timers, covers };
   timers.push(
     setTimeout(() => {
       if (dealing === d) finishDeal();
-    }, (order.length - 1) * DEAL_GAP + DEAL_FLIGHT + DEAL_FLIP),
+    }, SHUFFLE_TIME + (order.length - 1) * DEAL_GAP + DEAL_FLIGHT + DEAL_FLIP),
   );
   dealing = d;
 }
@@ -824,8 +895,11 @@ $("board").addEventListener("click", (e) => {
   const el = e.target.closest("[data-deal],[data-type],[data-dest]");
   if (!el) return;
   if (el.dataset.deal !== undefined) {
-    const before = { id: game.waste.at(-1), count: game.waste.length };
+    const before = { id: game.waste.at(-1), count: game.waste.length },
+      recycling = !game.stock.length;
     if (deal(game)) {
+      if (recycling) sfx.fan();
+      else sfx.flip();
       selected = null;
       countGame();
       // While the drawn card glides in, the waste shows the pile as it was
@@ -844,7 +918,6 @@ $("board").addEventListener("click", (e) => {
           if (!drag && game === drawnGame && game.waste.at(-1) === top) renderWaste();
         }, GLIDE + 140);
       }
-      tone(450);
       message(
         game.stock.length
           ? "Drew from stock."
@@ -1005,7 +1078,7 @@ function undoMove() {
   selected = null;
   glideRender();
   message("Last move undone.");
-  tone(350);
+  sfx.shove();
 }
 $("undo").addEventListener("click", undoMove);
 $("hint").addEventListener("click", () => {
