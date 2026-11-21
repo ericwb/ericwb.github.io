@@ -62,6 +62,8 @@ let favoriteOrigin = null;
 let privateUrls = [];
 let testRun = null;
 let testTimer = null;
+let wordExamples = null;
+import('./word-examples.mjs?v=2').then(module => {wordExamples = module.WORD_EXAMPLES;}).catch(() => {});
 const privateCoverUrls = new Map();
 
 const bookTotal = () => privateDeck?.manifest.questions.length ?? BOOK_TOTAL;
@@ -1658,6 +1660,7 @@ function answer(index) {
     translationPanel.append(line);
   }
   translationPanel.hidden = !translationPanel.children.length;
+  renderWordExamples();
   const listeningReview = $('listening-choice-review');
   listeningReview.replaceChildren();
   if (current.category === 'listening' && Array.isArray(current.listeningOptions)
@@ -1708,6 +1711,76 @@ function answer(index) {
   setChoiceHint('Press Enter to continue', true);
   if (category === 'book' && !favoriteReview) renderBookProgress();
   $('next').focus({preventScroll:true});
+}
+
+// Example sentences for Quick practice words (Tanaka Corpus via word-examples.mjs).
+function exampleWords(question) {
+  if (category === 'book' && !favoriteReview || !question?.id) return [];
+  const answerWord = question.choices?.[question.answer];
+  if (question.id.startsWith('word-kanji-')) return [question.prompt];
+  if (question.id.startsWith('word-vocabulary-')) return [answerWord];
+  if (question.id.startsWith('word-synonym-')) return [question.prompt, answerWord];
+  return [];
+}
+// Sentence with furigana ([start, length, reading] per kanji run) and the studied word highlighted.
+function renderExampleSentence(target, japanese, shown, rubies) {
+  const start = japanese.indexOf(shown), end = start < 0 ? -1 : start + shown.length;
+  const rubyAt = new Map(rubies.map(([at, length, reading]) => [at, [length, reading]]));
+  const mark = document.createElement('mark');
+  let position = 0;
+  while (position < japanese.length) {
+    let node, next;
+    if (rubyAt.has(position)) {
+      const [length, reading] = rubyAt.get(position);
+      node = document.createElement('ruby');
+      const rt = document.createElement('rt');
+      rt.textContent = reading;
+      node.append(japanese.slice(position, position + length), rt);
+      next = position + length;
+    } else {
+      next = position + 1;
+      while (next < japanese.length && !rubyAt.has(next) && next !== start && next !== end) next++;
+      node = document.createTextNode(japanese.slice(position, next));
+    }
+    if (position >= start && position < end) {
+      if (!mark.isConnected) target.append(mark);
+      mark.append(node);
+    } else target.append(node);
+    position = next;
+  }
+}
+function renderWordExamples() {
+  const panel = $('word-example');
+  panel.replaceChildren();
+  const words = exampleWords(current).filter(word => wordExamples?.[word]);
+  if (words.length) {
+    const title = document.createElement('span');
+    title.className = 'word-example-title';
+    title.textContent = words.length > 1 ? 'In sentences' : 'In a sentence';
+    panel.append(title);
+  }
+  for (const word of words) {
+    const [japanese, english, shown, rubies = []] = wordExamples[word];
+    const row = document.createElement('div');
+    row.className = 'word-example-row';
+    const sentence = document.createElement('p');
+    sentence.lang = 'ja';
+    sentence.className = 'word-example-ja';
+    renderExampleSentence(sentence, japanese, shown, rubies);
+    const translation = document.createElement('p');
+    translation.className = 'word-example-en';
+    translation.textContent = english;
+    if (words.length > 1) {
+      const label = document.createElement('span');
+      label.className = 'word-example-word';
+      label.lang = 'ja';
+      label.textContent = word;
+      row.append(label);
+    }
+    row.append(sentence, translation);
+    panel.append(row);
+  }
+  panel.hidden = !words.length;
 }
 
 function finishRound() {

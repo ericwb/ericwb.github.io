@@ -1,0 +1,13 @@
+.word-example{display:grid;gap:8px;margin-top:10px;padding:11px 13px;border:1px solid #f0cf8933;border-radius:9px;background:#f0cf890f}
+.word-example[hidden]{display:none}
+.word-example-title{color:var(--gold);font:700 10px 'Outfit',sans-serif;letter-spacing:1.6px;text-transform:uppercase}
+.word-example-row{display:grid;gap:2px}
+.word-example-row+.word-example-row{border-top:1px solid #ffffff1c;padding-top:8px}
+.word-example-word{color:var(--muted);font-size:11px;font-weight:700}
+.word-example-ja{margin:0;color:var(--ink);font:17px/1.6 'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif}
+.word-example-ja mark{background:none;color:var(--gold);font-weight:700;border-bottom:2px solid #f0cf8999}
+.word-example-en{margin:0;color:#c9d6d2;font-size:13px;line-height:1.45}
+.word-example-ja{line-height:2.1}
+.word-example-ja rt{font-size:.55em;color:#c9d6d2;letter-spacing:0}
+.word-example-ja mark rt{color:var(--gold)}
+.word-example-ja mark{border-bottom-width:1px}

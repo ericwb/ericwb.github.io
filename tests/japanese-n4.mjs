@@ -2,6 +2,29 @@ import assert from 'node:assert/strict';
 import {STARTER_QUESTIONS} from '../dist/japanese-n4/questions.mjs';
 import {CATEGORIES, normalizeQuestion, nextQuestion, recordAnswer} from '../dist/japanese-n4/logic.mjs';
 import {furiganaSegments} from '../dist/japanese-n4/furigana.mjs';
+import {WORD_EXAMPLES} from '../dist/japanese-n4/word-examples.mjs';
+
+// Every example sentence shows its word once, written with all of that word's kanji.
+assert.ok(Object.keys(WORD_EXAMPLES).length > 900);
+for (const [word, [japanese, english, shown]] of Object.entries(WORD_EXAMPLES)) {
+  assert.equal(japanese.split(shown).length, 2, `${word}: ${japanese}`);
+  for (const kanji of word.match(/[㐀-鿿々]/gu) ?? []) assert.ok(shown.includes(kanji), `${word} shown as ${shown}`);
+  assert.ok(english.length > 0);
+}
+// Every kanji in every example sentence has furigana.
+for (const [word, [japanese, , , rubies]] of Object.entries(WORD_EXAMPLES)) {
+  const covered = new Set();
+  for (const [start, length, reading] of rubies) {
+    assert.ok(start >= 0 && start + length <= japanese.length && /^[ぁ-ゖー]+$/u.test(reading), `${word}: bad ruby ${reading}`);
+    for (let i = start; i < start + length; i++) covered.add(i);
+  }
+  [...japanese].forEach((ch, i) => assert.ok(!/[㐀-鿿々]/u.test(ch) || covered.has(i), `${word}: ${ch} in ${japanese} has no furigana`));
+}
+// The studied word carries the reading taught in the quiz.
+const [kanjiQuestion] = STARTER_QUESTIONS.filter(q => q.id.startsWith('word-kanji-') && q.prompt === '下手');
+const [sentence, , shown, rubies] = WORD_EXAMPLES['下手'];
+assert.deepEqual(rubies.find(([start]) => start === sentence.indexOf(shown)).slice(1), [2, kanjiQuestion.choices[kanjiQuestion.answer]]);
+
 
 assert.equal(STARTER_QUESTIONS.length, 2033);
 assert.equal(STARTER_QUESTIONS.filter(q => q.category === 'kanji').length, 989);
