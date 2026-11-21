@@ -760,6 +760,66 @@ function finishDeal() {
   for (const t of d.timers) clearTimeout(t);
   for (const a of d.anims) a.finish();
   for (const el of d.covers) el.remove();
+  $("stock").classList?.remove("shuffling");
+  releaseBoard(0);
+}
+// While the shuffle sound plays, a stand-in pack on the stock splits into two
+// halves, riffles them together card by card, and squares the pile back onto
+// the stock before the deal begins.
+const SHUFFLE_CARDS = 16;
+function animateShuffle(stockRect, anims, covers, timers) {
+  const board = $("board"),
+    b = board.getBoundingClientRect(),
+    x0 = stockRect.left - b.left - board.clientLeft + board.scrollLeft,
+    y0 = stockRect.top - b.top - board.clientTop + board.scrollTop,
+    w = stockRect.width,
+    layer = document.createElement("div");
+  layer.className = "shuffle-pack";
+  layer.setAttribute("aria-hidden", "true");
+  board.append(layer);
+  covers.push(layer);
+  $("stock").classList.add("shuffling");
+  holdBoard();
+  const T = SHUFFLE_TIME - 50,
+    half = SHUFFLE_CARDS / 2,
+    h = stockRect.height,
+    // Each half lifts to one side of the stock, tilted outward; the riffled
+    // pile forms between and just below them, so each falling card shows.
+    left = { x: x0 - w * 0.16, turn: -7 },
+    right = { x: x0 + w * 0.92, turn: 7 },
+    middle = { x: x0 + w * 0.38, y: y0 + h * 0.34 };
+  const at = (x, y, turn = 0) => `translate(${x}px, ${y}px) rotate(${turn}deg)`;
+  for (let i = 0; i < SHUFFLE_CARDS; i++) {
+    const side = i % 2 ? right : left,
+      j = Math.floor(i / 2), // place in its half, bottom card first
+      order = j * 2 + (i % 2), // cards fall alternately from each half
+      drop = 0.22 + (order / SHUFFLE_CARDS) * 0.54,
+      card = document.createElement("div");
+    card.className = "card back";
+    card.style.width = `${w}px`;
+    card.style.height = `${stockRect.height}px`;
+    layer.append(card);
+    anims.push(
+      card.animate(
+        [
+          { transform: at(x0, y0 - i * 0.4), zIndex: i, offset: 0 },
+          { transform: at(side.x + j * 0.5 * Math.sign(side.turn), y0 - j * 2.4, side.turn), zIndex: j, offset: 0.18, easing: "ease-out" },
+          { transform: at(side.x + j * 0.5 * Math.sign(side.turn), y0 - j * 2.4, side.turn), zIndex: 30 + order, offset: drop },
+          { transform: at(middle.x, middle.y - order * 1.2), zIndex: 30 + order, offset: Math.min(drop + 0.07, 0.84), easing: "ease-in-out" },
+          { transform: at(middle.x, middle.y - order * 1.2), zIndex: 30 + order, offset: 0.86 },
+          { transform: at(x0, y0 - order * 0.3), zIndex: 30 + order, offset: 1 },
+        ],
+        { duration: T, fill: "forwards", easing: "linear" },
+      ),
+    );
+  }
+  timers.push(
+    setTimeout(() => {
+      layer.remove();
+      $("stock").classList.remove("shuffling");
+      releaseBoard(0);
+    }, T),
+  );
 }
 // Deal the tableau from the stock the traditional way, one card to each
 // column across and then the next row, turning each column's top card face up
@@ -780,6 +840,7 @@ function animateDeal() {
     timers = [],
     covers = [],
     fly = "cubic-bezier(.2,.7,.3,1)";
+  animateShuffle(s, anims, covers, timers);
   order.forEach((el, i) => {
     const r = el.getBoundingClientRect(),
       start = `translate(${s.left - r.left}px, ${s.top - r.top}px) rotate(-6deg)`,

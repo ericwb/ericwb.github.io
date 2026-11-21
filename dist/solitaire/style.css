@@ -86,3 +86,4 @@
 .actions #message{position:absolute;width:1px;height:1px;min-width:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.actions .best{margin-left:auto}
 .board.holding{overflow:hidden}
 .slot.under{pointer-events:none;z-index:0}
+.shuffle-pack{position:absolute;left:0;top:0;width:0;height:0;z-index:20;pointer-events:none}.shuffle-pack .card{position:absolute;left:0;top:0;cursor:default}.pile.shuffling>*{visibility:hidden}
