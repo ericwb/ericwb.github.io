@@ -65,9 +65,7 @@ const card = () => ({
   closest() { return this; },
 });
 const boardClick = elements.get('board').listeners.click;
-boardClick({ target: card() });
-assert.equal(elements.get('message').textContent, 'Selected A♦. Choose a destination.');
-boardClick({ target: card() }); // A fresh card element after the first click redraws the board.
+boardClick({ target: card() }); // One tap sends the Ace to its foundation.
 assert.match(elements.get('foundations').innerHTML, /aria-label="A♦"/);
 assert.equal(elements.get('moves').textContent, 1);
 assert.equal(elements.get('score').textContent, '15');

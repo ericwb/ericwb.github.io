@@ -5,7 +5,6 @@ import {
   move,
   canMove,
   hint,
-  targetFoundation,
   nextAutoFoundationMove,
   canRecycle,
   isStuck,
@@ -41,8 +40,7 @@ let game = null,
   seconds = 0,
   best = 0,
   audio = null,
-  dragged = null,
-  lastCardClick = null,
+  drag = null,
   autoFinishing = false,
   celebration = null,
   dealing = null;
@@ -229,7 +227,7 @@ $("deck-choices").addEventListener("keydown", (e) => {
     ?.focus();
 });
 function card(id, source, index, extra = "") {
-  return `<button class="card s${suit(id)} ${RED[suit(id)] ? "red" : ""} ${selected?.type === source?.type && selected?.pile === (source?.index ?? 0) && selected?.index === index ? "selected" : ""}" draggable="true" data-id="${id}" data-type="${source.type}" data-pile="${source.index ?? ""}" data-index="${index}" ${extra} aria-label="${name(id)}">${face(id)}</button>`;
+  return `<button class="card s${suit(id)} ${RED[suit(id)] ? "red" : ""} ${selected?.type === source?.type && selected?.pile === (source?.index ?? 0) && selected?.index === index ? "selected" : ""}" data-id="${id}" data-type="${source.type}" data-pile="${source.index ?? ""}" data-index="${index}" ${extra} aria-label="${name(id)}">${face(id)}</button>`;
 }
 function slot(type, index, text = "") {
   return `<button class="slot" data-dest="${type}" data-pile="${index}" aria-label="Empty ${type} ${index + 1}">${text}</button>`;
@@ -458,7 +456,6 @@ function formattedTime() {
 }
 function afterMove(animate = true) {
   selected = null;
-  lastCardClick = null;
   countGame();
   tone(720);
   if (game.won) {
@@ -617,7 +614,6 @@ function autoFinish() {
   if (!game || paused || autoFinishing || !nextAutoFoundationMove(game)) return;
   autoFinishing = true;
   selected = null;
-  lastCardClick = null;
   const currentGame = game;
   message("Moving cards to the foundations…");
   render();
@@ -670,7 +666,6 @@ function start(draw = drawRule, { preview = false } = {}) {
   paused = false;
   seconds = 0;
   selected = null;
-  lastCardClick = null;
   autoFinishing = false;
   $("overlay").hidden = true;
   message("Select a face-up card, then choose where it goes.");
@@ -793,6 +788,30 @@ function destination(el) {
   if (!type) return null;
   return { type, index: Number(el.dataset.pile) || 0 };
 }
+// Where a tapped card should go: its foundation if it can, otherwise the
+// first tableau column that takes it. A King already heading a column isn't
+// shuffled into another empty one.
+function bestMove(from, ix) {
+  const id =
+    from.type === "waste"
+      ? game.waste.at(-1)
+      : from.type === "foundation"
+        ? game.foundations[from.index].at(-1)
+        : game.tableau[from.index][ix]?.id;
+  if (id === undefined) return null;
+  if (from.type !== "foundation") {
+    const home = { type: "foundation", index: suit(id) };
+    if (canMove(game, from, ix, home)) return home;
+  }
+  let empty = null;
+  for (let d = 0; d < 7; d++) {
+    const to = { type: "tableau", index: d };
+    if (!canMove(game, from, ix, to)) continue;
+    if (game.tableau[d].length) return to;
+    empty ??= to;
+  }
+  return empty && !(from.type === "tableau" && ix === 0) ? empty : null;
+}
 function choose(el) {
   const from = source(el);
   if (!from) return;
@@ -822,16 +841,17 @@ function attempt(to) {
   tone(250);
   return false;
 }
+let suppressClick = -Infinity;
 $("board").addEventListener("click", (e) => {
   if (dealing) {
     finishDeal();
     return;
   }
+  if (performance.now() - suppressClick < 400) return;
   if (!game || paused || autoFinishing) return;
   const el = e.target.closest("[data-deal],[data-type],[data-dest]");
   if (!el) return;
   if (el.dataset.deal !== undefined) {
-    lastCardClick = null;
     if (deal(game)) {
       selected = null;
       countGame();
@@ -849,43 +869,109 @@ $("board").addEventListener("click", (e) => {
     return;
   }
   const from = source(el);
-  if (from) {
-    const cardKey = `${from.type}:${from.index}:${index(el)}:${el.getAttribute("aria-label")}`;
-    const now = performance.now();
-    if (
-      lastCardClick?.key === cardKey &&
-      now - lastCardClick.at < 500
-    ) {
-      lastCardClick = null;
-      if (targetFoundation(game, from, index(el))) {
-        afterMove();
-        return;
-      }
-    } else lastCardClick = { key: cardKey, at: now };
-  } else lastCardClick = null;
   const to = destination(el);
   if (selected && to && attempt(to)) return;
-  if (from) choose(el);
-  else if (to && selected) attempt(to);
+  if (!from) return;
+  // One tap sends a card where it fits best; if it fits nowhere, it is
+  // selected so its destination can be tapped next.
+  const ix = index(el);
+  if (!selected) {
+    const best = bestMove(from, ix);
+    if (best && move(game, from, ix, best)) {
+      afterMove();
+      return;
+    }
+    choose(el);
+    message(`${el.getAttribute("aria-label")} has no move right now.`);
+    return;
+  }
+  choose(el);
 });
-$("board").addEventListener("dragstart", (e) => {
-  if (!game || paused || autoFinishing || dealing) return;
-  const el = e.target.closest("[data-type]");
+// Pointer dragging works the same for mouse, finger and pen. The card (and
+// any run on it) follows the pointer; a legal drop glides into place and an
+// illegal one glides back.
+const DRAG_START = 6; // pixels of travel before a press becomes a drag
+$("board").addEventListener("pointerdown", (e) => {
+  if (!game || paused || autoFinishing || dealing || e.button > 0) return;
+  const el = e.target.closest?.("[data-type]");
   if (!el) return;
-  dragged = { from: source(el), index: index(el) };
-  e.dataTransfer?.setData("text/plain", "card");
+  const from = source(el),
+    ix = index(el);
+  const cards =
+    from.type === "tableau"
+      ? [...el.parentNode.querySelectorAll("[data-type]")].filter((c) => index(c) >= ix)
+      : [el];
+  drag = { from, index: ix, cards, x: e.clientX, y: e.clientY, id: e.pointerId, moving: false };
 });
-$("board").addEventListener("dragover", (e) => {
-  if (e.target.closest("[data-dest]")) e.preventDefault();
-});
-$("board").addEventListener("drop", (e) => {
+$("board").addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x,
+    dy = e.clientY - drag.y;
+  if (!drag.moving) {
+    if (Math.hypot(dx, dy) < DRAG_START) return;
+    drag.moving = true;
+    selected = null;
+    drag.cards[0].setPointerCapture?.(e.pointerId);
+    for (const c of drag.cards) c.classList.add("dragging");
+  }
   e.preventDefault();
-  if (!game || paused || autoFinishing || !dragged) return;
-  const to = destination(e.target.closest("[data-dest]"));
-  if (to && move(game, dragged.from, dragged.index, to)) afterMove(false);
-  dragged = null;
+  for (const c of drag.cards) c.style.transform = `translate(${dx}px, ${dy}px)`;
 });
-$("board").addEventListener("dragend", () => (dragged = null));
+function endDrag(e, cancelled) {
+  const d = drag;
+  if (!d || e.pointerId !== d.id) return;
+  drag = null;
+  if (!d.moving) return;
+  suppressClick = performance.now();
+  const piles = cancelled ? [] : dropTargets(d);
+  const to = piles.find((p) => canMove(game, d.from, d.index, p)) ?? null;
+  if (to && move(game, d.from, d.index, to)) {
+    // The dragged cards are still where they were dropped, so the glide
+    // carries them from there into place.
+    afterMove();
+    return;
+  }
+  for (const c of d.cards) {
+    const offset = c.style.transform;
+    c.classList.remove("dragging");
+    c.style.transform = "";
+    c.animate?.([{ transform: offset, zIndex: 60 }, { transform: "none", zIndex: 60 }], {
+      duration: GLIDE,
+      easing: "cubic-bezier(.2,.7,.3,1)",
+    });
+  }
+  if (piles.length) {
+    message("That card cannot go there.");
+    tone(250);
+  }
+}
+// Piles the dragged card overlaps, most overlap first, so a drop near (not
+// exactly on) a pile still lands. The pile it came from is left out.
+function dropTargets(d) {
+  const held = d.cards[0].getBoundingClientRect();
+  const piles = [
+    ...[...$("foundations").children].map((p, i) => [p, { type: "foundation", index: i }]),
+    ...[...$("tableau").children].map((col, i) => {
+      // A column counts down to just below its last card, not all the empty
+      // felt beneath it.
+      const last = col.lastElementChild ?? col;
+      return [col, { type: "tableau", index: i }, last];
+    }),
+  ];
+  return piles
+    .map(([el, to, last]) => {
+      const r = el.getBoundingClientRect(),
+        bottom = last ? last.getBoundingClientRect().bottom + held.height / 2 : r.bottom;
+      const w = Math.min(held.right, r.right) - Math.max(held.left, r.left),
+        h = Math.min(held.bottom, bottom) - Math.max(held.top, r.top);
+      return { to, area: w > 0 && h > 0 ? w * h : 0 };
+    })
+    .filter((p) => p.area > 0 && !(p.to.type === d.from.type && p.to.index === d.from.index))
+    .sort((a, b) => b.area - a.area)
+    .map((p) => p.to);
+}
+$("board").addEventListener("pointerup", (e) => endDrag(e, false));
+$("board").addEventListener("pointercancel", (e) => endDrag(e, true));
 $("new-game").addEventListener("click", () => {
   stopCelebration();
   finishDeal();
@@ -894,7 +980,6 @@ $("new-game").addEventListener("click", () => {
   autoFinishing = false;
   game = null;
   selected = null;
-  lastCardClick = null;
   paused = false;
   showPanel(
     "",
@@ -909,7 +994,6 @@ $("draw-three").addEventListener("click", () => start(3));
 function undoMove() {
   if (paused || !game || !undo(game)) return;
   selected = null;
-  lastCardClick = null;
   glideRender();
   message("Last move undone.");
   tone(350);
