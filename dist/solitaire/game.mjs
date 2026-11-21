@@ -106,11 +106,34 @@ function card(id, source, index, extra = "") {
 function slot(type, index, text = "") {
   return `<button class="slot" data-dest="${type}" data-pile="${index}" aria-label="Empty ${type} ${index + 1}">${text}</button>`;
 }
+function depthOf(count) {
+  // Piles of up to 24 cards grow to 12px; the full 52-card deck at the start
+  // of the deal stands a little taller, up to 18px.
+  const depth =
+    count > 24
+      ? 12 + Math.round(((count - 24) / 28) * 6)
+      : Math.min(12, Math.ceil((count - 1) / 2));
+  return { depth, side: Math.min(3, Math.ceil(depth / 4)) };
+}
 function deckDepth(count) {
   if (count < 2) return "";
-  const depth = Math.min(12, Math.ceil((count - 1) / 2));
-  const side = Math.min(3, Math.ceil(depth / 4));
+  const { depth, side } = depthOf(count);
   return `<span class="deck-depth" style="--deck-depth:${depth}px;--deck-side:${side}px" aria-hidden="true"></span>`;
+}
+// Show the stock holding `count` cards while the deal is still taking them.
+// render() keeps showing that count until finishDeal() clears it.
+let stockShown = null;
+function showStock(count) {
+  stockShown = count;
+  const pile = $("stock");
+  const label = pile.querySelector?.(".stock-count"),
+    edge = pile.querySelector?.(".deck-depth");
+  if (label) label.textContent = count;
+  if (edge) {
+    const { depth, side } = depthOf(count);
+    edge.style.setProperty("--deck-depth", `${depth}px`);
+    edge.style.setProperty("--deck-side", `${side}px`);
+  }
 }
 let fanScale = 1;
 if (typeof ResizeObserver === "function" && $("stock"))
@@ -147,6 +170,7 @@ function render() {
     : game.waste.length
       ? '<button class="slot label" data-deal>RECYCLE</button>'
       : slot("stock", 0, "");
+  if (stockShown !== null) showStock(stockShown);
   $("waste").innerHTML = game.waste.length
     ? deckDepth(game.waste.length) +
       card(game.waste.at(-1), { type: "waste" }, 0)
@@ -423,6 +447,7 @@ function start(draw = drawRule) {
   const token = ++dealQueued;
   if (typeof requestAnimationFrame === "function") {
     $("tableau").classList?.add("pre-deal");
+    showStock(52);
     requestAnimationFrame(() =>
       requestAnimationFrame(() => token === dealQueued && animateDeal()),
     );
@@ -436,6 +461,8 @@ let dealQueued = 0;
 function finishDeal() {
   dealQueued++;
   $("tableau").classList?.remove("pre-deal");
+  if (game) showStock(game.stock.length);
+  stockShown = null;
   const d = dealing;
   if (!d) return;
   dealing = null;
@@ -456,6 +483,8 @@ function animateDeal() {
   const order = [];
   for (let row = 0; row < 7; row++)
     for (let col = row; col < 7; col++) if (columns[col][row]) order.push(columns[col][row]);
+  const total = game.stock.length + order.length;
+  showStock(total);
   const anims = [],
     timers = [],
     covers = [],
@@ -505,7 +534,10 @@ function animateDeal() {
         ),
       );
     }
-    timers.push(setTimeout(() => tone(330 + (i % 7) * 18), delay + DEAL_FLIGHT - 40));
+    timers.push(
+      setTimeout(() => showStock(total - i - 1), delay),
+      setTimeout(() => tone(330 + (i % 7) * 18), delay + DEAL_FLIGHT - 40),
+    );
   });
   const d = { anims, timers, covers };
   timers.push(
