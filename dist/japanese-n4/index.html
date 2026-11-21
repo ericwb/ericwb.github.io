@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="genki.css?v=fit-textbook-map">
   <link rel="stylesheet" href="listening-review.css?v=1">
   <link rel="stylesheet" href="audio-button.css?v=1">
+  <link rel="stylesheet" href="test-mode.css?v=3">
   <style>#app>.topbar,#app>main{zoom:var(--study-zoom,1)}</style>
 </head>
 <body>
@@ -51,7 +52,7 @@
           </div>
           <p id="library-scroll-hint" class="library-scroll-hint" hidden>Scroll to see more ↓</p>
           <p id="library-empty" class="library-empty" hidden>No matching materials.</p>
-          <div id="launch-row" class="launch-row"><span id="category-count">40 questions in this set</span><button id="start" class="primary" type="button">Start practicing <span aria-hidden="true">↗</span></button></div>
+          <div id="launch-row" class="launch-row"><span id="category-count">40 questions in this set</span><div class="launch-buttons"><button id="start-test" class="secondary start-test" type="button" hidden>Start test</button><button id="start" class="primary" type="button">Start practicing <span aria-hidden="true">↗</span></button></div></div>
           <div id="private-import" class="private-import" hidden><p id="private-deck-status" role="status">Import a local test or book deck to practice it here. Files stay in this browser and are never uploaded.</p><div class="private-import-actions"><label id="import-private-label" class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset selected book</button><button id="remove-private-deck" class="secondary" type="button" disabled>Remove selected book</button></div></div>
           <div id="quick-actions" class="private-import" hidden><div class="private-import-actions"><button id="open-favorites" class="secondary favorites-open" type="button"><svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17L12 16l-7 4.5z"/></svg>Bookmarks <span id="favorites-count">0</span></button><button id="open-bank" class="secondary" type="button">Question bank ↗</button></div></div>
         </div>
@@ -66,7 +67,8 @@
     </section>
 
     <section id="play-view" class="view" hidden aria-labelledby="question-prompt">
-      <div class="play-top"><button id="practice-home" class="practice-home" type="button">← Main screen</button><strong id="practice-title" class="practice-title"></strong><span id="question-count">QUESTION 01</span></div>
+      <div class="play-top"><button id="practice-home" class="practice-home" type="button">← Main screen</button><strong id="practice-title" class="practice-title"></strong><span id="question-count">QUESTION 01</span><span id="test-clock" class="test-clock" role="timer" hidden></span></div>
+      <nav id="test-nav" class="test-nav" aria-label="Questions in this section" hidden></nav>
       <div id="progress-track" class="progress-track" role="img" aria-label="Question progress" hidden></div>
       <article class="question-card">
         <div class="question-meta"><span id="question-category">KANJI</span><button id="furigana-toggle" class="furigana-toggle" type="button" aria-pressed="false" hidden>ふ Furigana: <b id="furigana-state">Off</b></button><button id="favorite-question" class="favorite-question" type="button" aria-pressed="false"><svg class="bookmark-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14v17L12 16l-7 4.5z"/></svg><span id="bookmark-action-label">Bookmark</span></button></div>
@@ -79,13 +81,15 @@
         <div id="choices" class="choices" role="group" aria-label="Answer choices"></div>
         <div id="written-response" class="written-response" hidden><label for="written-text">Your answer</label><textarea id="written-text" rows="6" lang="ja" placeholder="Write your answer here. It stays on this device while you work on this page."></textarea><button id="reveal-written" class="primary" type="button">Reveal answer</button></div>
         <div id="feedback" class="feedback" hidden aria-live="polite"><span id="feedback-heading"></span><div id="book-review-answer" class="book-review-answer" hidden><span>Printed answer key</span><img id="book-answer-image" alt="Answer from the book’s answer key"></div><p id="feedback-explanation"></p><div id="answer-translation" class="answer-translation" hidden></div><div id="listening-choice-review" class="listening-choice-review" hidden></div><div id="book-rich-answer" class="book-rich-answer" hidden></div><img id="book-explanation-image" class="book-explanation-image" alt="Related explanation from an earlier question in your private book" hidden><p id="audio-transcript" lang="ja" hidden></p></div>
-        <div class="question-footer"><span id="choice-hint">Press 1–4 to answer</span><button id="skip" class="secondary" type="button">Skip →</button><button id="next" class="primary" type="button" hidden>Next question →</button></div>
+        <div class="question-footer"><span id="choice-hint">Press 1–4 to answer</span><button id="skip" class="secondary" type="button">Skip →</button><button id="next" class="primary" type="button" hidden>Next question →</button><div id="test-controls" class="test-controls" hidden><button id="test-prev" class="secondary" type="button">← Previous</button><button id="test-next" class="secondary" type="button">Next →</button><button id="test-end" class="primary" type="button">End section</button></div></div>
       </article>
     </section>
 
     <section id="favorites-view" class="view favorites-view" hidden aria-labelledby="favorites-heading"><div class="bank-heading"><div><span class="eyebrow">FOR LATER REVIEW</span><h2 id="favorites-heading">Bookmarks</h2></div><button id="favorites-home" class="secondary" type="button">← Main screen</button></div><p id="favorites-status" role="status"></p><p id="favorites-empty" class="favorites-empty" hidden>No bookmarks yet. Use Bookmark on any question to save it here.</p><div id="favorites-list" class="favorites-list"></div></section>
 
-    <section id="result-view" class="view result-view" hidden aria-labelledby="result-heading"><div class="result-panel"><span class="eyebrow">BOOK COMPLETE</span><h2 id="result-heading">よくできました！</h2><p id="result-summary"></p><div class="result-numbers"><div><strong id="result-correct">0 / 0</strong><span>Correct answers</span></div><div><strong id="result-reviews">0</strong><span>Needs another look</span></div></div><div id="exam-result-report" class="exam-report" hidden></div><p id="result-note" class="result-note">Your book journey is complete.</p><div class="result-actions"><button id="again" class="primary" type="button">Practice again →</button><button id="results-home" class="secondary" type="button">Main screen</button></div></div></section>
+    <section id="result-view" class="view result-view" hidden aria-labelledby="result-heading"><div class="result-panel"><span id="result-eyebrow" class="eyebrow">BOOK COMPLETE</span><h2 id="result-heading">よくできました！</h2><p id="result-summary"></p><div id="result-numbers" class="result-numbers"><div><strong id="result-correct">0 / 0</strong><span>Correct answers</span></div><div><strong id="result-reviews">0</strong><span>Needs another look</span></div></div><div id="exam-result-report" class="exam-report" hidden></div><p id="result-note" class="result-note">Your book journey is complete.</p><div class="result-actions"><button id="again" class="primary" type="button">Practice again →</button><button id="results-home" class="secondary" type="button">Main screen</button></div></div></section>
+
+    <section id="section-view" class="view result-view" hidden aria-labelledby="section-heading"><div class="result-panel section-panel"><span id="section-eyebrow" class="eyebrow">SECTION 1 OF 3</span><p id="section-notice" class="section-notice" role="status" hidden></p><h2 id="section-heading" lang="ja"></h2><p id="section-title" class="section-title"></p><div class="result-numbers"><div><strong id="section-minutes"></strong><span>Time limit</span></div><div><strong id="section-questions"></strong><span>Questions</span></div></div><ul class="section-rules"><li>The clock starts when you begin and keeps running even if you leave this page.</li><li>Choosing an answer only selects it. Nothing is marked until the end of the test.</li><li>Move freely between questions in this section with Previous, Next, or the question numbers.</li><li>Once a section ends, by your choice or when time runs out, you cannot return to it.</li></ul><div class="result-actions"><button id="section-begin" class="primary" type="button">Begin section →</button><button id="section-home" class="secondary" type="button">Main screen</button></div></div></section>
 
     <section id="bank-view" class="view" hidden aria-labelledby="bank-heading">
       <div class="bank-heading"><div><span class="eyebrow">MAKE IT YOURS</span><h2 id="bank-heading">Question bank</h2><p>Add your own N4 practice material or import a JSON question set. Changes stay in this browser.</p></div><button id="bank-home" class="secondary" type="button">← Back to practice</button></div>
@@ -97,6 +101,6 @@
   </main>
 </div>
 <script src="screen-fit.js?v=1"></script>
-<script type="module" src="game.mjs?v=furigana-in-quiz"></script>
+<script type="module" src="game.mjs?v=test-button"></script>
 </body>
 </html>

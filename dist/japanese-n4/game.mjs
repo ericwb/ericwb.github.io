@@ -5,6 +5,7 @@ import {loadPrivateDecks, savePrivateDeck, removePrivateDeck, privateAssetUrl} f
 import {BOOK_TOTAL, normalizeBookJourney, nextBookNumber, recordBookAnswer, recordBookSkip, bookJourneyStats} from './book-journey.mjs?v=skip-questions';
 import {renderRichAnswer} from './rich-answer.mjs';
 import {scoreN4Practice} from './exam-score.mjs';
+import {TEST_PASS_MARKS, buildTestSections, supportsTestMode, newTestAttempt, normalizeTestAttempt, beginTestSection, closeTestSection, scoreTest, formatClock} from './test-mode.mjs?v=2';
 import {renderGenkiLayout} from './genki-layout.mjs?v=textbook-ocr-2';
 import {PUBLIC_ANSWER_TRANSLATIONS} from './answer-translations.mjs?v=english-answer-notes';
 
@@ -19,6 +20,7 @@ const LAST_STARTED_KEY = 'little-arcade-japanese-n4-last-started';
 const QUICK_JOURNEY_KEY = 'little-arcade-japanese-n4-quick-journey-v1';
 const FAVORITES_KEY = 'little-arcade-japanese-n4-favorites-v1';
 const FURIGANA_KEY = 'little-arcade-japanese-n4-furigana-v1';
+const TEST_RUN_KEY = 'little-arcade-japanese-n4-test-run-v1';
 const DEFAULT_BOOK_ID = 'n4-n5-500';
 const bookTitle = deck => deck?.manifest.title || 'Study book';
 const LABELS = {all:'Mixed practice', kanji:'Kanji', vocabulary:'Vocabulary', synonyms:'Synonyms', grammar:'Grammar', reading:'Reading', listening:'Listening', book:'Private book'};
@@ -58,6 +60,8 @@ let reviewEntries = [];
 let reviewIndex = 0;
 let favoriteOrigin = null;
 let privateUrls = [];
+let testRun = null;
+let testTimer = null;
 const privateCoverUrls = new Map();
 
 const bookTotal = () => privateDeck?.manifest.questions.length ?? BOOK_TOTAL;
@@ -128,8 +132,10 @@ function updateResume() {
     const total = deck.manifest.questions.length;
     const journey = normalizeBookJourney(read(bookJourneyKey(last.bookId), null), total);
     const number = nextBookNumber(journey, total);
-    $('resume-title').textContent = bookTitle(deck);
-    $('resume-detail').textContent = deckKind(deck) === 'tests' && bookJourneyStats(journey, total).firstPassComplete
+    $('resume-title').textContent = bookTitle(deck) + (last.mode === 'test' ? ' · Test mode' : '');
+    const testAttempt = last.mode === 'test' ? normalizeTestAttempt(read(testRunKey(last.bookId), null)) : null;
+    if (testAttempt) $('resume-detail').textContent = testAttempt.phase === 'done' ? 'Take the test again' : `Section ${testAttempt.sectionIndex + 1} of 3`;
+    else $('resume-detail').textContent = deckKind(deck) === 'tests' && bookJourneyStats(journey, total).firstPassComplete
       ? `Question 1 of ${total}`
       : number <= total ? `Question ${number} of ${total}` : 'Review missed questions';
   } else if (quick) {
@@ -597,7 +603,7 @@ function questions() {
 }
 
 function show(view) {
-  for (const name of ['home','play','result','bank','favorites']) $(name + '-view').hidden = name !== view;
+  for (const name of ['home','play','section','result','bank','favorites']) $(name + '-view').hidden = name !== view;
   currentView = view;
   $('app').classList.toggle('quiz-active', view === 'play');
 }
@@ -820,9 +826,270 @@ function speakListening() {
   catch {finish(); setChoiceHint('Audio could not play. Check this question’s audio source.');}
 }
 
+// ---- Test mode: timed sections, answers checked only at the end ----
+const testRunKey = id => `${TEST_RUN_KEY}:${id}`;
+const testModeAvailable = () => category === 'book' && Boolean(privateDeck) && isScoredExam() && supportsTestMode(privateDeck.manifest.questions);
+const storedTestAttempt = (id = selectedBookId) => normalizeTestAttempt(read(testRunKey(id), null));
+const saveTestRun = () => write(testRunKey(testRun.bookId), testRun.attempt);
+const testSection = () => testRun.sections[testRun.attempt.sectionIndex];
+function testPosition() {
+  const section = testSection();
+  const position = testRun.attempt.positions[section.id] ?? 0;
+  return Math.min(Math.max(0, Number.isInteger(position) ? position : 0), section.numbers.length - 1);
+}
+const testQuestion = () => testRun.questions.get(testSection().numbers[testPosition()]);
+function startTest() {
+  if (!testModeAvailable()) return;
+  favoriteReview = false;
+  $('practice-home').textContent = '← Main screen';
+  const deckQuestions = privateDeck.manifest.questions;
+  let attempt = storedTestAttempt();
+  if (!attempt || attempt.phase === 'done') attempt = newTestAttempt();
+  testRun = {bookId:selectedBookId, questions:new Map(deckQuestions.map(question => [question.number, question])),
+    sections:buildTestSections(deckQuestions), attempt, notice:''};
+  round = {presented:0, answered:0, correct:0, missed:new Set(), skipped:new Set(), lastId:null, quickJourney:null, position:0, total:0};
+  if (!saveTestRun()) {
+    testRun = null;
+    $('category-count').textContent = 'Could not start the test. Browser storage is unavailable.';
+    return;
+  }
+  write(LAST_STARTED_KEY, {category:'book', bookId:selectedBookId, mode:'test'});
+  updateResume();
+  continueTest();
+}
+function continueTest() {
+  const attempt = testRun.attempt;
+  if (attempt.phase === 'running' && Date.now() >= attempt.deadline) closeSection(true);
+  else if (attempt.phase === 'done') showTestResult();
+  else if (attempt.phase === 'intro') showSectionIntro();
+  else {show('play'); startTestClock(); renderQuestion();}
+}
+function showSectionIntro() {
+  stopTestClock(); stopAudio(); clearPrivateImages();
+  const section = testSection();
+  const index = testRun.attempt.sectionIndex;
+  $('section-eyebrow').textContent = `${bookTitle(privateDeck).toUpperCase()} · SECTION ${index + 1} OF ${testRun.sections.length}`;
+  $('section-heading').textContent = section.japanese;
+  $('section-title').textContent = section.title;
+  $('section-minutes').textContent = `${section.minutes} min`;
+  $('section-questions').textContent = String(section.numbers.length);
+  $('section-notice').textContent = testRun.notice;
+  $('section-notice').hidden = !testRun.notice;
+  testRun.notice = '';
+  $('section-begin').textContent = index === 0 ? 'Begin the test →' : 'Begin section →';
+  show('section');
+  $('section-begin').focus({preventScroll:true});
+}
+function beginSection() {
+  if (!testRun || testRun.attempt.phase !== 'intro') return;
+  testRun.attempt = beginTestSection(testRun.attempt, testRun.sections);
+  saveTestRun();
+  show('play');
+  startTestClock();
+  renderQuestion();
+}
+function closeSection(timeUp) {
+  const section = testSection();
+  testRun.attempt = closeTestSection(testRun.attempt, testRun.sections, timeUp ? testRun.attempt.deadline : Date.now());
+  saveTestRun();
+  testRun.notice = timeUp ? `Time is up. The ${section.short} section has closed.` : `${section.short} section submitted.`;
+  if (testRun.attempt.phase === 'done') showTestResult();
+  else showSectionIntro();
+}
+function endSectionEarly() {
+  if (!testRun || testRun.attempt.phase !== 'running') return;
+  const section = testSection();
+  const open = section.numbers.filter(number => !Number.isInteger(testRun.attempt.answers[number])).length;
+  const last = testRun.attempt.sectionIndex === testRun.sections.length - 1;
+  const left = formatClock(testRun.attempt.deadline - Date.now());
+  if (!confirm(`${last ? 'Finish the test' : `End the ${section.short} section`} now? You still have ${left} left.`
+    + `${open ? ` ${open} question${open === 1 ? ' is' : 's are'} unanswered.` : ''} You cannot return to this section afterward.`)) return;
+  closeSection(false);
+}
+function startTestClock() {
+  stopTestClock();
+  updateTestClock();
+  testTimer = setInterval(updateTestClock, 1000);
+}
+function stopTestClock() {
+  clearInterval(testTimer);
+  testTimer = null;
+}
+function updateTestClock() {
+  if (!testRun || testRun.attempt.phase !== 'running') {stopTestClock(); return;}
+  const left = testRun.attempt.deadline - Date.now();
+  const clock = $('test-clock');
+  clock.textContent = formatClock(left);
+  clock.classList.toggle('is-low', left <= 5 * 60000);
+  clock.classList.toggle('is-urgent', left <= 60000);
+  clock.setAttribute('aria-label', `${formatClock(left)} left in this section`);
+  if (left <= 0 && currentView === 'play') closeSection(true);
+}
+function goToTestQuestion(position) {
+  const section = testSection();
+  if (position < 0 || position >= section.numbers.length || position === testPosition()) return;
+  testRun.attempt.positions[section.id] = position;
+  saveTestRun();
+  renderQuestion();
+}
+const moveTest = step => goToTestQuestion(testPosition() + step);
+function chooseTestAnswer(index) {
+  testRun.attempt.answers[current.number] = index;
+  saveTestRun();
+  paintTestChoices();
+  renderTestNav();
+}
+function paintTestChoices() {
+  const chosen = testRun.attempt.answers[current.number];
+  [...$('choices').children].forEach((button, index) => {
+    button.classList.toggle('is-selected', index === chosen);
+    button.setAttribute('aria-pressed', String(index === chosen));
+  });
+}
+function renderTestNav() {
+  const section = testSection();
+  const nav = $('test-nav');
+  if (nav.dataset.section !== `${testRun.bookId}:${section.id}`) {
+    nav.dataset.section = `${testRun.bookId}:${section.id}`;
+    nav.replaceChildren(...section.numbers.map((number, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'test-nav-item';
+      button.textContent = String(index + 1);
+      button.addEventListener('click', () => goToTestQuestion(index));
+      return button;
+    }));
+  }
+  const position = testPosition();
+  let answeredCount = 0;
+  section.numbers.forEach((number, index) => {
+    const button = nav.children[index];
+    const done = Number.isInteger(testRun.attempt.answers[number]);
+    if (done) answeredCount++;
+    button.classList.toggle('is-answered', done);
+    button.classList.toggle('is-current', index === position);
+    if (index === position) button.setAttribute('aria-current', 'step'); else button.removeAttribute('aria-current');
+    button.setAttribute('aria-label', `Question ${index + 1}${done ? ', answered' : ', unanswered'}`);
+  });
+  nav.dataset.summary = `${answeredCount} of ${section.numbers.length} answered`;
+}
+function applyTestView() {
+  const on = Boolean(testRun) && testRun.attempt.phase === 'running';
+  $('play-view').classList.toggle('is-test-mode', on);
+  $('test-clock').hidden = !on;
+  $('test-nav').hidden = !on;
+  $('test-controls').hidden = !on;
+  if (!on) return;
+  const section = testSection();
+  const position = testPosition();
+  const last = position === section.numbers.length - 1;
+  $('skip').hidden = true;
+  $('next').hidden = true;
+  $('practice-title').textContent = `${bookTitle(privateDeck)} · Test mode`;
+  $('question-count').textContent = `${section.short.toUpperCase()} · ${position + 1} / ${section.numbers.length}`;
+  $('test-prev').disabled = position === 0;
+  $('test-next').disabled = last;
+  $('test-end').textContent = testRun.attempt.sectionIndex === testRun.sections.length - 1 ? 'Finish test' : 'End section';
+  setChoiceHint('Answers are checked at the end · ← → to move · 1–4 to choose', true);
+  paintTestChoices();
+  renderTestNav();
+  updateTestClock();
+}
+function showTestResult() {
+  stopTestClock(); stopAudio(); clearPrivateImages();
+  const score = scoreTest(privateDeck.manifest.questions, testRun.attempt.answers);
+  $('result-eyebrow').textContent = 'JLPT N4 · TEST MODE RESULT';
+  $('result-heading').textContent = score.passed ? '合格' : '不合格';
+  $('result-summary').textContent = `${score.passed ? 'Passed' : 'Did not pass'} · ${score.total} / 180 · ${bookTitle(privateDeck)}`;
+  $('result-numbers').hidden = true;
+  renderTestReport($('exam-result-report'), score, testRun.attempt);
+  $('result-note').textContent = 'Your practice-mode progress for this test is unchanged.';
+  $('again').hidden = false;
+  $('again').textContent = 'Take the test again →';
+  $('again').dataset.mode = 'test';
+  testRun = null;
+  updateHome();
+  refreshBookCards();
+  show('result');
+}
+function renderTestReport(target, score, attempt, compact = false) {
+  target.hidden = false;
+  target.classList.add('test-report');
+  const make = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const heading = make('h3', '', compact ? 'Last test-mode result' : 'Score report');
+  const verdict = make('strong', `exam-verdict ${score.passed ? 'meets' : 'below'}`,
+    score.passed ? '合格 Passed' : '不合格 Did not pass');
+  const table = make('table', 'test-score-table');
+  const head = make('tr');
+  head.append(make('th', '', 'Scores by scoring section'), make('th', '', 'Score'), make('th', '', 'Pass mark'));
+  table.append(head);
+  const rows = [
+    ['言語知識（文字・語彙・文法）・読解', 'Language Knowledge (Vocabulary/Grammar) · Reading', score.languageReading, 120, TEST_PASS_MARKS.languageReading, score.sectionPass.languageReading],
+    ['聴解', 'Listening', score.listening, 60, TEST_PASS_MARKS.listening, score.sectionPass.listening],
+    ['総合得点', 'Total score', score.total, 180, TEST_PASS_MARKS.total, score.total >= TEST_PASS_MARKS.total],
+  ];
+  rows.forEach(([japanese, english, points, max, mark, ok], index) => {
+    const row = make('tr', index === rows.length - 1 ? 'is-total' : '');
+    const name = make('td');
+    name.append(make('span', 'test-score-ja', japanese), make('span', 'test-score-en', english));
+    const value = make('td', `test-score-value ${ok ? 'meets' : 'below'}`, `${points} / ${max}`);
+    row.append(name, value, make('td', 'test-score-mark', String(mark)));
+    table.append(row);
+  });
+  const reference = make('div', 'test-reference');
+  reference.append(make('span', 'test-reference-title', '参考情報 Reference information'));
+  for (const [japanese, english, grade] of [['文字・語彙', 'Vocabulary', score.reference.vocabulary], ['文法', 'Grammar', score.reference.grammar]]) {
+    const cell = make('div', 'test-reference-cell');
+    cell.append(make('span', '', `${japanese} ${english}`), make('strong', '', grade));
+    reference.append(cell);
+  }
+  reference.append(make('small', '', 'A: 67% or more correct · B: 34% to under 67% · C: under 34%'));
+  target.replaceChildren(heading, verdict, table, reference);
+  if (!compact) {
+    const details = make('div', 'test-section-details');
+    details.append(make('h4', '', 'By section'));
+    for (const section of buildTestSections(privateDeck.manifest.questions)) {
+      const result = score.sections[section.id];
+      const used = attempt.used?.[section.id];
+      const row = make('div', 'test-section-row');
+      row.append(make('strong', '', section.title),
+        make('span', '', `${result.correct} / ${result.total} correct${result.unanswered ? ` · ${result.unanswered} unanswered` : ''}`
+          + (Number.isFinite(used) ? ` · ${attempt.closedByTime?.[section.id] ? 'time ran out' : `${formatClock(used)} of ${section.minutes}:00 used`}` : '')));
+      if (result.missed.length) {
+        const positions = result.missed.map(number => section.numbers.indexOf(number) + 1);
+        row.append(make('small', '', `Answered incorrectly: question${positions.length === 1 ? '' : 's'} ${positions.join(', ')}`));
+      }
+      details.append(row);
+    }
+    target.append(details);
+  }
+  target.append(make('p', 'exam-caveat', 'Scores are scaled from your percentage correct. The official JLPT uses scaled scores based on answer patterns, so this is a practice estimate, not an official result.'));
+}
+function updateTestHome() {
+  const available = testModeAvailable();
+  $('start-test').hidden = !available;
+  $('start').replaceChildren(document.createTextNode(available ? 'Practice ' : 'Start practicing '),
+    Object.assign(document.createElement('span'), {textContent:'↗'}));
+  if (!available) return;
+  const attempt = storedTestAttempt();
+  const sections = buildTestSections(privateDeck.manifest.questions);
+  const inProgress = attempt && attempt.phase !== 'done';
+  $('start-test').textContent = inProgress ? 'Resume test' : 'Start test';
+  $('start-test').title = inProgress
+    ? `Test in progress · ${sections[attempt.sectionIndex].short}${attempt.phase === 'running' ? ` · ${formatClock(attempt.deadline - Date.now())} left` : ''}`
+    : `Timed like the real test: ${sections.map(item => `${item.short} ${item.minutes} min`).join(', ')}. Answers are checked at the end.`;
+  if (attempt?.phase === 'done') renderTestReport($('exam-home-report'), scoreTest(privateDeck.manifest.questions, attempt.answers), attempt, true);
+}
+
 function renderExamReport(target) {
   const active = category === 'book' && isScoredExam() && Boolean(privateDeck);
   target.hidden = !active;
+  target.classList.remove('test-report');
   target.replaceChildren();
   if (!active) return;
   const score = examScore();
@@ -878,6 +1145,7 @@ function updateHome() {
       ? 'Import a study book to see your progress.'
       : 'Choose a practice test to see your progress.';
     $('exam-home-report').hidden = true;
+    $('start-test').hidden = true;
     updateResume();
     return;
   }
@@ -920,6 +1188,7 @@ function updateHome() {
     : needsReview ? `${needsReview} question${needsReview === 1 ? '' : 's'} ready for another look. Missed items come back before new ones.`
       : 'Every answer shapes your practice. Questions you miss return sooner.';
   renderExamReport($('exam-home-report'));
+  updateTestHome();
   updateResume();
 }
 
@@ -1000,7 +1269,7 @@ function nextRegularQuestion() {
 
 function renderBookProgress() {
   const track = $('progress-track');
-  track.hidden = favoriteReview || category !== 'book';
+  track.hidden = favoriteReview || category !== 'book' || Boolean(testRun);
   if (track.hidden) return;
   const total = bookTotal();
   if (track.children.length !== total) {
@@ -1053,12 +1322,17 @@ function examChoiceColumns(question) {
 }
 
 function renderQuestion() {
+  renderQuestionBody();
+  applyTestView();
+}
+
+function renderQuestionBody() {
   stopAudio();
   clearPrivateImages();
   const pending = !favoriteReview && category !== 'book' && round.resumePendingId
     ? studyQuestions().find(question => question.id === round.resumePendingId && (category === 'all' || question.category === category))
     : null;
-  current = favoriteReview ? reviewEntries[reviewIndex]?.question : category === 'book'
+  current = testRun ? testQuestion() : favoriteReview ? reviewEntries[reviewIndex]?.question : category === 'book'
     ? privateDeck?.manifest.questions.find(question => question.number === nextBookNumber(bookJourney, bookTotal()))
     : pending || nextRegularQuestion();
   if (!current) {show('home'); return;}
@@ -1262,6 +1536,7 @@ function startRound() {
 
 function skipQuestion() {
   if (currentView !== 'play' || answered || !current) return;
+  if (testRun) {moveTest(1); return;}
   if (favoriteReview) {nextFavorite(); return;}
   stopAudio();
   if (category === 'book') {
@@ -1316,6 +1591,7 @@ function revealWrittenAnswer() {
 
 function answer(index) {
   if (currentView !== 'play' || answered || !current) return;
+  if (testRun) {chooseTestAnswer(index); return;}
   answered = true;
   $('play-view').classList.add('has-answer');
   $('skip').hidden = true;
@@ -1438,6 +1714,9 @@ function finishRound() {
   stopAudio();
   clearPrivateImages();
   const restartingTest = category === 'book' && deckKind(privateDeck) === 'tests';
+  $('result-eyebrow').textContent = 'BOOK COMPLETE';
+  $('result-heading').textContent = 'よくできました！';
+  $('result-numbers').hidden = false;
   $('result-correct').textContent = `${round.correct} / ${round.answered}`;
   $('result-reviews').textContent = String(category === 'book' ? bookJourney.queue.length : round.missed.size);
   $('result-summary').textContent = restartingTest && bookStats().firstPassComplete
@@ -1457,6 +1736,7 @@ function finishRound() {
   renderExamReport($('exam-result-report'));
   $('again').hidden = category === 'book' && bookStats().complete && !restartingTest;
   $('again').textContent = 'Practice again →';
+  delete $('again').dataset.mode;
   if (restartingTest && !clearSelectedBookProgress())
     $('result-note').textContent = 'Could not clear this test’s progress. Browser storage is unavailable.';
   if (category === 'book') updatePrivateDeck(); else updateHome();
@@ -1466,6 +1746,8 @@ function finishRound() {
 
 function returnHome() {
   if (favoriteReview) {showFavorites(); return;}
+  stopTestClock();
+  testRun = null;
   stopAudio();
   clearPrivateImages();
   round = null;
@@ -1729,10 +2011,13 @@ function resetBookProgress() {
     $('private-deck-status').textContent = 'Could not reset book progress. Browser storage is unavailable.';
     return;
   }
+  write(testRunKey(selectedBookId), null);
+  updateHome();
 }
 
 function restartRound() {
-  startRound();
+  if ($('again').dataset.mode === 'test') startTest();
+  else startRound();
 }
 
 document.querySelectorAll('.category').forEach(button => button.addEventListener('click', () => {
@@ -1760,6 +2045,7 @@ $('resume-card').addEventListener('click', () => {
   if (last.category==='book') {
     if (!privateDecks.has(last.bookId)) return;
     selectBook(last.bookId);
+    if (last.mode === 'test' && testModeAvailable()) {startTest(); return;}
   } else {
     setLibraryTab('quick');
     document.querySelector(`.category[data-category="${last.category}"]`)?.click();
@@ -1780,7 +2066,13 @@ $('next').addEventListener('click', next);
 $('skip').addEventListener('click', skipQuestion);
 $('reveal-written').addEventListener('click', revealWrittenAnswer);
 $('again').addEventListener('click', restartRound);
-$('results-home').addEventListener('click', () => show('home'));
+$('results-home').addEventListener('click', () => {updateHome(); show('home');});
+$('start-test').addEventListener('click', startTest);
+$('section-begin').addEventListener('click', beginSection);
+$('section-home').addEventListener('click', returnHome);
+$('test-prev').addEventListener('click', () => moveTest(-1));
+$('test-next').addEventListener('click', () => moveTest(1));
+$('test-end').addEventListener('click', endSectionEarly);
 $('play-audio').addEventListener('click', playListening);
 $('fullscreen').addEventListener('click', async () => {
   try {
@@ -1809,6 +2101,13 @@ document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('input,textarea,select,[contenteditable]')) return;
   if (currentView !== 'play') return;
   const choiceIndex = /^[1-4]$/.test(event.key) ? Number(event.key) - 1 : -1;
+  if (testRun) {
+    if (choiceIndex >= 0 && choiceIndex < (current?.choiceCount ?? 4)) {event.preventDefault(); answer(choiceIndex);}
+    else if (event.key === 'ArrowRight') {event.preventDefault(); moveTest(1);}
+    else if (event.key === 'ArrowLeft') {event.preventDefault(); moveTest(-1);}
+    else if (event.code === 'Space' && current?.category === 'listening') {event.preventDefault(); playListening();}
+    return;
+  }
   if (!answered && current?.responseMode !== 'written' && choiceIndex >= 0 && choiceIndex < (current?.choiceCount ?? 4)) {event.preventDefault(); answer(choiceIndex);}
   else if (!answered && event.key.toLowerCase() === 's') {event.preventDefault(); skipQuestion();}
   else if (answered && event.key === 'Enter') {event.preventDefault(); next();}
