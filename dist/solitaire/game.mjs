@@ -788,30 +788,6 @@ function destination(el) {
   if (!type) return null;
   return { type, index: Number(el.dataset.pile) || 0 };
 }
-// Where a tapped card should go: its foundation if it can, otherwise the
-// first tableau column that takes it. A King already heading a column isn't
-// shuffled into another empty one.
-function bestMove(from, ix) {
-  const id =
-    from.type === "waste"
-      ? game.waste.at(-1)
-      : from.type === "foundation"
-        ? game.foundations[from.index].at(-1)
-        : game.tableau[from.index][ix]?.id;
-  if (id === undefined) return null;
-  if (from.type !== "foundation") {
-    const home = { type: "foundation", index: suit(id) };
-    if (canMove(game, from, ix, home)) return home;
-  }
-  let empty = null;
-  for (let d = 0; d < 7; d++) {
-    const to = { type: "tableau", index: d };
-    if (!canMove(game, from, ix, to)) continue;
-    if (game.tableau[d].length) return to;
-    empty ??= to;
-  }
-  return empty && !(from.type === "tableau" && ix === 0) ? empty : null;
-}
 function choose(el) {
   const from = source(el);
   if (!from) return;
@@ -841,7 +817,8 @@ function attempt(to) {
   tone(250);
   return false;
 }
-let suppressClick = -Infinity;
+let suppressClick = -Infinity,
+  lastTap = null;
 $("board").addEventListener("click", (e) => {
   if (dealing) {
     finishDeal();
@@ -870,22 +847,27 @@ $("board").addEventListener("click", (e) => {
   }
   const from = source(el);
   const to = destination(el);
-  if (selected && to && attempt(to)) return;
-  if (!from) return;
-  // One tap sends a card where it fits best; if it fits nowhere, it is
-  // selected so its destination can be tapped next.
-  const ix = index(el);
-  if (!selected) {
-    const best = bestMove(from, ix);
-    if (best && move(game, from, ix, best)) {
-      afterMove();
-      return;
+  const now = performance.now();
+  // A double-click or double-tap sends a card to its foundation, and only
+  // there; every other move is chosen by the player.
+  if (from && lastTap && lastTap.id === el.dataset.id && now - lastTap.at < 450) {
+    lastTap = null;
+    selected = null;
+    const home = { type: "foundation", index: suit(Number(el.dataset.id)) };
+    if (from.type !== "foundation" && move(game, from, index(el), home)) afterMove();
+    else {
+      render();
+      message(`${el.getAttribute("aria-label")} can't go to a foundation yet.`);
     }
-    choose(el);
-    message(`${el.getAttribute("aria-label")} has no move right now.`);
     return;
   }
+  lastTap = null;
+  const tappedSelected =
+    from && selected?.type === from.type && selected.pile === from.index && selected.index === index(el);
+  if (selected && to && !tappedSelected && attempt(to)) return;
+  if (!from) return;
   choose(el);
+  lastTap = { id: el.dataset.id, at: now };
 });
 // Pointer dragging works the same for mouse, finger and pen. The card (and
 // any run on it) follows the pointer; a legal drop glides into place and an

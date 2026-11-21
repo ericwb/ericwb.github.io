@@ -60,12 +60,15 @@ assert.doesNotMatch(elements.get('waste').innerHTML, />WASTE</);
 assert.match(elements.get('tableau').innerHTML, /aria-label="A♦"/);
 assert.match(elements.get('tableau').innerHTML, /style="top:0px;z-index:1"[\s\S]*style="top:18px;z-index:2"/);
 const card = () => ({
-  dataset: { type: 'tableau', pile: '1', index: '1' },
+  dataset: { id: '39', type: 'tableau', pile: '1', index: '1' },
   getAttribute(name) { return name === 'aria-label' ? 'A♦' : null; },
   closest() { return this; },
 });
 const boardClick = elements.get('board').listeners.click;
-boardClick({ target: card() }); // One tap sends the Ace to its foundation.
+boardClick({ target: card() });
+assert.equal(elements.get('message').textContent, 'Selected A♦. Choose a destination.', 'one tap only selects');
+assert.doesNotMatch(elements.get('foundations').innerHTML, /aria-label="A♦"/);
+boardClick({ target: card() }); // A double tap sends the Ace to its foundation.
 assert.match(elements.get('foundations').innerHTML, /aria-label="A♦"/);
 assert.equal(elements.get('moves').textContent, 1);
 assert.equal(elements.get('score').textContent, '15');
