@@ -12,7 +12,8 @@ import {
   suit,
   name,
   winTimeBonus,
-} from "./engine.mjs?v=solitaire-vegas";
+  winMoveBonus,
+} from "./engine.mjs?v=solitaire-move-bonus";
 import { face } from "./cards.mjs?v=solitaire-decks";
 const $ = (id) => document.getElementById(id);
 const stage = $("stage"),
@@ -189,7 +190,7 @@ for (const el of document.querySelectorAll?.("[data-face]") ?? []) {
 const DECKS = ["classic", "crimson", "deco", "gold"];
 // The Gold deck is a reward: it unlocks once the best standard score
 // reaches GOLD_SCORE.
-const GOLD_SCORE = 1500;
+const GOLD_SCORE = 2000;
 const goldUnlocked = () => best >= GOLD_SCORE;
 const deckOpen = (deck) => deck !== "gold" || goldUnlocked();
 function deckButtons() {
@@ -566,10 +567,11 @@ function afterMove(animate = true) {
       summary = `All four suits reached King in ${formattedTime()}. The deal cost $52 and paid $260 back. Bank: ${money(vegas.bank)}.`;
     } else {
       const bonus = winTimeBonus(seconds),
+        moveBonus = winMoveBonus(game.moves),
         hadGold = goldUnlocked();
-      game.score += bonus;
+      game.score += bonus + moveBonus;
       if (!game.preview) score();
-      summary = `All four suits reached King in ${formattedTime()}. Time bonus: +${bonus.toLocaleString()}. Final score: ${game.score.toLocaleString()}.`;
+      summary = `All four suits reached King in ${formattedTime()} and ${game.moves} moves. Time bonus: +${bonus.toLocaleString()}. Move bonus: +${moveBonus.toLocaleString()}. Final score: ${game.score.toLocaleString()}.`;
       if (!hadGold && goldUnlocked()) {
         showGoldLock();
         summary += " You unlocked the Gold deck. Choose it when you deal your next game.";

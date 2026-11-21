@@ -106,8 +106,8 @@ assert.equal(stage.dataset.deck, 'crimson', 'the retired four-color deck is igno
 elements.get('deck-choices').listeners.click({ target: deckChoice('bogus') });
 assert.equal(stage.dataset.deck, 'crimson', 'unknown decks are ignored');
 elements.get('deck-choices').listeners.click({ target: deckChoice('gold') });
-assert.equal(stage.dataset.deck, 'crimson', 'the Gold deck stays locked below a best score of 1,500');
-assert.match(elements.get('message').textContent, /1,500 to unlock the Gold deck/);
+assert.equal(stage.dataset.deck, 'crimson', 'the Gold deck stays locked below a best score of 2,000');
+assert.match(elements.get('message').textContent, /2,000 to unlock the Gold deck/);
 console.log('PASS: deck choice.');
 console.log('PASS: illustrated draw rules, clean setup felt, fullscreen controls, foundation move and pile depth.');
 const saved = {};

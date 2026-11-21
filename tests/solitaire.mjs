@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {newGame,valid,rank,suit,canMove,deal,move,undo,hint,targetFoundation,nextAutoFoundationMove,winTimeBonus,canRecycle} from '../dist/solitaire/engine.mjs';
+import {newGame,valid,rank,suit,canMove,deal,move,undo,hint,targetFoundation,nextAutoFoundationMove,winTimeBonus,winMoveBonus,canRecycle} from '../dist/solitaire/engine.mjs';
 import {face} from '../dist/solitaire/cards.mjs';
 for(const r of [2,3,4,5,6,7,8,9,10])assert.equal((face(r-1).match(/class="face-pip/g)||[]).length,r);
 for(const r of [11,12,13])assert.match(face(r-1),/class="court-art"/);
@@ -36,7 +36,11 @@ console.log('PASS: auto finish follows legal foundation moves and waits for expo
 assert(winTimeBonus(60)>winTimeBonus(300),'faster wins earn more points');
 assert(winTimeBonus(300)>winTimeBonus(600),'time bonus continues to fall with longer play');
 assert.equal(winTimeBonus(0),winTimeBonus(30),'near-instant wins have a capped bonus');
-console.log('PASS: winning time bonus rewards faster games.');
+assert.equal(winMoveBonus(100),750,'5 points for every move under 250');
+assert.equal(winMoveBonus(125),625);
+assert(winMoveBonus(120)>winMoveBonus(180),'fewer moves earn more points');
+assert.equal(winMoveBonus(250),0);assert.equal(winMoveBonus(400),0,'long games earn no move bonus, never a penalty');
+console.log('PASS: winning time and move bonuses reward faster, tighter games.');
 
 // Vegas: draw one allows a single pass through the stock, draw three allows three.
 const v1=newGame({seed:5,draw:1,vegas:true});for(let i=0;i<24;i++)assert(deal(v1));assert(!canRecycle(v1));assert(!deal(v1),'draw-one Vegas cannot recycle');
