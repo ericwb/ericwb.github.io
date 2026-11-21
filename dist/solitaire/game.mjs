@@ -186,7 +186,7 @@ for (const el of document.querySelectorAll?.("[data-face]") ?? []) {
   el.setAttribute("aria-hidden", "true");
   el.innerHTML = `<span class="mini-real">${face(id)}</span>`;
 }
-const DECKS = ["classic", "crimson", "deco", "four-color", "gold"];
+const DECKS = ["classic", "crimson", "deco", "gold"];
 // The Gold deck is a reward: it unlocks once the best standard score
 // reaches GOLD_SCORE.
 const GOLD_SCORE = 1500;
@@ -200,6 +200,9 @@ function showGoldLock() {
   if (!b) return;
   const locked = !goldUnlocked();
   b.classList.toggle("locked", locked);
+  b.dataset.tip = locked
+    ? `Locked. Reach a best score of ${GOLD_SCORE.toLocaleString()} in a standard game to unlock the Gold deck.`
+    : "";
   b.setAttribute("aria-disabled", String(locked));
   b.setAttribute(
     "aria-label",
@@ -211,6 +214,13 @@ function chooseDeck(deck, save = true) {
   if (!deckOpen(deck)) {
     message(`Reach a best score of ${GOLD_SCORE.toLocaleString()} to unlock the Gold deck.`);
     tone(250);
+    // Touch screens have no hover, so a tap shows the explanation for a moment.
+    const b = deckButtons().find((el) => el.dataset.deck === deck);
+    if (b) {
+      b.classList.add("tip-open");
+      clearTimeout(b.tipTimer);
+      b.tipTimer = setTimeout(() => b.classList.remove("tip-open"), 3500);
+    }
     return;
   }
   stage.dataset.deck = deck;
