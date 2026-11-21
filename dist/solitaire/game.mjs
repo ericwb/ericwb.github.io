@@ -7,7 +7,6 @@ import {
   hint,
   nextAutoFoundationMove,
   canRecycle,
-  isStuck,
   SUITS,
   RED,
   suit,
@@ -303,20 +302,27 @@ function render() {
       ? '<button class="slot label" data-deal>RECYCLE</button>'
       : slot("stock", 0, "");
   if (stockShown !== null) showStock(stockShown);
-  // The card under the top of the waste is drawn too, so a newly drawn card
-  // lands on it instead of on the pile's striped edge.
-  const under = game.waste.at(-2);
+  // Under the top card of the waste and each foundation, draw what lies
+  // beneath it (the next card, or the empty outline), so a card gliding onto
+  // the pile lands on what was there instead of on a gap.
+  const beneath = (pile, outline = "") => {
+    const under = pile.at(-2);
+    return under === undefined
+      ? `<div class="slot under" aria-hidden="true">${outline}</div>`
+      : `<div class="card under s${suit(under)} ${RED[suit(under)] ? "red" : ""}" aria-hidden="true">${face(under)}</div>`;
+  };
   $("waste").innerHTML = game.waste.length
-    ? deckDepth(game.waste.length) +
-      (under === undefined
-        ? ""
-        : `<div class="card under s${suit(under)} ${RED[suit(under)] ? "red" : ""}" aria-hidden="true">${face(under)}</div>`) +
-      card(game.waste.at(-1), { type: "waste" }, 0)
+    ? deckDepth(game.waste.length) + beneath(game.waste) + card(game.waste.at(-1), { type: "waste" }, 0)
     : slot("waste", 0);
   $("foundations").innerHTML = game.foundations
     .map(
       (pile, i) =>
-        `<div class="pile">${pile.length ? card(pile.at(-1), { type: "foundation", index: i }, pile.length - 1, `data-dest="foundation"`) : slot("foundation", i, SUITS[i])}</div>`,
+        `<div class="pile">${
+          pile.length
+            ? beneath(pile, SUITS[i]) +
+              card(pile.at(-1), { type: "foundation", index: i }, pile.length - 1, `data-dest="foundation"`)
+            : slot("foundation", i, SUITS[i])
+        }</div>`,
     )
     .join("");
   // Fan spacing grows with the cards so each index stays readable.
@@ -411,20 +417,6 @@ function glideRender(drawn = false) {
   render();
   glide(before, drawn);
 }
-function checkStuck() {
-  if (!game || game.won || !isStuck(game)) return;
-  paused = true;
-  render();
-  message("No moves left.");
-  showPanel(
-    "No more moves.",
-    game.vegas && !canRecycle(game) && !game.stock.length
-      ? "Nothing on the table or in the stock can be played, and the Vegas stock passes are used up. Undo to try another line, or deal a new game."
-      : "Nothing on the table or in the stock can be played. Undo to try another line, or deal a new game.",
-    "Deal a new game ↗",
-    { undo: true },
-  );
-}
 function tone(freq = 590) {
   try {
     audio ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -482,7 +474,6 @@ function afterMove(animate = true) {
   } else {
     if (animate) glideRender();
     else render();
-    if (!autoFinishing) checkStuck();
   }
 }
 function chime() {
@@ -636,7 +627,7 @@ function autoFinish() {
   };
   step();
 }
-function showPanel(title, copy, button, { undo = false } = {}) {
+function showPanel(title, copy, button) {
   $("overlay-title").textContent = title;
   $("overlay-title").hidden = !title;
   $("overlay-copy").textContent = copy;
@@ -646,8 +637,6 @@ function showPanel(title, copy, button, { undo = false } = {}) {
   if (kicker) kicker.hidden = !game;
   $("start").textContent = button;
   $("start").hidden = !game;
-  const back = $("panel-undo");
-  if (back) back.hidden = !undo;
   $("overlay").hidden = false;
   $("mode").hidden = !!game;
   showRecord();
@@ -841,7 +830,6 @@ $("board").addEventListener("click", (e) => {
             ? "Stock empty. Click to recycle."
             : "Stock empty. No passes left.",
       );
-      checkStuck();
     }
     return;
   }
@@ -1014,11 +1002,6 @@ $("hint").addEventListener("click", () => {
   }
 });
 $("auto-finish").addEventListener("click", autoFinish);
-$("panel-undo")?.addEventListener("click", () => {
-  $("overlay").hidden = true;
-  paused = false;
-  undoMove();
-});
 document.addEventListener("keydown", (e) => {
   if (celebration) {
     celebration.finish();
