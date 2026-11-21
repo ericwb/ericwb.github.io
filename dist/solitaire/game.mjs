@@ -895,16 +895,30 @@ $("board").addEventListener("pointermove", (e) => {
     selected = null;
     drag.cards[0].setPointerCapture?.(e.pointerId);
     for (const c of drag.cards) c.classList.add("dragging");
+    holdBoard();
   }
   e.preventDefault();
   for (const c of drag.cards) c.style.transform = `translate(${dx}px, ${dy}px)`;
 });
+// A card dragged past the edge of the felt would otherwise make the felt
+// scroll; hold it still while a drag (and the glide after it) is under way.
+let boardHold = 0;
+function holdBoard() {
+  clearTimeout(boardHold);
+  $("board").classList.add("holding");
+}
+function releaseBoard(after) {
+  clearTimeout(boardHold);
+  boardHold = setTimeout(() => $("board").classList.remove("holding"), after);
+}
 function endDrag(e, cancelled) {
   const d = drag;
   if (!d || e.pointerId !== d.id) return;
   drag = null;
   if (!d.moving) return;
   suppressClick = performance.now();
+  // Keep the felt from scrolling until the cards have glided home.
+  releaseBoard(GLIDE + 120);
   const piles = cancelled ? [] : dropTargets(d);
   const to = piles.find((p) => canMove(game, d.from, d.index, p)) ?? null;
   if (to && move(game, d.from, d.index, to)) {

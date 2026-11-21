@@ -83,3 +83,5 @@
 #overlay-title[hidden]~.mode{margin-top:0}
 @media(max-width:720px){#stage{container-type:inline-size}#stage:not(.arcade-is-fullscreen)>.board{--card-w:min(calc((100cqw - 40px)/7),92px);--card-h:calc(var(--card-w)*1.42);--gap:4px;padding:12px 8px}.top-piles,.tableau{min-width:0}}.card[data-type]{touch-action:none}.card.dragging{z-index:80!important;box-shadow:0 12px 24px #000a;cursor:grabbing;transition:none}
 @media(max-width:720px){#stage[data-arcade-fullscreen].arcade-fit:not(.arcade-is-fullscreen){width:auto!important;margin-left:0!important;margin-right:0!important}#stage>.board .card.back:after,#stage>.board .deal-back:after{font-size:calc(var(--card-w)*.36);inset:calc(var(--card-w)*.12)}#stage>.board .stock-count{font-size:calc(var(--card-w)*.2);padding:1px 4px}}
+.actions #message{position:absolute;width:1px;height:1px;min-width:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.actions .best{margin-left:auto}
+.board.holding{overflow:hidden}
