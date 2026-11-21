@@ -7,12 +7,14 @@ import {
   hint,
   targetFoundation,
   nextAutoFoundationMove,
+  canRecycle,
+  isStuck,
   SUITS,
   RED,
   suit,
   name,
   winTimeBonus,
-} from "./engine.mjs?v=time-score";
+} from "./engine.mjs?v=solitaire-vegas";
 import { face } from "./cards.mjs?v=solitaire-decks";
 const $ = (id) => document.getElementById(id);
 const stage = $("stage"),
@@ -54,6 +56,132 @@ try {
   best = Number(localStorage.getItem("solitaire-best")) || 0;
 } catch {}
 $("best").textContent = `BEST ${best.toLocaleString()}`;
+const clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+const money = (n) => (n < 0 ? `−$${(-n).toLocaleString()}` : `$${n.toLocaleString()}`);
+// Lifetime record, kept in this browser. A game counts as played from its
+// first move; leaving it unfinished (new deal, reload) ends the win streak.
+const tally = { played: 0, won: 0, streak: 0, bestStreak: 0, fastest: 0, inProgress: false };
+try {
+  Object.assign(tally, JSON.parse(localStorage.getItem("solitaire-stats")) || {});
+} catch {}
+function saveStats() {
+  try {
+    localStorage.setItem("solitaire-stats", JSON.stringify(tally));
+  } catch {}
+}
+if (tally.inProgress) {
+  tally.streak = 0;
+  tally.inProgress = false;
+  saveStats();
+}
+function countGame() {
+  if (!game || game.counted || game.preview) return;
+  game.counted = true;
+  tally.played++;
+  tally.inProgress = true;
+  saveStats();
+}
+function abandonGame() {
+  if (!game?.counted || game.won || !tally.inProgress) return;
+  tally.streak = 0;
+  tally.inProgress = false;
+  saveStats();
+}
+function recordWin() {
+  if (!game || game.preview) return;
+  countGame();
+  tally.won++;
+  tally.streak++;
+  tally.bestStreak = Math.max(tally.bestStreak, tally.streak);
+  tally.fastest = tally.fastest ? Math.min(tally.fastest, seconds) : seconds;
+  tally.inProgress = false;
+  saveStats();
+}
+// Vegas scoring: every deal costs $52 from a bank that carries over between
+// games, and every card on a foundation pays $5. `open` holds the current
+// game's winnings so a reload still pays them out.
+let scoring = "standard";
+const vegas = { bank: 0, open: 0 };
+try {
+  scoring = localStorage.getItem("solitaire-scoring") === "vegas" ? "vegas" : "standard";
+  Object.assign(vegas, JSON.parse(localStorage.getItem("solitaire-vegas")) || {});
+} catch {}
+vegas.bank += vegas.open;
+vegas.open = 0;
+function saveVegas() {
+  try {
+    localStorage.setItem("solitaire-vegas", JSON.stringify(vegas));
+  } catch {}
+}
+const vegasLive = () => game?.vegas && !game.preview && !game.settled;
+function syncVegas() {
+  if (!vegasLive()) return;
+  const open = 5 * game.foundations.reduce((n, pile) => n + pile.length, 0);
+  if (open !== vegas.open) {
+    vegas.open = open;
+    saveVegas();
+  }
+}
+function settleVegas() {
+  if (!vegasLive()) return;
+  syncVegas();
+  vegas.bank += vegas.open;
+  vegas.open = 0;
+  game.settled = true;
+  saveVegas();
+}
+function recordLine() {
+  const parts = [];
+  if (tally.played) {
+    parts.push(
+      `<span><b>${tally.played}</b> played</span>`,
+      `<span><b>${tally.won}</b> won (${Math.round((tally.won / tally.played) * 100)}%)</span>`,
+      `<span><b>${tally.streak}</b> streak</span>`,
+      `<span><b>${tally.bestStreak}</b> best streak</span>`,
+    );
+    if (tally.fastest) parts.push(`<span><b>${clock(tally.fastest)}</b> fastest</span>`);
+  }
+  if (scoring === "vegas" || game?.vegas)
+    parts.push(`<span><b>${money(vegas.bank + vegas.open)}</b> Vegas bank</span>`);
+  return parts.join("");
+}
+function showRecord() {
+  const el = $("record");
+  if (!el) return;
+  el.innerHTML = recordLine();
+  el.hidden = !el.innerHTML;
+}
+function scoringButtons() {
+  return [...($("scoring-choices")?.querySelectorAll?.("[data-scoring]") ?? [])];
+}
+function chooseScoring(mode, save = true) {
+  scoring = mode === "vegas" ? "vegas" : "standard";
+  for (const b of scoringButtons()) {
+    const on = b.dataset.scoring === scoring;
+    b.setAttribute("aria-checked", String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+  if (save)
+    try {
+      localStorage.setItem("solitaire-scoring", scoring);
+    } catch {}
+  if (!game) render();
+  showRecord();
+}
+$("scoring-choices")?.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-scoring]");
+  if (!b) return;
+  chooseScoring(b.dataset.scoring);
+  tone(620);
+});
+$("scoring-choices")?.addEventListener("keydown", (e) => {
+  if (!["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+  e.preventDefault();
+  chooseScoring(scoring === "vegas" ? "standard" : "vegas");
+  scoringButtons()
+    .find((b) => b.dataset.scoring === scoring)
+    ?.focus();
+});
 // Start-screen previews use the same card faces as the table, scaled down.
 for (const el of document.querySelectorAll?.("[data-face]") ?? []) {
   const id = Number(el.dataset.face);
@@ -101,7 +229,7 @@ $("deck-choices").addEventListener("keydown", (e) => {
     ?.focus();
 });
 function card(id, source, index, extra = "") {
-  return `<button class="card s${suit(id)} ${RED[suit(id)] ? "red" : ""} ${selected?.type === source?.type && selected?.pile === (source?.index ?? 0) && selected?.index === index ? "selected" : ""}" draggable="true" data-type="${source.type}" data-pile="${source.index ?? ""}" data-index="${index}" ${extra} aria-label="${name(id)}">${face(id)}</button>`;
+  return `<button class="card s${suit(id)} ${RED[suit(id)] ? "red" : ""} ${selected?.type === source?.type && selected?.pile === (source?.index ?? 0) && selected?.index === index ? "selected" : ""}" draggable="true" data-id="${id}" data-type="${source.type}" data-pile="${source.index ?? ""}" data-index="${index}" ${extra} aria-label="${name(id)}">${face(id)}</button>`;
 }
 function slot(type, index, text = "") {
   return `<button class="slot" data-dest="${type}" data-pile="${index}" aria-label="Empty ${type} ${index + 1}">${text}</button>`;
@@ -151,7 +279,13 @@ if (typeof ResizeObserver === "function" && $("tableau"))
     }
   }).observe($("tableau"));
 function render() {
-  $("score").textContent = game?.score.toLocaleString() || "0";
+  syncVegas();
+  const showVegas = game ? game.vegas : scoring === "vegas";
+  $("score").textContent = showVegas
+    ? money(vegas.bank + vegas.open)
+    : game?.score.toLocaleString() || "0";
+  const label = $("score-label");
+  if (label) label.textContent = showVegas ? "BANK" : "SCORE";
   $("moves").textContent = game?.moves || "0";
   $("time").textContent =
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -167,12 +301,18 @@ function render() {
   }
   $("stock").innerHTML = game.stock.length
     ? `${deckDepth(game.stock.length)}<button class="card back" data-deal aria-label="Draw from stock"></button><span class="stock-count">${game.stock.length}</span>`
-    : game.waste.length
+    : canRecycle(game)
       ? '<button class="slot label" data-deal>RECYCLE</button>'
       : slot("stock", 0, "");
   if (stockShown !== null) showStock(stockShown);
+  // The card under the top of the waste is drawn too, so a newly drawn card
+  // lands on it instead of on the pile's striped edge.
+  const under = game.waste.at(-2);
   $("waste").innerHTML = game.waste.length
     ? deckDepth(game.waste.length) +
+      (under === undefined
+        ? ""
+        : `<div class="card under s${suit(under)} ${RED[suit(under)] ? "red" : ""}" aria-hidden="true">${face(under)}</div>`) +
       card(game.waste.at(-1), { type: "waste" }, 0)
     : slot("waste", 0);
   $("foundations").innerHTML = game.foundations
@@ -210,13 +350,82 @@ function render() {
                         j,
                         `style="top:${y}px;z-index:${j + 1}" data-dest="tableau"`,
                       )
-                    : `<div class="card back" style="top:${y}px;z-index:${j + 1}" aria-label="Face-down card"></div>`;
+                    : `<div class="card back" data-id="${c.id}" style="top:${y}px;z-index:${j + 1}" aria-label="Face-down card"></div>`;
                 })
                 .join("")
             : slot("tableau", i, "K")
         }</div>`,
     )
     .join("");
+}
+// Gliding moves: note where every card sits before the table re-renders, then
+// slide each one from its old spot to its new one. Newly revealed cards turn
+// over, and after a draw the new waste card flies off the stock.
+const GLIDE = 190;
+function snapshot() {
+  const seen = new Map();
+  for (const el of $("board").querySelectorAll?.("[data-id]") ?? [])
+    seen.set(el.dataset.id, { rect: el.getBoundingClientRect(), back: el.classList.contains("back") });
+  return { seen, stock: $("stock").querySelector?.(".card")?.getBoundingClientRect() };
+}
+function glide(before, drawn) {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  for (const el of $("board").querySelectorAll?.("[data-id]") ?? []) {
+    if (!el.animate) return;
+    const was = before.seen.get(el.dataset.id),
+      from = was?.rect ?? (drawn && el.closest("#waste") ? before.stock : null);
+    if (!from) continue;
+    const now = el.getBoundingClientRect(),
+      dx = from.left - now.left,
+      dy = from.top - now.top,
+      turn = (!was || was.back) && !el.classList.contains("back");
+    if (Math.abs(dx) + Math.abs(dy) < 1 && !turn) continue;
+    const ease = "cubic-bezier(.2,.7,.3,1)";
+    if (!turn) {
+      el.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px)`, zIndex: 60 },
+          { transform: "none", zIndex: 60 },
+        ],
+        { duration: GLIDE, easing: ease },
+      );
+      continue;
+    }
+    const cover = document.createElement("span");
+    cover.className = "deal-back";
+    el.append(cover);
+    const options = { duration: GLIDE + 80, easing: ease };
+    el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px)`, zIndex: 60 },
+        { transform: `translate(${dx / 2}px, ${dy / 2}px) scaleX(0)`, zIndex: 60 },
+        { transform: "none", zIndex: 60 },
+      ],
+      options,
+    );
+    cover
+      .animate([{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], options)
+      .finished.then(() => cover.remove(), () => cover.remove());
+  }
+}
+function glideRender(drawn = false) {
+  const before = snapshot();
+  render();
+  glide(before, drawn);
+}
+function checkStuck() {
+  if (!game || game.won || !isStuck(game)) return;
+  paused = true;
+  render();
+  message("No moves left.");
+  showPanel(
+    "No more moves.",
+    game.vegas && !canRecycle(game) && !game.stock.length
+      ? "Nothing on the table or in the stock can be played, and the Vegas stock passes are used up. Undo to try another line, or deal a new game."
+      : "Nothing on the table or in the stock can be played. Undo to try another line, or deal a new game.",
+    "Deal a new game ↗",
+    { undo: true },
+  );
 }
 function tone(freq = 590) {
   try {
@@ -247,27 +456,37 @@ function score() {
 function formattedTime() {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
-function afterMove() {
+function afterMove(animate = true) {
   selected = null;
   lastCardClick = null;
+  countGame();
   tone(720);
   if (game.won) {
-    const bonus = winTimeBonus(seconds);
-    game.score += bonus;
-    score();
+    let summary;
+    recordWin();
+    if (game.vegas) {
+      settleVegas();
+      summary = `All four suits reached King in ${formattedTime()}. The deal cost $52 and paid $260 back. Bank: ${money(vegas.bank)}.`;
+    } else {
+      const bonus = winTimeBonus(seconds);
+      game.score += bonus;
+      score();
+      summary = `All four suits reached King in ${formattedTime()}. Time bonus: +${bonus.toLocaleString()}. Final score: ${game.score.toLocaleString()}.`;
+    }
     paused = true;
-    render();
+    if (animate) glideRender();
+    else render();
     message("You won!");
     const wonGame = game;
     celebrateWin(() => {
       if (game !== wonGame) return;
-      showPanel(
-        "You cleared the table.",
-        `All four suits reached King in ${formattedTime()}. Time bonus: +${bonus.toLocaleString()}. Final score: ${game.score.toLocaleString()}.`,
-        "Play again ↗",
-      );
+      showPanel("You cleared the table.", summary, "Play again ↗");
     });
-  } else render();
+  } else {
+    if (animate) glideRender();
+    else render();
+    if (!autoFinishing) checkStuck();
+  }
 }
 function chime() {
   [660, 880, 1046, 1318].forEach((freq, i) =>
@@ -421,19 +640,33 @@ function autoFinish() {
   };
   step();
 }
-function showPanel(title, copy, button) {
+function showPanel(title, copy, button, { undo = false } = {}) {
   $("overlay-title").textContent = title;
+  $("overlay-title").hidden = !title;
   $("overlay-copy").textContent = copy;
+  $("overlay-copy").hidden = !copy;
+  // The start screen is just the record and the choices.
+  const kicker = $("overlay-kicker");
+  if (kicker) kicker.hidden = !game;
   $("start").textContent = button;
   $("start").hidden = !game;
+  const back = $("panel-undo");
+  if (back) back.hidden = !undo;
   $("overlay").hidden = false;
   $("mode").hidden = !!game;
-  $("overlay-tip").hidden = !!game;
+  showRecord();
 }
-function start(draw = drawRule) {
+function start(draw = drawRule, { preview = false } = {}) {
   stopCelebration();
+  abandonGame();
+  settleVegas();
   drawRule = draw;
-  game = newGame({ draw });
+  game = newGame({ draw, vegas: scoring === "vegas" && !preview });
+  game.preview = preview;
+  if (game.vegas) {
+    vegas.bank -= 52;
+    saveVegas();
+  }
   paused = false;
   seconds = 0;
   selected = null;
@@ -601,13 +834,17 @@ $("board").addEventListener("click", (e) => {
     lastCardClick = null;
     if (deal(game)) {
       selected = null;
-      render();
+      countGame();
+      glideRender(true);
       tone(450);
       message(
         game.stock.length
           ? "Drew from stock."
-          : "Stock empty. Click to recycle.",
+          : canRecycle(game)
+            ? "Stock empty. Click to recycle."
+            : "Stock empty. No passes left.",
       );
+      checkStuck();
     }
     return;
   }
@@ -645,21 +882,23 @@ $("board").addEventListener("drop", (e) => {
   e.preventDefault();
   if (!game || paused || autoFinishing || !dragged) return;
   const to = destination(e.target.closest("[data-dest]"));
-  if (to && move(game, dragged.from, dragged.index, to)) afterMove();
+  if (to && move(game, dragged.from, dragged.index, to)) afterMove(false);
   dragged = null;
 });
 $("board").addEventListener("dragend", () => (dragged = null));
 $("new-game").addEventListener("click", () => {
   stopCelebration();
   finishDeal();
+  abandonGame();
+  settleVegas();
   autoFinishing = false;
   game = null;
   selected = null;
   lastCardClick = null;
   paused = false;
   showPanel(
-    "Make your move.",
-    "Build each suit from Ace to King. Stack alternating colors in descending order. Clear all four foundations to win.",
+    "",
+    "",
     "Deal a new game ↗",
   );
   render();
@@ -667,15 +906,15 @@ $("new-game").addEventListener("click", () => {
 $("start").addEventListener("click", () => start());
 $("draw-one").addEventListener("click", () => start(1));
 $("draw-three").addEventListener("click", () => start(3));
-$("undo").addEventListener("click", () => {
-  if (!paused && undo(game)) {
-    selected = null;
-    lastCardClick = null;
-    render();
-    message("Last move undone.");
-    tone(350);
-  }
-});
+function undoMove() {
+  if (paused || !game || !undo(game)) return;
+  selected = null;
+  lastCardClick = null;
+  glideRender();
+  message("Last move undone.");
+  tone(350);
+}
+$("undo").addEventListener("click", undoMove);
 $("hint").addEventListener("click", () => {
   const h = hint(game);
   if (!h) {
@@ -695,6 +934,11 @@ $("hint").addEventListener("click", () => {
   }
 });
 $("auto-finish").addEventListener("click", autoFinish);
+$("panel-undo")?.addEventListener("click", () => {
+  $("overlay").hidden = true;
+  paused = false;
+  undoMove();
+});
 document.addEventListener("keydown", (e) => {
   if (celebration) {
     celebration.finish();
@@ -714,11 +958,12 @@ setInterval(() => {
       `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }
 }, 1000);
+chooseScoring(scoring, false);
 render();
 // Preview the win animation: open /solitaire/?win for a table one move from
 // winning. Move the King of Clubs to its foundation (or press A) to finish.
 if (new URLSearchParams(globalThis.location?.search).has("win")) {
-  start(1);
+  start(1, { preview: true });
   finishDeal();
   game.stock = [];
   game.foundations = [0, 1, 2, 3].map((s) =>

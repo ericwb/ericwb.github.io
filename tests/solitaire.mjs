@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {newGame,valid,rank,suit,canMove,deal,move,undo,hint,targetFoundation,nextAutoFoundationMove,winTimeBonus} from '../dist/solitaire/engine.mjs';
+import {newGame,valid,rank,suit,canMove,deal,move,undo,hint,targetFoundation,nextAutoFoundationMove,winTimeBonus,canRecycle,isStuck} from '../dist/solitaire/engine.mjs';
 import {face} from '../dist/solitaire/cards.mjs';
 for(const r of [2,3,4,5,6,7,8,9,10])assert.equal((face(r-1).match(/class="face-pip/g)||[]).length,r);
 for(const r of [11,12,13])assert.match(face(r-1),/class="court-art"/);
@@ -37,3 +37,18 @@ assert(winTimeBonus(60)>winTimeBonus(300),'faster wins earn more points');
 assert(winTimeBonus(300)>winTimeBonus(600),'time bonus continues to fall with longer play');
 assert.equal(winTimeBonus(0),winTimeBonus(30),'near-instant wins have a capped bonus');
 console.log('PASS: winning time bonus rewards faster games.');
+
+// Vegas: draw one allows a single pass through the stock, draw three allows three.
+const v1=newGame({seed:5,draw:1,vegas:true});for(let i=0;i<24;i++)assert(deal(v1));assert(!canRecycle(v1));assert(!deal(v1),'draw-one Vegas cannot recycle');
+const v3=newGame({seed:5,draw:3,vegas:true});for(let pass=0;pass<3;pass++){for(let i=0;i<8;i++)assert(deal(v3));if(pass<2)assert(deal(v3),'draw-three Vegas recycles twice');}
+assert(!deal(v3),'no fourth pass');assert.equal(v3.passes,2);
+const free=newGame({seed:5,draw:1});for(let i=0;i<24;i++)deal(free);for(let i=0;i<5;i++){assert(deal(free));for(let k=0;k<24;k++)deal(free);}
+console.log('PASS: Vegas stock pass limits.');
+// Stuck: a fresh deal is never stuck; a table with nothing playable is.
+for(const seed of [1,2,3,4,5])assert(!isStuck(newGame({seed})));
+const st=newGame({seed:9});st.stock=[];st.waste=[];st.foundations=[[],[],[],[]];st.tableau=Array.from({length:7},()=>[]);
+st.tableau[0]=[{id:0,up:false},{id:5,up:true}];st.tableau[1]=[{id:13,up:false},{id:31,up:true}];
+assert(isStuck(st),'6♠ and 6♣ with nothing to play are stuck');
+st.waste=[13+4];assert(!isStuck(st),'5♥ in the waste goes onto 6♠');
+st.waste=[];st.stock=[12];assert(!isStuck(st),'a King still in the stock can reach an empty column');
+console.log('PASS: stuck detection.');

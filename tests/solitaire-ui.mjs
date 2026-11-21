@@ -11,7 +11,7 @@ function element(id) {
     click() { listeners.click?.({ target: this }); },
   };
 }
-for (const id of ['best','score','moves','time','undo','hint','auto-finish','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','overlay-tip','start','overlay','mode','draw-one','draw-three','board','new-game','stage','actions','stats','deck-choices'])
+for (const id of ['best','score','moves','time','undo','hint','auto-finish','stock','waste','foundations','tableau','message','overlay-title','overlay-copy','start','overlay','mode','draw-one','draw-three','board','new-game','stage','actions','stats','deck-choices','record','panel-undo','scoring-choices','score-label'])
   elements.set(id, element(id));
 const stage = elements.get('stage'), actions = elements.get('actions'), stats = elements.get('stats');
 const actionsHome = { insertBefore(node) { node.parentNode = this; } };
@@ -104,3 +104,28 @@ elements.get('deck-choices').listeners.click({ target: deckChoice('bogus') });
 assert.equal(stage.dataset.deck, 'four-color', 'unknown decks are ignored');
 console.log('PASS: deck choice.');
 console.log('PASS: illustrated draw rules, clean setup felt, fullscreen controls, foundation move and pile depth.');
+const saved = {};
+globalThis.localStorage.setItem = (key, value) => { saved[key] = value; };
+const choice = (scoring) => ({ dataset: { scoring }, closest() { return this; } });
+elements.get('scoring-choices').listeners.click({ target: choice('vegas') });
+assert.equal(saved['solitaire-scoring'], 'vegas', 'the scoring choice is remembered');
+elements.get('draw-one').click();
+assert.equal(elements.get('score-label').textContent, 'BANK');
+assert.equal(elements.get('score').textContent, '−$52', 'a Vegas deal costs $52 from the bank');
+assert.equal(JSON.parse(saved['solitaire-vegas']).bank, -52);
+boardClick({ target: { dataset: { deal: '' }, closest() { return this; } } });
+let record = JSON.parse(saved['solitaire-stats']);
+assert.equal(record.played, 3, 'games count as played from their first move or draw');
+assert.equal(record.inProgress, true);
+elements.get('new-game').click();
+record = JSON.parse(saved['solitaire-stats']);
+assert.equal(record.inProgress, false, 'leaving a game unfinished ends it');
+assert.equal(record.streak, 0);
+assert.match(elements.get('record').innerHTML, /<b>3<\/b> played/);
+assert.match(elements.get('record').innerHTML, /−\$52<\/b> Vegas bank/);
+elements.get('scoring-choices').listeners.click({ target: choice('standard') });
+elements.get('draw-one').click();
+assert.equal(elements.get('score-label').textContent, 'SCORE');
+assert.equal(elements.get('score').textContent, '0', 'standard games do not touch the bank');
+assert.equal(JSON.parse(saved['solitaire-vegas']).bank, -52);
+console.log('PASS: stats record and Vegas bank.');
