@@ -247,7 +247,8 @@ function deckDepth(count) {
 }
 // Show the stock holding `count` cards while the deal is still taking them.
 // render() keeps showing that count until finishDeal() clears it.
-let stockShown = null;
+let stockShown = null,
+  wasteBeneath = null;
 function showStock(count) {
   stockShown = count;
   const pile = $("stock");
@@ -275,6 +276,18 @@ if (typeof ResizeObserver === "function" && $("tableau"))
       render();
     }
   }).observe($("tableau"));
+function beneathCard(under, outline = "") {
+  return under === undefined
+    ? `<div class="slot under" aria-hidden="true">${outline}</div>`
+    : `<div class="card under s${suit(under)} ${RED[suit(under)] ? "red" : ""}" aria-hidden="true">${face(under)}</div>`;
+}
+function renderWaste() {
+  $("waste").innerHTML = game.waste.length
+    ? deckDepth(wasteBeneath ? wasteBeneath.count : game.waste.length) +
+      beneathCard(wasteBeneath ? wasteBeneath.id : game.waste.at(-2)) +
+      card(game.waste.at(-1), { type: "waste" }, 0)
+    : slot("waste", 0);
+}
 function render() {
   syncVegas();
   const showVegas = game ? game.vegas : scoring === "vegas";
@@ -305,15 +318,8 @@ function render() {
   // Under the top card of the waste and each foundation, draw what lies
   // beneath it (the next card, or the empty outline), so a card gliding onto
   // the pile lands on what was there instead of on a gap.
-  const beneath = (pile, outline = "") => {
-    const under = pile.at(-2);
-    return under === undefined
-      ? `<div class="slot under" aria-hidden="true">${outline}</div>`
-      : `<div class="card under s${suit(under)} ${RED[suit(under)] ? "red" : ""}" aria-hidden="true">${face(under)}</div>`;
-  };
-  $("waste").innerHTML = game.waste.length
-    ? deckDepth(game.waste.length) + beneath(game.waste) + card(game.waste.at(-1), { type: "waste" }, 0)
-    : slot("waste", 0);
+  const beneath = (pile, outline) => beneathCard(pile.at(-2), outline);
+  renderWaste();
   $("foundations").innerHTML = game.foundations
     .map(
       (pile, i) =>
@@ -818,10 +824,26 @@ $("board").addEventListener("click", (e) => {
   const el = e.target.closest("[data-deal],[data-type],[data-dest]");
   if (!el) return;
   if (el.dataset.deal !== undefined) {
+    const before = { id: game.waste.at(-1), count: game.waste.length };
     if (deal(game)) {
       selected = null;
       countGame();
+      // While the drawn card glides in, the waste shows the pile as it was
+      // before the draw (its top card and its edge), never the other cards
+      // just drawn with it; once it lands, the pile is drawn as it now is.
+      const glides =
+        typeof requestAnimationFrame === "function" &&
+        !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (glides) wasteBeneath = before;
       glideRender(true);
+      wasteBeneath = null;
+      if (glides) {
+        const drawnGame = game,
+          top = game.waste.at(-1);
+        setTimeout(() => {
+          if (!drag && game === drawnGame && game.waste.at(-1) === top) renderWaste();
+        }, GLIDE + 140);
+      }
       tone(450);
       message(
         game.stock.length
@@ -884,6 +906,9 @@ $("board").addEventListener("pointermove", (e) => {
     drag.cards[0].setPointerCapture?.(e.pointerId);
     for (const c of drag.cards) c.classList.add("dragging");
     holdBoard();
+    // Lifting the waste card uncovers the real next card.
+    const under = drag.from.type === "waste" && $("waste").querySelector(".under");
+    if (under) under.outerHTML = beneathCard(game.waste.at(-2));
   }
   e.preventDefault();
   for (const c of drag.cards) c.style.transform = `translate(${dx}px, ${dy}px)`;
