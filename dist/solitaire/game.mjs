@@ -186,12 +186,33 @@ for (const el of document.querySelectorAll?.("[data-face]") ?? []) {
   el.setAttribute("aria-hidden", "true");
   el.innerHTML = `<span class="mini-real">${face(id)}</span>`;
 }
-const DECKS = ["classic", "crimson", "deco", "four-color"];
+const DECKS = ["classic", "crimson", "deco", "four-color", "gold"];
+// The Gold deck is a reward: it unlocks once the best standard score
+// reaches GOLD_SCORE.
+const GOLD_SCORE = 1500;
+const goldUnlocked = () => best >= GOLD_SCORE;
+const deckOpen = (deck) => deck !== "gold" || goldUnlocked();
 function deckButtons() {
   return [...($("deck-choices").querySelectorAll?.("[data-deck]") ?? [])];
 }
+function showGoldLock() {
+  const b = deckButtons().find((el) => el.dataset.deck === "gold");
+  if (!b) return;
+  const locked = !goldUnlocked();
+  b.classList.toggle("locked", locked);
+  b.setAttribute("aria-disabled", String(locked));
+  b.setAttribute(
+    "aria-label",
+    locked ? `Gold deck, locked until your best score reaches ${GOLD_SCORE.toLocaleString()}` : "Gold deck",
+  );
+}
 function chooseDeck(deck, save = true) {
   if (!DECKS.includes(deck)) return;
+  if (!deckOpen(deck)) {
+    message(`Reach a best score of ${GOLD_SCORE.toLocaleString()} to unlock the Gold deck.`);
+    tone(250);
+    return;
+  }
   stage.dataset.deck = deck;
   for (const b of deckButtons()) {
     const on = b.dataset.deck === deck;
@@ -207,10 +228,12 @@ let savedDeck = null;
 try {
   savedDeck = localStorage.getItem("solitaire-deck");
 } catch {}
-chooseDeck(DECKS.includes(savedDeck) ? savedDeck : "classic", false);
+showGoldLock();
+chooseDeck(DECKS.includes(savedDeck) && deckOpen(savedDeck) ? savedDeck : "classic", false);
 $("deck-choices").addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-deck]");
   if (!b) return;
+  if (!deckOpen(b.dataset.deck)) return chooseDeck(b.dataset.deck);
   chooseDeck(b.dataset.deck);
   tone(620);
 });
@@ -218,8 +241,9 @@ $("deck-choices").addEventListener("keydown", (e) => {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
   if (!step) return;
   e.preventDefault();
-  const at = DECKS.indexOf(stage.dataset.deck);
-  const next = DECKS[(at + step + DECKS.length) % DECKS.length];
+  const open = DECKS.filter(deckOpen);
+  const at = open.indexOf(stage.dataset.deck);
+  const next = open[(at + step + open.length) % open.length];
   chooseDeck(next);
   deckButtons()
     .find((b) => b.dataset.deck === next)
@@ -531,10 +555,15 @@ function afterMove(animate = true) {
       settleVegas();
       summary = `All four suits reached King in ${formattedTime()}. The deal cost $52 and paid $260 back. Bank: ${money(vegas.bank)}.`;
     } else {
-      const bonus = winTimeBonus(seconds);
+      const bonus = winTimeBonus(seconds),
+        hadGold = goldUnlocked();
       game.score += bonus;
-      score();
+      if (!game.preview) score();
       summary = `All four suits reached King in ${formattedTime()}. Time bonus: +${bonus.toLocaleString()}. Final score: ${game.score.toLocaleString()}.`;
+      if (!hadGold && goldUnlocked()) {
+        showGoldLock();
+        summary += " You unlocked the Gold deck. Choose it when you deal your next game.";
+      }
     }
     paused = true;
     if (animate) glideRender();
