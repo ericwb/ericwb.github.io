@@ -50,6 +50,19 @@ const BLOOM_WAVE = 1300, // one ripple across the table
   BLOOM_NOTES = [523, 587, 659, 784, 880, 1046, 1175, 1318, 1568, 1760, 2093, 2349, 2637],
   BLOOM_GILD = 700, // how long each card or slot glows
   BLOOM_TOTAL = (BLOOM_SWEEPS - 1) * BLOOM_GAP + BLOOM_WAVE + BLOOM_GILD;
+// Scores saved under an older scoring scheme are cleared once. Bump
+// SCORE_VERSION whenever scoring changes so every player starts fresh; deck
+// and scoring choices are kept.
+const SCORE_VERSION = 2;
+let scoresReset = false;
+try {
+  if (Number(localStorage.getItem("solitaire-score-version")) < SCORE_VERSION) {
+    const keys = ["solitaire-best", "solitaire-stats", "solitaire-vegas"];
+    scoresReset = keys.some((key) => localStorage.getItem(key) !== null);
+    for (const key of keys) localStorage.removeItem(key);
+    localStorage.setItem("solitaire-score-version", String(SCORE_VERSION));
+  }
+} catch {}
 try {
   best = Number(localStorage.getItem("solitaire-best")) || 0;
 } catch {}
@@ -564,7 +577,8 @@ function afterMove(animate = true) {
   countGame();
   sfx.place();
   if (game.won) {
-    let summary;
+    let summary,
+      unlocked = [];
     recordWin();
     if (game.vegas) {
       settleVegas();
@@ -576,13 +590,8 @@ function afterMove(animate = true) {
       game.score += bonus + moveBonus;
       if (!game.preview) score();
       summary = `All four suits reached King in ${formattedTime()} and ${game.moves} moves. Time bonus: +${bonus.toLocaleString()}. Move bonus: +${moveBonus.toLocaleString()}. Final score: ${game.score.toLocaleString()}.`;
-      const unlocked = DECKS.filter((deck) => deckOpen(deck) && !wasOpen.includes(deck));
-      if (unlocked.length) {
-        showDeckLocks();
-        const names = unlocked.map((deck) => DECK_NAMES[deck]);
-        const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
-        summary += ` You unlocked the ${list} deck${names.length > 1 ? "s" : ""}. Choose ${names.length > 1 ? "one" : "it"} when you deal your next game.`;
-      }
+      unlocked = DECKS.filter((deck) => deckOpen(deck) && !wasOpen.includes(deck));
+      if (unlocked.length) showDeckLocks();
     }
     paused = true;
     if (animate) glideRender();
@@ -592,6 +601,7 @@ function afterMove(animate = true) {
     celebrateWin(() => {
       if (game !== wonGame) return;
       showPanel("You cleared the table.", summary, "Play again ↗");
+      showUnlocked(unlocked);
     });
   } else {
     if (animate) glideRender();
@@ -749,7 +759,42 @@ function autoFinish() {
   };
   step();
 }
+// A win that unlocks decks shows them on the win panel; tapping one picks it
+// for the next game.
+function showUnlocked(decks) {
+  const box = $("unlock");
+  if (!box) return;
+  box.hidden = !decks.length;
+  if (!decks.length) return;
+  const king = `<span class="mini-face s3"><span class="mini-real">${face(51)}</span></span>`;
+  box.innerHTML =
+    `<p class="unlock-title">You unlocked ${decks.length > 1 ? "new decks" : "a new deck"}!</p><div class="unlock-decks" style="--count:${decks.length}">` +
+    decks
+      .map(
+        (deck, i) =>
+          `<button class="unlock-deck" type="button" data-deck="${deck}" aria-pressed="false" style="--pop-delay:${i * 140}ms">` +
+          `<span class="deck-swatch" aria-hidden="true"><span class="mini-back"></span>${king}</span>` +
+          `<strong>${DECK_NAMES[deck]}</strong><small>Use next game</small></button>`,
+      )
+      .join("") +
+    "</div>";
+}
+$("unlock")?.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-deck]");
+  if (!b || !deckOpen(b.dataset.deck)) return;
+  chooseDeck(b.dataset.deck);
+  tone(620);
+  for (const other of $("unlock").querySelectorAll("[data-deck]")) {
+    const on = other === b;
+    other.setAttribute("aria-pressed", String(on));
+    other.querySelector("small").textContent = on ? "Selected ✓" : "Use next game";
+  }
+});
 function showPanel(title, copy, button) {
+  const box = $("unlock");
+  if (box) box.hidden = true;
+  const notice = $("notice");
+  if (notice) notice.hidden = true;
   $("overlay-title").textContent = title;
   $("overlay-title").hidden = !title;
   $("overlay-copy").textContent = copy;
@@ -1230,6 +1275,10 @@ setInterval(() => {
 }, 1000);
 chooseScoring(scoring, false);
 render();
+if (scoresReset && $("notice")) {
+  $("notice").textContent = "Scoring has changed, so your best score, stats and Vegas bank have been reset.";
+  $("notice").hidden = false;
+}
 // Preview the win animation: open /solitaire/?win for a table one move from
 // winning. Move the King of Clubs to its foundation (or press A) to finish.
 if (new URLSearchParams(globalThis.location?.search).has("win")) {

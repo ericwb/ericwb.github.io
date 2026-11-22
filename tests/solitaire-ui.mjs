@@ -32,7 +32,7 @@ globalThis.document = {
   addEventListener() {},
 };
 globalThis.window = {};
-globalThis.localStorage = { getItem(key) { return key === 'solitaire-best' ? '1200' : null; }, setItem() {} };
+globalThis.localStorage = { getItem(key) { return { 'solitaire-best': '1200', 'solitaire-score-version': '2' }[key] ?? null; }, setItem() {}, removeItem() {} };
 globalThis.setInterval = () => 0;
 const oldRandom = Math.random;
 Math.random = () => 1 / 2 ** 32; // Seed 1 has A♦ face-up in column 2.
