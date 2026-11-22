@@ -188,32 +188,36 @@ for (const el of document.querySelectorAll?.("[data-face]") ?? []) {
   el.innerHTML = `<span class="mini-real">${face(id)}</span>`;
 }
 const DECKS = ["classic", "crimson", "deco", "gold"];
-// The Gold deck is a reward: it unlocks once the best standard score
-// reaches GOLD_SCORE.
-const GOLD_SCORE = 2000;
-const goldUnlocked = () => best >= GOLD_SCORE;
-const deckOpen = (deck) => deck !== "gold" || goldUnlocked();
+// Decks past Classic are rewards: each unlocks once the best standard score
+// reaches its target.
+const DECK_UNLOCK = { crimson: 1000, deco: 1500, gold: 2000 };
+const DECK_NAMES = { classic: "Classic", crimson: "Crimson", deco: "Deco", gold: "Gold" };
+const deckOpen = (deck) => best >= (DECK_UNLOCK[deck] ?? 0);
+const lockText = (deck) =>
+  `Reach a best score of ${DECK_UNLOCK[deck].toLocaleString()} in a standard game to unlock the ${DECK_NAMES[deck]} deck.`;
 function deckButtons() {
   return [...($("deck-choices").querySelectorAll?.("[data-deck]") ?? [])];
 }
-function showGoldLock() {
-  const b = deckButtons().find((el) => el.dataset.deck === "gold");
-  if (!b) return;
-  const locked = !goldUnlocked();
-  b.classList.toggle("locked", locked);
-  b.dataset.tip = locked
-    ? `Locked. Reach a best score of ${GOLD_SCORE.toLocaleString()} in a standard game to unlock the Gold deck.`
-    : "";
-  b.setAttribute("aria-disabled", String(locked));
-  b.setAttribute(
-    "aria-label",
-    locked ? `Gold deck, locked until your best score reaches ${GOLD_SCORE.toLocaleString()}` : "Gold deck",
-  );
+function showDeckLocks() {
+  for (const b of deckButtons()) {
+    const deck = b.dataset.deck;
+    if (!DECK_UNLOCK[deck]) continue;
+    const locked = !deckOpen(deck);
+    b.classList.toggle("locked", locked);
+    b.dataset.tip = locked ? `Locked. ${lockText(deck)}` : "";
+    b.setAttribute("aria-disabled", String(locked));
+    b.setAttribute(
+      "aria-label",
+      locked
+        ? `${DECK_NAMES[deck]} deck, locked until your best score reaches ${DECK_UNLOCK[deck].toLocaleString()}`
+        : `${DECK_NAMES[deck]} deck`,
+    );
+  }
 }
 function chooseDeck(deck, save = true) {
   if (!DECKS.includes(deck)) return;
   if (!deckOpen(deck)) {
-    message(`Reach a best score of ${GOLD_SCORE.toLocaleString()} to unlock the Gold deck.`);
+    message(lockText(deck));
     tone(250);
     // Touch screens have no hover, so a tap shows the explanation for a moment.
     const b = deckButtons().find((el) => el.dataset.deck === deck);
@@ -239,7 +243,7 @@ let savedDeck = null;
 try {
   savedDeck = localStorage.getItem("solitaire-deck");
 } catch {}
-showGoldLock();
+showDeckLocks();
 chooseDeck(DECKS.includes(savedDeck) && deckOpen(savedDeck) ? savedDeck : "classic", false);
 $("deck-choices").addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-deck]");
@@ -568,13 +572,16 @@ function afterMove(animate = true) {
     } else {
       const bonus = winTimeBonus(seconds),
         moveBonus = winMoveBonus(game.moves),
-        hadGold = goldUnlocked();
+        wasOpen = DECKS.filter(deckOpen);
       game.score += bonus + moveBonus;
       if (!game.preview) score();
       summary = `All four suits reached King in ${formattedTime()} and ${game.moves} moves. Time bonus: +${bonus.toLocaleString()}. Move bonus: +${moveBonus.toLocaleString()}. Final score: ${game.score.toLocaleString()}.`;
-      if (!hadGold && goldUnlocked()) {
-        showGoldLock();
-        summary += " You unlocked the Gold deck. Choose it when you deal your next game.";
+      const unlocked = DECKS.filter((deck) => deckOpen(deck) && !wasOpen.includes(deck));
+      if (unlocked.length) {
+        showDeckLocks();
+        const names = unlocked.map((deck) => DECK_NAMES[deck]);
+        const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+        summary += ` You unlocked the ${list} deck${names.length > 1 ? "s" : ""}. Choose ${names.length > 1 ? "one" : "it"} when you deal your next game.`;
       }
     }
     paused = true;

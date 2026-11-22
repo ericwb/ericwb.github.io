@@ -32,7 +32,7 @@ globalThis.document = {
   addEventListener() {},
 };
 globalThis.window = {};
-globalThis.localStorage = { getItem() { return null; }, setItem() {} };
+globalThis.localStorage = { getItem(key) { return key === 'solitaire-best' ? '1200' : null; }, setItem() {} };
 globalThis.setInterval = () => 0;
 const oldRandom = Math.random;
 Math.random = () => 1 / 2 ** 32; // Seed 1 has A♦ face-up in column 2.
@@ -72,7 +72,7 @@ boardClick({ target: card() }); // A double tap sends the Ace to its foundation.
 assert.match(elements.get('foundations').innerHTML, /aria-label="A♦"/);
 assert.equal(elements.get('moves').textContent, 1);
 assert.equal(elements.get('score').textContent, '15');
-assert.equal(elements.get('best').textContent, 'BEST 0', 'best score is updated only after a win');
+assert.equal(elements.get('best').textContent, 'BEST 1,200', 'best score is updated only after a win');
 boardClick({ target: { dataset: { deal: '' }, closest() { return this; } } });
 assert.match(elements.get('stock').innerHTML, /stock-count">23</);
 assert.doesNotMatch(elements.get('waste').innerHTML, /deck-depth/);
@@ -105,9 +105,12 @@ elements.get('deck-choices').listeners.click({ target: deckChoice('four-color') 
 assert.equal(stage.dataset.deck, 'crimson', 'the retired four-color deck is ignored');
 elements.get('deck-choices').listeners.click({ target: deckChoice('bogus') });
 assert.equal(stage.dataset.deck, 'crimson', 'unknown decks are ignored');
+elements.get('deck-choices').listeners.click({ target: deckChoice('deco') });
+assert.equal(stage.dataset.deck, 'crimson', 'Deco stays locked below a best score of 1,500 (Crimson opens at 1,000)');
+assert.match(elements.get('message').textContent, /1,500 in a standard game to unlock the Deco deck/);
 elements.get('deck-choices').listeners.click({ target: deckChoice('gold') });
 assert.equal(stage.dataset.deck, 'crimson', 'the Gold deck stays locked below a best score of 2,000');
-assert.match(elements.get('message').textContent, /2,000 to unlock the Gold deck/);
+assert.match(elements.get('message').textContent, /2,000 in a standard game to unlock the Gold deck/);
 console.log('PASS: deck choice.');
 console.log('PASS: illustrated draw rules, clean setup felt, fullscreen controls, foundation move and pile depth.');
 const saved = {};
