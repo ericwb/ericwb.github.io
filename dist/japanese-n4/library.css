@@ -22,3 +22,5 @@
 .library-empty{color:var(--muted);padding:18px 2px;margin:0}
 .library-scroll-hint{text-align:center;color:var(--muted);font-size:11px;margin:8px 0 -10px}
 @media(max-width:560px){.library-tab{font-size:11px;padding:9px 4px}.resume-action{display:none}.categories[data-library-tab="tests"],.categories[data-library-tab="books"]{grid-template-columns:1fr;max-height:410px}}
+/* On laptop-height windows the test and book lists take only the room left, so the home screen fits without scrolling. */
+@media(min-width:801px){.categories[data-library-tab="tests"],.categories[data-library-tab="books"]{max-height:clamp(200px,calc(100dvh / var(--study-zoom,1) - 500px),440px)}}
