@@ -1,0 +1,31 @@
+/* Larger answer choices and feedback for Quick practice (book and test questions keep their printed layout).
+   Two ids keep these ahead of the compact full-screen rules in style.css. */
+#app #play-view:not(.is-book) .choices{gap:14px}
+#app #play-view:not(.is-book) .choice{min-height:96px;padding:18px 22px;gap:20px;font-size:clamp(23px,2vw,30px);line-height:1.4}
+#app #play-view:not(.is-book) .choice-letter{width:42px;height:42px;border-radius:11px;font-size:18px}
+#app #play-view:not(.is-book) .choice rt{font-size:.5em}
+#app #play-view:not(.is-book) .feedback{margin-top:24px;padding:20px 24px}
+#app #play-view:not(.is-book) .feedback>span{font-size:20px}
+#app #play-view:not(.is-book) .feedback p{font-size:18px;line-height:1.5}
+#app #play-view:not(.is-book) .answer-translation{font-size:17px}
+#app #play-view:not(.is-book) .word-example{padding:13px 16px;gap:10px}
+#app #play-view:not(.is-book) .word-example-title{font-size:12px}
+#app #play-view:not(.is-book) .word-example-word{font-size:14px}
+#app #play-view:not(.is-book) .word-example-ja{font-size:24px;line-height:2.1}
+#app #play-view:not(.is-book) .word-example-en{font-size:17px}
+#app #play-view:not(.is-book) .feedback #audio-transcript{font-size:18px}
+#app #play-view:not(.is-book) .question-footer{font-size:14px}
+/* Full screen on a laptop: keep the larger text, trim the spacing. */
+#app:fullscreen.quiz-active #play-view:not(.is-book) .choice{min-height:76px;padding:14px 20px}
+#app:fullscreen.quiz-active #play-view:not(.is-book) .feedback{padding:14px 18px}
+@media(max-width:560px){
+  #app #play-view:not(.is-book) .choice{min-height:64px;padding:12px 14px;gap:12px;font-size:20px}
+  #app #play-view:not(.is-book) .choice-letter{width:32px;height:32px;font-size:14px}
+  #app #play-view:not(.is-book) .feedback{padding:14px 15px}
+  #app #play-view:not(.is-book) .feedback p{font-size:15px}
+  #app #play-view:not(.is-book) .word-example-ja{font-size:19px}
+}
+/* A wider card on laptop and desktop screens. */
+@media(min-width:1180px){
+  #app #play-view:not(.is-book) .question-card,#app #play-view:not(.is-book) .play-top{max-width:1120px}
+}
