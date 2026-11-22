@@ -13,6 +13,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/scorched-earth/index.html`: sequential tank artillery, destructible mountains, weapon shopping and local multiplayer.
 - `dist/seaquest/index.html`: underwater rescue, six-diver deliveries, oxygen management, sharks, submarines and a persistent surface patrol.
 - `dist/japanese-n4/index.html`: adaptive JLPT N4 practice with a personal question bank.
+- `dist/mahjongg/index.html`: Mahjongg, the 1998 Java applet tile-matching game, ported to the browser.
 
 ## Japanese Study
 
@@ -219,6 +220,14 @@ Scorched Earth tanks talk: speech bubbles appear on about a third of shots and o
 Scorched Earth effects are more realistic: explosions grow fireballs that cool to embers, throw sparks and clods of earth that land on the terrain, and leave drifting, wind-blown smoke plumes and charred crater rims; guns flash and smoke when they fire; blasts briefly light the landscape. Terrain is lit per pixel from the sun's side, with shaded far faces, cave roofs and deeper earth. The sky has a softly glowing sun and volumetric cumulus clouds. All effects live in `art.mjs` with their own randomness, so the game model and simulations are unchanged.
 
 Scorched Earth landscapes now render finer strata, mineral grains, surface snow/soil, exposed crater faces and atmospheric depth across desert, alpine, night and volcanic settings. Terrain holes remain driven by the same destructible world bitmap.
+
+## Mahjongg
+
+Play `/mahjongg/` for the Mahjongg applet Eric Brown and Alla Model wrote for a computer science class in 1998 ([original Java source](https://github.com/ericwb/mahjongg)). Browsers no longer run Java applets, so this is a JavaScript port. It keeps the applet's 144-tile turtle layout, its drawing (64px tiles, levels offset 5px, dark left and bottom edges), its three tile sets (Mahjongg, Foods, Money), and its sounds. Click two matching free tiles to remove them. A tile is free when nothing sits on it and its left or right side is open. Any two seasons match, as do any two flowers. New, Hint and Undo work as before (Undo now goes back more than one pair), and N, H and U are keyboard shortcuts.
+
+Deal offers a random shuffle or the applet's four fixed Distributions, which can always be cleared; Hint follows their stored solution while you stay on it, then falls back to any free pair. Distribution 2 had three slips in the 1998 data (a repeated tile in its solution and two pairs with the wrong faces), which are corrected in `dist/mahjongg/engine.mjs`. The applet's high scores lived on a Purdue socket server; the port saves your best time in the browser under `mahjongg-best-time`. The original tile GIFs for Foods and Money were truncated, so all three sheets ship as PNGs.
+
+`node tests/mahjongg.mjs` checks the layout, free-tile rules, matching, undo, hints, and that each distribution is a full tile set cleared by its stored solution. `node scripts/render-mahjongg-art.mjs /path/to/@napi-rs/canvas/index.js` redraws the cover, icons and arcade preview with the game's own renderer (requires ffmpeg).
 
 ## Solitaire
 

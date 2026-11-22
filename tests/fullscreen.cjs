@@ -188,13 +188,15 @@ function environment({
     "scorched-earth",
     "solitaire",
     "seaquest",
+    "mahjongg",
     ].map((g) => g + "/index.html"),
   ];
   for (const file of files) {
     const s = fs.readFileSync("dist/" + file, "utf8");
     assert(s.includes('id="fullscreen"'), file);
-    // Solitaire has no sound or pause; its header keeps only Full screen.
-    const controls = file.startsWith("solitaire/")
+    // Solitaire and Mahjongg have no pause and keep sound in the game toolbar;
+    // their headers keep only Full screen.
+    const controls = /^(solitaire|mahjongg)\//.test(file)
       ? ["fullscreen"]
       : ["sound", "pause", "fullscreen"];
     const pauseTag = s.match(/<button\b[^>]*id="pause"[^>]*>/)?.[0];
@@ -252,7 +254,7 @@ function environment({
     );
   }
   console.log(
-    "PASS: all thirteen self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
+    "PASS: all fourteen self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
   );
 })().catch((e) => {
   console.error(e);

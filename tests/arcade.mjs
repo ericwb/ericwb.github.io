@@ -6,7 +6,7 @@ const html = fs.readFileSync("dist/index.html", "utf8");
 const markup = [...html.matchAll(/<a class="game-card\b[^\n]+<\/a>/g)].map(
   (m) => m[0],
 );
-assert.equal(markup.length, 14);
+assert.equal(markup.length, 15);
 assert.match(html, /arcade-preview\.js\?v=[a-z0-9-]+/);
 for (const card of markup) {
   const path = card.match(/href="([^"?]+)/)[1]
@@ -162,14 +162,14 @@ const saved = new Map();
 let view = page(saved);
 assert.equal(view.selected().title, "Atlantis");
 assert.equal(view.controls.hidden, false);
-view.cards[7].emit("click");
+view.cards[8].emit("click");
 assert.equal(saved.get(key), "moon-patrol/");
 // Clicking LITTLE ARCADE creates a new page; it must center the game just opened.
 view = page(saved);
 assert.equal(view.selected().title, "Moon Patrol");
-assert.equal(view.shelf.scrollLeft, view.target(7));
+assert.equal(view.shelf.scrollLeft, view.target(8));
 assert.equal(view.shelf.lastScroll.behavior, "instant");
-assert.equal(view.position.textContent, "08 / 14");
+assert.equal(view.position.textContent, "09 / 15");
 assert(
   view.cards.every((c) => c.focusCount === 0),
   "Restoring selection must not steal keyboard focus",
@@ -192,6 +192,13 @@ view.dots.children[6].emit("click");
 assert.equal(saved.get(key), "demolition-derby/");
 view = page(saved);
 assert.equal(view.selected().title, "Last Car Standing");
+view.key("ArrowRight");
+assert.equal(view.selected().title, "Mahjongg");
+assert.equal(saved.get(key), "mahjongg/");
+saved.set("mahjongg-best-time", "245");
+view.events.pageshow();
+assert.equal(view.cards[7].best.textContent, "245 sec");
+view.key("ArrowLeft");
 // Swipes update the saved selection as well.
 view.shelf.emit("wheel");
 view.shelf.scrollLeft = view.target(4);
@@ -210,7 +217,7 @@ assert.equal(view.cards[3].best.textContent, "7 vs CPU");
 assert.equal(view.cards[5].best.textContent, "5 built-in books");
 view.events.resize();
 assert.equal(view.shelf.scrollLeft, view.target(4));
-view.cards[7].emit("auxclick");
+view.cards[8].emit("auxclick");
 assert.equal(saved.get(key), "moon-patrol/");
 view = page(saved, { reorder: true, version: "new-cache-tag" });
 assert.equal(view.selected().title, "Moon Patrol");

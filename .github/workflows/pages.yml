@@ -22,6 +22,7 @@ jobs:
         run: |
           node tests/solitaire.mjs
           node tests/solitaire-ui.mjs
+          node tests/mahjongg.mjs
           node tests/scorched-earth.mjs
           node tests/scorched-earth-ui.mjs
           node tests/double-dragon-art.mjs
