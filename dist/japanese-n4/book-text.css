@@ -201,5 +201,3 @@
 .book-home-hero div{display:flex;flex-direction:column;gap:9px;min-width:0}
 .book-home-hero strong{font:700 19px/1.35 'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;overflow-wrap:anywhere}
 .book-home-hero span{font:600 12px 'Outfit',sans-serif;color:var(--mint)}
-#app:fullscreen.quiz-active .question-card h2.book-text-heading{margin:10px 0 14px;font-size:clamp(18px,2vw,25px)}
-#app:fullscreen.quiz-active .book-original{margin-bottom:8px}

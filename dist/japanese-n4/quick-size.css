@@ -1,5 +1,5 @@
 /* Larger answer choices and feedback for Quick practice (book and test questions keep their printed layout).
-   Two ids keep these ahead of the compact full-screen rules in style.css. */
+   Two ids keep these ahead of the base rules in style.css. */
 #app #play-view:not(.is-book) .choices{gap:14px}
 #app #play-view:not(.is-book) .choice{min-height:96px;padding:18px 22px;gap:20px;font-size:clamp(23px,2vw,30px);line-height:1.4}
 #app #play-view:not(.is-book) .choice-letter{width:42px;height:42px;border-radius:11px;font-size:18px}
@@ -15,9 +15,6 @@
 #app #play-view:not(.is-book) .word-example-en{font-size:17px}
 #app #play-view:not(.is-book) .feedback #audio-transcript{font-size:18px}
 #app #play-view:not(.is-book) .question-footer{font-size:14px}
-/* Full screen on a laptop: keep the larger text, trim the spacing. */
-#app:fullscreen.quiz-active #play-view:not(.is-book) .choice{min-height:76px;padding:14px 20px}
-#app:fullscreen.quiz-active #play-view:not(.is-book) .feedback{padding:14px 18px}
 @media(max-width:560px){
   #app #play-view:not(.is-book) .choice{min-height:64px;padding:12px 14px;gap:12px;font-size:20px}
   #app #play-view:not(.is-book) .choice-letter{width:32px;height:32px;font-size:14px}

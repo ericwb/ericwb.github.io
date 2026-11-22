@@ -2147,13 +2147,6 @@ $('test-prev').addEventListener('click', () => moveTest(-1));
 $('test-next').addEventListener('click', () => moveTest(1));
 $('test-end').addEventListener('click', endSectionEarly);
 $('play-audio').addEventListener('click', playListening);
-$('fullscreen').addEventListener('click', async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await $('app').requestFullscreen();
-  } catch {}
-});
-document.addEventListener('fullscreenchange', () => {$('fullscreen').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';});
 $('open-bank').addEventListener('click', () => {show('bank'); renderBank();});
 $('bank-home').addEventListener('click', () => {updateHome(); show('home');});
 $('edit-category').addEventListener('change', updateEditorFields);
