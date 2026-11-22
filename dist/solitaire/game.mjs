@@ -39,6 +39,7 @@ let game = null,
   paused = false,
   seconds = 0,
   best = 0,
+  bestThree = 0,
   audio = null,
   drag = null,
   autoFinishing = false,
@@ -57,7 +58,7 @@ const SCORE_VERSION = 2;
 let scoresReset = false;
 try {
   if (Number(localStorage.getItem("solitaire-score-version")) < SCORE_VERSION) {
-    const keys = ["solitaire-best", "solitaire-stats", "solitaire-vegas"];
+    const keys = ["solitaire-best", "solitaire-best-three", "solitaire-stats", "solitaire-vegas"];
     scoresReset = keys.some((key) => localStorage.getItem(key) !== null);
     for (const key of keys) localStorage.removeItem(key);
     localStorage.setItem("solitaire-score-version", String(SCORE_VERSION));
@@ -65,6 +66,7 @@ try {
 } catch {}
 try {
   best = Number(localStorage.getItem("solitaire-best")) || 0;
+  bestThree = Number(localStorage.getItem("solitaire-best-three")) || 0;
 } catch {}
 $("best").textContent = `BEST ${best.toLocaleString()}`;
 const clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
@@ -205,9 +207,10 @@ const DECKS = ["classic", "crimson", "deco", "gold"];
 // reaches its target.
 const DECK_UNLOCK = { crimson: 1000, deco: 1500, gold: 2000 };
 const DECK_NAMES = { classic: "Classic", crimson: "Crimson", deco: "Deco", gold: "Gold" };
-const deckOpen = (deck) => best >= (DECK_UNLOCK[deck] ?? 0);
+// Decks unlock from Draw three games only, by their best standard score.
+const deckOpen = (deck) => bestThree >= (DECK_UNLOCK[deck] ?? 0);
 const lockText = (deck) =>
-  `Reach a best score of ${DECK_UNLOCK[deck].toLocaleString()} in a standard game to unlock the ${DECK_NAMES[deck]} deck.`;
+  `Score ${DECK_UNLOCK[deck].toLocaleString()} or more in a Draw three game with standard scoring to unlock the ${DECK_NAMES[deck]} deck.`;
 function deckButtons() {
   return [...($("deck-choices").querySelectorAll?.("[data-deck]") ?? [])];
 }
@@ -568,6 +571,12 @@ function score() {
       localStorage.setItem("solitaire-best", String(best));
     } catch {}
   }
+  if (game.draw === 3 && game.score > bestThree) {
+    bestThree = game.score;
+    try {
+      localStorage.setItem("solitaire-best-three", String(bestThree));
+    } catch {}
+  }
 }
 function formattedTime() {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -592,6 +601,12 @@ function afterMove(animate = true) {
       summary = `All four suits reached King in ${formattedTime()} and ${game.moves} moves. Time bonus: +${bonus.toLocaleString()}. Move bonus: +${moveBonus.toLocaleString()}. Final score: ${game.score.toLocaleString()}.`;
       unlocked = DECKS.filter((deck) => deckOpen(deck) && !wasOpen.includes(deck));
       if (unlocked.length) showDeckLocks();
+      else if (
+        game.draw !== 3 &&
+        !game.preview &&
+        DECKS.some((deck) => !deckOpen(deck) && game.score >= DECK_UNLOCK[deck])
+      )
+        summary += " Decks unlock from Draw three games.";
     }
     paused = true;
     if (animate) glideRender();

@@ -32,7 +32,7 @@ globalThis.document = {
   addEventListener() {},
 };
 globalThis.window = {};
-globalThis.localStorage = { getItem(key) { return { 'solitaire-best': '1200', 'solitaire-score-version': '2' }[key] ?? null; }, setItem() {}, removeItem() {} };
+globalThis.localStorage = { getItem(key) { return { 'solitaire-best': '1200', 'solitaire-best-three': '1200', 'solitaire-score-version': '2' }[key] ?? null; }, setItem() {}, removeItem() {} };
 globalThis.setInterval = () => 0;
 const oldRandom = Math.random;
 Math.random = () => 1 / 2 ** 32; // Seed 1 has A♦ face-up in column 2.
@@ -107,10 +107,10 @@ elements.get('deck-choices').listeners.click({ target: deckChoice('bogus') });
 assert.equal(stage.dataset.deck, 'crimson', 'unknown decks are ignored');
 elements.get('deck-choices').listeners.click({ target: deckChoice('deco') });
 assert.equal(stage.dataset.deck, 'crimson', 'Deco stays locked below a best score of 1,500 (Crimson opens at 1,000)');
-assert.match(elements.get('message').textContent, /1,500 in a standard game to unlock the Deco deck/);
+assert.match(elements.get('message').textContent, /1,500 or more in a Draw three game with standard scoring to unlock the Deco deck/);
 elements.get('deck-choices').listeners.click({ target: deckChoice('gold') });
 assert.equal(stage.dataset.deck, 'crimson', 'the Gold deck stays locked below a best score of 2,000');
-assert.match(elements.get('message').textContent, /2,000 in a standard game to unlock the Gold deck/);
+assert.match(elements.get('message').textContent, /2,000 or more in a Draw three game with standard scoring to unlock the Gold deck/);
 console.log('PASS: deck choice.');
 console.log('PASS: illustrated draw rules, clean setup felt, fullscreen controls, foundation move and pile depth.');
 const saved = {};
