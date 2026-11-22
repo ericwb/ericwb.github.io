@@ -230,20 +230,32 @@ function showDeckLocks() {
     );
   }
 }
+function closeDeckTips() {
+  for (const b of deckButtons()) {
+    clearTimeout(b.tipTimer);
+    b.classList?.remove("tip-open");
+  }
+}
+// A tap anywhere outside the deck choices closes an open explanation.
+document.addEventListener?.("pointerdown", (e) => {
+  if (!e.target?.closest?.(".deck-choice")) closeDeckTips();
+});
 function chooseDeck(deck, save = true) {
   if (!DECKS.includes(deck)) return;
   if (!deckOpen(deck)) {
     message(lockText(deck));
     tone(250);
-    // Touch screens have no hover, so a tap shows the explanation for a moment.
+    // Touch screens have no hover, so a tap shows the explanation for a
+    // moment, and only one at a time.
     const b = deckButtons().find((el) => el.dataset.deck === deck);
+    closeDeckTips();
     if (b) {
       b.classList.add("tip-open");
-      clearTimeout(b.tipTimer);
       b.tipTimer = setTimeout(() => b.classList.remove("tip-open"), 3500);
     }
     return;
   }
+  closeDeckTips();
   stage.dataset.deck = deck;
   for (const b of deckButtons()) {
     const on = b.dataset.deck === deck;
