@@ -4,7 +4,7 @@ import { BOARD_W, BOARD_H, TILE_SETS, drawBoard, tileAt } from "./render.mjs";
 const $ = (id) => document.getElementById(id);
 const canvas = $("board"), ctx = canvas.getContext("2d"), stage = $("stage"), toolbar = $("toolbar");
 const SCALE = canvas.width / BOARD_W;
-const BEST_KEY = "mahjongg-best-time";
+const BEST_KEY = "mahjongg-1998-best-time";
 
 const store = {
   get(key) {
@@ -16,7 +16,7 @@ const store = {
 };
 
 const sounds = { doh: new Audio("sounds/dohh.mp3"), woohoo: new Audio("sounds/woohoo.mp3") };
-let soundOn = store.get("mahjongg-sound") !== "off";
+let soundOn = store.get("mahjongg-1998-sound") !== "off";
 function play(name) {
   if (!soundOn) return;
   const a = sounds[name];
@@ -33,8 +33,8 @@ function sheet(name) {
   }
   return sheets[name];
 }
-let tileSet = TILE_SETS[store.get("mahjongg-tiles")] ? store.get("mahjongg-tiles") : "mahjongg";
-const savedDeal = store.get("mahjongg-deal");
+let tileSet = TILE_SETS[store.get("mahjongg-1998-tiles")] ? store.get("mahjongg-1998-tiles") : "mahjongg";
+const savedDeal = store.get("mahjongg-1998-deal");
 let deal = savedDeal !== null && DISTRIBUTIONS[Number(savedDeal)] ? Number(savedDeal) : null;
 
 let game = new Game({ distribution: deal });
@@ -150,7 +150,7 @@ const dealSelect = $("deal");
 dealSelect.value = deal === null ? "random" : String(deal);
 dealSelect.addEventListener("change", () => {
   deal = dealSelect.value === "random" ? null : Number(dealSelect.value);
-  store.set("mahjongg-deal", deal === null ? "random" : String(deal));
+  store.set("mahjongg-1998-deal", deal === null ? "random" : String(deal));
   newGame();
 });
 
@@ -158,7 +158,7 @@ const tileSelect = $("tileset");
 tileSelect.value = tileSet;
 tileSelect.addEventListener("change", () => {
   tileSet = tileSelect.value;
-  store.set("mahjongg-tiles", tileSet);
+  store.set("mahjongg-1998-tiles", tileSet);
   draw();
 });
 
@@ -169,7 +169,7 @@ function syncSound() {
 }
 soundButton.addEventListener("click", () => {
   soundOn = !soundOn;
-  store.set("mahjongg-sound", soundOn ? "on" : "off");
+  store.set("mahjongg-1998-sound", soundOn ? "on" : "off");
   syncSound();
 });
 syncSound();

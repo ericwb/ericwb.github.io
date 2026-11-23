@@ -1,5 +1,5 @@
-// node scripts/render-mahjongg-art.mjs /path/to/@napi-rs/canvas/index.js
-// Writes the Mahjongg cover, icons and arcade preview (needs ffmpeg on PATH).
+// node scripts/render-mahjongg-1998-art.mjs /path/to/@napi-rs/canvas/index.js
+// Writes the Mahjongg 1998 cover, icons and arcade preview (needs ffmpeg on PATH).
 import { pathToFileURL } from "node:url";
 import { writeFile, mkdtemp, rm } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -49,7 +49,7 @@ for (const [file, size] of [["favicon-32.png", 32], ["apple-touch-icon.png", 180
 }
 
 // Preview: four seconds of pairs being matched, 25 frames a second.
-const dir = await mkdtemp(join(tmpdir(), "mahjongg-preview-"));
+const dir = await mkdtemp(join(tmpdir(), "mahjongg-1998-preview-"));
 const game = new Game({ distribution: 0 });
 let n = 0;
 const shoot = async (count) => {
@@ -65,4 +65,4 @@ for (let k = 0; k < 20; k += 2) {
 execFileSync("ffmpeg", ["-v", "error", "-y", "-framerate", "25", "-i", join(dir, "f%04d.png"), "-c:v", "libx264",
   "-pix_fmt", "yuv420p", "-crf", "26", "-movflags", "+faststart", "-an", new URL("previews/mahjongg-1998.mp4", dist).pathname]);
 await rm(dir, { recursive: true });
-console.log("Wrote Mahjongg cover, icons and preview.");
+console.log("Wrote Mahjongg 1998 cover, icons and preview.");

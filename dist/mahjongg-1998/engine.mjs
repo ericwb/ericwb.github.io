@@ -1,4 +1,4 @@
-// Mahjongg rules, ported from the 1998 Java applet by Eric Brown and Alla Model.
+// Mahjongg 1998 rules, ported from the 1998 Java applet by Eric Brown and Alla Model.
 // The board keeps the applet's 16 x 9 x 5 grid, its tile numbering, and its
 // four fixed "distributions" with their stored solution hints.
 

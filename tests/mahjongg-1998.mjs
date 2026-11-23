@@ -109,4 +109,4 @@ const leftEnd = tileRect(POSITIONS[indexAt(1, 3, 0)]);
 assert.equal(tileAt(g, leftEnd.x + 60, leftEnd.y + 10), indexAt(1, 3, 0));
 assert.equal(tileAt(g, 1, 1), -1);
 
-console.log("PASS: Mahjongg layout, matching rules, free-tile rules, all four distributions solved by their stored hints, clicks, undo, hint fallback, stuck detection and hit testing.");
+console.log("PASS: Mahjongg 1998 layout, matching rules, free-tile rules, all four distributions solved by their stored hints, clicks, undo, hint fallback, stuck detection and hit testing.");

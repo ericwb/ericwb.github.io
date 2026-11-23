@@ -194,7 +194,7 @@ function environment({
   for (const file of files) {
     const s = fs.readFileSync("dist/" + file, "utf8");
     assert(s.includes('id="fullscreen"'), file);
-    // Solitaire and Mahjongg have no pause and keep sound in the game toolbar;
+    // Solitaire and Mahjongg 1998 have no pause and keep sound in the game toolbar;
     // their headers keep only Full screen.
     const controls = /^(solitaire|mahjongg-1998)\//.test(file)
       ? ["fullscreen"]
