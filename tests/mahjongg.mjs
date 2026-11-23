@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { Game, POSITIONS, DISTRIBUTIONS, TILE_VALUES, indexAt, tilesMatch, shuffledValues } from "../dist/mahjongg/engine.mjs";
-import { DRAW_ORDER, tileAt, tileRect } from "../dist/mahjongg/render.mjs";
+import { Game, POSITIONS, DISTRIBUTIONS, TILE_VALUES, indexAt, tilesMatch, shuffledValues } from "../dist/mahjongg-1998/engine.mjs";
+import { DRAW_ORDER, tileAt, tileRect } from "../dist/mahjongg-1998/render.mjs";
 
 const sorted = (values) => [...values].sort((a, b) => a - b).join();
 

@@ -188,7 +188,7 @@ function environment({
     "scorched-earth",
     "solitaire",
     "seaquest",
-    "mahjongg",
+    "mahjongg-1998",
     ].map((g) => g + "/index.html"),
   ];
   for (const file of files) {
@@ -196,7 +196,7 @@ function environment({
     assert(s.includes('id="fullscreen"'), file);
     // Solitaire and Mahjongg have no pause and keep sound in the game toolbar;
     // their headers keep only Full screen.
-    const controls = /^(solitaire|mahjongg)\//.test(file)
+    const controls = /^(solitaire|mahjongg-1998)\//.test(file)
       ? ["fullscreen"]
       : ["sound", "pause", "fullscreen"];
     const pauseTag = s.match(/<button\b[^>]*id="pause"[^>]*>/)?.[0];

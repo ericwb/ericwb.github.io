@@ -13,4 +13,4 @@ License: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/ze
 Files in dist/solitaire/sounds/: card-shuffle (first 1.3 s), card-place-1 to 4, card-slide-1/4/5/7, card-shove-1 and card-fan-1; converted to mono MP3, leading silence trimmed, shortened with a fade-out, and peak-levelled.
 
 Mahjongg sounds ("Doh" on an illegal move, "Woohoo" on a cleared board): from the original 1998 Mahjongg applet by Eric Brown and Alla Model, https://github.com/ericwb/mahjongg.
-Files in dist/mahjongg/sounds/: converted from the applet's 8 kHz mu-law .au files to mono MP3, otherwise unchanged.
+Files in dist/mahjongg-1998/sounds/: converted from the applet's 8 kHz mu-law .au files to mono MP3, otherwise unchanged.

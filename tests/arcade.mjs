@@ -194,7 +194,7 @@ view = page(saved);
 assert.equal(view.selected().title, "Last Car Standing");
 view.key("ArrowRight");
 assert.equal(view.selected().title, "Mahjongg");
-assert.equal(saved.get(key), "mahjongg/");
+assert.equal(saved.get(key), "mahjongg-1998/");
 saved.set("mahjongg-best-time", "245");
 view.events.pageshow();
 assert.equal(view.cards[7].best.textContent, "245 sec");
