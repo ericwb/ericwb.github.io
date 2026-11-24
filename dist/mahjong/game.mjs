@@ -103,7 +103,7 @@ function afterChange() {
   board.refresh();
   updateHud();
   save();
-  if (!finished && game.stuck) setTimeout(() => game.stuck && !finished && showOverlay("stuck"), 650);
+  if (!finished && game.stuck) setTimeout(() => game.stuck && !finished && $("setup").hidden && showOverlay("stuck"), 650);
 }
 
 function begin(newGame, { animate = true } = {}) {
@@ -306,11 +306,13 @@ for (const layout of Object.values(LAYOUTS)) {
 function syncChoices() {
   for (const b of $("layouts").children) b.setAttribute("aria-checked", String(b.dataset.layout === chosen));
 }
-function openSetup() {
+// On launch with a saved game, the second button resumes it; mid-game it cancels.
+function openSetup({ launch = false } = {}) {
   chosen = game?.layout.id ?? settings.layout;
   syncChoices();
   $("highlight-free").checked = settings.highlightFree;
   $("setup-cancel").hidden = !game || finished;
+  $("setup-cancel").textContent = launch && game ? `Resume game · ${game.tilesLeft} tiles left` : "Cancel";
   if (runningSince) stopClock();
   showOverlay("setup");
 }
@@ -333,6 +335,7 @@ document.addEventListener("keydown", (event) => {
     return undo();
   }
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!$("setup").hidden && key !== "escape") return;
   if (key === "h") hint();
   else if (key === "u") undo();
   else if (key === "s") shuffle();
@@ -370,16 +373,16 @@ await Promise.race([fontLoad, new Promise((r) => setTimeout(r, 2500))]);
 board.rebuildSprites();
 fontLoad.then(() => board.rebuildSprites()).catch(() => {});
 
-// A game with moves in it resumes; otherwise the player picks a layout first.
+// Every launch opens the layout chooser. A saved game with moves in it is
+// restored behind the dialog and can be resumed from there.
 const saved = store.get("mahjong-save");
 if (saved?.game?.history?.length && LAYOUTS[saved.game.layout]) {
   try {
-    begin(new Game(saved.game.layout, { saved: saved.game }));
+    begin(new Game(saved.game.layout, { saved: saved.game }), { animate: false });
     elapsed = saved.elapsed || 0;
     updateHud();
-    toast("Welcome back. Your game is where you left it.");
   } catch {
     game = null;
   }
 }
-if (!game) openSetup();
+openSetup({ launch: true });
