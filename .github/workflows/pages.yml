@@ -11,11 +11,12 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  deploy:
+  # Build (test + upload) and deploy run as separate jobs, as in GitHub's Pages template, so the
+  # uploaded artifact is always listed by the time deploy-pages looks for it. In one job the
+  # deploy step can query for the artifact before it is visible and fail with "No artifacts named
+  # github-pages were found".
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Check arcade gameplay
@@ -56,6 +57,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy game
         id: deployment
         uses: actions/deploy-pages@v5
