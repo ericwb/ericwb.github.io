@@ -11,3 +11,7 @@
 .word-example-ja rt{font-size:.55em;color:#c9d6d2;letter-spacing:0}
 .word-example-ja mark rt{color:var(--gold)}
 .word-example-ja mark{border-bottom-width:1px}
+/* Correct answers: the check mark leads the explanation line. */
+.feedback.has-inline-check #feedback-explanation{margin-top:0}
+.feedback-check{color:var(--mint);font-weight:700;margin-right:.45em}
+.feedback-check.is-wrong{color:var(--pink)}

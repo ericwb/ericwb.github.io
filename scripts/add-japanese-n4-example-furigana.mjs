@@ -103,7 +103,7 @@ for (const [word, candidates] of Object.entries(WORD_EXAMPLES)) {
 // Hand-checked corrections for analyzer misreadings: [text in the sentence, reading, word] (word * = any).
 const FIXES = [
   ['間', 'かん', '三日'], ['間', 'かん', '四日'], ['間', 'かん', '十日'],
-  ['降', 'ふ', '三日'], ['後', 'あと', '二日'], ['日本', 'にほん', '*'],
+  ['降', 'ふ', '三日'], ['後', 'あと', '二日'], ['日本', 'にほん', '*'], ['来', 'こ', 'お母さん'],
 ];
 for (const [text, reading, target] of FIXES) {
   for (const [word, entry] of Object.entries(output)) {

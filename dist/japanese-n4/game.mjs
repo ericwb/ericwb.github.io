@@ -63,7 +63,7 @@ let privateUrls = [];
 let testRun = null;
 let testTimer = null;
 let wordExamples = null;
-import('./word-examples.mjs?v=2').then(module => {wordExamples = module.WORD_EXAMPLES;}).catch(() => {});
+import('./word-examples.mjs?v=3').then(module => {wordExamples = module.WORD_EXAMPLES;}).catch(() => {});
 const privateCoverUrls = new Map();
 
 const bookTotal = () => privateDeck?.manifest.questions.length ?? BOOK_TOTAL;
@@ -1564,6 +1564,7 @@ function skipQuestion() {
 function revealWrittenAnswer() {
   if (currentView !== 'play' || answered || current?.responseMode !== 'written') return;
   $('reveal-written').hidden = true;
+  $('feedback-heading').hidden = false;
   $('feedback-heading').textContent = 'Compare your answer with the key.';
   $('feedback-explanation').textContent = 'Use the printed key to check your response.';
   $('book-review-answer').hidden = true;
@@ -1624,13 +1625,12 @@ function answer(index) {
     if (i === shownAnswer) button.classList.add('is-correct');
     if (i === index && !correct) button.classList.add('is-wrong');
   });
+  $('feedback-heading').hidden = false;
   $('feedback-heading').textContent = favoriteReview
     ? correct ? '✓ Correct.' : `The answer is ${shownAnswer + 1}.`
     : current.responseMode === 'written'
     ? correct ? '✓ Marked correct.' : '↻ Added to your review queue.'
-    : correct ? '✓ Correct — nice work.'
-    : current.answerOrder ? '↻ Keep this one close. Review the full order below.'
-    : `↻ Keep this one close. The answer is ${shownAnswer + 1}.`;
+    : correct ? '✓' : '✗';
   $('feedback').className = `feedback ${correct ? 'good' : 'again'}`;
   const embeddedEnglish = current.explanationText?.match(/\bEnglish:\s*([\s\S]*)$/u)?.[1]?.trim();
   const answerTranslation = category === 'book'
@@ -1694,6 +1694,22 @@ function answer(index) {
   }
   listeningReview.hidden = !listeningReview.children.length;
   $('feedback-explanation').hidden = Boolean(current.richAnswer);
+  // The result mark (✓ or ✗) leads the explanation line instead of sitting in a heading of its own.
+  const explanationLine = $('feedback-explanation');
+  const inlineMark = !favoriteReview && current.responseMode !== 'written'
+    && !explanationLine.hidden && explanationLine.textContent.trim() !== '';
+  $('feedback-heading').hidden = inlineMark;
+  $('feedback').classList.toggle('has-inline-check', inlineMark);
+  if (inlineMark) {
+    const mark = document.createElement('span');
+    mark.className = `feedback-check ${correct ? 'is-correct' : 'is-wrong'}`;
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = correct ? '✓' : '✗';
+    const label = document.createElement('span');
+    label.className = 'visually-hidden';
+    label.textContent = correct ? 'Correct. ' : `Incorrect. The answer is ${shownAnswer + 1}. `;
+    explanationLine.prepend(mark, label);
+  }
   $('book-review-answer').hidden = true;
   if (current.responseMode === 'written' && current.answerAsset) {
     showPrivateImage($('book-answer-image'), current.answerAsset);
@@ -1710,7 +1726,7 @@ function answer(index) {
   $('audio-transcript').textContent = current.category === 'listening' ? `What you heard: ${current.audioText}` : '';
   $('next').hidden = false;
   $('next').textContent = favoriteReview ? 'Next bookmark →' : category === 'book' && (bookStats().complete || round.showExamOnCompletion && bookStats().firstPassComplete) ? 'See results →' : 'Next question →';
-  setChoiceHint('Press Enter to continue', true);
+  setChoiceHint('', true);
   if (category === 'book' && !favoriteReview) renderBookProgress();
   $('next').focus({preventScroll:true});
 }
@@ -1755,12 +1771,6 @@ function renderWordExamples() {
   const panel = $('word-example');
   panel.replaceChildren();
   const words = exampleWords(current).filter(word => wordExamples?.[word]);
-  if (words.length) {
-    const title = document.createElement('span');
-    title.className = 'word-example-title';
-    title.textContent = words.length > 1 ? 'In sentences' : 'In a sentence';
-    panel.append(title);
-  }
   for (const word of words) {
     const [japanese, english, shown, rubies = []] = wordExamples[word];
     const row = document.createElement('div');
