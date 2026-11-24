@@ -22,3 +22,15 @@
 .favorites-empty{color:var(--mint);margin:25px 0}
 @media(max-width:620px){.favorite-question{padding:7px 9px;font-size:11px}.favorites-item{padding:13px}.favorite-remove{padding:9px}}
 .furigana-toggle{margin-left:auto;border:1px solid #b7e2ce55;border-radius:999px;background:#b7e2ce12;color:var(--muted);padding:7px 12px;font:700 12px 'Outfit',sans-serif;letter-spacing:0;white-space:nowrap}.furigana-toggle b{color:var(--muted)}.furigana-toggle:hover{background:#b7e2ce26}.furigana-toggle[aria-pressed="true"]{border-color:var(--mint);background:#b7e2ce2e;color:var(--mint)}.furigana-toggle[aria-pressed="true"] b{color:var(--mint)}.furigana-toggle[hidden]{display:none}.furigana-toggle:not([hidden])+.favorite-question{margin-left:0}@media(max-width:620px){.furigana-toggle{padding:7px 9px;font-size:11px}}
+/* In questions the bookmark is icon-only; the label stays for screen readers. */
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.favorite-question{position:relative;justify-content:center;width:36px;height:32px;padding:0}
+.favorite-question .bookmark-icon{width:18px;height:18px}
+@media(max-width:620px){.favorite-question{width:34px;height:30px;padding:0}}
+/* Bookmark and furigana sit at the bottom left of the question card. */
+.question-tools{display:flex;align-items:center;gap:8px;flex:none}
+.question-tools .favorite-question,.question-tools .furigana-toggle{margin-left:0}
+.question-footer #choice-hint{flex:1;min-width:0}
+@media(max-width:560px){.question-footer .question-tools{align-self:flex-start}}
+/* Bookmarks and Question bank go back with the same text link as the quizzes. */
+.page-back{display:block;margin:0 0 6px}

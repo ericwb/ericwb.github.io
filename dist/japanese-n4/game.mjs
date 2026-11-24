@@ -618,6 +618,7 @@ function updateFavoriteControls() {
   const active = Boolean(current && favorites.some(item => item.key === favoriteKey()));
   $('favorite-question').setAttribute('aria-pressed', String(active));
   $('bookmark-action-label').textContent = active ? 'Bookmarked' : 'Bookmark';
+  $('favorite-question').title = active ? 'Remove bookmark' : 'Bookmark this question';
 }
 function toggleFavorite() {
   if (!current || currentView !== 'play') return;
@@ -1375,7 +1376,8 @@ function renderQuestionBody() {
   renderBookProgress();
   const singleSkillPractice = category !== 'all' && category !== 'book';
   $('play-view').classList.toggle('is-single-skill-practice', singleSkillPractice);
-  document.querySelector('.question-meta').hidden = false;
+  // The top row only holds the category label, so drop it when the label is hidden.
+  document.querySelector('.question-meta').hidden = singleSkillPractice;
   $('question-category').hidden = singleSkillPractice;
   $('question-category').textContent = current.responseMode === 'written' ? current.sectionLabel.toUpperCase()
     : current.questionAsset
@@ -1457,7 +1459,7 @@ function renderQuestionBody() {
     : current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
     : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press 1–4 · S to skip'
     : current.id.startsWith('word-vocabulary-') ? 'Press 1–4 to answer · S to skip'
-    : current.id.startsWith('word-synonym-') ? 'Choose the word with the same meaning · press 1–4 · S to skip'
+    : current.id.startsWith('word-synonym-') ? ''
     : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip', true);
   const choices = $('choices'); choices.replaceChildren();
   if (current.responseMode === 'written') $('feedback').after(choices);
@@ -1996,7 +1998,7 @@ function downloadTemplate() {
     choices:['がっこう','がくこう','がっこ','がこう'], answer:0,
     explanation:'学校（がっこう） means school.',
   }]});
-  bankStatus('Template downloaded. Add questions to its array and import the file here. Answer numbers start at 0 for choice A.');
+  bankStatus('Template downloaded. Add questions to its array and import the file here. The answer number is zero-based: 0 is choice 1, 3 is choice 4.');
 }
 
 function updatePrivateDeck() {
