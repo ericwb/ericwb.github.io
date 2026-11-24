@@ -14,3 +14,5 @@ Files in dist/solitaire/sounds/: card-shuffle (first 1.3 s), card-place-1 to 4, 
 
 Mahjongg 1998 sounds ("Doh" on an illegal move, "Woohoo" on a cleared board): from the original 1998 Mahjongg applet by Eric Brown and Alla Model, https://github.com/ericwb/mahjongg.
 Files in dist/mahjongg-1998/sounds/: converted from the applet's 8 kHz mu-law .au files to mono MP3, otherwise unchanged.
+
+Mahjong sound effects are synthesized in the browser with Web Audio (dist/mahjong/sound.mjs); no recordings are used.

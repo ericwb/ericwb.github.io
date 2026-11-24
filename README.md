@@ -13,6 +13,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/scorched-earth/index.html`: sequential tank artillery, destructible mountains, weapon shopping and local multiplayer.
 - `dist/seaquest/index.html`: underwater rescue, six-diver deliveries, oxygen management, sharks, submarines and a persistent surface patrol.
 - `dist/japanese-n4/index.html`: adaptive JLPT N4 practice with a personal question bank.
+- `dist/mahjong/index.html`: Mahjong, a modern Mahjong solitaire with hand-drawn tiles, animation, three layouts and solvable deals.
 - `dist/mahjongg-1998/index.html`: Mahjongg 1998, the 1998 Java applet tile-matching game, ported to the browser. (Not `/mahjongg/`: the original ericwb/mahjongg repo has its own GitHub Pages site at that address, which takes precedence.)
 
 ## Japanese Study
@@ -220,6 +221,14 @@ Scorched Earth tanks talk: speech bubbles appear on about a third of shots and o
 Scorched Earth effects are more realistic: explosions grow fireballs that cool to embers, throw sparks and clods of earth that land on the terrain, and leave drifting, wind-blown smoke plumes and charred crater rims; guns flash and smoke when they fire; blasts briefly light the landscape. Terrain is lit per pixel from the sun's side, with shaded far faces, cave roofs and deeper earth. The sky has a softly glowing sun and volumetric cumulus clouds. All effects live in `art.mjs` with their own randomness, so the game model and simulations are unchanged.
 
 Scorched Earth landscapes now render finer strata, mineral grains, surface snow/soil, exposed crater faces and atmospheric depth across desert, alpine, night and volcanic settings. Terrain holes remain driven by the same destructible world bitmap.
+
+## Mahjong
+
+Play `/mahjong/` for modern Mahjong solitaire. Click or tap two matching free tiles to clear them. A tile is free when nothing rests on it and its left or right side is open. Any two flowers match, as do any two seasons. Choose Turtle (144 tiles), Pyramid (120) or Fortress (120) from New game. Every deal is built by taking an empty layout apart in free pairs, so it can always be cleared, and Hint follows that solution until you leave it. Shuffle rearranges the remaining tiles into another position that can be cleared. When no matches are left, the game offers a shuffle or undo. Undo also reverses shuffles. Blocked tiles are dimmed (this can be turned off in the New game panel). Keys: H hint, U or Ctrl+Z undo, S shuffle, N new game, P pause.
+
+The tiles are drawn in code (`dist/mahjong/tiles.mjs`): ivory faces with jade backs, painted flowers and seasons, a peacock one of bamboo, and Chinese characters set in Noto Serif TC from Google Fonts (only the 28 characters used are downloaded). `dist/mahjong/board.mjs` handles the deal, hover lift, selection glow, matched pairs flying together with a burst, shakes on invalid moves, shuffle flips and the win confetti. Animation is minimal when the system asks for reduced motion. Sound effects are synthesized with Web Audio. A game in progress is saved in the browser and resumes on return. Best times are kept per layout (`mahjong-best-<layout>`), and the arcade card shows games won (`mahjong-wins`).
+
+`node tests/mahjong.mjs` checks the tile set, layouts, free-tile rules, that deals and shuffles are solvable, clicks, hints, undo, restart and saved games. `node scripts/capture-mahjong-art.mjs /path/to/playwright-core` records the cover, icons and arcade preview from the running game in headless Chrome (requires ffmpeg).
 
 ## Mahjongg 1998
 

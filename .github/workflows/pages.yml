@@ -24,6 +24,7 @@ jobs:
           node tests/solitaire.mjs
           node tests/solitaire-ui.mjs
           node tests/mahjongg-1998.mjs
+          node tests/mahjong.mjs
           node tests/scorched-earth.mjs
           node tests/scorched-earth-ui.mjs
           node tests/double-dragon-art.mjs
