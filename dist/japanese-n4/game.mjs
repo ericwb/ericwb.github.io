@@ -113,6 +113,16 @@ function quickJourneyFor(name, deck = questions()) {
   const answered = name === 'all' ? 0 : eligible.reduce((sum, question) => sum + (saved.progress[question.id]?.seen || 0), 0);
   return {nextNumber:answered + 1,pendingId:null,skippedIds:[],answeredInCycle:false};
 }
+// Kanji, Vocabulary and Synonyms count through their set in rounds, so the counter never passes the
+// set size: question 108 of a 107-question set is round 2, question 1.
+function roundPosition(position, total) {
+  if (!total || position < 1) return {round:1, number:Math.max(position, 1)};
+  return {round:Math.floor((position - 1) / total) + 1, number:(position - 1) % total + 1};
+}
+function roundLabel(position, total) {
+  const {round, number} = roundPosition(position, total);
+  return `${round > 1 ? `Round ${round} · ` : ''}Question ${number} of ${total}`;
+}
 function saveQuickJourney(name, journey) {
   quickJourneys[name] = {...journey};
   write(QUICK_JOURNEY_KEY, quickJourneys);
@@ -144,8 +154,8 @@ function updateResume() {
     $('resume-title').textContent = LABELS[last.category];
     const total = questions().filter(question => last.category === 'all' || question.category === last.category).length;
     const position = quickJourneyFor(last.category).nextNumber;
-    $('resume-detail').textContent = ['kanji','vocabulary','synonyms'].includes(last.category) && position <= total
-      ? `Question ${position} of ${total}` : `Question ${position}`;
+    $('resume-detail').textContent = ['kanji','vocabulary','synonyms'].includes(last.category)
+      ? roundLabel(position, total) : `Question ${position}`;
   }
 }
 function applyLibraryView() {
@@ -1163,7 +1173,7 @@ function updateHome() {
       ? `${stats.remaining} question${stats.remaining === 1 ? '' : 's'} to revisit (${stats.skipped} skipped)`
       : `Next: ${bookPosition(privateDeck?.manifest.questions.find(question => question.number === nextBookNumber(bookJourney, bookTotal())))}`
     : ['kanji','vocabulary','synonyms'].includes(category)
-      ? `Next: question ${quickJourneyFor(category, deck).nextNumber}${quickJourneyFor(category, deck).nextNumber <= count ? ` of ${count}` : ` · ${count} available`}`
+      ? `Next: ${roundLabel(quickJourneyFor(category, deck).nextNumber, count).replace('Question', 'question').replace(/^Round/, 'round')}`
       : `${count} question${count === 1 ? '' : 's'} in this set`;
   $('start').disabled = count === 0 || (category === 'book' && stats.complete && deckKind(privateDeck) !== 'tests');
   $('book-home-hero').hidden = category !== 'book' || !selectedCoverUrl();
@@ -1371,7 +1381,7 @@ function renderQuestionBody() {
   $('question-count').textContent = favoriteReview ? reviewEntries[reviewIndex].item.label.toUpperCase() : category === 'book'
     ? current.week && current.day ? bookPosition(current).toUpperCase() : `QUESTION ${current.number} / ${bookTotal()}`
     : ['kanji','vocabulary','synonyms'].includes(category)
-      ? `QUESTION ${String(round.position).padStart(2,'0')}${round.position <= round.total ? ` / ${round.total}` : ` · ${round.total} AVAILABLE`}`
+      ? (({round:pass, number}) => `${pass > 1 ? `ROUND ${pass} · ` : ''}QUESTION ${String(number).padStart(2,'0')} / ${round.total}`)(roundPosition(round.position, round.total))
     : `QUESTION ${String(round.position).padStart(2,'0')}`;
   renderBookProgress();
   const singleSkillPractice = category !== 'all' && category !== 'book';
