@@ -33,7 +33,6 @@ export class Board {
     this.hintUntil = 0;
     this.hover = -1;
     this.highlightFree = true;
-    this.paused = false;
     this.free = new Set();
     this.dirty = true;
     this.fontsReady = false;
@@ -275,7 +274,6 @@ export class Board {
     c.setTransform(1, 0, 0, 1, 0, 0);
     this.drawBackground();
     if (!game || !this.fontsReady) return;
-    if (this.paused) return;
     c.setTransform(this.scale, 0, 0, this.scale, this.offsetX, this.offsetY);
 
     const shadow = this.shadow(), s = this.spriteScale;

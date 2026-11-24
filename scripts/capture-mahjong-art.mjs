@@ -44,6 +44,7 @@ const fresh = async (page) => {
   await page.goto(base);
   await page.evaluate(() => localStorage.clear());
   await page.goto(base + "?capture");
+  await page.click("#deal");
   await page.waitForFunction(() => window.mahjong?.game);
 };
 

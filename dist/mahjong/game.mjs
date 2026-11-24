@@ -54,10 +54,16 @@ function save() {
   store.set("mahjong-save", { game: game.serialize(), elapsed: seconds() * 1000 });
 }
 addEventListener("pagehide", save);
+// The clock stops while the tab is hidden and carries on when you return.
+let hiddenWhileRunning = false;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     save();
-    if (runningSince) pause(true);
+    hiddenWhileRunning = Boolean(runningSince);
+    stopClock();
+  } else if (hiddenWhileRunning) {
+    hiddenWhileRunning = false;
+    startClock();
   }
 });
 
@@ -73,7 +79,6 @@ function updateHud() {
   $("undo").disabled = !game.history.length || finished;
   $("hint").disabled = finished;
   $("shuffle").disabled = finished;
-  $("pause").disabled = finished || !game;
   $("layout-name").textContent = `${game.layout.name} · ${game.layout.size} tiles`;
 }
 
@@ -90,7 +95,7 @@ function toast(text, ms = 2200) {
 }
 
 function showOverlay(id) {
-  for (const o of ["setup", "stuck", "paused", "won"]) $(o).hidden = o !== id;
+  for (const o of ["setup", "stuck", "won"]) $(o).hidden = o !== id;
   if (id) $(id).querySelector("button.gold")?.focus({ preventScroll: true });
 }
 
@@ -185,7 +190,7 @@ function hint() {
 }
 
 function undo() {
-  if (finished || !game || !game.history.length || $("paused").hidden === false) return;
+  if (finished || !game || !game.history.length) return;
   const before = [...game.values], step = game.undo();
   if (step.pair) board.appear(step.pair);
   else board.flip(before);
@@ -206,28 +211,9 @@ function shuffle() {
   afterChange();
 }
 
-function pause(auto = false) {
-  if (finished || !game || !$("paused").hidden) return;
-  stopClock();
-  board.paused = true;
-  board.dirty = true;
-  $("pause").textContent = "Resume";
-  showOverlay("paused");
-  if (auto) $("paused").querySelector("p").textContent = "The game paused while you were away.";
-  else $("paused").querySelector("p").textContent = "The clock is stopped and the board is hidden.";
-}
-function resume() {
-  if ($("paused").hidden) return;
-  board.paused = false;
-  board.dirty = true;
-  $("pause").textContent = "Pause";
-  showOverlay(null);
-  if (game.history.length || game.selected >= 0) startClock();
-}
-
 // ---- Input -------------------------------------------------------------------
 canvas.addEventListener("pointerdown", (event) => {
-  if (!game || finished || board.paused || event.button > 0) return;
+  if (!game || finished || event.button > 0) return;
   event.preventDefault();
   act(game.click(board.tileAt(event.clientX, event.clientY)));
 });
@@ -251,8 +237,6 @@ $("hint").addEventListener("click", hint);
 $("shuffle").addEventListener("click", shuffle);
 $("stuck-shuffle").addEventListener("click", shuffle);
 $("stuck-undo").addEventListener("click", undo);
-$("resume").addEventListener("click", resume);
-$("pause").addEventListener("click", () => ($("paused").hidden ? pause() : resume()));
 $("won-again").addEventListener("click", () => newGame(game.layout.id));
 $("won-layout").addEventListener("click", () => openSetup());
 
@@ -349,9 +333,7 @@ document.addEventListener("keydown", (event) => {
     return undo();
   }
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  if (key === "p") $("paused").hidden ? pause() : resume();
-  else if (!$("paused").hidden) return;
-  else if (key === "h") hint();
+  if (key === "h") hint();
   else if (key === "u") undo();
   else if (key === "s") shuffle();
   else if (key === "n") openSetup();
@@ -388,15 +370,16 @@ await Promise.race([fontLoad, new Promise((r) => setTimeout(r, 2500))]);
 board.rebuildSprites();
 fontLoad.then(() => board.rebuildSprites()).catch(() => {});
 
+// A game with moves in it resumes; otherwise the player picks a layout first.
 const saved = store.get("mahjong-save");
-if (saved?.game && LAYOUTS[saved.game.layout]) {
+if (saved?.game?.history?.length && LAYOUTS[saved.game.layout]) {
   try {
     begin(new Game(saved.game.layout, { saved: saved.game }));
     elapsed = saved.elapsed || 0;
     updateHud();
-    if (game.history.length) toast("Welcome back. Your game is where you left it.");
+    toast("Welcome back. Your game is where you left it.");
   } catch {
     game = null;
   }
 }
-if (!game) newGame(settings.layout);
+if (!game) openSetup();

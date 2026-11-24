@@ -197,9 +197,12 @@ function environment({
     assert(s.includes('id="fullscreen"'), file);
     // Solitaire and Mahjongg 1998 have no pause and keep sound in the game toolbar;
     // their headers keep only Full screen.
+    // Mahjong has no pause: its clock stops on its own while the tab is hidden.
     const controls = /^(solitaire|mahjongg-1998)\//.test(file)
       ? ["fullscreen"]
-      : ["sound", "pause", "fullscreen"];
+      : file.startsWith("mahjong/")
+        ? ["sound", "fullscreen"]
+        : ["sound", "pause", "fullscreen"];
     const pauseTag = s.match(/<button\b[^>]*id="pause"[^>]*>/)?.[0];
     if (controls.includes("pause"))
       assert(
