@@ -5,8 +5,8 @@ import { TILE_W, TILE_H, DEPTH, RADIUS, SPRITE_PAD, tileSprite, backSprite } fro
 import { WIND_NAMES, seatWind } from "./table-engine.mjs";
 
 export const VIEW_W = 1600, VIEW_H = 960;
-const HAND = 1.25, MELD = 0.74, POND = 0.62, OPP = 1.05, SIDE_MELD = 0.85, BONUS = 0.48;
-const CENTER = { x: 600, y: 330, w: 400, h: 196 };
+const HAND = 1.25, MELD = 0.74, POND = 0.85, OPP = 1.05, SIDE_MELD = 0.85, BONUS = 0.48;
+const CENTER = { x: 650, y: 390, w: 300, h: 150 };
 const WIND_CHARS = "東南西北";
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -144,13 +144,14 @@ export class TableBoard {
     opp(1, side(1600 - 24 - colW, -1));
     opp(3, side(24, 1));
 
-    // Discard ponds in front of each player: ten to a row across, five at the sides.
+    // Discard ponds in front of each player: eight to a row above and below the
+    // centre, four to a row in the columns beside it.
     const pp = pitch(POND), row = TILE_H * POND + 4;
     const ponds = [
-      (k) => [800 - 5 * pp + (k % 10) * pp, 556 + Math.floor(k / 10) * row],
-      (k) => [1026 + (k % 5) * pp, 330 + Math.floor(k / 5) * row],
-      (k) => [800 - 5 * pp + (k % 10) * pp, 256 - Math.floor(k / 10) * row],
-      (k) => [574 - 5 * pp + (k % 5) * pp, 330 + Math.floor(k / 5) * row],
+      (k) => [800 - 4 * pp + (k % 8) * pp, 566 + Math.floor(k / 8) * row],
+      (k) => [1024 + (k % 4) * pp, 300 + Math.floor(k / 4) * row],
+      (k) => [800 - 4 * pp + (k % 8) * pp, 288 - Math.floor(k / 8) * row],
+      (k) => [576 - 4 * pp + (k % 4) * pp, 300 + Math.floor(k / 4) * row],
     ];
     st.players.forEach((pl, p) => pl.discards.forEach((t, k) => put(t, ...ponds[p](k), POND, true, { pond: true })));
     this.targets = targets;
@@ -290,20 +291,20 @@ export class TableBoard {
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#f0cf7a";
-    c.font = `900 64px "Noto Serif TC", serif`;
-    c.fillText(WIND_CHARS[st.prevailing], x + w / 2, y + 72);
+    c.font = `900 48px "Noto Serif TC", serif`;
+    c.fillText(WIND_CHARS[st.prevailing], x + w / 2, y + 52);
     c.fillStyle = "#e7efe9";
-    c.font = `700 17px "DM Sans", sans-serif`;
-    c.fillText(`${WIND_NAMES[st.prevailing]} round · Hand ${st.handNumber}`, x + w / 2, y + 128);
+    c.font = `700 15px "DM Sans", sans-serif`;
+    c.fillText(`${WIND_NAMES[st.prevailing]} round · Hand ${st.handNumber}`, x + w / 2, y + 92);
     c.fillStyle = "#a7c2b5";
-    c.font = `600 14px "DM Sans", sans-serif`;
-    c.fillText(`${st.wall.length} tiles left in the wall`, x + w / 2, y + 152);
+    c.font = `600 13px "DM Sans", sans-serif`;
+    c.fillText(`${st.wall.length} tiles left in the wall`, x + w / 2, y + 113);
     // The wall shrinking, as a bar.
     c.fillStyle = "rgba(255,255,255,0.08)";
-    rr(c, x + 60, y + 168, w - 120, 6, 3);
+    rr(c, x + 50, y + 128, w - 100, 5, 2.5);
     c.fill();
     c.fillStyle = "#3fb683";
-    rr(c, x + 60, y + 168, ((w - 120) * st.wall.length) / 144, 6, 3);
+    rr(c, x + 50, y + 128, ((w - 100) * st.wall.length) / 144, 5, 2.5);
     c.fill();
     // Seat winds around the edge; the player to act glows.
     const spots = [[x + w / 2, y + h - 2], [x + w - 2, y + h / 2], [x + w / 2, y + 2], [x + 2, y + h / 2]];
