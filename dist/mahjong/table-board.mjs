@@ -5,7 +5,7 @@ import { TILE_W, TILE_H, DEPTH, RADIUS, SPRITE_PAD, tileSprite, backSprite } fro
 import { WIND_NAMES, seatWind } from "./table-engine.mjs";
 
 export const VIEW_W = 1600, VIEW_H = 960;
-const HAND = 1.25, MELD = 0.74, POND = 0.56, OPP = 0.58, BONUS = 0.48;
+const HAND = 1.25, MELD = 0.74, POND = 0.62, OPP = 0.85, SIDE_MELD = 0.72, BONUS = 0.48;
 const CENTER = { x: 560, y: 345, w: 480, h: 230 };
 const WIND_CHARS = "東南西北";
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -110,43 +110,47 @@ export class TableBoard {
 
     // Opponents: right (1), top (2), left (3).
     const opp = (p, base) => {
-      const pl = st.players[p];
-      const up = pl.revealed;
-      pl.hand.forEach((t, k) => base.hand(t, k, pl.hand.length, up));
-      let offset = 0;
-      for (const m of pl.melds) {
-        m.tiles.forEach((t, k) => base.meld(t, offset + k, !m.concealed || k === 1 || k === 2 || up));
-        offset += m.tiles.length + 0.4;
-      }
+      const pl = st.players[p], up = pl.revealed;
+      pl.hand.forEach((t, k) => base.hand(t, k, up));
+      pl.melds.forEach((m, mi) => m.tiles.forEach((t, k) => base.meld(t, mi, k, m.tiles.length, !m.concealed || k === 1 || k === 2 || up)));
       pl.bonus.forEach((t, k) => base.bonus(t, k));
     };
     // Across the table: exposed sets, then the hidden hand, centred as one row.
     const op = pitch(OPP), top = st.players[2];
-    const topMelds = top.melds.reduce((n, m) => n + m.tiles.length + 0.4, 0);
-    const topLeft = 800 - ((topMelds + top.hand.length) * op + (topMelds ? 12 : 0)) / 2;
-    const topHand = topLeft + topMelds * op + (topMelds ? 12 : 0);
+    const setGap = 0.35, meldStart = [];
+    let units = 0;
+    for (const m of top.melds) {
+      meldStart.push(units);
+      units += m.tiles.length + setGap;
+    }
+    const topLeft = 800 - ((units + top.hand.length) * op + (units ? 10 : 0)) / 2;
+    const topHand = topLeft + units * op + (units ? 10 : 0);
     opp(2, {
-      hand: (t, k, n, up) => put(t, topHand + k * op, 36, OPP, up),
-      meld: (t, k, up) => put(t, topLeft + k * op, 36, OPP, up),
-      bonus: (t, k) => put(t, 1180 + k * pitch(BONUS), 44, BONUS, true),
+      hand: (t, k, up) => put(t, topHand + k * op, 30, OPP, up),
+      meld: (t, mi, k, n, up) => put(t, topLeft + (meldStart[mi] + k) * op, 30, OPP, up),
+      bonus: (t, k) => put(t, 40 + k * pitch(BONUS), 74, BONUS, true),
     });
-    const side = (p, x0, dir) => ({
-      hand: (t, k, n, up) => put(t, x0, 250 + k * (up ? TILE_H * OPP + 2 : 26), OPP, up, { z: k }),
-      meld: (t, k, up) => {
-        const row = Math.floor(k / 4.4), col = k - row * 4.4;
-        put(t, x0 + dir * (70 + col * pitch(POND)), 250 + row * (TILE_H * POND + 6), POND, up);
+    // Left and right: the hand stands in a column (overlapping while hidden), sets one per row beside it.
+    const colW = TILE_W * OPP, sp = pitch(SIDE_MELD);
+    const side = (x0, dir) => ({
+      hand: (t, k, up) => put(t, x0, 230 + k * (up ? 40 : 34), OPP, up),
+      meld: (t, mi, k, n, up) => {
+        const y = 230 + mi * (TILE_H * SIDE_MELD + 7);
+        const x = dir > 0 ? x0 + colW + 10 + k * sp : x0 - 10 - (n - k) * sp + 2;
+        put(t, x, y, SIDE_MELD, up);
       },
-      bonus: (t, k) => put(t, x0 + dir * (k * pitch(BONUS)), 194, BONUS, true),
+      bonus: (t, k) => put(t, dir > 0 ? x0 + k * pitch(BONUS) : x0 + colW - (k + 1) * pitch(BONUS), 184, BONUS, true),
     });
-    opp(1, side(1, 1600 - 36 - TILE_W * OPP, -1));
-    opp(3, side(3, 36, 1));
+    opp(1, side(1600 - 30 - colW, -1));
+    opp(3, side(30, 1));
 
-    // Discard ponds in front of each player, eight to a row.
+    // Discard ponds in front of each player: eight to a row across, six at the sides.
+    const pp = pitch(POND), row = TILE_H * POND + 4;
     const ponds = [
-      (k) => [656 + (k % 8) * 36, 592 + Math.floor(k / 8) * 48],
-      (k) => [1052 + (k % 8) * 36, 345 + Math.floor(k / 8) * 48],
-      (k) => [656 + (k % 8) * 36, 282 - Math.floor(k / 8) * 48],
-      (k) => [262 + (k % 8) * 36, 345 + Math.floor(k / 8) * 48],
+      (k) => [800 - 4 * pp + (k % 8) * pp, 600 + Math.floor(k / 8) * row],
+      (k) => [1064 + (k % 6) * pp, 345 + Math.floor(k / 6) * row],
+      (k) => [800 - 4 * pp + (k % 8) * pp, 274 - Math.floor(k / 8) * row],
+      (k) => [536 - 6 * pp + (k % 6) * pp, 345 + Math.floor(k / 6) * row],
     ];
     st.players.forEach((pl, p) => pl.discards.forEach((t, k) => put(t, ...ponds[p](k), POND, true, { pond: true })));
     this.targets = targets;
