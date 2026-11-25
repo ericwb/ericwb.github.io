@@ -33,6 +33,7 @@ export class Board {
     this.hintUntil = 0;
     this.hover = -1;
     this.highlightFree = true;
+    this.active = true;
     this.free = new Set();
     this.dirty = true;
     this.fontsReady = false;
@@ -263,6 +264,10 @@ export class Board {
   }
 
   frame(now) {
+    if (!this.active) {
+      this.last = now;
+      return;
+    }
     const c = this.ctx, game = this.game;
     const animating = this.ghosts.length || this.particles.length || this.confetti.length || this.flash ||
       (this.hintPair && now < this.hintUntil) || (game && game.selected >= 0) || this.tilesMoving();

@@ -431,3 +431,39 @@ export function shadowSprite(scale, create) {
   return canvas;
 }
 export const SHADOW_PAD = 14;
+
+// The back of a tile: the same body with a jade face and a carved border.
+export function backSprite(scale, create) {
+  const w = TILE_W + DEPTH + SPRITE_PAD * 2, h = TILE_H + DEPTH + SPRITE_PAD * 2;
+  const canvas = create(Math.ceil(w * scale), Math.ceil(h * scale)), c = canvas.getContext("2d");
+  c.scale(scale, scale);
+  c.translate(SPRITE_PAD, SPRITE_PAD);
+  for (let t = DEPTH; t > 0; t -= 0.5) {
+    const ivory = t > DEPTH * 0.55;
+    const shade = ivory ? 196 + (DEPTH - t) * 4 : 30 + t * 4;
+    c.fillStyle = ivory ? `rgb(${shade}, ${shade - 12}, ${shade - 34})` : `rgb(${shade * 0.35}, ${shade * 1.6}, ${shade * 1.15})`;
+    rr(c, t, t, TILE_W, TILE_H, RADIUS);
+    c.fill();
+  }
+  const g = c.createLinearGradient(0, 0, TILE_W * 0.5, TILE_H);
+  g.addColorStop(0, "#2f8f68");
+  g.addColorStop(1, "#14573f");
+  c.fillStyle = g;
+  rr(c, 0, 0, TILE_W, TILE_H, RADIUS);
+  c.fill();
+  c.strokeStyle = "#8fd3b366";
+  c.lineWidth = 1.2;
+  rr(c, 1, 1, TILE_W - 2, TILE_H - 2, RADIUS - 1);
+  c.stroke();
+  c.strokeStyle = "#e9d28c88";
+  c.lineWidth = 1;
+  rr(c, 7, 7, TILE_W - 14, TILE_H - 14, 4);
+  c.stroke();
+  c.fillStyle = "#e9d28c77";
+  c.save();
+  c.translate(TILE_W / 2, TILE_H / 2);
+  c.rotate(Math.PI / 4);
+  c.fillRect(-6, -6, 12, 12);
+  c.restore();
+  return canvas;
+}

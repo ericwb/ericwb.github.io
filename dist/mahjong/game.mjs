@@ -2,6 +2,8 @@ import { Game, LAYOUTS } from "./engine.mjs";
 import { Board, tileOrigin } from "./board.mjs";
 import { FONT, GLYPHS, TILE_W, TILE_H } from "./tiles.mjs";
 import { sfx, sound } from "./sound.mjs";
+import { TableMode } from "./table-ui.mjs";
+import { WIND_NAMES } from "./table-engine.mjs";
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -20,7 +22,9 @@ const store = {
   },
 };
 
-const settings = Object.assign({ layout: "turtle", highlightFree: true, sound: true }, store.get("mahjong-settings", {}));
+const settings = Object.assign({ mode: "solitaire", layout: "turtle", rounds: 1, highlightFree: true, sound: true }, store.get("mahjong-settings", {}));
+if (settings.mode !== "table") settings.mode = "solitaire";
+if (![1, 4].includes(settings.rounds)) settings.rounds = 1;
 if (!LAYOUTS[settings.layout]) settings.layout = "turtle";
 const saveSettings = () => store.set("mahjong-settings", settings);
 sound.on = settings.sound;
@@ -28,6 +32,37 @@ sound.on = settings.sound;
 const canvas = $("board"), stage = $("stage"), toolbar = $("toolbar");
 const board = new Board(canvas);
 board.highlightFree = settings.highlightFree;
+
+// Four-player mode draws on the same canvas while it is active.
+function tableHud(s) {
+  $("t-round").textContent = `${WIND_NAMES[s.prevailing]} · ${s.handNumber}`;
+  $("t-wall").textContent = s.wall.length;
+  $("t-score").textContent = `${s.players[0].score > 0 ? "+" : ""}${s.players[0].score}`;
+  $("t-wins").textContent = store.get("mahjong-table-wins", 0) || 0;
+  $("layout-name").textContent = `4 players · ${s.rounds === 1 ? "East round" : "Full game"}`;
+}
+const table = new TableMode({ canvas, store, onScores: tableHud });
+let mode = "solitaire";
+function setMode(next) {
+  mode = next;
+  document.body.dataset.mode = next;
+  board.active = next === "solitaire";
+  table.activate(next === "table");
+  board.background = null;
+  board.dirty = true;
+  board.resize();
+  canvas.setAttribute("aria-label", next === "table"
+    ? "Four-player Mahjong table. Your hand is along the bottom; pick a tile twice to discard it."
+    : "Mahjong board. Use the mouse or touch to pick matching free tiles; H for a hint.");
+  if (next === "table") {
+    stopClock();
+    showOverlay(null);
+    $("stuck").hidden = $("won").hidden = true;
+  } else {
+    if (game) updateHud();
+    else $("layout-name").textContent = "";
+  }
+}
 
 let game = null, elapsed = 0, runningSince = 0, clock = 0, finished = false;
 
@@ -213,12 +248,12 @@ function shuffle() {
 
 // ---- Input -------------------------------------------------------------------
 canvas.addEventListener("pointerdown", (event) => {
-  if (!game || finished || event.button > 0) return;
+  if (mode !== "solitaire" || !game || finished || event.button > 0) return;
   event.preventDefault();
   act(game.click(board.tileAt(event.clientX, event.clientY)));
 });
 canvas.addEventListener("pointermove", (event) => {
-  if (event.pointerType !== "mouse" || !game) return;
+  if (mode !== "solitaire" || event.pointerType !== "mouse" || !game) return;
   const i = board.tileAt(event.clientX, event.clientY);
   if (i !== board.hover) {
     board.hover = i;
@@ -239,6 +274,7 @@ $("stuck-shuffle").addEventListener("click", shuffle);
 $("stuck-undo").addEventListener("click", undo);
 $("won-again").addEventListener("click", () => newGame(game.layout.id));
 $("won-layout").addEventListener("click", () => openSetup());
+$("suggest").addEventListener("click", () => table.suggestDiscard());
 
 // Sound toggle.
 const soundButton = $("sound");
@@ -306,20 +342,79 @@ for (const layout of Object.values(LAYOUTS)) {
 function syncChoices() {
   for (const b of $("layouts").children) b.setAttribute("aria-checked", String(b.dataset.layout === chosen));
 }
-// On launch with a saved game, the second button resumes it; mid-game it cancels.
+// The dialog has a Solitaire tab and a 4 Players tab. Its second button returns to a
+// game of the selected kind: "Cancel" mid-game, "Resume game" at launch or when switching.
+let tab = settings.mode, rounds = settings.rounds, launching = false;
+const tableInProgress = () => (table.state && !table.state.over ? table.state : table.saved);
+function syncSetup() {
+  for (const b of document.querySelectorAll(".mode-choice")) b.setAttribute("aria-checked", String(b.dataset.choice === tab));
+  for (const pane of document.querySelectorAll("[data-pane]")) pane.hidden = pane.dataset.pane !== tab;
+  for (const b of document.querySelectorAll(".round-choice")) b.setAttribute("aria-checked", String(Number(b.dataset.rounds) === rounds));
+  const back = $("setup-cancel"), resuming = launching || tab !== mode;
+  if (tab === "solitaire") {
+    back.hidden = !game || finished;
+    back.textContent = resuming && game ? `Resume game · ${game.tilesLeft} tiles left` : "Cancel";
+  } else {
+    const t = tableInProgress();
+    back.hidden = !t;
+    back.textContent = resuming && t ? `Resume game · ${WIND_NAMES[t.prevailing]} round, hand ${t.handNumber}` : "Cancel";
+  }
+}
+for (const b of document.querySelectorAll(".mode-choice")) b.addEventListener("click", () => {
+  tab = b.dataset.choice;
+  syncSetup();
+});
+for (const b of document.querySelectorAll(".round-choice")) b.addEventListener("click", () => {
+  rounds = Number(b.dataset.rounds);
+  syncSetup();
+});
 function openSetup({ launch = false } = {}) {
+  launching = launch;
+  tab = mode;
+  rounds = settings.rounds;
   chosen = game?.layout.id ?? settings.layout;
   syncChoices();
   $("highlight-free").checked = settings.highlightFree;
-  $("setup-cancel").hidden = !game || finished;
-  $("setup-cancel").textContent = launch && game ? `Resume game · ${game.tilesLeft} tiles left` : "Cancel";
   if (runningSince) stopClock();
+  table.stop();
+  $("hand-over").hidden = $("match-over").hidden = true;
+  syncSetup();
   showOverlay("setup");
 }
-$("deal").addEventListener("click", () => newGame(chosen));
+$("deal").addEventListener("click", () => {
+  settings.mode = tab;
+  saveSettings();
+  if (tab === "solitaire") {
+    setMode("solitaire");
+    return newGame(chosen);
+  }
+  settings.rounds = rounds;
+  saveSettings();
+  setMode("table");
+  showOverlay(null);
+  table.start({ rounds });
+});
+// Escape closes the dialog and returns to the game being played, whichever tab is showing.
+function closeSetup() {
+  if ($("setup").hidden) return false;
+  tab = mode;
+  syncSetup();
+  if ($("setup-cancel").hidden) return false;
+  $("setup-cancel").click();
+  return true;
+}
 $("setup-cancel").addEventListener("click", () => {
   showOverlay(null);
-  if (game && (game.history.length || game.selected >= 0)) startClock();
+  launching = false;
+  if (tab !== mode) {
+    settings.mode = tab;
+    saveSettings();
+    setMode(tab);
+  }
+  if (tab === "table") {
+    if (table.state && !table.state.over) table.after(true);
+    else table.resume();
+  } else if (game && (game.history.length || game.selected >= 0)) startClock();
 });
 $("highlight-free").addEventListener("change", (e) => {
   settings.highlightFree = board.highlightFree = e.target.checked;
@@ -331,18 +426,25 @@ document.addEventListener("keydown", (event) => {
   if (event.target.closest?.("input, select, textarea")) return;
   const key = event.key.toLowerCase();
   if ((event.metaKey || event.ctrlKey) && key === "z") {
+    if (mode !== "solitaire" || !$("setup").hidden) return;
     event.preventDefault();
     return undo();
   }
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (!$("setup").hidden && key !== "escape") return;
+  if (mode === "table") {
+    if (key === "h") table.suggestDiscard();
+    else if (key === "n") openSetup();
+    else if (key === "escape") closeSetup();
+    return;
+  }
   if (key === "h") hint();
   else if (key === "u") undo();
   else if (key === "s") shuffle();
   else if (key === "n") openSetup();
   else if (key === "escape") {
-    if (!$("setup").hidden && game && !finished) $("setup-cancel").click();
-    else if (game) {
+    if (closeSetup() || !$("setup").hidden) return;
+    if (game) {
       game.selected = -1;
       board.dirty = true;
     }
@@ -364,6 +466,7 @@ window.mahjong = {
     return game;
   },
   board,
+  table,
   tileCenter: (i) => board.tileCenterClient(i),
 };
 
@@ -371,7 +474,11 @@ window.mahjong = {
 const fontLoad = Promise.all([document.fonts.load(`900 40px ${FONT}`, GLYPHS), document.fonts.load('800 9px "DM Sans"', "0123456789ESWN")]);
 await Promise.race([fontLoad, new Promise((r) => setTimeout(r, 2500))]);
 board.rebuildSprites();
-fontLoad.then(() => board.rebuildSprites()).catch(() => {});
+table.board.rebuildSprites();
+fontLoad.then(() => {
+  board.rebuildSprites();
+  table.board.rebuildSprites();
+}).catch(() => {});
 
 // Every launch opens the layout chooser. A saved game with moves in it is
 // restored behind the dialog and can be resumed from there.
@@ -384,5 +491,11 @@ if (saved?.game?.history?.length && LAYOUTS[saved.game.layout]) {
   } catch {
     game = null;
   }
+}
+// The last mode played comes back; a saved four-player game waits behind the dialog.
+setMode(settings.mode);
+if (settings.mode === "table" && table.saved) {
+  table.board.setState(table.saved, { instant: true });
+  tableHud(table.saved);
 }
 openSetup({ launch: true });
