@@ -5,7 +5,6 @@ export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function random(seed=713){let s=seed>>>0;return()=>{s+=0x6d2b79f5;let t=Math.imul(s^s>>>15,1|s);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
 export function mouth(f){return {x:f.x+f.dir*f.length*.65,y:f.y-2}}
 export function inWeeds(x,y){return WEEDS.some(w=>x>=w.x&&x<=w.x+w.w&&y>=w.top)}
-export function priority(g){return g.players.filter(p=>p.fish!==null||p.boot).sort((a,b)=>a.serial-b.serial)[0]??null}
 const laneY=f=>f.trophy?TROPHY_Y:ROWS[f.row];
 export function createGame({seed=713,mode='cpu',difficulty='normal',precision=false}={}){const rng=random(seed),g={rng,mode,difficulty,precision,state:'playing',time:0,elapsed:0,players:[],fish:[],shark:{x:600,y:325,vx:105,dir:1,turn:4,state:'patrol',age:0,victim:null},serial:0,winner:null,endAge:0,events:[],effects:[],boot:{x:450,y:748,state:'free',owner:null,age:0,side:0,wait:0}};
  for(let id=0;id<2;id++)g.players.push({id,x:id?890:310,y:410,minX:id?642:210,maxX:id?990:558,fish:null,boot:false,serial:0,score:0,caught:0,stolen:0,snapped:0,catches:[],tension:0,cooldown:0,flash:0,reeling:false,vx:0,ai:{wait:0,target:null,noise:0,slack:false},landAge:99});
@@ -41,8 +40,8 @@ function updateShark(g,dt,active=true){const s=g.shark;s.age+=dt;if(!active&&s.s
 }
 export function step(g,dt,inputs=[{},{}]){dt=clamp(dt,0,.05);g.events=[];g.dt=dt;if(g.state==='paused'||g.state==='over')return;g.time+=dt;for(const p of g.players){p.cooldown=Math.max(0,p.cooldown-dt);p.flash=Math.max(0,p.flash-dt*1.5);p.landAge+=dt}
  updateFish(g,dt);updateBoot(g,dt);if(g.state==='title'){updateShark(g,dt,false);return}if(g.state==='celebrating'){g.endAge+=dt;updateShark(g,dt,false);if(g.endAge>2.8)g.state='over';return}g.elapsed+=dt;
- const actions=[inputs[0]??{},g.mode==='cpu'?cpuInput(g,g.players[1]):inputs[1]??{}],first=priority(g);
- for(const p of g.players){const a=actions[p.id],oldX=p.x;p.reeling=(p.fish!==null||p.boot)&&!!a.reel&&first===p;const weeds=inWeeds(p.x,p.y),speed=(p.fish===null?190:145)*(weeds&&p.fish===null?.45:1);if(p.fish===null)p.tension=Math.max(0,p.tension-dt*2);if(g.shark.state==='bite'&&g.shark.victim===p.id){p.reeling=false;continue}if(p.boot){const b=g.boot;p.x=clamp(p.x+clamp(a.x||0,-1,1)*85*dt,p.minX,p.maxX);p.vx=(p.x-oldX)/Math.max(.001,dt);if(p.reeling)p.y-=88*dt;b.x=p.x;b.y=p.y+42;if(p.y<=SURFACE-42){p.boot=false;b.state='tossed';b.age=0;b.startX=b.x;b.startY=b.y;p.cooldown=.55;p.y=SURFACE+35;p.landAge=0;event(g,'bootLand',{player:p.id,x:b.x,y:SURFACE});}continue;}
+ const actions=[inputs[0]??{},g.mode==='cpu'?cpuInput(g,g.players[1]):inputs[1]??{}];
+ for(const p of g.players){const a=actions[p.id],oldX=p.x;p.reeling=(p.fish!==null||p.boot)&&!!a.reel;const weeds=inWeeds(p.x,p.y),speed=(p.fish===null?190:145)*(weeds&&p.fish===null?.45:1);if(p.fish===null)p.tension=Math.max(0,p.tension-dt*2);if(g.shark.state==='bite'&&g.shark.victim===p.id){p.reeling=false;continue}if(p.boot){const b=g.boot;p.x=clamp(p.x+clamp(a.x||0,-1,1)*85*dt,p.minX,p.maxX);p.vx=(p.x-oldX)/Math.max(.001,dt);if(p.reeling)p.y-=88*dt;b.x=p.x;b.y=p.y+42;if(p.y<=SURFACE-42){p.boot=false;b.state='tossed';b.age=0;b.startX=b.x;b.startY=b.y;p.cooldown=.55;p.y=SURFACE+35;p.landAge=0;event(g,'bootLand',{player:p.id,x:b.x,y:SURFACE});}continue;}
  const f=p.fish===null?null:g.fish[p.fish];
  // Fish fight in bursts, tugging the hook sideways and resisting retrieval.
  // Strong runs can take line back even against the reel. Fish tire after a prolonged fight.
@@ -51,7 +50,7 @@ export function step(g,dt,inputs=[{},{}]){dt=clamp(dt,0,.05);g.events=[];g.dt=dt
   const strain=Math.max(0,f.struggle-.3)*(.4+f.weight*.32)*(weeds?1.35:1);p.tension=clamp(p.tension+(p.reeling?strain-.35:-1.1)*dt,0,SNAP);if(p.tension>=SNAP){snapLine(g,p);continue}}
  const tug=f?Math.sin(f.age*3.8+f.phase)*(240+f.weight*30)*f.struggle:0;
  if(f&&Math.abs(tug)>8)f.dir=Math.sign(tug);
- p.x=clamp(p.x+(clamp(a.x||0,-1,1)*speed+tug)*dt,p.minX,p.maxX);p.vx=(p.x-oldX)/Math.max(.001,dt);if(!f)p.y=clamp(p.y+clamp(a.y||0,-1,1)*205*dt,SURFACE+28,710);else{const resistance=f.struggle*(1.38+f.weight*.025);p.y=Math.min(710,p.y-(p.reeling?170:31)*(1-resistance)*(weeds?.6:1)*dt);poseCaught(p,f,g.time);if(p.y<=SURFACE-42)landFish(g,p)}}
+ p.x=clamp(p.x+(clamp(a.x||0,-1,1)*speed+tug)*dt,p.minX,p.maxX);p.vx=(p.x-oldX)/Math.max(.001,dt);if(!f)p.y=clamp(p.y+clamp(a.y||0,-1,1)*205*dt,SURFACE+28,710);else{const resistance=f.struggle*(1.38+f.weight*.025);p.y=Math.min(710,p.y-(p.reeling?170:31)*(1-resistance)*(weeds?.6:1)*dt);poseCaught(p,f,g.time);if(p.y<=SURFACE+4)landFish(g,p)}}
  if(g.state!=='playing')return;
  for(const p of g.players){if(p.fish!==null||p.boot||p.cooldown>0)continue;const radius=g.precision?9:19;for(const f of g.fish){if(f.state!=='free')continue;const m=mouth(f);if(Math.hypot(p.x-m.x,p.y-m.y)<radius){hookFish(g,p,f);break}}if(p.fish===null&&g.boot.state==='free'&&Math.hypot(p.x-g.boot.x,p.y-(g.boot.y-42))<radius)hookBoot(g,p);}
  updateShark(g,dt);

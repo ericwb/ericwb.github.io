@@ -4,7 +4,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 
 - `dist/index.html`: game-selection screen.
 - `dist/frogs-and-flies.html`: Frogs and Flies, with CPU difficulty, local multiplayer and a secret classic mode (Ctrl+Shift+C).
-- `dist/fishing-derby/index.html`: Fishing Derby, with a race to 99 pounds, six fish depths, first-hook reel priority, line tension, a rare trophy fish, weed beds, shark steals, CPU difficulty and local two-player play.
+- `dist/fishing-derby/index.html`: Fishing Derby, with a race to 99 pounds, six fish depths, independent fast reeling, line tension, a rare trophy fish, weed beds, shark steals, CPU difficulty and local two-player play.
 - `dist/sopwith/index.html`: Sopwith, a modern biplane game with flight, dogfights, bombing runs, runway resupply and a sunset victory flight.
 
 - `dist/cosmic-ark/index.html`: meteor defense and planetary creature rescue.
@@ -61,7 +61,7 @@ Sopwith is an independent browser reimagining of David L. Clark’s game. The ga
 
 ## Fishing Derby
 
-Play at https://ericwb.github.io/fishing-derby/ . Original Canvas artwork and game code, based on the 1980 Activision manual. Six fish rows score 2/2/4/4/6/6 pounds; the first hook gets exclusive fast-reel priority. A shark can steal a hooked fish, and fish respawn from their original side. The first angler to reach 99 wins, followed by a catch celebration and a result screen with each angler's catch tally.
+Play at https://ericwb.github.io/fishing-derby/ . Original Canvas artwork and game code, based on the 1980 Activision manual. Six fish rows score 2/2/4/4/6/6 pounds and each angler fast-reels independently. A shark can steal a hooked fish, and fish respawn from their original side. The first angler to reach 99 wins, followed by a catch celebration and a result screen with each angler's catch tally.
 
 Reeling while a hooked fish makes a run strains the line. A LINE meter under the catch status turns amber, then red; at full strain the line snaps, the fish bolts free and nothing scores. Heavier fish strain faster: a held reel never snaps a 2 lb fish but nearly always snaps a 6 lb one, so ease off during runs. A golden 10 lb trophy fish occasionally cruises fast along the lakebed (first after 18–38 s, then every 28–50 s) and fights hardest. Mirrored weed beds near the bottom of each angler's water slow the hook, slow a hooked fish's ascent and add strain. The CPU eases off its line too; Easy and Normal sometimes reel greedily and snap.
 
@@ -164,7 +164,7 @@ Checks: `node tests/moon-patrol.mjs` and `node tests/moon-patrol-ui.mjs`. These 
 
 All twelve games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
 
-Fishing Derby has a shared black boot on the lakebed. Snag it near its top, then haul it up slowly; it scores no points and retains first-hook reel priority. Once tossed ashore, it returns on the other angler’s side after a delay. It is separate from the twelve fish and the shark ignores it.
+Fishing Derby has a shared black boot on the lakebed. Snag it near its top, then haul it up slowly; it scores no points. Once tossed ashore, it returns on the other angler’s side after a delay. It is separate from the twelve fish and the shark ignores it.
 
 Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all twelve pages embed the current controller and styles.
 

@@ -10,7 +10,7 @@ No original ROM, sprites or recorded game sounds are included.
 
 Preserved rules: opposite piers, six fish rows, 2/4/6-pound depth tiers,
 mouth-based bites, expert-style precise bites, automatic slow ascent,
-first-hook fast-reel priority, a near-surface shark that steals hooked fish,
+a near-surface shark that steals hooked fish,
 replacement fish entering from their original side, and a race to 99 lb.
 
 Modern presentation: animated anglers, flexible poles, visible hook/line

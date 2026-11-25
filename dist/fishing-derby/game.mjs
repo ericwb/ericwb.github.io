@@ -1,4 +1,4 @@
-import {createGame,step,W,H,SURFACE,clamp,TROPHY_WEIGHT} from './model.mjs?v=shaded-art';import {render,FISH_COLORS} from './art.mjs?v=shaded-art';import {PondAudio}from'./audio.mjs?v=shaded-art';
+import {createGame,step,W,H,SURFACE,clamp,TROPHY_WEIGHT} from './model.mjs?v=facing-hooks';import {render,FISH_COLORS} from './art.mjs?v=facing-hooks';import {PondAudio}from'./audio.mjs?v=facing-hooks';
 const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d'),held=new Set(),touch=[new Set(),new Set()],audio=new PondAudio();let game=createGame(),effects=[],last=performance.now(),accumulator=0,seenState='title',lastResult=null;game.state='title';
 // Records against the CPU, per difficulty: wins, losses and the fastest win. Total wins feed the arcade card.
 const RECORDS='fishing-derby-records',WINS='fishing-derby-wins',LEVELS=['easy','normal','hard'];
