@@ -5,8 +5,8 @@ import { TILE_W, TILE_H, DEPTH, RADIUS, SPRITE_PAD, tileSprite, backSprite } fro
 import { WIND_NAMES, seatWind } from "./table-engine.mjs";
 
 export const VIEW_W = 1600, VIEW_H = 960;
-const HAND = 1.25, MELD = 0.74, POND = 0.62, OPP = 0.85, SIDE_MELD = 0.72, BONUS = 0.48;
-const CENTER = { x: 560, y: 345, w: 480, h: 230 };
+const HAND = 1.25, MELD = 0.74, POND = 0.62, OPP = 1.05, SIDE_MELD = 0.85, BONUS = 0.48;
+const CENTER = { x: 600, y: 330, w: 400, h: 196 };
 const WIND_CHARS = "東南西北";
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -126,31 +126,31 @@ export class TableBoard {
     const topLeft = 800 - ((units + top.hand.length) * op + (units ? 10 : 0)) / 2;
     const topHand = topLeft + units * op + (units ? 10 : 0);
     opp(2, {
-      hand: (t, k, up) => put(t, topHand + k * op, 30, OPP, up),
-      meld: (t, mi, k, n, up) => put(t, topLeft + (meldStart[mi] + k) * op, 30, OPP, up),
-      bonus: (t, k) => put(t, 40 + k * pitch(BONUS), 74, BONUS, true),
+      hand: (t, k, up) => put(t, topHand + k * op, 20, OPP, up),
+      meld: (t, mi, k, n, up) => put(t, topLeft + (meldStart[mi] + k) * op, 20, OPP, up),
+      bonus: (t, k) => put(t, 1576 - (k + 1) * pitch(BONUS), 64, BONUS, true),
     });
     // Left and right: the hand stands in a column (overlapping while hidden), sets one per row beside it.
     const colW = TILE_W * OPP, sp = pitch(SIDE_MELD);
     const side = (x0, dir) => ({
-      hand: (t, k, up) => put(t, x0, 230 + k * (up ? 40 : 34), OPP, up),
+      hand: (t, k, up) => put(t, x0, 200 + k * (up ? 38 : 32), OPP, up),
       meld: (t, mi, k, n, up) => {
-        const y = 230 + mi * (TILE_H * SIDE_MELD + 7);
+        const y = 200 + mi * (TILE_H * SIDE_MELD + 7);
         const x = dir > 0 ? x0 + colW + 10 + k * sp : x0 - 10 - (n - k) * sp + 2;
         put(t, x, y, SIDE_MELD, up);
       },
-      bonus: (t, k) => put(t, dir > 0 ? x0 + k * pitch(BONUS) : x0 + colW - (k + 1) * pitch(BONUS), 184, BONUS, true),
+      bonus: (t, k) => put(t, dir > 0 ? 160 + k * pitch(BONUS) : 1440 - (k + 1) * pitch(BONUS), 118, BONUS, true),
     });
-    opp(1, side(1600 - 30 - colW, -1));
-    opp(3, side(30, 1));
+    opp(1, side(1600 - 24 - colW, -1));
+    opp(3, side(24, 1));
 
-    // Discard ponds in front of each player: eight to a row across, six at the sides.
+    // Discard ponds in front of each player: ten to a row across, five at the sides.
     const pp = pitch(POND), row = TILE_H * POND + 4;
     const ponds = [
-      (k) => [800 - 4 * pp + (k % 8) * pp, 600 + Math.floor(k / 8) * row],
-      (k) => [1064 + (k % 6) * pp, 345 + Math.floor(k / 6) * row],
-      (k) => [800 - 4 * pp + (k % 8) * pp, 274 - Math.floor(k / 8) * row],
-      (k) => [536 - 6 * pp + (k % 6) * pp, 345 + Math.floor(k / 6) * row],
+      (k) => [800 - 5 * pp + (k % 10) * pp, 556 + Math.floor(k / 10) * row],
+      (k) => [1026 + (k % 5) * pp, 330 + Math.floor(k / 5) * row],
+      (k) => [800 - 5 * pp + (k % 10) * pp, 256 - Math.floor(k / 10) * row],
+      (k) => [574 - 5 * pp + (k % 5) * pp, 330 + Math.floor(k / 5) * row],
     ];
     st.players.forEach((pl, p) => pl.discards.forEach((t, k) => put(t, ...ponds[p](k), POND, true, { pond: true })));
     this.targets = targets;
@@ -184,7 +184,7 @@ export class TableBoard {
   }
 
   callout(player, text) {
-    const at = [[800, 760], [1330, 480], [800, 190], [270, 480]][player];
+    const at = [[800, 760], [1260, 640], [800, 170], [340, 640]][player];
     this.callouts.push({ x: at[0], y: at[1], text, start: performance.now() });
   }
 
@@ -291,19 +291,19 @@ export class TableBoard {
     c.textBaseline = "middle";
     c.fillStyle = "#f0cf7a";
     c.font = `900 64px "Noto Serif TC", serif`;
-    c.fillText(WIND_CHARS[st.prevailing], x + w / 2, y + 86);
+    c.fillText(WIND_CHARS[st.prevailing], x + w / 2, y + 72);
     c.fillStyle = "#e7efe9";
     c.font = `700 17px "DM Sans", sans-serif`;
-    c.fillText(`${WIND_NAMES[st.prevailing]} round · Hand ${st.handNumber}`, x + w / 2, y + 150);
+    c.fillText(`${WIND_NAMES[st.prevailing]} round · Hand ${st.handNumber}`, x + w / 2, y + 128);
     c.fillStyle = "#a7c2b5";
     c.font = `600 14px "DM Sans", sans-serif`;
-    c.fillText(`${st.wall.length} tiles left in the wall`, x + w / 2, y + 178);
+    c.fillText(`${st.wall.length} tiles left in the wall`, x + w / 2, y + 152);
     // The wall shrinking, as a bar.
     c.fillStyle = "rgba(255,255,255,0.08)";
-    rr(c, x + 60, y + 198, w - 120, 6, 3);
+    rr(c, x + 60, y + 168, w - 120, 6, 3);
     c.fill();
     c.fillStyle = "#3fb683";
-    rr(c, x + 60, y + 198, ((w - 120) * st.wall.length) / 144, 6, 3);
+    rr(c, x + 60, y + 168, ((w - 120) * st.wall.length) / 144, 6, 3);
     c.fill();
     // Seat winds around the edge; the player to act glows.
     const spots = [[x + w / 2, y + h - 2], [x + w - 2, y + h / 2], [x + w / 2, y + 2], [x + 2, y + h / 2]];
@@ -324,7 +324,7 @@ export class TableBoard {
 
   drawPlates(c, now) {
     const st = this.state;
-    const spots = [[40, 896, "left"], [1560, 150, "right"], [40, 30, "left"], [40, 150, "left"]];
+    const spots = [[40, 896, "left"], [1576, 120, "right"], [1576, 20, "right"], [24, 120, "left"]];
     st.players.forEach((pl, p) => {
       const [x, y, align] = spots[p], active = (st.turn === p && st.phase === "discard") || st.result?.winner === p;
       c.save();
