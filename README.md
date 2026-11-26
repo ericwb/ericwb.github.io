@@ -63,13 +63,13 @@ Sopwith is an independent browser reimagining of David L. Clark’s game. The ga
 
 Play at https://ericwb.github.io/fishing-derby/ . Original Canvas artwork and game code, based on the 1980 Activision manual. Six fish rows score 2/2/4/4/6/6 pounds and each angler fast-reels independently. A shark can steal a hooked fish, and fish respawn from their original side. The first angler to reach 99 wins, followed by a catch celebration and a result screen with each angler's catch tally.
 
-Reeling while a hooked fish makes a run strains the line. A LINE meter under the catch status turns amber, then red; at full strain the line snaps, the fish bolts free and nothing scores. Heavier fish strain faster: a held reel never snaps a 2 lb fish but nearly always snaps a 6 lb one, so ease off during runs. A golden 10 lb trophy fish occasionally cruises fast along the lakebed (first after 18–38 s, then every 28–50 s) and fights hardest. Mirrored weed beds near the bottom of each angler's water slow the hook, slow a hooked fish's ascent and add strain. The CPU eases off its line too; Easy and Normal sometimes reel greedily and snap.
+Reeling while a hooked fish makes a run strains the line. A LINE meter under the catch status turns amber, then red; at full strain the line snaps, the fish bolts free and nothing scores. Heavier fish strain faster: a held reel never snaps a 2 lb fish but nearly always snaps a 6 lb one, so ease off during runs. Trophy fish take turns cruising fast along the seabed, one at a time: a 10 lb blue marlin and an 8 lb bluefin tuna (first after 18–38 s, then every 28–50 s) and fights hardest. Mirrored weed beds near the bottom of each angler's water slow the hook, slow a hooked fish's ascent and add strain. The CPU eases off its line too; Easy and Normal sometimes reel greedily and snap.
 
 You vs CPU offers Easy, Normal and Hard. Local two-player mode uses WASD + Space and arrows + Enter. Against the CPU, either WASD or arrows moves your hook and Space reels. P/Esc pauses. Touch controls and standard gamepads are supported. The optional precise-bite setting uses the original expert-style smaller bite window. CPU difficulties add different reaction speed, aim and pacing; Easy favors shallower fish.
 
 No runtime dependencies or ROM files. The artwork on the arcade chooser is a rendered capture from the same drawing code as the game. `dist/fishing-derby/credits.txt` records the manual reference and shared splash attribution.
 
-Checks: `node tests/fishing-derby.mjs` tests hook/catch/reel/shark/respawn/scoring/win rules, line tension and snaps, the trophy fish, weed beds and complete CPU derbies. `node tests/fishing-derby-ui.mjs` tests keyboard, touch, multiplayer input isolation, pause/resume, results, records, announcements and canvas-state balance with a mocked DOM. Artwork was rendered and inspected using native Canvas; browser interaction/audio still need a live playtest.
+Checks: A crab walks the seabed as scenery and can't be hooked. `node tests/fishing-derby.mjs` tests hook/catch/reel/shark/respawn/scoring/win rules, line tension and snaps, the marlin and tuna trophies, the uncatchable crab, weed beds and complete CPU derbies. `node tests/fishing-derby-audio.mjs` checks the synthesized reel: ratchet clicks at crank speed, whirr, drag buzz while a fish takes line, per-pier stereo panning and silence when paused or muted. `node tests/fishing-derby-ui.mjs` tests keyboard, touch, multiplayer input isolation, pause/resume, results, records, announcements and canvas-state balance with a mocked DOM. Artwork was rendered and inspected using native Canvas; browser interaction/audio still need a live playtest.
 
 ## Cosmic Ark
 
@@ -164,7 +164,7 @@ Checks: `node tests/moon-patrol.mjs` and `node tests/moon-patrol-ui.mjs`. These 
 
 All twelve games have fullscreen controls, an in-game exit button, retained aspect ratio and a window-filling fallback when native fullscreen is unavailable. On touch devices, the touch controls move into the fullscreen view. Verify with `node tests/fullscreen.cjs`.
 
-Fishing Derby has a shared black boot on the lakebed. Snag it near its top, then haul it up slowly; it scores no points. Once tossed ashore, it returns on the other angler’s side after a delay. It is separate from the twelve fish and the shark ignores it.
+Fishing Derby has a shared black boot on the seabed. Snag it near its top, then haul it up slowly; it scores no points. Once tossed ashore, it returns on the other angler’s side after a delay. It is separate from the twelve fish and the shark ignores it.
 
 Fullscreen controls and their styles are embedded in every game page so they work without a separate fullscreen script download. After editing `dist/fullscreen.js` or `dist/fullscreen.css`, run `node scripts/sync-fullscreen.mjs`. The fullscreen check verifies all twelve pages embed the current controller and styles.
 
