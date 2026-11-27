@@ -1,6 +1,6 @@
-import { createGame, step, W, H } from "./model.mjs?v=interceptor-launch";
-import { render } from "./art.mjs";
-import { RoadAudio } from "./audio.mjs";
+import { createGame, step, W, H } from "./model.mjs?v=hitboxes-bully";
+import { render } from "./art.mjs?v=hitboxes-bully";
+import { RoadAudio } from "./audio.mjs?v=hitboxes-bully";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -61,7 +61,7 @@ function menu(kind) {
         : "Begin pursuit ↗";
   if (kind === "over")
     $("result").textContent =
-      `${game.score.toLocaleString()} points · ${(game.distance / 1000).toFixed(1)} km · ${game.kills} hostiles stopped · ${game.civilians} civilian incidents`;
+      `${game.score.toLocaleString()} points · mission ${game.mission} · ${(game.distance / 1000).toFixed(1)} km · ${game.kills} hostiles stopped · ${game.civilians} civilian incidents`;
   $("pause").textContent = kind === "pause" ? "Resume" : "Pause";
 }
 $("pause").disabled = true;
@@ -215,7 +215,9 @@ function frame(now) {
             ? "Repairing and rearming inside the weapons truck."
             : game.route === "water"
               ? "Speedboat mode. Z uses the rear flame jet. Avoid barrels and torpedoes."
-              : "Blue vehicles are hostile. Brake for traffic, ram armored cars, and watch for helicopter bombs.";
+              : game.boss
+                ? "Command rig engaged. Missiles hit hardest; dodge its mines and braking lunges."
+                : "Blue vehicles are hostile. Brake for traffic, ram armored cars, and watch for helicopter bombs.";
   }
   audio.update(
     game,

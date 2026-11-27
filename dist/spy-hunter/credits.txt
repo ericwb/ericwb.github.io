@@ -13,17 +13,22 @@ Arcade reference / original operator manual archive:
 https://www.arcade-museum.com/Videogame/spy-hunter
 https://www.arcade-museum.com/manuals-videogames/S/SpyHunter.pdf
 
-Features: scrolling highway, civilian traffic and scoring penalties, bulletproof
-armored cars to ram off road, tire slashers, armed limousines, helicopter bombs,
-road craters, oil, smoke, homing anti-air missiles, rear-ramp weapons truck
-boarding, and an optional boathouse branch leading to speedboat combat.
+Features: missions of six themed sectors (Pine Ridge, River Crossing, Red Mesa,
+Harbor City at night, Glacier Pass, Coast Highway) with bridges and rails, road
+works, a divided highway, a lit tunnel and black ice; civilian traffic and
+scoring penalties, bulletproof armored cars to ram off road, tire slashers,
+armed limousines, hostile riders, mine-laying trucks, helicopter bombs, road
+craters, oil, smoke, homing missiles, rear-ramp weapons truck boarding with gun
+upgrades, kill combos, an optional boathouse branch leading to speedboat combat,
+and an armored command rig with a turret and mines at the end of each mission.
 
 Modern adaptations: continuous automatic cruising; keyboard/touch/gamepad
 bindings; 100-point armor; starter gadgets; a shared repair/rearm loadout;
-route layouts, weapon counts, timings and scoring. Three reserve cars after an
+route layouts, sector themes, the command rig, gun upgrades, combos, weapon
+counts, timings and scoring. Three reserve cars after an
 initial 90-second free-replacement period; extra reserves at 10,000 and every
 20,000 points thereafter. Civilian destruction costs 150 points and suspends
-scoring for five seconds. The highway continues indefinitely.
+scoring for five seconds. Missions repeat with rising heat.
 
 Controls: arrows/WASD steer and change speed. Space fires forward. Z oil
 (rear flame on water), X smoke, C anti-air missile, V weapons truck. P/Esc pause.
