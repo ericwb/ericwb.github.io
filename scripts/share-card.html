@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Source for dist/share-card.jpg, the link-preview image for the arcade home page.
+     Rebuild: "Google Chrome" --headless=new --allow-file-access-from-files --hide-scrollbars --virtual-time-budget=4000 --window-size=1200,630 --screenshot=card.png file://$PWD/scripts/share-card.html, then sips -s format jpeg -s formatOptions 85 card.png --out dist/share-card.jpg -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&display=swap">
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #111e20; }
+  .grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 157.5px; gap: 0; }
+  .grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .shade { position: absolute; inset: 0; background: radial-gradient(ellipse 62% 58% at 50% 50%, rgba(10,20,22,.92) 0%, rgba(10,20,22,.72) 55%, rgba(10,20,22,.15) 100%); }
+  .title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: Outfit, sans-serif; color: #eef0df; text-align: center; }
+  .brand { font-weight: 800; font-size: 104px; letter-spacing: .04em; line-height: 1; }
+  .brand span { color: #d0ed8a; }
+  .sub { margin-top: 22px; font-weight: 600; font-size: 34px; letter-spacing: .14em; color: #d0ed8a; }
+</style></head>
+<body>
+<div class="grid">
+  <img src="../dist/atlantis/cover.png"><img src="../dist/cosmic-ark/cover.png"><img src="../dist/double-dragon/cover.png"><img src="../dist/fishing-derby/cover.png">
+  <img src="../dist/assets/frogs-and-flies-cover.png"><img src="../dist/japanese-n4/cover.png"><img src="../dist/demolition-derby/cover.png"><img src="../dist/mahjong/cover.png">
+  <img src="../dist/mahjongg-1998/cover.png"><img src="../dist/moon-patrol/cover.png"><img src="../dist/scorched-earth/cover.png"><img src="../dist/seaquest/cover.png">
+  <img src="../dist/solitaire/cover.png"><img src="../dist/sopwith/cover.png"><img src="../dist/spy-hunter/cover.png"><img src="../dist/zaxxon/cover.png">
+</div>
+<div class="shade"></div>
+<div class="title"><div class="brand"><span>✳</span> LITTLE ARCADE</div><div class="sub">16 GAMES · PLAY IN YOUR BROWSER</div></div>
+</body></html>
