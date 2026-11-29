@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="book-text.css?v=no-fullscreen">
   <link rel="stylesheet" href="progress-markers.css?v=question-status">
   <link rel="stylesheet" href="favorites.css?v=page-back">
-  <link rel="stylesheet" href="library.css?v=fit-laptop">
+  <link rel="stylesheet" href="library.css?v=no-scroll-hint">
   <link rel="stylesheet" href="genki.css?v=no-fullscreen">
   <link rel="stylesheet" href="listening-review.css?v=1">
   <link rel="stylesheet" href="audio-button.css?v=1">
@@ -49,7 +49,6 @@
             <button class="category" data-category="reading" type="button" aria-pressed="false"><span class="category-symbol">読</span><strong>Reading</strong><small>Short passages</small></button>
             <button class="category" data-category="listening" type="button" aria-pressed="false"><span class="category-symbol">聴</span><strong>Listening</strong><small>Hear the meaning</small></button>
           </div>
-          <p id="library-scroll-hint" class="library-scroll-hint" hidden>Scroll to see more ↓</p>
           <p id="library-empty" class="library-empty" hidden>No matching materials.</p>
           <div id="launch-row" class="launch-row"><span id="category-count">40 questions in this set</span><div class="launch-buttons"><button id="start-test" class="secondary start-test" type="button" hidden>Start test</button><button id="start" class="primary" type="button">Start practicing <span aria-hidden="true">↗</span></button></div></div>
           <div id="private-import" class="private-import" hidden><p id="private-deck-status" role="status">Import a local test or book deck to practice it here. Files stay in this browser and are never uploaded.</p><div class="private-import-actions"><label id="import-private-label" class="secondary file-button">Import private deck<input id="private-deck-file" type="file" accept=".n4deck" hidden></label><button id="reset-book-progress" class="secondary" type="button" hidden>Reset selected book</button><button id="remove-private-deck" class="secondary" type="button" disabled>Remove selected book</button></div></div>
@@ -100,6 +99,6 @@
   </main>
 </div>
 <script src="screen-fit.js?v=1"></script>
-<script type="module" src="game.mjs?v=quick-rounds"></script>
+<script type="module" src="game.mjs?v=no-scroll-hint"></script>
 </body>
 </html>

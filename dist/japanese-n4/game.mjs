@@ -184,7 +184,6 @@ function applyLibraryView() {
   $('private-import').hidden = libraryTab === 'quick';
   $('import-private-label').hidden = libraryTab === 'quick';
   $('library-empty').hidden = libraryTab === 'quick' || visible > 0;
-  $('library-scroll-hint').hidden = libraryTab === 'quick' || visible < 3;
   $('library-empty').textContent = searching ? 'No matching materials.' : libraryTab === 'books' ? 'No study books yet. Import a private deck below.' : 'No practice tests yet. Import a private deck below.';
   const selected = cards.find(card => card.dataset.bookId === selectedBookId && !card.hidden);
   $('launch-row').hidden = libraryTab !== 'quick' && !selected;
@@ -1466,11 +1465,7 @@ function renderQuestionBody() {
   $('skip').hidden = false;
   $('skip').textContent = favoriteReview ? 'Next bookmark →' : 'Skip →';
   setChoiceHint(favoriteReview ? 'Review only · your progress will not change' : current.responseMode === 'written' ? 'Write your answer, reveal the key, then mark your result · S to skip'
-    : current.questionAsset ? `Press 1–${current.choiceCount} to answer · S to skip`
-    : current.id.startsWith('word-kanji-') ? 'Choose the hiragana reading · press 1–4 · S to skip'
-    : current.id.startsWith('word-vocabulary-') ? 'Press 1–4 to answer · S to skip'
-    : current.id.startsWith('word-synonym-') ? ''
-    : current.category === 'listening' ? 'Play audio · press 1–4 to answer · S to skip' : 'Press 1–4 to answer · S to skip', true);
+    : '', true);  // Multiple-choice questions show no keyboard hint.
   const choices = $('choices'); choices.replaceChildren();
   if (current.responseMode === 'written') $('feedback').after(choices);
   else $('written-response').before(choices);
