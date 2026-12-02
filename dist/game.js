@@ -98,8 +98,14 @@ function burst(x,y,color,text){for(let i=0;i<12;i++)particles.push({x,y,vx:rand(
 const TONGUE_LENGTH=110,TONGUE_ANGLE=Math.PI/7,TONGUE_DURATION=.22;
 function frogPose(f){
  const airborne=!f.ground&&(!f.recovery||!!f.recovery.climb),launch=airborne?Math.max(0,1-f.airTime/.18):0,fall=airborne?Math.max(0,Math.min(1,f.vy/420)):0,land=f.landing>0?Math.sin(f.landing/.2*Math.PI):0;
- const walk=airborne?0:f.walkBlend,stride=Math.sin(f.walkPhase),bob=(f.ground?Math.sin(t*3)*1.5-Math.abs(stride)*3*walk:0)+(f.drowsy>0?Math.sin(t*2.5)*2:0);
- return {airborne,launch,fall,land,walk,stride,bob,sx:1-.12*launch+.2*land+(f.brace?.16:0),sy:1+.2*launch-.23*land-(f.brace?.24:0),rotation:(f.reject?Math.sin(f.reject.age*40)*.09:0)+(f.flinch>0?Math.sin(f.flinch*70)*.16:0)+(airborne?f.dir*(-.12*launch+.12*fall):((f.pad?.tilt||0)+(f.pad?.swayTilt||0))+stride*.065*walk)+(f.drowsy>MOTH_STUN-.22?Math.sin((MOTH_STUN-f.drowsy)*35)*.12:f.drowsy>0?Math.sin(t*2.5)*.07:f.wake>0?Math.sin(f.wake*55)*.12:0)};
+ const walk=airborne?0:f.walkBlend,stride=Math.sin(f.walkPhase);
+ // Frogs cover ground in bounding hops, one per walk cycle (~97px): push off (u 0-.25), an arc that
+ // spans most of the cycle so the forward travel happens in the air, then a brief front-feet touchdown
+ // (u .8-1) with a small squash before the next push.
+ const u=((f.walkPhase/(2*Math.PI))%1+1)%1,hop=walk*(u<.8?Math.sin(Math.PI*u/.8):0),touch=walk*(u>=.8?Math.sin(Math.PI*(u-.8)/.2):0);
+ const hopPush=walk*.8*(u<.12?u/.12:u<.32?1:u<.6?1-(u-.32)/.28:0),hopReach=walk*(u>.25&&u<.85?Math.sin(Math.PI*(u-.25)/.6):0)*.85;
+ const bob=(f.ground?Math.sin(t*3)*1.5*(1-walk)-hop*13:0)+(f.drowsy>0?Math.sin(t*2.5)*2:0);
+ return {airborne,launch,fall,land,walk,stride,hop,touch,hopPush,hopReach,bob,sx:1-.12*launch+.2*land+touch*.1+(f.brace?.16:0),sy:1+.2*launch-.23*land-touch*.12+(f.brace?-.24:0),rotation:(f.reject?Math.sin(f.reject.age*40)*.09:0)+(f.flinch>0?Math.sin(f.flinch*70)*.16:0)+(airborne?f.dir*(-.12*launch+.12*fall):((f.pad?.tilt||0)+(f.pad?.swayTilt||0))-f.dir*walk*(u<.8?.14*Math.sin(2*Math.PI*u/.8):0))+(f.drowsy>MOTH_STUN-.22?Math.sin((MOTH_STUN-f.drowsy)*35)*.12:f.drowsy>0?Math.sin(t*2.5)*.07:f.wake>0?Math.sin(f.wake*55)*.12:0)};
 }
 // Map a point on the drawn frog through its eased body motion (pitch, stretch, breath, lunge).
 function frogMotionPoint(f,x,y){const m=f.anim;if(!m)return [x,y];const px=m.airborne?0:-14,py=m.airborne?5:22,breath=Math.sin(t*1.7+(f.color==='#aa8055'?1.7:0)),X=(x-px)*(1+m.stretch+breath*.008),Y=(y-py)*(1-m.stretch*.6+breath*.018),cs=Math.cos(m.pitch),sn=Math.sin(m.pitch);return [X*cs-Y*sn+px+m.lunge*5,X*sn+Y*cs+py-m.lunge*1.5]}
@@ -448,7 +454,7 @@ function frogMotion(f,pose){
  ease('ext',airborne?Math.max(pose.launch,Math.sqrt(rise)*.95,drop*.3):swimming?.5+.5*Math.sin(t*9):0,26,airborne?7:12);
  ease('reach',airborne?drop:0,9,14);
  ease('stretch',airborne?.12+.28*Math.max(pose.launch,Math.sqrt(rise)):0,18,9);
- ease('pitch',airborne?-.36*rise+.34*drop:striking?-.12:swimming?-.15:m.headTilt+pose.stride*.06*pose.walk,airborne?9:14);
+ ease('pitch',airborne?-.36*rise+.34*drop:striking?-.12:swimming?-.15:m.headTilt,airborne?9:14);
  m.lunge=striking?Math.sin(Math.PI*progress):0;
  m.swimming=swimming;m.airborne=airborne;
  return m;
@@ -472,8 +478,7 @@ function frogLimb(a,b,w1,w2,top,bottom,at,fill,edge){
  c.closePath();c.fillStyle=fill;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=.9;c.stroke()}
 }
 function frogHindLeg(s,pose,m,phase,far){
- const e=m.ext,tuck=m.airborne?(1-e)*(1-m.reach)*.9:0,walk=pose.walk;
- const step=Math.sin(phase),lift=Math.max(0,step)*7*walk,sweep=Math.cos(phase)*8*walk;
+ const e=Math.max(m.ext,pose.hopPush),tuck=m.airborne?(1-e)*(1-m.reach)*.9:0,lift=0,sweep=0;
  const mix=(a,b)=>a+(b-a)*e,o=far?[4,-2+(m.swimming?Math.sin(t*9+1)*2:0)]:[0,0];
  const hip=[-19+o[0],8+o[1]],knee=[mix(2,-42)+sweep*.5+o[0],mix(20,18)-tuck*7-lift*.4+o[1]],heel=[mix(-33,-68)+sweep*.6+o[0],mix(24.5,22)-tuck*9-lift*.7+o[1]],toe=[mix(7,-102)+sweep+o[0],mix(28,19)+m.reach*6-tuck*8-lift+o[1]];
  const fill=far?s.back:s.mid,base=[heel[0]+(toe[0]-heel[0])*.42,heel[1]+(toe[1]-heel[1])*.42];
@@ -488,10 +493,11 @@ function frogHindLeg(s,pose,m,phase,far){
  frogToes(base,toe,5,Math.hypot(toe[0]-base[0],toe[1]-base[1]),.55+e*.75,fill,s.line,.8,2.2+e*.4,1);
 }
 function frogArm(s,pose,m,phase,far,fidget){
- const walk=pose.walk,step=Math.sin(phase),o=far?[-3,-1]:[0,0],fill=far?s.back:s.mid;
+ const o=far?[-3,-1]:[0,0],fill=far?s.back:s.mid;
  // Arms reach forward to catch a landing, splay on impact, and tuck back while swimming.
- const reach=m.reach,land=pose.land,swim=m.swimming?1:0,lift=Math.max(0,step)*5*walk+fidget*3;
- const shoulder=[6+o[0],9+o[1]],elbow=[5+reach*7+land*3-swim*6+step*2*walk+o[0],18-reach*4+o[1]-swim*3],wrist=[11+reach*14+land*5-swim*12+step*4*walk+fidget*2+o[0],26-reach*9-swim*8-lift+o[1]];
+ // On a ground hop they stretch forward and down so the front feet touch first.
+ const reach=m.reach,hop=pose.hopReach,land=pose.land+pose.touch,swim=m.swimming?1:0,lift=fidget*3;
+ const shoulder=[6+o[0],9+o[1]],elbow=[5+reach*7+hop*5+land*3-swim*6+o[0],18-reach*4+hop*2+o[1]-swim*3],wrist=[11+reach*14+hop*10+land*5-swim*12+fidget*2+o[0],26-reach*9+hop*5-swim*8-lift+o[1]];
  frogLimb(shoulder,elbow,3.6,2.2,4.4,3.6,.35,fill,s.line+'aa');frogLimb(elbow,wrist,2.4,1.5,3.2,2.6,.35,fill,s.line+'aa');
  frogToes(wrist,[wrist[0]+6,wrist[1]+1+reach*2],4,5.5,1+land*.4,fill,s.line,0);
  if(!far)frogBands(shoulder,elbow,3.4,s.spot+'99',[.55]);

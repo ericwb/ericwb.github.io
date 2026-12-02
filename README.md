@@ -52,7 +52,7 @@ The arcade uses relative links so all games work under the same repository URL. 
 
 ## Credits
 
-Frogs and Flies audio attribution: `dist/audio-credits.txt`.
+Frogs and Flies audio attribution: `dist/audio-credits.txt`. The carousel attract demo (`dist/previews/frogs-and-flies.mp4`) and the cover (`dist/assets/frogs-and-flies-cover.png`) are recorded from the real game in headless Chrome, with a seeded CPU playing both frogs, by `scripts/render-frogs-and-flies-preview.mjs` (usage in its header).
 
 Sopwith uses five aircraft, five bombs per load, manual-based scoring, practice mode and an H-key home autopilot. The in-game field guide links to the original manual: https://fragglet.github.io/sdl-sopwith-builds/tags/sdl-sopwith-2.9.0/doc/sopwith-emscripten.html.
 
