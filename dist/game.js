@@ -101,7 +101,9 @@ function frogPose(f){
  const walk=airborne?0:f.walkBlend,stride=Math.sin(f.walkPhase),bob=(f.ground?Math.sin(t*3)*1.5-Math.abs(stride)*3*walk:0)+(f.drowsy>0?Math.sin(t*2.5)*2:0);
  return {airborne,launch,fall,land,walk,stride,bob,sx:1-.12*launch+.2*land+(f.brace?.16:0),sy:1+.2*launch-.23*land-(f.brace?.24:0),rotation:(f.reject?Math.sin(f.reject.age*40)*.09:0)+(f.flinch>0?Math.sin(f.flinch*70)*.16:0)+(airborne?f.dir*(-.12*launch+.12*fall):((f.pad?.tilt||0)+(f.pad?.swayTilt||0))+stride*.065*walk)+(f.drowsy>MOTH_STUN-.22?Math.sin((MOTH_STUN-f.drowsy)*35)*.12:f.drowsy>0?Math.sin(t*2.5)*.07:f.wake>0?Math.sin(f.wake*55)*.12:0)};
 }
-function mouthPosition(f){const p=frogPose(f),x=f.dir*8*p.sx,y=(4-26)*p.sy;return {x:f.x+x*Math.cos(p.rotation)-y*Math.sin(p.rotation),y:f.y+p.bob+26+x*Math.sin(p.rotation)+y*Math.cos(p.rotation)}}
+// Map a point on the drawn frog through its eased body motion (pitch, stretch, breath, lunge).
+function frogMotionPoint(f,x,y){const m=f.anim;if(!m)return [x,y];const px=m.airborne?0:-14,py=m.airborne?5:22,breath=Math.sin(t*1.7+(f.color==='#aa8055'?1.7:0)),X=(x-px)*(1+m.stretch+breath*.008),Y=(y-py)*(1-m.stretch*.6+breath*.018),cs=Math.cos(m.pitch),sn=Math.sin(m.pitch);return [X*cs-Y*sn+px+m.lunge*5,X*sn+Y*cs+py-m.lunge*1.5]}
+function mouthPosition(f){const p=frogPose(f),[lx,ly]=frogMotionPoint(f,20,1),x=f.dir*lx*p.sx,y=(ly-26)*p.sy;return {x:f.x+x*Math.cos(p.rotation)-y*Math.sin(p.rotation),y:f.y+p.bob+26+x*Math.sin(p.rotation)+y*Math.cos(p.rotation)}}
 function tongueRay(f){return {...mouthPosition(f),dx:f.dir*Math.cos(TONGUE_ANGLE),dy:-Math.sin(TONGUE_ANGLE)}}
 function tongueHit(f,a){if(a.mosquito)return false;const r=tongueRay(f),x=a.x-r.x,y=a.y-r.y,along=x*r.dx+y*r.dy;return along>=0&&along<=TONGUE_LENGTH&&Math.abs(x*r.dy-y*r.dx)<=(a.dragon?7:a.gold?9:12)}
 function awardCatch(f,a){
@@ -419,6 +421,162 @@ function drawFlowerLilies(){for(const [index,x] of [75,1110].entries()){c.save()
 function nightShade(){
  const darkness=sunsetProgress();c.fillStyle='rgba(5,12,32,'+(darkness*.48)+')';c.fillRect(0,0,1200,566);
 }
+// Naturalistic side-profile frogs. Everything is drawn facing +x; the caller mirrors for f.dir.
+// Origin is the body center used by frogPose; the feet rest on y≈27 and the snout tip is at x≈23.
+const FROG_SKINS={
+ '#a9d963':{back:'#2b5020',mid:'#4f8129',light:'#82ad42',spot:'#1a2f12',belly:'#ece6c3',shade:'#a9a27a',iris:['#f6e08a','#c08a28','#55360e'],mask:null,line:'#1b2c12'},
+ '#aa8055':{back:'#523319',mid:'#835a32',light:'#b08454',spot:'#321e0f',belly:'#f1e4c9',shade:'#b39c78',iris:['#f1cf8d','#a36a2a','#4a2a0f'],mask:'#2b1a0e',line:'#26170b'}
+};
+const FROG_SPOTS=[[-19,-3,5,3.4,.3],[-9,-8,4,2.8,-.2],[-25,7,4,3,.6],[-3,1,3.4,2.4,.1],[2,-9,2.8,2,.4],[-14,6,3,2.3,-.4],[-29,1,2.4,1.9,0],[-8,12,2.6,1.8,.2]];
+const FROG_SPECKS=Array.from({length:30},(_,i)=>[-30+(i*37.3)%50,-12+(i*23.7)%26,.45+(i%3)*.3,i%2]);
+const clamp01=v=>Math.max(0,Math.min(1,v));
+// Eased per-frog motion state, so poses flow into each other instead of snapping.
+function frogMotion(f,pose){
+ const m=f.anim||(f.anim={t,ext:0,pitch:0,stretch:0,reach:0,lunge:0,gulp:0,lookX:0,lookY:0,headTilt:0,wasStriking:false});
+ const dt=Math.min(.05,Math.max(0,t-m.t));m.t=t;
+ const ease=(k,target,up,down=up)=>{m[k]+=(target-m[k])*Math.min(1,dt*(target>m[k]?up:down))};
+ const swimming=!!f.recovery&&!f.recovery.climb,airborne=pose.airborne&&!swimming;
+ const rise=airborne?clamp01(-f.vy/470):0,drop=airborne?clamp01(f.vy/470):0;
+ const striking=f.tongue>0&&!!f.target,progress=striking?1-f.tongue/TONGUE_DURATION:0;
+ // A finished strike is followed by a gulp: frogs pull their eyes down to help swallow.
+ if(m.wasStriking&&!striking)m.gulp=1;m.wasStriking=striking;m.gulp=Math.max(0,m.gulp-dt*2.2);
+ // The nearest flying insect in front of the frog draws its eyes and head.
+ let prey=null,best=1e9;for(const a of flies){if(a.meal||a.biting)continue;const dx=(a.x-f.x)*f.dir,d=Math.hypot(a.x-f.x,a.y-f.y);if(dx>-20&&d<best){best=d;prey=a}}
+ const lx=prey?clamp01(((prey.x-f.x)*f.dir+200)/400)*2-1:0,ly=prey?Math.max(-1,Math.min(1,(prey.y-f.y+20)/160)):0;
+ ease('lookX',lx,6);ease('lookY',ly,6);
+ ease('headTilt',prey&&!airborne&&best<420?Math.max(-.14,Math.min(.03,(prey.y-f.y)/900)):0,3);
+ ease('ext',airborne?Math.max(pose.launch,Math.sqrt(rise)*.95,drop*.3):swimming?.5+.5*Math.sin(t*9):0,26,airborne?7:12);
+ ease('reach',airborne?drop:0,9,14);
+ ease('stretch',airborne?.12+.28*Math.max(pose.launch,Math.sqrt(rise)):0,18,9);
+ ease('pitch',airborne?-.36*rise+.34*drop:striking?-.12:swimming?-.15:m.headTilt+pose.stride*.06*pose.walk,airborne?9:14);
+ m.lunge=striking?Math.sin(Math.PI*progress):0;
+ m.swimming=swimming;m.airborne=airborne;
+ return m;
+}
+function frogOval(x,y,rx,ry,rot,fill){c.fillStyle=fill;c.beginPath();c.ellipse(x,y,rx,ry,rot,0,Math.PI*2);c.fill()}
+function frogBands(a,b,r,color,at){c.strokeStyle=color;c.lineWidth=1.8;c.lineCap='round';const ang=Math.atan2(b[1]-a[1],b[0]-a[0])+Math.PI/2,nx=Math.cos(ang)*r*.85,ny=Math.sin(ang)*r*.85;for(const u of at){const x=a[0]+(b[0]-a[0])*u,y=a[1]+(b[1]-a[1])*u;c.beginPath();c.moveTo(x-nx,y-ny);c.quadraticCurveTo(x+nx*.1+1,y,x+nx,y+ny);c.stroke()}}
+// Long webbed toes fanning out from the end of the foot; spread opens the web.
+// Long, slender toes with rounded tips, joined by a web that opens as they spread.
+function frogToes(base,tip,count,len,spread,fill,line,web=.55,tw=1.5,webAlpha=.6){const ang=Math.atan2(tip[1]-base[1],tip[0]-base[0]),tips=[];for(let i=0;i<count;i++){const a=ang+(i/(count-1)-.5)*spread,l=len*(i===count-2?1.12:1-.14*Math.abs(i-(count-2)));tips.push([base[0]+Math.cos(a)*l,base[1]+Math.sin(a)*l])}
+ c.save();c.fillStyle=fill;c.globalAlpha*=webAlpha;c.beginPath();c.moveTo(...base);tips.forEach((p,i)=>{const q=[base[0]+(p[0]-base[0])*web,base[1]+(p[1]-base[1])*web];if(i){const r=tips[i-1],mid=[base[0]+((p[0]+r[0])/2-base[0])*web*.55,base[1]+((p[1]+r[1])/2-base[1])*web*.55];c.quadraticCurveTo(mid[0],mid[1],q[0],q[1])}else c.lineTo(...q)});c.closePath();c.fill();if(webAlpha>.7){c.strokeStyle=line;c.globalAlpha*=.35;c.lineWidth=.6;c.stroke()}c.restore();
+ for(const p of tips){const bend=[(base[0]+p[0])/2+(p[1]-base[1])*.06,(base[1]+p[1])/2-(p[0]-base[0])*.06];c.strokeStyle=fill;c.lineCap='round';c.lineWidth=tw;c.beginPath();c.moveTo(...base);c.quadraticCurveTo(...bend,...p);c.stroke();frogOval(p[0],p[1],tw*.9,tw*.75,0,fill);c.save();c.strokeStyle=line;c.globalAlpha*=.3;c.lineWidth=.5;c.stroke();c.restore()}}
+// A tapered, muscled limb segment: width w1 at joint a narrowing to w2 at joint b, with the
+// upper/lower outlines bowed out by `top`/`bottom` around fraction `at` along its length.
+function frogLimb(a,b,w1,w2,top,bottom,at,fill,edge){
+ const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len;let nx=-uy,ny=ux;if(ny>0){nx=-nx;ny=-ny}
+ const mx=a[0]+dx*at,my=a[1]+dy*at,cw=(vx,vy,tx,ty)=>-vy*tx+vx*ty>0;
+ c.beginPath();c.moveTo(a[0]+nx*w1,a[1]+ny*w1);c.quadraticCurveTo(mx+nx*top,my+ny*top,b[0]+nx*w2,b[1]+ny*w2);
+ c.arc(b[0],b[1],w2,Math.atan2(ny,nx),Math.atan2(-ny,-nx),!cw(nx,ny,ux,uy));
+ c.quadraticCurveTo(mx-nx*bottom,my-ny*bottom,a[0]-nx*w1,a[1]-ny*w1);
+ c.arc(a[0],a[1],w1,Math.atan2(-ny,-nx),Math.atan2(ny,nx),!cw(-nx,-ny,-ux,-uy));
+ c.closePath();c.fillStyle=fill;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=.9;c.stroke()}
+}
+function frogHindLeg(s,pose,m,phase,far){
+ const e=m.ext,tuck=m.airborne?(1-e)*(1-m.reach)*.9:0,walk=pose.walk;
+ const step=Math.sin(phase),lift=Math.max(0,step)*7*walk,sweep=Math.cos(phase)*8*walk;
+ const mix=(a,b)=>a+(b-a)*e,o=far?[4,-2+(m.swimming?Math.sin(t*9+1)*2:0)]:[0,0];
+ const hip=[-19+o[0],8+o[1]],knee=[mix(2,-42)+sweep*.5+o[0],mix(20,18)-tuck*7-lift*.4+o[1]],heel=[mix(-33,-68)+sweep*.6+o[0],mix(24.5,22)-tuck*9-lift*.7+o[1]],toe=[mix(7,-102)+sweep+o[0],mix(28,19)+m.reach*6-tuck*8-lift+o[1]];
+ const fill=far?s.back:s.mid,base=[heel[0]+(toe[0]-heel[0])*.42,heel[1]+(toe[1]-heel[1])*.42];
+ const edge=s.line+(far?'99':'cc');// A slim shin with a calf swelling underneath it.
+ frogLimb(knee,heel,3.6,2.3,4.6,6.6,.38,fill,edge);if(!far)frogBands(knee,heel,4.5,s.spot+'99',[.35,.68]);
+ // The teardrop thigh sits on top: thick at the hip, narrowing to a slim knee, lit along its upper edge.
+ const tg=c.createLinearGradient(0,hip[1]-8,0,knee[1]+8);tg.addColorStop(0,far?s.back:s.light);tg.addColorStop(1,s.back);frogLimb(hip,knee,9.5,3.8,13,10,.3,tg,edge);
+ if(!far)frogBands(hip,knee,7.5,s.spot+'88',[.4,.72]);
+ // The foot goes on top so it stays visible: a long sole widening into a broad webbed paddle.
+ // Toes spread wide when pushing off or kicking, and bunch up when folded.
+ frogLimb(heel,base,2.3,3.1,3,3,.5,fill,edge);
+ frogToes(base,toe,5,Math.hypot(toe[0]-base[0],toe[1]-base[1]),.55+e*.75,fill,s.line,.8,2.2+e*.4,1);
+}
+function frogArm(s,pose,m,phase,far,fidget){
+ const walk=pose.walk,step=Math.sin(phase),o=far?[-3,-1]:[0,0],fill=far?s.back:s.mid;
+ // Arms reach forward to catch a landing, splay on impact, and tuck back while swimming.
+ const reach=m.reach,land=pose.land,swim=m.swimming?1:0,lift=Math.max(0,step)*5*walk+fidget*3;
+ const shoulder=[6+o[0],9+o[1]],elbow=[5+reach*7+land*3-swim*6+step*2*walk+o[0],18-reach*4+o[1]-swim*3],wrist=[11+reach*14+land*5-swim*12+step*4*walk+fidget*2+o[0],26-reach*9-swim*8-lift+o[1]];
+ frogLimb(shoulder,elbow,3.6,2.2,4.4,3.6,.35,fill,s.line+'aa');frogLimb(elbow,wrist,2.4,1.5,3.2,2.6,.35,fill,s.line+'aa');
+ frogToes(wrist,[wrist[0]+6,wrist[1]+1+reach*2],4,5.5,1+land*.4,fill,s.line,0);
+ if(!far)frogBands(shoulder,elbow,3.4,s.spot+'99',[.55]);
+}
+function frogBodyPath(){c.beginPath();c.moveTo(-30,19);c.bezierCurveTo(-36,6,-28,-8,-13,-10);c.bezierCurveTo(-4,-11,2,-14,10,-14);c.bezierCurveTo(17,-13.5,21.5,-8,23.5,-2.5);c.bezierCurveTo(24.6,1,22,5.5,17,10);c.bezierCurveTo(12,17,2,24,-10,25);c.bezierCurveTo(-20,26,-27,24,-30,19);c.closePath()}
+function drawFrogBody(f,pose,{mouthOpen,victoryCroak,lift}){
+ const s=FROG_SKINS[f.color]||FROG_SKINS['#a9d963'],seed=f.color==='#aa8055'?1.7:0,m=frogMotion(f,pose);
+ const closed=f.drowsy>0||f.flinch>0||!!f.reject||m.gulp>.35||((t+seed)%4.3)<.13;
+ const idle=!m.airborne&&!m.swimming&&pose.walk<.1&&f.tongue<=0;
+ // An occasional front-foot shuffle while waiting.
+ const fidget=idle?Math.max(0,Math.sin(t*.8+seed*2.3))**16:0;
+ // Body: pitch from the hips on the ground (from the middle in the air), stretch in flight,
+ // breathe slowly, and lunge forward behind a tongue strike.
+ const breath=Math.sin(t*1.7+seed);
+ c.save();
+ const px=m.airborne?0:-14,py=m.airborne?5:22;
+ c.translate(px+m.lunge*5,py-m.lunge*1.5);c.rotate(m.pitch);c.scale(1+m.stretch+breath*.008,1-m.stretch*.6+breath*.018);c.translate(-px,-py);
+ frogHindLeg(s,pose,m,f.walkPhase+Math.PI,true);frogArm(s,pose,m,f.walkPhase,true,0);
+ c.save();c.globalAlpha=.3;frogHindLeg({...s,mid:'#000',back:'#000'},pose,m,f.walkPhase+Math.PI,true);frogArm({...s,back:'#000'},pose,m,f.walkPhase,true,0);c.restore();
+ let g=c.createLinearGradient(0,-15,0,24);g.addColorStop(0,s.back);g.addColorStop(.42,s.mid);g.addColorStop(.7,s.light);g.addColorStop(1,s.light);
+ frogBodyPath();c.fillStyle=g;c.fill();
+ c.save();frogBodyPath();c.clip();
+ if(s.mask){c.globalAlpha=.85;c.strokeStyle=s.mask;c.lineWidth=5.5;c.lineCap='round';c.beginPath();c.moveTo(22,-3.5);c.quadraticCurveTo(10,-8,0,-3);c.lineTo(-4,4);c.stroke();c.globalAlpha=1}
+ for(const [x,y,rx,ry,r] of FROG_SPOTS){frogOval(x,y,rx+.9,ry+.9,r,s.light+'55');frogOval(x,y,rx,ry,r,s.spot)}
+ for(const [x,y,r,light] of FROG_SPECKS)frogOval(x,y,r,r,0,light?s.light+'88':s.spot+'99');
+ // Pale belly and a throat that flutters (buccal pumping) and swells on a gulp.
+ const throat=Math.sin(t*13+seed)*.6+breath*.5+m.gulp*2.5;
+ g=c.createLinearGradient(0,12,0,26);g.addColorStop(0,s.belly);g.addColorStop(1,s.shade);
+ c.fillStyle=g;c.beginPath();c.ellipse(-6,24,25,8,-.06,0,Math.PI*2);c.ellipse(14,12+throat*.4,9,5+throat,-.5,0,Math.PI*2);c.fill();
+ c.strokeStyle=s.light+'aa';c.lineWidth=1.6;c.beginPath();c.moveTo(4,-11);c.quadraticCurveTo(-12,-10,-27,3);c.stroke();
+ c.strokeStyle=s.line+'55';c.lineWidth=.8;c.beginPath();c.moveTo(4,-9.6);c.quadraticCurveTo(-12,-8.6,-27,4.5);c.stroke();
+ g=c.createRadialGradient(-4,-14,2,-4,-10,26);g.addColorStop(0,'rgba(255,250,220,.14)');g.addColorStop(1,'rgba(255,250,220,0)');c.fillStyle=g;c.fillRect(-36,-16,62,44);
+ g=c.createLinearGradient(0,10,0,27);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.32)');c.fillStyle=g;c.fillRect(-36,8,62,20);
+ c.restore();
+ frogBodyPath();c.strokeStyle=s.line+'dd';c.lineWidth=1.3;c.stroke();
+ frogHindLeg(s,pose,m,f.walkPhase,false);frogArm(s,pose,m,f.walkPhase+Math.PI,false,fidget);
+ g=c.createRadialGradient(-1.6,-4,.4,-1,-3.2,4);g.addColorStop(0,s.light+'99');g.addColorStop(1,s.mid+'00');frogOval(-1,-3.2,3.9,3.7,0,g);
+ c.strokeStyle=s.line+'55';c.lineWidth=.7;c.beginPath();c.ellipse(-1,-3.2,3.9,3.7,0,0,Math.PI*2);c.stroke();
+ frogOval(20.2,-6.2,1.1,.7,-.3,s.line);
+ if(victoryCroak){const sac=.55+.45*Math.abs(Math.sin(t*13));g=c.createRadialGradient(13,13,1,15,15,9+6*sac);g.addColorStop(0,'#fffbe8');g.addColorStop(1,s.belly+'dd');frogOval(15,15,8+6*sac,6+5*sac,-.3,g)}
+ if(mouthOpen>.02){const a=mouthOpen*.42,hx=-2,hy=1.5,tip=[hx+25*Math.cos(a),hy+25*Math.sin(a)];
+  c.fillStyle='#4a1c26';c.beginPath();c.moveTo(hx,hy);c.lineTo(23.4,-1);c.lineTo(tip[0],tip[1]);c.closePath();c.fill();
+  frogOval(13,2+mouthOpen*4,6,1+mouthOpen*2,a*.5,'#d77c86');
+  c.save();c.translate(hx,hy);c.rotate(a);g=c.createLinearGradient(0,0,0,9);g.addColorStop(0,s.light);g.addColorStop(1,s.belly);c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.lineTo(25,-.5);c.quadraticCurveTo(22,7,4,8);c.quadraticCurveTo(-1,5,0,0);c.fill();c.strokeStyle=s.line;c.lineWidth=1.1;c.beginPath();c.moveTo(0,0);c.lineTo(25,-.5);c.stroke();c.restore();
+  c.strokeStyle=s.line;c.lineWidth=1.2;c.beginPath();c.moveTo(hx,hy);c.lineTo(23.4,-1);c.stroke();
+ }else{c.strokeStyle=s.line;c.lineWidth=1.3;c.lineCap='round';c.beginPath();c.moveTo(23.2,-.6);c.quadraticCurveTo(12,3.6,-3,1.8);c.stroke();c.strokeStyle=s.light+'99';c.lineWidth=.8;c.beginPath();c.moveTo(21,1.2);c.quadraticCurveTo(12,4.8,-1,3.4);c.stroke()}
+ // Raised eye with a gold iris; the pupil follows the nearest insect and the eye sinks on a gulp.
+ c.save();c.translate(0,-lift+m.gulp*3);
+ frogOval(4.5,-15.6,4.2,3.4,0,s.back);
+ g=c.createLinearGradient(0,-21,0,-8);g.addColorStop(0,s.back);g.addColorStop(1,s.mid);frogOval(9.5,-13.4,7.4,6.3-m.gulp*1.5,0,g);
+ g=c.createRadialGradient(9.4,-14.6,.4,10,-13.8,5.6);g.addColorStop(0,s.iris[0]);g.addColorStop(.65,s.iris[1]);g.addColorStop(1,s.iris[2]);frogOval(10,-13.8,5.2,4.8,0,g);
+ frogOval(10.4+m.lookX*1.4,-13.8+m.lookY*1.3,3,1.45,0,'#0a0906');
+ frogOval(8.6,-15.8,1.4,1,-.4,'#ffffffe6');frogOval(12.4,-12.2,.6,.5,0,'#ffffff88');
+ if(closed){g=c.createLinearGradient(0,-19,0,-9);g.addColorStop(0,s.back);g.addColorStop(1,s.mid);frogOval(10,-14.2,5.7,5.2,0,g);c.strokeStyle=s.line;c.lineWidth=1;c.beginPath();c.moveTo(5,-12.6);c.quadraticCurveTo(10,-11,15,-12.8);c.stroke()}
+ else{c.strokeStyle=s.back;c.lineWidth=1.2;c.beginPath();c.ellipse(10,-13.8,5.6,5.2,0,Math.PI*1.08,Math.PI*1.92);c.stroke()}
+ c.restore();
+ c.restore();
+}
+// A fleshy frog tongue: thick at the mouth, narrowing along its length, ending in a broad, sticky,
+// glossy pad. It lashes out with a whip-like ripple and sags into a soft curve while holding prey.
+// Shading is one smooth gradient across its width: hairline strokes alias into a checkered shimmer
+// once the 1200px canvas is scaled to the page.
+function drawTongue(x0,y0,x1,y1,progress,holding){
+ const dx=x1-x0,dy=y1-y0,len=Math.hypot(dx,dy);if(len<1.5)return;
+ let bx=-dy/len,by=dx/len;if(by<0){bx=-bx;by=-by}
+ const ripple=Math.sin(progress*Math.PI*3)*(1-progress)*.16,sag=holding?.07+Math.sin(t*30)*.015:.035;
+ const cx=x0+dx*.5+bx*len*(sag+ripple),cy=y0+dy*.5+by*len*(sag+ripple);
+ const at=u=>{const a=(1-u)*(1-u),b=2*u*(1-u),e=u*u;return [a*x0+b*cx+e*x1,a*y0+b*cy+e*y1]};
+ const N=32,edgeA=[],edgeB=[];
+ for(let i=0;i<=N;i++){const u=i/N,p=at(u),q=at(Math.min(1,u+.02)),r=at(Math.max(0,u-.02)),tl=Math.hypot(q[0]-r[0],q[1]-r[1])||1,nx=-(q[1]-r[1])/tl,ny=(q[0]-r[0])/tl;
+  const w=3.2-1.4*u;edgeA.push([p[0]+nx*w,p[1]+ny*w]);edgeB.push([p[0]-nx*w,p[1]-ny*w])}
+ c.save();
+ // Lit from above: pale upper edge, rosy middle, deeper red underneath.
+ const mx=cx,my=cy,g=c.createLinearGradient(mx-bx*3.4,my-by*3.4,mx+bx*3.4,my+by*3.4);
+ g.addColorStop(0,'#f0a0aa');g.addColorStop(.45,'#d46a7c');g.addColorStop(1,'#a3405a');
+ c.beginPath();c.moveTo(...edgeA[0]);for(const p of edgeA)c.lineTo(...p);for(let i=N;i>=0;i--)c.lineTo(...edgeB[i]);c.closePath();c.fillStyle=g;c.fill();
+ // Sticky tip pad, turned along the tongue's direction, with one soft wet highlight.
+ const end=at(1),prev=at(.94),ang=Math.atan2(end[1]-prev[1],end[0]-prev[0]);
+ c.translate(end[0],end[1]);c.rotate(ang);
+ const pad=c.createRadialGradient(-1.2,-1.6,.6,0,0,5.6);pad.addColorStop(0,'#f9c0c6');pad.addColorStop(.55,'#d87182');pad.addColorStop(1,'#a8455c');
+ c.fillStyle=pad;c.beginPath();c.ellipse(0,0,5.6,4.6,0,0,Math.PI*2);c.fill();
+ c.fillStyle='rgba(255,245,245,.55)';c.beginPath();c.ellipse(-1.3,-1.9,2.2,1.3,-.3,0,Math.PI*2);c.fill();
+ if(holding){c.fillStyle='rgba(255,235,238,.35)';c.beginPath();c.ellipse(4.2,.4,2.4,3.6,0,0,Math.PI*2);c.fill()}
+ c.restore();
+}
 function drawFrog(f){
  if(f.eliminated)return;
  const recovery=f.recovery;
@@ -436,26 +594,12 @@ function drawFrog(f){
  const strike=f.tongue>0&&f.target,progress=strike?1-f.tongue/TONGUE_DURATION:0;
  const mouthOpen=victoryCroak?.75:f.reject?.65:f.drowsy>MOTH_STUN-.22?.8:strike?Math.sin(Math.PI*progress)**.5:0;
  c.save();c.translate(f.x,y);
- ellipse(0,29,airborne?22:33,airborne?4:7,'#0b302d55');
+ if(!recovery||recovery.climb){const pad=pads.find(p=>Math.abs(f.x-p.x)<p.r-4),ground=pad?padTop(pad,f.x)+29:455,k=Math.max(.3,1-Math.max(0,ground-(y+29))/220);c.globalAlpha=pad?k:k*.45;ellipse(0,ground-y,36*k,7*k,'#0b302d55');c.globalAlpha=1}
  c.translate(0,26);c.rotate(pose.rotation);c.scale(pose.sx,pose.sy);c.translate(0,-26);
- // Rear legs kick straight at takeoff, tuck at the apex, then reach for landing.
- const extension=launch*22+fall*14,tuck=airborne?(1-launch)*(1-fall)*10:0;
- for(const side of [-1,1]){const step=Math.sin(f.walkPhase+(side===1?Math.PI:0)),lift=Math.max(0,step)*7*walk,sweep=Math.cos(f.walkPhase+(side===1?Math.PI:0))*8*walk*f.dir;const kneeX=side*(25-tuck*.4)+sweep*.5,kneeY=13+extension*.45-lift*.5,footX=side*(29-tuck)+sweep,footY=23+extension-lift;line(side*16,8,kneeX,kneeY,f.color,13);line(kneeX,kneeY,footX,footY,f.color,9);ellipse(footX,footY,14,6,f.color)}
- ellipse(0,5,27,25,f.color);ellipse(0,12,18,14,'#edf1b4');
- for(const side of [-1,1]){const step=Math.sin(f.walkPhase+(side===1?0:Math.PI)),handX=side*(24+fall*5)+step*5*walk*f.dir,handY=16-fall*11-Math.max(0,step)*5*walk;line(side*19,0,handX,handY,f.color,7);ellipse(handX,handY,7,4,f.color)}
- c.save();if(recovery&&!recovery.climb)c.translate(0,-7);ellipse(-14,-16,12,13,f.color);ellipse(14,-16,12,13,f.color);for(const x of [-14,14]){ellipse(x,-18,8,9,'#fcf9d7');ellipse(x+f.dir*2,-17,4,6,'#193c31');ellipse(x+f.dir*2+1,-20,1.5,2,'#fff');if(f.drowsy>0||f.flinch>0||f.reject){ellipse(x,-22,9,7,f.color);line(x-6,-17,x+6,-16,'#476344',2)}}c.restore();
- if(strike||victoryCroak||f.reject||f.drowsy>MOTH_STUN-.22){
-  // The jaw and tongue share the same mouth center and animation transform.
-  ellipse(f.dir*8,5+mouthOpen*3,13,5+mouthOpen*8,'#8ca24b');
-  ellipse(f.dir*8,4,10,1.5+mouthOpen*7,'#3a252b');
-  ellipse(f.dir*8,7+mouthOpen*2,6,.8+mouthOpen*2,'#dc7f88');
- }else{c.strokeStyle='#3b6343';c.lineWidth=2;c.beginPath();c.arc(f.dir*5,-4,12,.2,Math.PI-.2);c.stroke()}
- ellipse(-21,-1,5,3,'#e9957b80');ellipse(21,-1,5,3,'#e9957b80');c.restore();
+ c.scale(f.dir,1);drawFrogBody(f,pose,{mouthOpen,victoryCroak,lift:recovery&&!recovery.climb?7:0});c.restore();
  if(strike){
   const mouth=mouthPosition(f),reach=TONGUE_LENGTH*Math.sin(progress*Math.PI),hook=f.hooked&&claims.has(f.hooked)?f.hooked:null,extension=hook?Math.min(1,claims.get(hook).age/.08):0,tipX=hook?mouth.x+(hook.x-mouth.x)*extension:f.tugging&&tug?tug.fly.x+Math.sin(t*35)*3:mouth.x+f.target.dx*reach,tipY=hook?mouth.y+(hook.y-mouth.y)*extension:f.tugging&&tug?tug.fly.y:mouth.y+f.target.dy*reach;
-  line(mouth.x,mouth.y,tipX,tipY,'#c9677a',6);
-  line(mouth.x,mouth.y,tipX,tipY,'#ffb4ad',3.5);
-  ellipse(tipX,tipY,5,4,'#ffb4ad');
+  drawTongue(mouth.x,mouth.y,tipX,tipY,progress,!!hook||(f.tugging&&!!tug));
  }
  if(f.drowsy>0){c.save();c.textAlign='center';c.fillStyle='#dec3f5';c.font='bold 13px sans-serif';c.fillText('Drowsy! '+f.drowsy.toFixed(1)+'s',f.x,f.y-48);c.globalAlpha=.65;c.font='18px sans-serif';c.fillText('z',f.x+Math.sin(t*2)*15,f.y-65-Math.sin(t)*4);c.restore()}
  c.restore();c.restore();
@@ -491,7 +635,11 @@ function drawDragonfly(a){
  c.restore();
 }
 function drawBug(a){const flap=Math.sin(t*45+a.phase)*3;c.save();c.translate(a.x,a.y);if(a.catchScale!==undefined)c.scale(a.catchScale,a.catchScale);if(a.mosquito){c.scale(1.3,1.3);if(a.biting){c.shadowColor='#e8aa78';c.shadowBlur=9}const flutter=Math.abs(Math.sin(t*80))*3;ellipse(-5,-3,7,2+flutter,'#e0e4dd99');ellipse(5,-3,7,2+flutter,'#e0e4dd99');line(-2,3,-7,8,'#e1b78b',1);line(2,3,7,8,'#e1b78b',1);ellipse(0,1,2.5,7,'#bf7952');line(0,-4,5,-10,'#eed3a5',1);c.restore();return}if(a.moth){const flutter=3+Math.abs(Math.sin(t*13+a.phase))*5;c.shadowColor='#ba90db';c.shadowBlur=8;ellipse(-8,0,9,flutter,'#a37bc2');ellipse(8,0,9,flutter,'#b99bd1');ellipse(-5,3,3,2,'#ddc5ee');ellipse(5,3,3,2,'#ddc5ee');ellipse(0,0,3,8,'#554060');c.shadowBlur=0;c.globalAlpha=.5;c.fillStyle='#dac3ef';c.font='12px sans-serif';c.fillText('z',-Math.sign(a.vx)*22,-10+Math.sin(t)*3);c.restore();return}if(a.dragon){drawDragonfly(a);c.restore();return}if(a.gold){c.shadowColor='#ffe08b';c.shadowBlur=18}ellipse(-5,-5,7,3+Math.abs(flap),'#e8f6eeaf');ellipse(5,-5,7,3+Math.abs(flap),'#e8f6eeaf');ellipse(0,1,4,6,a.gold?'#ffd46d':'#182e2b');ellipse(1,-2,1,1,'#fff');c.restore()}
-function draw(){background();nightShade();for(const a of flies)if(!a.biting&&!a.meal)drawBug(a);frogs.forEach(drawFrog);drawFlowerLilies();for(const f of frogs)if(f.reject){const mouth=mouthPosition(f);drawBug({...f.reject.bug,x:mouth.x+f.dir*6,y:mouth.y,catchScale:.7})}for(const a of flies)if(a.biting||a.meal)drawBug(a);for(const p of particles){c.globalAlpha=Math.min(1,p.life);if(p.text){c.font='bold 24px sans-serif';c.fillStyle=p.color;c.fillText(p.text,p.x,p.y)}else ellipse(p.x,p.y,(p.dust?10:3)*p.life,(p.dust?7:3)*p.life,p.color);c.globalAlpha=1}drawPredators();drawWeather();drawFinale()}
+// Render at the screen's real pixel density: the scene is laid out in 1200×566 units, but the
+// backing store matches the displayed size × devicePixelRatio so curves and thin shapes (like the
+// tongue) stay smooth instead of being upscaled into visible pixels.
+function fitCanvas(){const k=Math.max(1,Math.min(3,(canvas.clientWidth||1200)*(window.devicePixelRatio||1)/1200)),w=Math.round(1200*k),h=Math.round(566*k);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}c.setTransform(w/1200,0,0,h/566,0,0)}
+function draw(){fitCanvas();background();nightShade();for(const a of flies)if(!a.biting&&!a.meal)drawBug(a);frogs.forEach(drawFrog);drawFlowerLilies();for(const f of frogs)if(f.reject){const mouth=mouthPosition(f);drawBug({...f.reject.bug,x:mouth.x+f.dir*6,y:mouth.y,catchScale:.7})}for(const a of flies)if(a.biting||a.meal)drawBug(a);for(const p of particles){c.globalAlpha=Math.min(1,p.life);if(p.text){c.font='bold 24px sans-serif';c.fillStyle=p.color;c.fillText(p.text,p.x,p.y)}else ellipse(p.x,p.y,(p.dust?10:3)*p.life,(p.dust?7:3)*p.life,p.color);c.globalAlpha=1}drawPredators();drawWeather();drawFinale()}
 $('skip-finale').onclick=skipFinale;canvas.addEventListener('pointerdown',skipFinale);
 $('mode').onchange=()=>{const local=$('mode').value==='duo';$('difficulty').hidden=local;$('difficulty-label').hidden=local};
 $('start').onclick=()=>{duo=$('mode').value==='duo';difficulty=$('difficulty').value;finale=null;$('skip-finale').hidden=true;$('overlay').classList.remove('finale');$('results').hidden=true;$('record').hidden=true;$('pause').disabled=false;reset();state='playing';pondAudio.setEnabled(sound);$('overlay').style.display='none';$('rival').textContent=duo?'Player 2':'CPU';$('result-rival').textContent=duo?'Player 2':'CPU';$('status').textContent='●  LIVE · GOLD +3 · DRAGONFLIES +10';$('pause').textContent='Pause'};
