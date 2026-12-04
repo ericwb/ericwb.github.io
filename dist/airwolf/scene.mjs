@@ -30,19 +30,63 @@ function strip(scene, center, width, material, offset=.055) {
   }
   const index=[];for(let n=0;n<points.length/3-2;n+=2)index.push(n,n+2,n+1,n+1,n+2,n+3);
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));geometry.setIndex(index);geometry.computeVertexNormals();
+  if(width>1)material.map=surfaceDetail(geometry,width===5.5?"water":"soil");
   const mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;scene.add(mesh);return mesh;
+}
+
+// World-space UVs keep shore, road and grass detail stable as the camera flies.
+function surfaceDetail(geometry, kind){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d'), random=seeded(418);
+  ctx.fillStyle='#edebdf';
+  ctx.fillRect(0,0,256,256);
+  for(let i=0;i<7200;i++){
+    const x=random()*256, y=random()*256;
+    ctx.fillStyle=random()<.5?'rgba(48,52,42,.22)':'rgba(255,255,255,.62)';
+    ctx.fillRect(x,y,kind==='water'?3+random()*12:1+random()*3, .6+random()*1.3);
+  }
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.colorSpace=THREE.SRGBColorSpace;
+  const points=geometry.attributes.position, uv=[];
+  for(let i=0;i<points.count;i++)uv.push(points.getX(i)/6,points.getZ(i)/6);
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  return texture;
+}
+
+// Each tier has irregular hanging branch tips and a shaded interior.
+function firCrown(){
+  const random=seeded(82), vertices=[], colors=[], indices=[];
+  for(let tier=0;tier<7;tier++){
+    const radius=.92*(1-tier/8), base=tier*.24-.85;
+    for(let branch=0;branch<13;branch++){
+      const angle=(branch+tier*.47)*Math.PI*2/13;
+      const length=radius*(.76+.24*random()), start=vertices.length/3;
+      for(const [spread,rise,reach,tone] of [[0,.66,.12,.68],[-.31,.05,.74,.87],[0,-.18,1,1.1],[.31,.06,.74,.93]]){
+        vertices.push(Math.cos(angle+spread)*length*reach,base+rise,Math.sin(angle+spread)*length*reach);
+        colors.push(.68*tone,.86*tone,.63*tone);
+      }
+      indices.push(start,start+2,start+1,start,start+3,start+2);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);g.computeVertexNormals();
+  return g;
 }
 
 function terrain(scene){
   const pos=[],color=[],index=[];const c=new THREE.Color();
-  for(let p=-32;p<=188;p+=1){for(let l=-30;l<=30;l+=1){const v=toWorld(l,p,groundHeight(l,p));pos.push(v.x,v.y,v.z);
-    const n=Math.sin(l*1.9+p*.61)*.07+Math.sin(p*.21-l*.47)*.07;
-    const edge=Math.max(0,Math.abs(l)-14)/16;
+  for(let p=-60;p<=220;p+=1){for(let l=-60;l<=60;l+=1){const v=toWorld(l,p,groundHeight(l,p));pos.push(v.x,v.y,v.z);
+    const n=Math.sin(l*.31+p*.13)*.025+Math.sin(p*.16-l*.23)*.021;
+    const edge=Math.min(1,Math.max(0,Math.abs(l)-14)/16);
     c.setHSL(.355-.045*edge,.29+.08*edge,Math.max(.16,.255+n-.07*edge));color.push(c.r,c.g,c.b);
   }}
-  const cols=61,rows=221;for(let row=0;row<rows-1;row++)for(let col=0;col<cols-1;col++){const a=row*cols+col,b=a+cols;index.push(a,b,a+1,a+1,b,b+1);}
+  const cols=121,rows=281;for(let row=0;row<rows-1;row++)for(let col=0;col<cols-1;col++){const a=row*cols+col,b=a+cols;index.push(a,b,a+1,a+1,b,b+1);}
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(color,3));geometry.setIndex(index);geometry.computeVertexNormals();
-  const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));mesh.receiveShadow=true;scene.add(mesh);
+  const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({map:surfaceDetail(geometry,"grass"),vertexColors:true,roughness:1,side:THREE.DoubleSide}));mesh.receiveShadow=true;scene.add(mesh);
   const river=p=>8+2.2*Math.sin(p/19)+.7*Math.sin(p/5);
   strip(scene,river,7.2,mat(0x726d51,.97),.58);
   strip(scene,river,5.5,mat(0x216879,.2,.2,{emissive:0x0c4255,emissiveIntensity:.16}),.72);
@@ -50,8 +94,8 @@ function terrain(scene){
   strip(scene,road,3.8,mat(0x675b45,.96),.4);
   strip(scene,p=>road(p)-1.78,.12,mat(0xb7a977,.96),.45);
   strip(scene,p=>road(p)+1.78,.12,mat(0xb7a977,.96),.45);
-  const rnd=seeded(8572),trunkGeo=new THREE.CylinderGeometry(.13,.21,1,7),crownGeo=new THREE.ConeGeometry(.8,2.1,8);
-  const trunks=new THREE.InstancedMesh(trunkGeo,mat(0x655344),165),crowns=new THREE.InstancedMesh(crownGeo,mat(0x2d6651,.95),165),crowns2=new THREE.InstancedMesh(crownGeo,mat(0x448363,.95),165);
+  const rnd=seeded(8572),trunkGeo=new THREE.CylinderGeometry(.13,.21,1,7),crownGeo=firCrown();
+  const trunks=new THREE.InstancedMesh(trunkGeo,mat(0x655344),165),crowns=new THREE.InstancedMesh(crownGeo,mat(0x53866e,.95,0,{vertexColors:true,side:THREE.DoubleSide}),165),crowns2=new THREE.InstancedMesh(crownGeo,mat(0x61896b,.95,0,{vertexColors:true,side:THREE.DoubleSide}),165);
   const dummy=new THREE.Object3D();let count=0;
   for(let i=0;i<165;i++){const p=-25+rnd()*210,l=-24+rnd()*48;if(Math.abs(l-river(p))<5||Math.abs(l-road(p))<3||[30,50,76,96,122,151].some(q=>Math.abs(p-q)<4&&Math.abs(l)<8))continue;
     const base=toWorld(l,p,groundHeight(l,p)),size=.7+rnd()*1.25;
@@ -60,7 +104,7 @@ function terrain(scene){
     dummy.position.y=base.y+size*2.3;dummy.scale.set(size*.72,size*.72,size*.72);dummy.updateMatrix();crowns2.setMatrixAt(count,dummy.matrix);count++;
   }
   for(const mesh of [trunks,crowns,crowns2]){mesh.count=count;mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);}
-  const rockGeo=new THREE.IcosahedronGeometry(1,0),rockMat=mat(0x77807a,.96);
+  const rockGeo=new THREE.IcosahedronGeometry(1,1),rockMat=mat(0x77807a,.96);
   for(let i=0;i<85;i++){const p=-22+rnd()*205,l=-23+rnd()*46;if(Math.abs(l-river(p))<4||Math.abs(l-road(p))<2.8)continue;const rock=new THREE.Mesh(rockGeo,rockMat);rock.position.copy(toWorld(l,p,groundHeight(l,p)+.16));rock.scale.set(.3+rnd()*.6,.18+rnd()*.4,.4+rnd()*.7);rock.rotation.y=rnd()*6.28;rock.castShadow=true;rock.receiveShadow=true;scene.add(rock);}
 }
 
@@ -69,12 +113,12 @@ function terrain(scene){
 export function createAirwolf(){
   const group=new THREE.Group();
   const graphite=mat(0x30343b,.31,.32), pearl=mat(0xe3e3dd,.4,.16);
-  const canopy=mat(0x284953,.14,.4);
+  const canopy=mat(0x598393,.19,.22,{emissive:0x19313c,emissiveIntensity:.46});
   const sections=[
-    [-3.0,.05,.08,-.18],[-2.72,.48,.3,-.13],[-2.29,.76,.46,-.02],
-    [-1.44,.96,.79,.12],[-.94,1,.84,.13],[-.83,1,.84,.13],
-    [.02,1,.82,.14],[.14,.99,.81,.14],[.91,.88,.74,.18],
-    [1.57,.65,.54,.23],[2.28,.42,.34,.27],[4.98,.13,.16,.55]
+    [-3.75,.012,.015,-.19],[-3.34,.32,.16,-.15],[-2.81,.54,.29,-.09],
+    [-1.65,.75,.56,.04],[-1.09,.78,.63,.07],[-.99,.79,.64,.07],
+    [.02,.80,.63,.08],[.13,.79,.62,.09],[.99,.70,.53,.12],
+    [1.77,.48,.37,.19],[2.52,.29,.24,.26],[5.25,.08,.11,.55]
   ];
   const positions=[],indices=[],skin=new THREE.BufferGeometry(),segments=32;
   for(const [z,width,height,center] of sections){
@@ -88,7 +132,7 @@ export function createAirwolf(){
       const a=j*segments+n,b=j*segments+(n+1)%segments;
       const angle=(n+.5)*2*Math.PI/segments, y=Math.sin(angle);
       const glazing=(j===2||j===3||j===5||j===7)&&y>-.04&&y<.99;
-      skin.addGroup(indices.length,6,glazing?2:y<-.18?1:0);
+      skin.addGroup(indices.length,6,glazing?2:y<-.05?1:0);
       indices.push(a,b,a+segments,b,b+segments,a+segments);
     }
   }
@@ -101,25 +145,31 @@ export function createAirwolf(){
   skin.setIndex(batches.flat());skin.computeVertexNormals();
   put(group,new THREE.Mesh(skin,[graphite,pearl,canopy]),0,0,0);
   for(const side of [-1,1]){
-    const pod=put(group,sphere(1,graphite,20),side*.99,-.14,.45);
-    pod.scale.set(.49,.34,1.44);
-    const intake=put(group,sphere(1,dark),side*1.04,-.1,-.68);
-    intake.scale.set(.34,.22,.35);
-    const nacelle=put(group,sphere(1,graphite),side*.42,.69,.63);
-    nacelle.scale.set(.36,.35,1.24);
-    const exhaust=put(group,cylinder(.23,.26,.42,steel),side*.43,.74,1.68);
+    // Long fairings share the cabin flank and taper aft into a narrow nozzle.
+    const outline=[[-1.35,.055],[-1.19,.14],[-.76,.22],[.12,.24],[.96,.20],[1.55,.10]];
+    const profile=outline.map(([length,radius])=>new THREE.Vector2(radius,length));
+    const fairing=put(group,new THREE.Mesh(new THREE.LatheGeometry(profile,28),graphite),side*.77,-.13,.33);
+    fairing.rotation.x=Math.PI/2;
+    fairing.scale.set(1.05,1,.8);
+    const engine=put(group,sphere(1,graphite,24),side*.29,.51,.59);
+    engine.scale.set(.23,.20,1.14);
+    const exhaust=put(group,cylinder(.14,.17,.36,steel),side*.29,.52,1.58);
     exhaust.rotation.x=Math.PI/2;
-    put(group,box(.09,.09,.82,dark),side*1.28,-.21,-.68);
+    put(group,box(.055,.055,.69,dark),side*.91,-.17,-.85);
   }
-  const fin=put(group,box(.13,1.5,.66,graphite),0,1.01,4.7);
-  fin.rotation.x=.36;
-  put(group,box(1.92,.09,.4,pearl),0,.46,3.96);
-  put(group,cylinder(.09,.15,.42,steel),0,1.07,.22);
-  const rotor=new THREE.Group();rotor.position.set(0,1.31,.22);group.add(rotor);
-  put(rotor,box(8.6,.045,.23,dark),0,0,0,false);
-  put(rotor,cylinder(.18,.2,.15,steel),0,.04,0,false);
-  const tailRotor=new THREE.Group();tailRotor.position.set(.18,1.18,4.8);group.add(tailRotor);
-  put(tailRotor,box(.06,1.38,.14,dark),0,0,0,false);
+  const outline=new THREE.Shape();
+  outline.moveTo(0,0);outline.lineTo(.45,1.30);outline.lineTo(.72,1.36);
+  outline.lineTo(.65,.24);outline.lineTo(.86,0);outline.closePath();
+  const fin=put(group,new THREE.Mesh(new THREE.ExtrudeGeometry(outline,{depth:.055,bevelEnabled:true,bevelSize:.025,bevelThickness:.025}),graphite),.025,.44,4.49);
+  fin.rotation.y=-Math.PI/2;
+  const stabilizer=put(group,sphere(1,pearl,20),0,.46,4.1);
+  stabilizer.scale.set(.92,.045,.21);
+  put(group,cylinder(.075,.12,.32,steel),0,.79,.14);
+  const rotor=new THREE.Group();rotor.position.set(0,.98,.14);group.add(rotor);
+  put(rotor,box(8.9,.035,.19,dark),0,0,0,false);
+  put(rotor,cylinder(.15,.17,.10,steel),0,.04,0,false);
+  const tailRotor=new THREE.Group();tailRotor.position.set(.12,1.22,5.02);group.add(tailRotor);
+  put(tailRotor,box(.05,1.30,.12,dark),0,0,0,false);
   const shadow=new THREE.Object3D();
   return {group,rotor,tailRotor,shadow};
 }
