@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three.module.js';
 import {
-  createScene, createHelicopter, createRadar, createTurret, createPilot,
+  createScene, createAirwolf, createTruck, createHelicopter, createRadar, createTurret, createPilot,
   createPad, createBuilding, createExplosion, createTracer,
   toWorld, fromWorld, groundHeight,
-} from './scene.mjs?v=3d-rework';
+} from './scene.mjs?v=convoy';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -37,15 +37,18 @@ function saveBest(){if(state.score<=best)return;best=state.score;try{localStorag
 function addObject(kind,lane,progress,hp,visual){return {kind,lane,progress,hp,...visual,fire:2+Math.random()*2};}
 
 function newMission(level=1,score=0){
-  if(state){for(const object of [...state.radars,...state.turrets,...state.pilots,...state.buildings,state.pad,...state.drones])if(object?.group)scene.remove(object.group);for(const effect of state.effects)scene.remove(effect.group||effect.mesh);for(const shot of state.enemyShots)scene.remove(shot.mesh);for(const missile of state.missiles)scene.remove(missile.mesh);scene.remove(state.player.visual.group,state.player.visual.shadow);}
+  if(state){for(const object of [...state.radars,...state.turrets,...state.pilots,...state.buildings,state.pad,state.convoy,...state.drones])if(object?.group)scene.remove(object.group);for(const effect of state.effects)scene.remove(effect.group||effect.mesh);for(const shot of state.enemyShots)scene.remove(shot.mesh);for(const missile of state.missiles)scene.remove(missile.mesh);scene.remove(state.player.visual.group,state.player.visual.shadow);}
   const radars=[[2,30],[-3,76],[3,122]].map(([lane,progress])=>addObject('radar',lane,progress,3,createRadar(scene,lane,progress)));
   const turrets=[[-8,43],[7,87],[-7,135]].map(([lane,progress])=>addObject('turret',lane,progress,2,createTurret(scene,lane,progress)));
   const pilots=[[-9,52],[9,100]].map(([lane,progress])=>({...addObject('pilot',lane,progress,1,createPilot(scene,lane,progress)),saved:false,hold:0}));
   const buildings=[[-15,59],[14,106]].map(([lane,progress])=>addObject('building',lane,progress,1,createBuilding(scene,lane,progress)));
   const pad=addObject('pad',0,153,1,createPad(scene,0,153));
-  const visual=createHelicopter(0x5d737b);visual.group.scale.setScalar(1.35);visual.shadow.scale.setScalar(1.35);scene.add(visual.group,visual.shadow);
+  const visual=createAirwolf();visual.group.scale.setScalar(1.35);visual.shadow.scale.setScalar(1.35);scene.add(visual.group,visual.shadow);
   const player={lane:0,progress:0,vLane:0,vProgress:0,hp:150,invulnerable:0,visual};
-  state={phase:'ready',level,score,player,radars,turrets,pilots,buildings,pad,drones:[],effects:[],enemyShots:[],missiles:[],gunCooldown:0,rocketCooldown:0,spawnTimer:12,clock:0,message:'',messageTime:0};
+  state={phase:'ready',level,score,player,radars,turrets,pilots,buildings,pad,drones:[],effects:[],enemyShots:[],missiles:[],gunCooldown:0,gunHeat:0,overheated:false,rocketCooldown:0,spawnTimer:12,clock:0,message:'',messageTime:0};
+  state.convoy={group:createTruck(),lane:-9,progress:119,hp:100,started:false,wave:0};
+  scene.add(state.convoy.group);
+  placeTruck(state.convoy);
   cameraLane=player.lane;cameraProgress=player.progress;placePlayer();world.follow(cameraLane,cameraProgress);
   updateHud();
 }
@@ -73,7 +76,13 @@ function destroy(object){
 }
 function damageTarget(object,amount){if(!object||object.hp<=0)return;object.hp-=amount;if(object.hp<=0)destroy(object);else{explosion(targetPoint(object),0xffdc96);sound(240,.08,'square',.015,150);}}
 function fireCannon(){
-  if(state.gunCooldown>0||state.phase!=='playing')return;state.gunCooldown=.17;
+  if(state.gunCooldown>0||state.overheated||state.phase!=='playing')return;
+  state.gunCooldown=.17;
+  state.gunHeat=Math.min(1,state.gunHeat+.14);
+  if(state.gunHeat>=1){
+    state.overheated=true;
+    status('CANNON COOLING · MISSILE AVAILABLE IF READY',2);
+  }
   const p=state.player,target=currentTarget(),start=p.visual.group.localToWorld(new THREE.Vector3(0,-.08,-1.9));
   let end;if(target){end=targetPoint(target);damageTarget(target,1);}else if(mouse.active&&mouse.aim&&distance(mouse.aim,p)<23){end=toWorld(mouse.aim.lane,mouse.aim.progress,groundHeight(mouse.aim.lane,mouse.aim.progress)+.5);}else end=toWorld(p.lane,p.progress+18,groundHeight(p.lane,p.progress+18)+1);
   state.effects.push(createTracer(scene,start,end));sound(430,.07,'sawtooth',.009,180);
@@ -95,7 +104,34 @@ function shootEnemy(object){
 }
 function damagePlayer(){const p=state.player;if(p.invulnerable>0)return;p.hp=Math.max(0,p.hp-11);p.invulnerable=.55;explosion(p.visual.group.position.clone(),0xff8f67);sound(280,.3,'sawtooth',.035,95);status('HULL HIT · '+p.hp+'/150');if(p.hp<=0)finish(false);}
 function rescue(pilot){pilot.saved=true;pilot.group.visible=false;state.score+=850;state.player.hp=Math.min(150,state.player.hp+25);saveBest();explosion(targetPoint(pilot),0x8cf2d8);sound(450,.43,'triangle',.035,840);status('PILOT ABOARD · HULL REPAIRED',2.7);}
-function missionObjective(){return [...state.radars.filter(o=>o.hp>0),...state.pilots.filter(o=>!o.saved)].sort((a,b)=>a.progress-b.progress)[0]||state.pad;}
+function placeTruck(truck){
+  truck.group.position.copy(toWorld(truck.lane,truck.progress,groundHeight(truck.lane,truck.progress)));
+  truck.group.rotation.y=Math.PI/4;
+}
+function escort(dt){
+  const truck=state.convoy;
+  if(state.pilots.some(pilot=>!pilot.saved)||state.radars.some(radar=>radar.hp>0))return;
+  if(!truck.started){
+    if(distance(state.player,truck)>7)return;
+    truck.started=true;
+    status('CONVOY ROLLING · INTERCEPT THE GUNSHIPS',3);
+  }
+  if(truck.progress>=153)return;
+  truck.progress=Math.min(153,truck.progress+dt*2.6);
+  truck.lane=-9*(153-truck.progress)/34;
+  placeTruck(truck);
+  if(truck.wave<3 && truck.progress>=120+truck.wave*11){
+    const side=truck.wave%2===0?1:-1;
+    truck.wave++;
+    const visual=createHelicopter(0xa75f4e,true);
+    scene.add(visual.group);
+    const raider=addObject('drone',truck.lane+side*15,truck.progress+10,6,visual);
+    Object.assign(raider,{clock:0,raider:true,fire:2.8});
+    state.drones.push(raider);
+    status(side>0?'INTERCEPTOR FROM THE RIGHT':'INTERCEPTOR FROM THE LEFT',2);
+  }
+}
+function missionObjective(){return [...state.radars.filter(o=>o.hp>0),...state.pilots.filter(o=>!o.saved)].sort((a,b)=>a.progress-b.progress)[0]||(state.convoy.progress<153?state.convoy:state.pad);}
 function updateHud(){
   const p=state.player;
   $('score').textContent=String(state.score).padStart(6,'0');$('best').textContent=String(best).padStart(6,'0');
@@ -106,11 +142,11 @@ function updateHud(){
   const goal=missionObjective(),direction=goal.lane-p.lane,forward=goal.progress-p.progress;
   const angle=Math.atan2(direction,forward),arrows=['↑','↗','→','↘','↓','↙','←','↖'];
   const arrow=arrows[(Math.round(angle/(Math.PI/4))+8)%8];
-  $('objective').textContent=`${arrow} ${goal===state.pad?'EXTRACT':goal.kind==='pilot'?'RESCUE PILOT':'SILENCE RADAR'} · ${Math.ceil(distance(goal,p))}m`;
+  $('objective').textContent=`${arrow} ${goal===state.convoy?(goal.started?'ESCORT · '+goal.hp+'%':'RENDEZVOUS'):goal===state.pad?'EXTRACT':goal.kind==='pilot'?'RESCUE PILOT':'SILENCE RADAR'} · ${Math.ceil(distance(goal,p))}m`;
 }
 function showOverlay(title,copy,button,kicker){$('overlay-title').textContent=title;$('overlay-copy').textContent=copy;$('start').textContent=button;$('overlay-kicker').textContent=kicker;overlay.hidden=false;stage.classList.add('menu-open');}
 function start(){if(state.phase==='won')newMission(state.level+1,state.score);else if(state.phase==='lost')newMission(state.level);state.phase='playing';overlay.hidden=true;stage.classList.remove('menu-open');$('pause').disabled=false;$('pause').textContent='Pause';status('HOVER TO AIM · MOVE WITH WASD OR ARROWS',3);canvas.focus({preventScroll:true});sound(320,.35,'triangle',.03,610);}
-function finish(won){if(state.phase!=='playing')return;state.phase=won?'won':'lost';$('pause').disabled=true;if(won){state.score+=1000+state.player.hp*8;saveBest();showOverlay('Mission complete.','Both pilots are safe and the valley is clear. Ready for the next operation?','Next operation ↗','MISSION CLEAR');sound(380,.7,'triangle',.04,860);}else{showOverlay('Aircraft lost.','Your crew can make another run. Enemy positions stay familiar.','Retry operation ↗','MISSION FAILED');sound(210,.6,'sawtooth',.04,75);}updateHud();}
+function finish(won){if(state.phase!=='playing')return;state.phase=won?'won':'lost';$('pause').disabled=true;if(won){state.score+=1000+state.player.hp*8;saveBest();showOverlay('Mission complete.','Both pilots and the convoy made it to extraction. Ready for the next operation?','Next operation ↗','MISSION CLEAR');sound(380,.7,'triangle',.04,860);}else{showOverlay(state.convoy.hp?'Aircraft lost.':'Convoy lost.',state.convoy.hp?'Your crew can make another run.':'Intercept the gunships before they close on the truck.','Retry operation ↗','MISSION FAILED');sound(210,.6,'sawtooth',.04,75);}updateHud();}
 function togglePause(){if(state.phase==='playing'){state.phase='paused';$('pause').textContent='Resume';showOverlay('Flight paused.','The helicopter is holding position.','Resume flight ↗','OPERATION ON HOLD');}else if(state.phase==='paused'){state.phase='playing';overlay.hidden=true;stage.classList.remove('menu-open');$('pause').textContent='Pause';canvas.focus({preventScroll:true});}}
 
 function update(dt){
@@ -124,6 +160,10 @@ function update(dt){
   p.lane=clamp(p.lane+p.vLane*dt,-17,17);p.progress=clamp(p.progress+p.vProgress*dt,-7,162);
   placePlayer();
   const firing=held.has('Space')||held.has('KeyJ')||mouse.down;
+  const cooling=firing && !state.overheated ? .13 : .52;
+  state.gunHeat=Math.max(0,state.gunHeat-dt*cooling);
+  if(state.gunHeat<.12)state.overheated=false;
+  $('gun-heat').value=state.gunHeat;
   const sight=firing?currentTarget():null;
   if(sight)orientTo(sight.lane,sight.progress);
   else if(Math.hypot(p.vLane,p.vProgress)>.4&&!mouse.active)orientTo(p.lane+p.vLane,p.progress+p.vProgress);
@@ -132,7 +172,21 @@ function update(dt){
   if(firing)fireCannon();
   if(held.has('KeyK')){held.delete('KeyK');fireMissile();}
   state.spawnTimer-=dt;if(state.spawnTimer<=0&&state.drones.filter(o=>o.hp>0).length<2){state.spawnTimer=10+Math.random()*4;const lane=clamp(p.lane+(Math.random()-.5)*13,-15,15),progress=clamp(p.progress+15,4,155);const visual=createHelicopter(0xa75f4e,true);scene.add(visual.group);state.drones.push({...addObject('drone',lane,progress,2,visual),clock:Math.random()*6});}
-  for(const drone of state.drones){if(drone.hp<=0)continue;drone.clock+=dt;drone.lane=clamp(drone.lane+Math.sin(drone.clock*1.5)*dt*1.3,-16,16);drone.progress-=dt*.5;drone.group.position.copy(toWorld(drone.lane,drone.progress,groundHeight(drone.lane,drone.progress)+3.8+Math.sin(drone.clock*6)*.1));drone.rotor.rotation.y+=dt*27;drone.tailRotor.rotation.x+=dt*35;drone.fire-=dt;if(drone.fire<=0&&distance(drone,p)<14){drone.fire=3.6+Math.random()*1.7;shootEnemy(drone);}}
+  escort(dt);
+  for(const drone of state.drones){if(drone.hp<=0)continue;drone.clock+=dt;
+    if(drone.raider){
+      const truck=state.convoy;
+      drone.lane+=(truck.lane-drone.lane)*dt*.27;
+      drone.progress+=(truck.progress+4-drone.progress)*dt*.48;
+      drone.fire-=dt;
+      if(drone.fire<=0 && distance(drone,truck)<10 && truck.progress<153){
+        drone.fire=1.6;
+        state.effects.push(createTracer(scene,targetPoint(drone),truck.group.position.clone(),0xff5533));
+        truck.hp=Math.max(0,truck.hp-14);
+        if(!truck.hp){finish(false);return;}
+      }
+    }
+    drone.lane=clamp(drone.lane+Math.sin(drone.clock*1.5)*dt*1.3,-16,16);drone.progress-=dt*.5;drone.group.position.copy(toWorld(drone.lane,drone.progress,groundHeight(drone.lane,drone.progress)+3.8+Math.sin(drone.clock*6)*.1));drone.rotor.rotation.y+=dt*27;drone.tailRotor.rotation.x+=dt*35;if(!drone.raider)drone.fire-=dt;if(!drone.raider&&drone.fire<=0&&distance(drone,p)<14){drone.fire=3.6+Math.random()*1.7;shootEnemy(drone);}}
   for(const turret of state.turrets){if(turret.hp<=0)continue;turret.fire-=dt;if(distance(turret,p)<17&&turret.fire<=0){turret.fire=2.7+Math.random()*.9;shootEnemy(turret);}if(distance(turret,p)<19){const a=toWorld(turret.lane,turret.progress),b=toWorld(p.lane,p.progress);turret.head.rotation.y=Math.atan2(-(b.x-a.x),-(b.z-a.z));}}
   for(const radar of state.radars)if(radar.hp>0){radar.dishPivot.rotation.y+=dt*.65;radar.light.visible=Math.sin(state.clock*5)>0;}
   for(const pilot of state.pilots){if(pilot.saved)continue;pilot.ring.scale.setScalar(1+Math.sin(state.clock*4)*.08);pilot.beacon.intensity=1.8+Math.sin(state.clock*5)*.5;if(distance(pilot,p)<4.9){pilot.hold+=dt;if(pilot.hold>.25)rescue(pilot);else if(state.messageTime<=0)status('PILOT IN PICKUP RANGE',.5);}else pilot.hold=0;}
@@ -140,10 +194,10 @@ function update(dt){
   for(const shot of state.enemyShots){shot.life-=dt;shot.mesh.position.addScaledVector(shot.velocity,dt);if(shot.mesh.position.distanceTo(p.visual.group.position)<1.8){shot.life=0;damagePlayer();}}
   state.missiles=state.missiles.filter(m=>{if(m.life>0)return true;scene.remove(m.mesh);m.mesh.geometry.dispose();m.mesh.material.dispose();return false;});
   state.enemyShots=state.enemyShots.filter(s=>{if(s.life>0)return true;scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();return false;});
-  state.drones=state.drones.filter(d=>{if(d.hp>0&&d.progress>p.progress-22)return true;scene.remove(d.group);return false;});
+  state.drones=state.drones.filter(d=>{if(d.hp>0&&(d.raider||d.progress>p.progress-22))return true;scene.remove(d.group);return false;});
   for(const effect of state.effects){effect.life-=dt;if(effect.group){for(const particle of effect.particles){particle.mesh.position.addScaledVector(particle.v,dt);particle.v.y-=dt*7;particle.mesh.material.opacity=Math.max(0,effect.life/.65);}}else effect.mesh.material.opacity=Math.max(0,effect.life/.13);}
   state.effects=state.effects.filter(effect=>{if(effect.life>0)return true;scene.remove(effect.group||effect.mesh);return false;});
-  if(distance(p,state.pad)<3.7){if(state.radars.every(o=>o.hp<=0)&&state.pilots.every(o=>o.saved))finish(true);else if(state.messageTime<=0)status('EXTRACTION LOCKED · COMPLETE OBJECTIVES',1.8);}
+  if(distance(p,state.pad)<3.7){if(state.convoy.progress>=153)finish(true);else if(state.messageTime<=0)status('EXTRACTION LOCKED · COMPLETE OBJECTIVES',1.8);}
   state.messageTime-=dt;if(state.messageTime<=0)$('stage-status').textContent='';
   cameraLane+=(p.lane-cameraLane)*Math.min(1,dt*5);cameraProgress+=(p.progress-cameraProgress)*Math.min(1,dt*5);world.follow(cameraLane,cameraProgress);
   updateHud();

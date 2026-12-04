@@ -64,6 +64,79 @@ function terrain(scene){
   for(let i=0;i<85;i++){const p=-22+rnd()*205,l=-23+rnd()*46;if(Math.abs(l-river(p))<4||Math.abs(l-road(p))<2.8)continue;const rock=new THREE.Mesh(rockGeo,rockMat);rock.position.copy(toWorld(l,p,groundHeight(l,p)+.16));rock.scale.set(.3+rnd()*.6,.18+rnd()*.4,.4+rnd()*.7);rock.rotation.y=rnd()*6.28;rock.castShadow=true;rock.receiveShadow=true;scene.add(rock);}
 }
 
+// Sections run from the nose through the tail gearbox. The canopy follows the
+// same skin as the cabin so its windows stay flush with the silhouette.
+export function createAirwolf(){
+  const group=new THREE.Group();
+  const graphite=mat(0x30343b,.31,.32), pearl=mat(0xe3e3dd,.4,.16);
+  const canopy=mat(0x284953,.14,.4);
+  const sections=[
+    [-3.0,.05,.08,-.18],[-2.72,.48,.3,-.13],[-2.29,.76,.46,-.02],
+    [-1.44,.96,.79,.12],[-.94,1,.84,.13],[-.83,1,.84,.13],
+    [.02,1,.82,.14],[.14,.99,.81,.14],[.91,.88,.74,.18],
+    [1.57,.65,.54,.23],[2.28,.42,.34,.27],[4.98,.13,.16,.55]
+  ];
+  const positions=[],indices=[],skin=new THREE.BufferGeometry(),segments=32;
+  for(const [z,width,height,center] of sections){
+    for(let n=0;n<segments;n++){
+      const angle=n*2*Math.PI/segments;
+      positions.push(width*Math.cos(angle),center+height*Math.sin(angle),z);
+    }
+  }
+  for(let j=0;j<sections.length-1;j++){
+    for(let n=0;n<segments;n++){
+      const a=j*segments+n,b=j*segments+(n+1)%segments;
+      const angle=(n+.5)*2*Math.PI/segments, y=Math.sin(angle);
+      const glazing=(j===2||j===3||j===5||j===7)&&y>-.04&&y<.99;
+      skin.addGroup(indices.length,6,glazing?2:y<-.18?1:0);
+      indices.push(a,b,a+segments,b,b+segments,a+segments);
+    }
+  }
+  skin.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  // Batch the panels by finish so the aircraft takes three skin draw calls.
+  const batches=[[],[],[]];
+  for(const panel of skin.groups)batches[panel.materialIndex].push(...indices.slice(panel.start,panel.start+6));
+  skin.clearGroups();let start=0;
+  batches.forEach((batch,index)=>{skin.addGroup(start,batch.length,index);start+=batch.length;});
+  skin.setIndex(batches.flat());skin.computeVertexNormals();
+  put(group,new THREE.Mesh(skin,[graphite,pearl,canopy]),0,0,0);
+  for(const side of [-1,1]){
+    const pod=put(group,sphere(1,graphite,20),side*.99,-.14,.45);
+    pod.scale.set(.49,.34,1.44);
+    const intake=put(group,sphere(1,dark),side*1.04,-.1,-.68);
+    intake.scale.set(.34,.22,.35);
+    const nacelle=put(group,sphere(1,graphite),side*.42,.69,.63);
+    nacelle.scale.set(.36,.35,1.24);
+    const exhaust=put(group,cylinder(.23,.26,.42,steel),side*.43,.74,1.68);
+    exhaust.rotation.x=Math.PI/2;
+    put(group,box(.09,.09,.82,dark),side*1.28,-.21,-.68);
+  }
+  const fin=put(group,box(.13,1.5,.66,graphite),0,1.01,4.7);
+  fin.rotation.x=.36;
+  put(group,box(1.92,.09,.4,pearl),0,.46,3.96);
+  put(group,cylinder(.09,.15,.42,steel),0,1.07,.22);
+  const rotor=new THREE.Group();rotor.position.set(0,1.31,.22);group.add(rotor);
+  put(rotor,box(8.6,.045,.23,dark),0,0,0,false);
+  put(rotor,cylinder(.18,.2,.15,steel),0,.04,0,false);
+  const tailRotor=new THREE.Group();tailRotor.position.set(.18,1.18,4.8);group.add(tailRotor);
+  put(tailRotor,box(.06,1.38,.14,dark),0,0,0,false);
+  const shadow=new THREE.Object3D();
+  return {group,rotor,tailRotor,shadow};
+}
+
+export function createTruck(){
+  const group=new THREE.Group();
+  put(group,box(1.45,.65,2.8,dark),0,.65,0);
+  put(group,box(1.4,.81,.93,steel),0,1.28,-.89);
+  put(group,box(1.18,.38,.04,glass),0,1.4,-1.37);
+  put(group,box(1.42,.96,1.7,mat(0x707952)),0,1.22,.53);
+  for(const side of [-1,1])for(const axle of [-.91,.88]){
+    const wheel=put(group,cylinder(.38,.38,.25,dark),side*.73,.4,axle);
+    wheel.rotation.z=Math.PI/2;
+  }
+  return group;
+}
+
 export function createHelicopter(color=0x5d737b,enemy=false){
   const group=new THREE.Group(),body=mat(color,.43,.45),stripe=enemy?warning:mat(0xe3e9e0,.55,.23);
   const hull=put(group,sphere(1,body,20),0,0,0);hull.scale.set(.82,.68,2.35);
