@@ -176,6 +176,7 @@ function environment({
   const files = [
     "frogs-and-flies.html",
     ...[
+      "airwolf",
       "sopwith",
       "fishing-derby",
       "cosmic-ark",
@@ -258,7 +259,7 @@ function environment({
     );
   }
   console.log(
-    "PASS: all fifteen self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
+    "PASS: all sixteen self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
   );
 })().catch((e) => {
   console.error(e);

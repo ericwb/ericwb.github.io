@@ -6,6 +6,7 @@ const css = (await readFile(new URL("fullscreen.css", root), "utf8")).trim();
 const pages = [
   "frogs-and-flies.html",
   ...[
+    "airwolf",
     "sopwith",
     "fishing-derby",
     "cosmic-ark",
