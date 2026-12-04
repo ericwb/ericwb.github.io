@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101c23">
-  <meta name="description" content="Airwolf is an isometric helicopter shooter. Silence radar sites, rescue stranded pilots, and reach the extraction pad.">
+  <meta name="description" content="Airwolf is a 3D isometric helicopter shooter. Silence radar sites, rescue stranded pilots, and reach the extraction pad.">
   <title>Airwolf — Little Arcade</title>
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Little Arcade">
@@ -15,7 +15,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3d-rework">
 
 <style id="arcade-screen-styles">
 #fullscreen {
@@ -237,13 +237,17 @@
   <main>
     <div class="page-heading"><div><span class="eyebrow">A LITTLE ARCADE ORIGINAL</span><h1>Airwolf <em>· Valley Run</em></h1></div><p>LOW FLIGHT. HIGH STAKES.</p></div>
     <section class="stage menu-open" id="stage" aria-label="Airwolf game">
-      <canvas id="game" width="1200" height="760" tabindex="0" aria-label="Isometric helicopter battlefield"></canvas>
+      <canvas id="game" width="1200" height="760" tabindex="0" aria-label="3D isometric helicopter battlefield"></canvas>
+      <div class="flight-hud" aria-live="polite">
+        <div class="hud-top"><div class="hud-score"><small>OPERATION SCORE</small><strong id="score">000000</strong><span>BEST <b id="best">000000</b></span></div><div class="hud-stat"><small>HULL</small><strong id="health">150/150</strong><i><i id="health-bar"></i></i></div><div class="hud-stat"><small>RADARS</small><strong id="radars">0/3</strong></div><div class="hud-stat"><small>PILOTS</small><strong id="pilots">0/2</strong></div><div class="hud-stat"><small>MISSILE</small><strong id="missile">READY</strong></div></div>
+        <div class="hud-objective" id="objective">↑ SILENCE RADAR · 30m</div>
+      </div>
       <div class="overlay" id="overlay">
         <div class="briefing">
           <span class="eyebrow" id="overlay-kicker">OPERATION 01 / BRIEFING</span>
           <h2 id="overlay-title">Own the sky.<br><em>Save the ground.</em></h2>
-          <p id="overlay-copy">Disable three radar sites, pick up two stranded pilots, then land at the extraction pad. Enemy helicopters and flak batteries own the valley.</p>
-          <div class="briefing-controls"><span>W / S <b>speed</b></span><span>A / D <b>strafe</b></span><span>Q / E <b>altitude</b></span><span>SPACE <b>cannon</b></span><span>K <b>missile</b></span></div>
+          <p id="overlay-copy">Fly the valley in true 3D. Hover to aim and pick up pilots. Silence three radar sites, rescue two pilots, then fly to extraction.</p>
+          <div class="briefing-controls"><span>WASD <b>move</b></span><span>SPACE / CLICK <b>cannon</b></span><span>K <b>missile</b></span><span>RELEASE <b>hover</b></span></div>
           <button id="start" class="launch" type="button">Launch operation <span>↗</span></button>
         </div>
       </div>
@@ -251,11 +255,11 @@
     </section>
     <div class="touch-controls" aria-label="Touch controls">
       <div class="touch-pad"><button data-control="KeyA" aria-label="Strafe left">◀</button><span><button data-control="KeyW" aria-label="Accelerate">▲</button><button data-control="KeyS" aria-label="Slow down">▼</button></span><button data-control="KeyD" aria-label="Strafe right">▶</button></div>
-      <div class="touch-actions"><button data-control="KeyQ" aria-label="Descend">DOWN</button><button data-control="KeyE" aria-label="Ascend">UP</button><button data-control="Space" class="touch-fire">FIRE</button><button data-control="KeyK" class="touch-missile">MISSILE</button></div>
+      <div class="touch-actions"><button data-control="Space" class="touch-fire">FIRE</button><button data-control="KeyK" class="touch-missile">MISSILE</button></div>
     </div>
-    <p class="instructions">Arrow keys also fly. Shift boosts. Hover low over a pilot to rescue them; land low on the blue pad once every objective is complete. P pauses, M toggles sound.</p>
+    <p class="instructions">WASD or arrows move in screen directions; release to hover. Space or click fires at a nearby threat. K launches a locked missile. Hover near a pilot to rescue them. P pauses, M toggles sound.</p>
   </main>
-  <script type="module" src="game.mjs?v=launch"></script>
+  <script type="module" src="game.mjs?v=3d-rework"></script>
 
 <script id="arcade-screen-controls">
 (() => {
