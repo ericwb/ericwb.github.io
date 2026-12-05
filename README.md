@@ -15,6 +15,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/seaquest/index.html`: underwater rescue, six-diver deliveries, oxygen management, sharks, submarines and a persistent surface patrol.
 - `dist/japanese-n4/index.html`: adaptive JLPT N4 practice with a personal question bank.
 - `dist/mahjong/index.html`: Mahjong: solitaire with hand-drawn tiles, animation, three layouts and solvable deals, plus a four-player Hong Kong game against three computer players.
+- `dist/sudoku/index.html`: Sudoku with four technique-graded levels, pencil notes, undo and explained hints.
 - `dist/mahjongg-1998/index.html`: Mahjongg 1998, the 1998 Java applet tile-matching game, ported to the browser. (Not `/mahjongg/`: the original ericwb/mahjongg repo has its own GitHub Pages site at that address, which takes precedence.)
 
 ## Japanese Study
@@ -254,3 +255,11 @@ Deal offers a random shuffle or the applet's four fixed Distributions, which can
 Play `/solitaire/` for Klondike on a felt table. Click the illustrated Draw One or Draw Three button to deal. Click or tap a face-up card, then its destination; double-click or double-tap to send a card to its foundation. Cards and runs can also be dragged with a mouse or a finger. Empty columns accept Kings; foundations build Ace to King by suit. Click stock to draw and an empty stock to recycle. Undo, hints, pause, a running clock, local best score and fullscreen are included. N opens a new-game setup, U undoes, H hints, and P pauses. Sound can be toggled in the shared header. The game uses original code and procedural card artwork. Card sounds are CC0 recordings from Kenney's Casino Audio pack; see `dist/audio-credits.txt`.
 
 `node tests/solitaire.mjs` verifies dealing, legal and illegal moves, foundation order, draw-three recycling, undo, scoring, win detection and 52-card conservation. The shared arcade and fullscreen checks include Solitaire. The arcade cover depicts a representative game state.
+
+## Sudoku
+
+Play `/sudoku/` for classic 9×9 Sudoku. Choose a cell, then a number (choose it again to clear). Turn on Notes, or hold Shift, to pencil in candidates; Fill notes pencils every possible number into the empty cells, and placing a number clears it from the notes in its row, column and box. Repeated numbers always turn red. "Mark wrong numbers" also flags entries that differ from the solution. Undo covers every entry, note and Restart. Hint first points out a wrong entry, then fills the next cell a person could work out and explains why (for example "Using pointing: 7 fits only here in box 5."). Keys: arrows move, 1–9 fill, Shift+1–9 note, N notes, Backspace erase, U or Ctrl/Cmd+Z undo, H hint, F fill notes, P pause. The game autosaves in the browser, and pausing hides the grid and stops the clock.
+
+Every puzzle is generated in the browser, has exactly one solution and rotationally symmetric clues, and is graded by the hardest technique a human-style solver needs. Easy needs only naked and hidden singles. Medium adds locked candidates (pointing and claiming). Hard adds naked pairs and triples and hidden pairs. Expert needs an X-Wing or reasoning beyond the built-in techniques; when no explainable step exists, Hint reveals one cell. Each puzzle has a number, and `?puzzle=hard-1234` opens that exact puzzle. The arcade card counts solved puzzles (`sudoku-solved`). Best times per level (`sudoku-best-<level>`) record only hint-free solves.
+
+`node tests/sudoku.mjs` verifies the solver, uniqueness, technique grading, every level's generator, hint correctness (Easy to Hard solve by hints alone), notes, undo, restart, mistakes, saved-game validation and the clock format. With `dist/` served on port 8765 (`cd dist && python3 -m http.server 8765`), `node scripts/render-sudoku-preview.mjs /path/to/playwright-core` records the arcade preview (`dist/previews/sudoku.mp4`) and cover (`dist/sudoku/cover.png`) from the real page. Sounds are synthesized with Web Audio.

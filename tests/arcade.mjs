@@ -6,7 +6,7 @@ const html = fs.readFileSync("dist/index.html", "utf8");
 const markup = [...html.matchAll(/<a class="game-card\b[^\n]+<\/a>/g)].map(
   (m) => m[0],
 );
-assert.equal(markup.length, 18);
+assert.equal(markup.length, 19);
 assert.match(html, /arcade-preview\.js\?v=[a-z0-9-]+/);
 for (const card of markup) {
   const path = card.match(/href="([^"?]+)/)[1]
@@ -169,7 +169,7 @@ view = page(saved);
 assert.equal(view.selected().title, "Moon Patrol");
 assert.equal(view.shelf.scrollLeft, view.target(11));
 assert.equal(view.shelf.lastScroll.behavior, "instant");
-assert.equal(view.position.textContent, "12 / 18");
+assert.equal(view.position.textContent, "12 / 19");
 assert(
   view.cards.every((c) => c.focusCount === 0),
   "Restoring selection must not steal keyboard focus",
@@ -184,6 +184,12 @@ view.key("ArrowRight");
 assert.equal(view.selected().title, "Sopwith");
 view.key("ArrowRight");
 assert.equal(view.selected().title, "Spy Hunter");
+view.key("ArrowRight");
+assert.equal(view.selected().title, "Sudoku");
+assert.equal(saved.get(key), "sudoku/");
+saved.set("sudoku-solved", "4");
+view.events.pageshow();
+assert.equal(view.cards[17].best.textContent, "4");
 view.key("ArrowRight");
 assert.equal(view.selected().title, "Zaxxon");
 view.next.emit("click");
@@ -230,7 +236,7 @@ view.cards[11].emit("auxclick");
 assert.equal(saved.get(key), "moon-patrol/");
 view = page(saved, { reorder: true, version: "new-cache-tag" });
 assert.equal(view.selected().title, "Moon Patrol");
-assert.equal(view.shelf.scrollLeft, view.target(6));
+assert.equal(view.shelf.scrollLeft, view.target(7));
 view = page(new Map([[key, "removed-game/"]]));
 assert.equal(view.selected().title, "Airwolf");
 view = page(new Map(), { blocked: true });
