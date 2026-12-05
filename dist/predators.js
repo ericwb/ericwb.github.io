@@ -128,62 +128,95 @@ function drawTurningHeron(p,pose){
  // Project separate rounded parts through the turn; never flatten the whole bird.
  for(const side of [-1,1]){
   const hipX=side*(6+front*4),shuffle=Math.sin(angle*2+side)*front*5,footX=hipX+shuffle,hockX=hipX-yaw*12+side*front*3;
-  line(hipX,8,hockX,51,'#9a9b74',3);ellipse(hockX,51,2,2.5,'#b6ad80');line(hockX,51,footX,92,'#b2a57a',2.5);
-  line(footX,92,footX+yaw*12+side*front*5,94,'#c1ad7d',2);
+  line(hipX,8,hockX,51,'#5a5738',3);ellipse(hockX,51,2,2.5,'#6a6644');line(hockX,51,footX,92,'#5a5738',2.5);
+  line(footX,92,footX+yaw*12+side*front*5,94,'#5a5738',2);
  }
  // Compact folded wings stay close to the narrow chest throughout the turn.
  const farX=-9*front-7*yaw,nearX=9*front-7*yaw;
- ellipse(farX,-4,7+front,8,'#52788d');
- const body=c.createLinearGradient(-25,-10,25,15);body.addColorStop(0,'#648797');body.addColorStop(.45,'#c2d2d6');body.addColorStop(1,'#6d8e9e');ellipse(-3*yaw,-1,31-front*12,18,body);
- ellipse(12*yaw,1,12+front*2,15,'#dbe3da');
+ ellipse(farX,-4,7+front,8,'#4f6878');
+ const body=c.createLinearGradient(-25,-10,25,15);body.addColorStop(0,'#5f788a');body.addColorStop(.45,'#a5b6bf');body.addColorStop(1,'#566f80');ellipse(-3*yaw,-1,31-front*12,18,body);
+ ellipse(12*yaw,1,12+front*2,15,'#b8c3c7');
  // Breast feathering follows the chest's curve.
  for(let i=-2;i<=2;i++)line(i*3+6*yaw,5,i*3+5*yaw,11+Math.abs(i),'#adbfc06b',1);
- const shoulder=c.createLinearGradient(nearX-12,-15,nearX+12,18);shoulder.addColorStop(0,'#a7bec7');shoulder.addColorStop(1,'#52778b');
+ const shoulder=c.createLinearGradient(nearX-12,-15,nearX+12,18);shoulder.addColorStop(0,'#9fb1bb');shoulder.addColorStop(1,'#5f788a');
  ellipse(nearX,-4,7+front,8,shoulder);for(let i=0;i<4;i++){c.strokeStyle='#c5d3d37f';c.lineWidth=1;c.beginPath();c.moveTo(nearX-5+i*3,-9);c.quadraticCurveTo(nearX+5,-3,nearX-4+i*2,3);c.stroke()}
  const headX=pose.headX*yaw,headY=pose.headY;
- c.strokeStyle='#dbe5df';c.lineWidth=12;c.beginPath();c.moveTo(12*yaw,4);c.bezierCurveTo(30*yaw+front*4,-10,8*yaw-front*3,-30,headX,headY);c.stroke();
+ c.strokeStyle='#c9d1d3';c.lineWidth=12;c.beginPath();c.moveTo(12*yaw,4);c.bezierCurveTo(30*yaw+front*4,-10,8*yaw-front*3,-30,headX,headY);c.stroke();
  c.strokeStyle='#aac2c7';c.lineWidth=2;c.beginPath();c.moveTo(15*yaw-3,4);c.quadraticCurveTo(8*yaw-4,-25,headX-4,headY+2);c.stroke();
- ellipse(headX,headY,13-front*2,9,'#dfe7df');
- c.fillStyle='#2d5167';c.beginPath();c.ellipse(headX-2*yaw,headY-4,12-front*2,5,0,Math.PI,Math.PI*2);c.fill();
- for(const side of [-1,1]){const visibility=side===1?1:front;c.globalAlpha=visibility;const eyeX=headX+4*yaw+side*front*6;ellipse(eyeX,headY-1,2.5,3,'#eacd7d');ellipse(eyeX+yaw*.5,headY-1,1.2,2,'#203440')}c.globalAlpha=1;
+ ellipse(headX,headY,13-front*2,9,'#eef1ec');
+ c.fillStyle='#1b2329';c.beginPath();c.ellipse(headX-2*yaw,headY-4,11-front*2,3,0,Math.PI,Math.PI*2);c.fill();
+ for(const side of [-1,1]){const visibility=side===1?1:front;c.globalAlpha=visibility;const eyeX=headX+4*yaw+side*front*6;ellipse(eyeX,headY-1,2.5,3,'#f1d356');ellipse(eyeX+yaw*.5,headY-1,1.2,2,'#141a1e')}c.globalAlpha=1;
  // The beak foreshortens to a visible frontal wedge, rather than collapsing.
- c.fillStyle='#e2b268';c.beginPath();c.moveTo(headX+yaw*10-front*4,headY-2);c.lineTo(headX+yaw*34,headY+2+front*9);c.lineTo(headX+yaw*10+front*4,headY+4);c.closePath();c.fill();line(headX+yaw*11,headY+1,headX+yaw*32,headY+2+front*8,'#9f7847',.8);
+ c.fillStyle='#e8bd4e';c.beginPath();c.moveTo(headX+yaw*10-front*4,headY-2);c.lineTo(headX+yaw*34,headY+2+front*9);c.lineTo(headX+yaw*10+front*4,headY+4);c.closePath();c.fill();line(headX+yaw*11,headY+1,headX+yaw*32,headY+2+front*8,'#7a6332',.8);
  c.restore();
 }
+// Great blue heron in profile: same pose, IK legs and strike timing as before.
+function heronRibbon(pts,w0,w1){
+ const L=[],R=[];pts.forEach((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],tx=b[0]-a[0],ty=b[1]-a[1],d=Math.hypot(tx,ty)||1,w=(w0+(w1-w0)*i/(pts.length-1))/2;L.push([p[0]-ty/d*w,p[1]+tx/d*w]);R.push([p[0]+ty/d*w,p[1]-tx/d*w])});
+ c.beginPath();c.moveTo(...L[0]);for(const p of L)c.lineTo(...p);for(const p of R.reverse())c.lineTo(...p);c.closePath();return L;
+}
 function drawStalkingHeron(p){
- const pose=heronStalkPose(p),{x,footY,dir,headX,headY,headAngle,stab,progress,strike,walking,travelled}=pose;
- if(p.turning){drawTurningHeron(p,pose);return}
- const weightShift=walking?Math.sin(travelled/(48/.7)*Math.PI*4)*.8:Math.sin(p.age*1.6)*.3;
- c.save();c.beginPath();c.rect(0,0,1200,457);c.clip();c.translate(x,footY-184);c.scale(dir*2,2);
- // Feet stay fixed during stance, then lift forward. Two-segment IK flexes the hock.
+ const pose=heronStalkPose(p),{x,footY,dir,headX,headY,headAngle,stab,strike,walking,travelled}=pose;
+ // Through most of a turn the profile narrows and flips; only the head-on middle uses the frontal model.
+ if(p.turning&&Math.abs(pose.facing)<.55){drawTurningHeron(p,pose);return}
+ const weightShift=walking?Math.sin(travelled/(48/.7)*Math.PI*4)*.8:Math.sin(p.age*1.6)*.3,sway=Math.sin(p.age*2.3);let g;
+ c.save();c.beginPath();c.rect(0,0,1200,457);c.clip();c.translate(x,footY-184);c.scale((p.turning?pose.facing:dir)*2,2);
+ c.lineCap='round';c.lineJoin='round';
+ // Long dark legs: chestnut feathering at the top, a knobbed hock, long splayed toes.
  for(const side of [-1,1]){
-  const step=walking?heronFoot(travelled,side):{x:side*4,lift:0},hipX=side*6,hipY=8+weightShift,footX=hipX+step.x,footY=92-step.lift;
-  const dx=footX-hipX,dy=footY-hipY,d=Math.min(87.8,Math.hypot(dx,dy)),along=(45*45-43*43+d*d)/(2*d),bend=Math.sqrt(Math.max(0,45*45-along*along));
-  const hockX=hipX+dx/d*along-dy/d*bend,hockY=hipY+dy/d*along+dx/d*bend;
-  line(hipX,hipY,hockX,hockY,'#9a9b74',3);ellipse(hockX,hockY,2,2.5,'#b6ad80');line(hockX,hockY,footX,footY,'#b2a57a',2.5);
-  line(footX,footY,footX+14,footY+1,'#c1ad7d',2);line(footX+5,footY,footX-7,footY+3,'#a6956e',1.5);
+  const step=walking?heronFoot(travelled,side):{x:side*4,lift:0},hipX=side*6,hipY=8+weightShift,footX=hipX+step.x,fy=92-step.lift;
+  const dx=footX-hipX,dy=fy-hipY,d=Math.min(87.8,Math.hypot(dx,dy)),along=(45*45-43*43+d*d)/(2*d),bend=Math.sqrt(Math.max(0,45*45-along*along));
+  const hockX=hipX+dx/d*along-dy/d*bend,hockY=hipY+dy/d*along+dx/d*bend,far=side<0,leg=far?'#3f3e2b':'#5a5738';
+  line(hipX,hipY,hockX,hockY,leg,2.6);line(hipX,hipY,hipX+(hockX-hipX)*.22,hipY+(hockY-hipY)*.22,far?'#5e3e2a':'#86593a',4.6);
+  ellipse(hockX,hockY,1.9,2.4,far?'#4a4832':'#6a6644');line(hockX,hockY,footX,fy,leg,2.1);
+  line(footX,fy,footX+15,fy+1.2,leg,1.5);line(footX,fy,footX+11,fy+3,leg,1.3);line(footX,fy,footX-8,fy+2,leg,1.3);
  }
  c.translate(0,weightShift);
- c.save();c.scale(1.25,1.2);
- // Sleek horizontal body; the long closed wing tapers along the flank.
- c.fillStyle='#496a7c';c.beginPath();c.moveTo(-17,-7);c.lineTo(-44,5);c.lineTo(-23,7);c.closePath();c.fill();
- ellipse(-4,-1,27,13,'#9bb4bf');ellipse(12,1,10,12,'#d3dfdc');
- const folded=c.createLinearGradient(-15,-12,-4,12);folded.addColorStop(0,'#9bb3be');folded.addColorStop(1,'#56798d');
- c.fillStyle=folded;c.beginPath();c.moveTo(-14,-11);c.bezierCurveTo(0,-13,12,-9,10,-5);c.quadraticCurveTo(0,1,-28,3);c.quadraticCurveTo(-22,-4,-14,-11);c.fill();
- for(let i=0;i<5;i++){c.strokeStyle=i%2?'#bacbd0':'#5c7d90';c.lineWidth=1;c.beginPath();c.moveTo(-9+i*3,-9+i*.5);c.quadraticCurveTo(2+i,-5,-25+i*5,1-i*.3);c.stroke()}
+ // Body: a deep chest tapering to a short tail, tilted so the back slopes down from the shoulders.
+ c.save();c.translate(18,0);c.rotate(-.24);c.translate(-18,0);
+ g=c.createLinearGradient(0,-15,0,14);g.addColorStop(0,'#a5b6bf');g.addColorStop(.5,'#7890a0');g.addColorStop(1,'#566f80');
+ c.fillStyle=g;c.beginPath();c.moveTo(23,-4);c.bezierCurveTo(20,-17,0,-18,-20,-13);c.bezierCurveTo(-36,-9,-46,-1,-54,6);c.quadraticCurveTo(-38,11,-24,14);c.bezierCurveTo(-6,19,14,17,21,9);c.quadraticCurveTo(26,3,23,-4);c.fill();
+ // Chestnut thighs and a black shoulder patch at the bend of the wing.
+ ellipse(17,2,2.4,4.4,'rgba(30,38,44,.85)');
+ // Dark primaries under the folded wing, then the wing with rows of covert scallops.
+ c.fillStyle='#2b3740';c.beginPath();c.moveTo(-26,1);c.quadraticCurveTo(-46,1,-62,5);c.quadraticCurveTo(-44,8,-24,7);c.closePath();c.fill();
+ g=c.createLinearGradient(0,-13,0,8);g.addColorStop(0,'#9fb1bb');g.addColorStop(1,'#5f788a');
+ c.fillStyle=g;c.beginPath();c.moveTo(14,-11);c.bezierCurveTo(4,-16,-20,-15,-36,-7);c.quadraticCurveTo(-46,-1,-52,3);c.quadraticCurveTo(-30,5,-14,5);c.bezierCurveTo(0,5,10,2,13,-9);c.fill();
+ c.strokeStyle='rgba(205,218,224,.45)';c.lineWidth=.6;
+ for(let r=0;r<3;r++)for(let i=0;i<6-r;i++){const X=8-i*7-r*4,Y=-8+r*4+i*.6;c.beginPath();c.arc(X,Y,3.2,.2*Math.PI,.9*Math.PI);c.stroke()}
+ c.strokeStyle='rgba(40,56,68,.45)';c.lineWidth=.7;for(let i=0;i<4;i++){c.beginPath();c.moveTo(-18-i*6,0+i*.6);c.quadraticCurveTo(-30-i*5,2+i*.4,-44-i*3,4+i*.3);c.stroke()}
+ // Pale back plumes drape over the rump.
+ c.strokeStyle='rgba(214,224,228,.65)';c.lineWidth=.7;for(let i=0;i<5;i++){c.beginPath();c.moveTo(-10-i*3,-11+i*.8);c.bezierCurveTo(-26-i*2,-10+i,-40-i,-4+i,-54-i*1.5+sway*.6,2+i*.8);c.stroke()}
  c.restore();
- // The S-neck coils back, then straightens into a diagonal spear thrust.
- c.strokeStyle='#dbe5df';c.lineWidth=12;c.beginPath();c.moveTo(15,3);
- c.bezierCurveTo(35-10*stab,-12+18*stab,10*(1-stab)+headX*.55*stab,-32*(1-stab)+headY*.55*stab,headX-8,headY);c.quadraticCurveTo(headX-3,headY-1,headX,headY);c.stroke();
- c.strokeStyle='#a8bec3';c.lineWidth=2;c.beginPath();c.moveTo(18,4);c.bezierCurveTo(31-6*stab,-2+15*stab,16*(1-stab)+headX*.5*stab,-24*(1-stab)+headY*.5*stab,headX-6,headY+3);c.stroke();
+ // Chestnut feathering where the legs leave the belly.
+ g=c.createLinearGradient(0,13,0,22);g.addColorStop(0,'rgba(110,74,50,0)');g.addColorStop(1,'#80553a');ellipse(1,18.5,5,3.6,g);ellipse(8,17,4.4,3.4,g);
+ // S-neck as a tapered ribbon: thick at the base, slim behind the head.
+ const P=[[10,4],[35-10*stab,-12+18*stab],[10*(1-stab)+headX*.55*stab,-32*(1-stab)+headY*.55*stab],[headX-6,headY+1]];
+ const pts=[];for(let i=0;i<=24;i++){const u=i/24,v=1-u;pts.push([0,1].map(k=>v*v*v*P[0][k]+3*v*v*u*P[1][k]+3*v*u*u*P[2][k]+u*u*u*P[3][k]))}
+ g=c.createLinearGradient(0,headY,0,6);g.addColorStop(0,'#d9dfe0');g.addColorStop(1,'#b2bec3');
+ heronRibbon(pts,14,6.4);c.fillStyle=g;c.fill();{const r=c.createRadialGradient(10,3,1,10,4,9);r.addColorStop(0,'#b2bec3');r.addColorStop(.55,'rgba(178,190,195,.8)');r.addColorStop(1,'rgba(178,190,195,0)');c.fillStyle=r;c.beginPath();c.arc(10,4,9,0,Math.PI*2);c.fill()}
+ // Foreneck stripe: black and white streaks down the throat side.
+ for(let i=3;i<21;i++){const a=pts[i-1],b=pts[i+1],tx=b[0]-a[0],ty=b[1]-a[1],d=Math.hypot(tx,ty)||1,w=(14+(6.4-14)*i/24)*.3,q=[pts[i][0]-ty/d*w,pts[i][1]+tx/d*w];
+  c.strokeStyle=i%2?'rgba(30,38,44,.26)':'rgba(250,250,246,.4)';c.lineWidth=.8+(i%3)*.25;c.beginPath();c.moveTo(q[0],q[1]);c.lineTo(q[0]+tx/d*(1+(i*7%3)*.5),q[1]+ty/d*(1+(i*7%3)*.5));c.stroke()}
+ c.strokeStyle='rgba(120,140,150,.35)';c.lineWidth=1;c.beginPath();pts.slice(2,22).forEach((q,i)=>{const a=pts[i+1],b=pts[i+3],tx=b[0]-a[0],ty=b[1]-a[1],d=Math.hypot(tx,ty)||1,w=(14+(6.4-14)*(i+2)/24)*.42;c.lineTo(q[0]+ty/d*w,q[1]-tx/d*w)});c.stroke();
+
+ // Shaggy breast plumes hang from the lower neck.
+ c.lineWidth=.8;for(let i=0;i<9;i++){const q=pts[2+Math.floor(i/1.6)],len=9+(i%3)*3;c.strokeStyle=i%3?'rgba(220,228,230,.85)':'rgba(150,168,176,.8)';c.beginPath();c.moveTo(q[0]+2,q[1]+2);c.quadraticCurveTo(q[0]+6+sway,q[1]+len*.6,q[0]+3+sway*1.5,q[1]+len);c.stroke()}
+
+ // Head: white face, black stripe over the eye running into two long plumes, yellow dagger bill.
  c.save();c.translate(headX,headY);c.rotate(headAngle);
- ellipse(0,0,13,8,'#e0e8df');c.fillStyle='#294e64';c.beginPath();c.moveTo(-12,-4);c.quadraticCurveTo(-1,-14,10,-5);c.lineTo(-5,-4);c.lineTo(-23,-13);c.lineTo(-9,0);c.fill();
+ c.fillStyle='#eef1ec';c.beginPath();c.moveTo(11,-3.6);c.bezierCurveTo(6,-8.5,-6,-8.5,-10,-3);c.bezierCurveTo(-11,2,-4,5,4,5.2);c.quadraticCurveTo(10,4.6,11,1.5);c.closePath();c.fill();
+ c.fillStyle='#1b2329';c.beginPath();c.moveTo(7,-5.4);c.quadraticCurveTo(0,-8.6,-9,-5.2);c.quadraticCurveTo(-4,-4.4,1,-4.6);c.quadraticCurveTo(5,-4.6,7,-5.4);c.fill();
+ c.strokeStyle='#1b2329';for(const [len,dy,w] of [[19,0,1.15],[14,2,.85]]){c.lineWidth=w;c.beginPath();c.moveTo(-6,-5+dy*.3);c.quadraticCurveTo(-13,-6+dy+sway*.4,-6-len,1+dy+sway*1.2);c.stroke()}
+ c.fillStyle='rgba(120,140,110,.7)';c.beginPath();c.moveTo(6,-2.6);c.lineTo(11.5,-3.4);c.lineTo(11.5,.6);c.quadraticCurveTo(8,.4,6,-1);c.fill();
  const gape=p.struck&&strike>.07&&strike<.7?Math.max(0,Math.sin((strike-.07)/.63*Math.PI))*5:0;
- c.fillStyle='#e3b469';c.beginPath();c.moveTo(11,-3);c.lineTo(34,2-gape);c.lineTo(11,2);c.fill();
- c.fillStyle='#b88a4b';c.beginPath();c.moveTo(11,2);c.lineTo(33,3+gape);c.lineTo(11,5);c.fill();
- ellipse(4,-2,3,3,'#eacd7d');ellipse(5,-2,1.5,2,'#182e39');ellipse(5,-3,.7,.7,'#fff');c.restore();
- // A small travelling throat bulge makes the swallow readable without gore.
- if(p.hitApplied&&finale?.reason==='heron'&&strike>.55&&strike<1.2){const u=(strike-.55)/.65;ellipse(33-u*13,headY*(1-u),7+Math.sin(u*Math.PI)*3,7,'#dbe5df')}
+ g=c.createLinearGradient(11,0,36,0);g.addColorStop(0,'#c99a3c');g.addColorStop(.5,'#e8bd4e');g.addColorStop(1,'#d9a83e');
+ c.fillStyle='#c9963a';c.beginPath();c.moveTo(11,1);c.quadraticCurveTo(24,2.6+gape*.6,35,2.4+gape);c.quadraticCurveTo(24,4+gape*.5,11,4.4);c.closePath();c.fill();
+ c.fillStyle=g;c.beginPath();c.moveTo(11,-3.6);c.quadraticCurveTo(24,-2.4-gape*.3,36.5,1.6-gape);c.quadraticCurveTo(24,1.4-gape*.5,11,1.4);c.closePath();c.fill();
+ c.strokeStyle='rgba(90,72,30,.6)';c.lineWidth=.7;c.beginPath();c.moveTo(11.5,-3.4);c.quadraticCurveTo(24,-2.3-gape*.3,36,1.5-gape);c.stroke();
+ ellipse(4.4,-2,2.3,2.2,'#f1d356');ellipse(4.7,-2,1.05,1.05,'#141a1e');ellipse(5.2,-2.6,.45,.45,'#fff');
+ c.restore();
+ if(p.hitApplied&&finale?.reason==='heron'&&strike>.55&&strike<1.2){const u=(strike-.55)/.65;ellipse(33-u*13,headY*(1-u),6+Math.sin(u*Math.PI)*3,6,'#d6dcdd')}
  c.restore();
 }
 function gatorPose(p){
