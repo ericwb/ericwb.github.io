@@ -4,6 +4,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 
 - `dist/index.html`: game-selection screen.
 - `dist/frogs-and-flies.html`: Frogs and Flies, with CPU difficulty, local multiplayer and a secret classic mode (Ctrl+Shift+C).
+- `dist/fox-and-geese/index.html`: Play either side against the computer or share the board locally, with 15-goose Classic and 17-goose Escape rules.
 - `dist/fishing-derby/index.html`: Fishing Derby, with a race to 99 pounds, six fish depths, independent fast reeling, line tension, a rare trophy fish, weed beds, shark steals, CPU difficulty and local two-player play.
 - `dist/sopwith/index.html`: Sopwith, a modern biplane game with flight, dogfights, bombing runs, runway resupply and a sunset victory flight.
 
@@ -52,7 +53,7 @@ The arcade uses relative links so all games work under the same repository URL. 
 
 ## Credits
 
-Frogs and Flies audio attribution: `dist/audio-credits.txt`. The carousel attract demo (`dist/previews/frogs-and-flies.mp4`) and the cover (`dist/assets/frogs-and-flies-cover.png`) are recorded from the real game in headless Chrome, with a seeded CPU playing both frogs, by `scripts/render-frogs-and-flies-preview.mjs` (usage in its header).
+Frogs and Flies audio attribution: `dist/audio-credits.txt`. Fox and Geese mixes recorded geese, dog-bark and wood sounds (public domain and CC BY-SA, credited there) with `node scripts/render-fox-and-geese-audio.mjs`. The carousel attract demo (`dist/previews/frogs-and-flies.mp4`) and the cover (`dist/assets/frogs-and-flies-cover.png`) are recorded from the real game in headless Chrome, with a seeded CPU playing both frogs, by `scripts/render-frogs-and-flies-preview.mjs` (usage in its header).
 
 Sopwith uses five aircraft, five bombs per load, manual-based scoring, practice mode and an H-key home autopilot. The in-game field guide links to the original manual: https://fragglet.github.io/sdl-sopwith-builds/tags/sdl-sopwith-2.9.0/doc/sopwith-emscripten.html.
 

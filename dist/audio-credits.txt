@@ -16,3 +16,17 @@ Mahjongg 1998 sounds ("Doh" on an illegal move, "Woohoo" on a cleared board): fr
 Files in dist/mahjongg-1998/sounds/: converted from the applet's 8 kHz mu-law .au files to mono MP3, otherwise unchanged.
 
 Mahjong sound effects are synthesized in the browser with Web Audio (dist/mahjong/sound.mjs); no recordings are used.
+
+Fox and Geese sounds (dist/fox-and-geese/sounds.wav) are mixed by scripts/render-fox-and-geese-audio.mjs from the excerpts in scripts/audio-sources/fox-and-geese/ plus synthesized swishes and plucked strings. Excerpts were converted to mono 32 kHz, band-limited, faded, sliced and level-matched; knocks are also sped up.
+- Goose honks (goose-honks.wav, 0.10-2.85 s): "Branta canadensis.ogg", U.S. National Park Service. Public domain.
+  https://commons.wikimedia.org/wiki/File:Branta_canadensis.ogg
+- Flock and alarm calls (flock.wav, 4.95-12.80 s): "Yellowstone sound library - Canada Geese - 001", NPS & MSU Acoustic Atlas / Jennifer Jerrett. Public domain.
+  https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Canada_Geese_-_001.mp3
+- Wooden piece taps (wood-knocks.wav, 0.18-1.15 s): "Knocking on Wood or Door" by stephan (PDSounds). Public domain.
+  https://commons.wikimedia.org/wiki/File:Knocking_on_wood_or_door.ogg
+- Fox move barks (fox-bark-1.wav 0.16-0.41 s, fox-bark-2.wav 1.14-1.39 s, fox-bark-3.wav 1.86-2.11 s): "Barking of a dog" by Amada44.
+  License: Creative Commons Attribution-ShareAlike 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+  https://commons.wikimedia.org/wiki/File:Barking_of_a_dog.ogg
+- Fox win barks (fox-bark-win-1.wav 1.45-1.84 s, fox-bark-win-2.wav 2.39-2.82 s): "Barking of a dog 2" by Amada44.
+  License: Creative Commons Attribution-ShareAlike 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+  https://commons.wikimedia.org/wiki/File:Barking_of_a_dog_2.ogg
