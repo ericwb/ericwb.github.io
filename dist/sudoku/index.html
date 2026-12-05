@@ -16,7 +16,7 @@
 <label>Level<select id="level"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="expert">Expert</option></select></label>
 <label class="check"><input type="checkbox" id="show-mistakes"> Mark wrong numbers</label>
 </div>
-<p class="status"><span id="clock" aria-label="Time">0:00</span> <span id="puzzle-name"></span></p>
+<p class="status"><span id="clock" aria-label="Time">0:00</span> <span id="puzzle-name"><span id="puzzle-label"></span> <button id="share" class="share" title="Copy a link to this puzzle">Share</button></span></p>
 <p class="record" id="record"></p>
 <p id="message" role="status" aria-live="polite"></p>
 <div class="actions"><button id="new">New puzzle</button><button id="restart">Restart</button><button id="pause" aria-pressed="false">Pause</button><button id="fill-notes" title="Pencil every possible number into the empty cells (F)">Fill notes</button></div>
@@ -44,9 +44,11 @@
 <p>Numbers that repeat in a row, column or box turn red. <b>Mark wrong numbers</b> also flags any entry that differs from the solution. <b>Hint</b> fills the next cell you could work out, explains why, and points out a wrong entry first.</p>
 <h3>Levels</h3>
 <p><b>Easy</b> needs only singles: a cell with one possible number, or a number with one possible cell in a row, column or box. <b>Medium</b> adds locked candidates. <b>Hard</b> adds pairs and triples. <b>Expert</b> needs an X-Wing or longer chains of reasoning.</p>
+<h3>Sharing</h3>
+<p>Every puzzle has a number. <b>Share</b> copies a link to it (on a phone it opens the share sheet), and a friend who opens the link gets the same puzzle. After you solve one, <b>Challenge a friend</b> shares it with your time.</p>
 <h3>Keyboard</h3>
 <p><kbd>←↑→↓</kbd> move · <kbd>1</kbd>–<kbd>9</kbd> fill · <kbd>Shift</kbd>+number note · <kbd>N</kbd> notes · <kbd>Backspace</kbd> erase · <kbd>U</kbd> undo · <kbd>H</kbd> hint · <kbd>P</kbd> pause</p>
 <form method="dialog"><button>Back to puzzle</button></form></dialog>
-<dialog id="won"><p class="won-kicker" id="won-kicker">Solved</p><h2 id="won-time">0:00</h2><p id="won-detail"></p><form method="dialog" class="won-actions"><button value="next" class="primary">Next puzzle</button><button value="stay">Look at the grid</button></form></dialog>
+<dialog id="won"><p class="won-kicker" id="won-kicker">Solved</p><h2 id="won-time">0:00</h2><p id="won-detail"></p><form method="dialog" class="won-actions"><button value="next" class="primary">Next puzzle</button><button type="button" id="won-share">Challenge a friend</button><button value="stay">Look at the grid</button></form><p id="won-note" role="status"></p></dialog>
 <script type="module" src="game.mjs"></script>
 </body></html>

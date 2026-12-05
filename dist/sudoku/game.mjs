@@ -105,7 +105,8 @@ function render() {
   el('pause').setAttribute('aria-pressed', String(paused));
   el('pause').disabled = game.solved;
   el('veil').hidden = !paused;
-  el('puzzle-name').textContent = `${title(game.level)} · No. ${game.seed}`;
+  el('puzzle-label').textContent = `${title(game.level)} · No. ${game.seed}`;
+  el('share').setAttribute('aria-label', `Share ${title(game.level)} puzzle number ${game.seed}`);
   const best = Number(store.get(bestKey(game.level)));
   const solved = Number(store.get(SOLVED)) || 0;
   el('record').textContent = (best > 0 ? `Best ${title(game.level)}: ${formatTime(best * 1000)} · ` : '') + `${solved} solved` + (game.mistakes ? ` · ${game.mistakes} mistake${game.mistakes > 1 ? 's' : ''}` : '');
@@ -225,7 +226,25 @@ function win() {
   setTimeout(() => { if (game.solved && !el('won').open) el('won').showModal(); }, 1300);
 }
 
-function start(level, seed = 1 + Math.floor(Math.random() * 99999)) {
+// A link that opens this exact puzzle, e.g. …/sudoku/?puzzle=medium-18132
+export const shareLink = (level, seed, base = location.href) => {
+  const url = new URL(base);
+  url.search = `?puzzle=${level}-${seed}`;
+  url.hash = '';
+  return url.href;
+};
+async function share(text, note) {
+  const url = shareLink(game.level, game.seed);
+  // Phones get the system share sheet; desktops copy the link.
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({title: 'Sudoku', text, url}); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); note(`Link copied: ${url}`); }
+  catch { note(`Copy this link: ${url}`); }
+}
+
+function start(level, seed = 1 + Math.floor(Math.random() * 99999), greeting = 'Choose a cell, then a number.') {
   busy = true;
   say('Shuffling a fresh puzzle…');
   el('board').classList.remove('won');
@@ -235,7 +254,7 @@ function start(level, seed = 1 + Math.floor(Math.random() * 99999)) {
     selected = null; focusDigit = 0; paused = false;
     last = performance.now();
     el('level').value = level;
-    say('Choose a cell, then a number.');
+    say(greeting);
     save();
     render();
   }, 20);
@@ -289,6 +308,10 @@ el('restart').onclick = () => {
   selected = null;
   render();
 };
+el('share').onclick = () => share(`Try Sudoku ${title(game.level)} No. ${game.seed}.`, say);
+el('won-share').onclick = () => share(`I solved Sudoku ${title(game.level)} No. ${game.seed} in ${formatTime(game.elapsed)}. Your turn!`,
+  text => { el('won-note').textContent = text; });
+el('won').addEventListener('close', () => { el('won-note').textContent = ''; });
 el('pause').onclick = () => setPaused(!paused);
 el('resume').onclick = () => setPaused(false);
 el('new').onclick = () => start(el('level').value);
@@ -312,7 +335,10 @@ showSound();
 el('show-mistakes').checked = store.get(MISTAKES) === 'on';
 const shared = /^(easy|medium|hard|expert)-(\d{1,6})$/.exec(new URLSearchParams(location.search).get('puzzle') ?? '');
 const saved = restore(store.get(SAVE));
-if (shared && !(saved?.level === shared[1] && saved.seed === Number(shared[2]))) start(shared[1], Number(shared[2]));
+// Drop ?puzzle= once read: the autosave resumes this puzzle, and a reload after Next puzzle must not bring it back.
+if (shared) history.replaceState(null, '', location.pathname + location.hash);
+if (shared && !(saved?.level === shared[1] && saved.seed === Number(shared[2])))
+  start(shared[1], Number(shared[2]), `Someone shared ${title(shared[1])} No. ${shared[2]} with you. Good luck!`);
 else if (saved) {
   game = saved;
   el('level').value = game.level;
