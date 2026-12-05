@@ -109,7 +109,7 @@ function terrain(scene){
   for(let i=0;i<85;i++){const p=-22+rnd()*205,l=-23+rnd()*46;if(Math.abs(l-river(p))<4||Math.abs(l-road(p))<2.8)continue;const rock=new THREE.Mesh(rockGeo,rockMat);rock.position.copy(toWorld(l,p,groundHeight(l,p)+.16));rock.scale.set(.3+rnd()*.6,.18+rnd()*.4,.4+rnd()*.7);rock.rotation.y=rnd()*6.28;rock.castShadow=true;rock.receiveShadow=true;scene.add(rock);}
 }
 
-const aircraft = await new GLTFLoader().loadAsync(new URL('./airwolf.glb?v=cabin-profile', import.meta.url).href);
+const aircraft = await new GLTFLoader().loadAsync(new URL('./airwolf.glb?v=cheek-intakes', import.meta.url).href);
 
 // A sky gradient and two soft cloud banks reflect in the cabin and glazing.
 const skyCanvas=document.createElement('canvas');

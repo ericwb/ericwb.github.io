@@ -21,12 +21,12 @@ def finish(name, rgb, metallic, roughness):
 
 paint = finish("Phantom graphite", (.028,.032,.038), .32,.25)
 pearl = finish("Pearl underside", (.74,.76,.72), .18,.36)
-glass = finish("Smoked cockpit glazing", (.085,.13,.19), .38,.12)
+glass = finish("Smoked cockpit glazing", (.026,.047,.070), .30,.14)
 shadow = finish("Intake interior and seals", (.009,.013,.015), .08,.63)
 bronze = finish("Burnished exhaust collar", (.30,.15,.067), .56,.32)
 metal = finish("Titanium", (.32,.34,.35), .55,.33)
-blade = finish("Rotor composite", (.031,.039,.043), .16,.46)
-stripe = finish("Blade tip marking", (.65,.56,.30), .12,.47)
+blade = finish("Rotor composite", (.31,.32,.34), .38,.38)
+stripe = finish("Blade tip marking", (.43,.025,.033), .12,.47)
 
 def node(name, parent=None, **params):
     i=len(doc["nodes"])
@@ -86,9 +86,9 @@ def surface(name,rows,material,x=0,parent=body):
 
 def cabin(z,a):
     y=sin(a); side=abs(cos(a))
-    if z>-2.55 and y<-.37+.20*cos((z+.2)*.8): return pearl
+    if z>-2.55 and y<-.37: return pearl
     # Windshield rake and separate pilot/cabin side windows, divided by pillars.
-    windshield=(-2.86+.84*y < z < -1.35+.35*y and y>.04 and side>.055)
+    windshield=(-2.86+.84*y < z < -1.35+.35*y and .04<y<.985 and side>.14)
     pilot=(-1.28+.32*y < z < -.51+.09*y and -.05<y<.85)
     return glass if windshield or pilot else paint
 
@@ -122,8 +122,25 @@ def solid(name,outline,offset,material,parent):
         j=(i+1)%n;idx.extend([i,j,n+i,j,n+j,n+i])
     parts[parent].append((name,verts,{material:idx}))
 
-solid("Swept vertical stabilizer",[(-.04,.38,4.27),(-.04,1.68,4.89),
-    (-.04,1.73,5.10),(-.04,.39,5.02),(-.04,.11,5.20)],(.08,0,0),paint,body)
+# Four-sided cheek scoops have a visible recess even in the flight view.
+for side in [-1,1]:
+    mouth=[(side*.73,.35,-.46),(side*.90,.31,-.44),
+           (side*.92,-.06,-.45),(side*.82,-.09,-.47)]
+    back=[(side*.68,.32,1.19),(side*.76,.28,1.13),
+          (side*.79,-.03,1.19),(side*.72,-.08,1.26)]
+    inset=[(side*.83+(x-side*.83)*.78,y*.76+.025,z+.065) for x,y,z in mouth]
+    edges=[]; rim=[]
+    for i in range(4):
+        j=(i+1)%4
+        edges.extend([i,j,j+4,i,j+4,i+4])
+        rim.extend([i,j,j+8,i,j+8,i+8])
+    parts[body].append(("Cabin side air scoop",mouth+back+inset,
+                        {paint:edges,metal:rim,shadow:[8,9,10,8,10,11]}))
+    solid("Stabilizer endplate",[(side*1.07,.26,3.99),(side*1.07,.76,4.15),
+          (side*1.07,.79,4.34),(side*1.07,.24,4.22)],(side*.035,0,0),paint,body)
+
+solid("Swept vertical stabilizer",[(-.04,.38,4.27),(-.04,1.85,4.89),
+    (-.04,1.91,5.10),(-.04,.39,5.02),(-.04,.11,5.20)],(.08,0,0),paint,body)
 for s in [-1,1]:
     solid("Horizontal stabilizer",[(0,.42,3.70),(s*1.08,.45,4.05),
           (s*1.09,.45,4.19),(0,.42,4.12)],(0,.045,0),paint,body)
@@ -132,9 +149,18 @@ for s in [-1,1]:
     solid("Rotor tip",[(s*4.29,-.022,-.092),(s*4.36,-.022,-.09),
           (s*4.37,-.022,.083),(s*4.30,-.022,.084)],(0,.003,0),stripe,rotor)
     solid("Tail blade",[(0,s*.05,-.035),(0,s*.61,-.068),(0,s*.67,.05),
-          (0,s*.08,.05)],(.035,0,0),blade,tail)
+          (0,s*.08,.05)],(.035,0,0),pearl,tail)
+    solid("Tail rotor band",[(.036,s*.53,-.064),(.036,s*.57,-.066),(.036,s*.57,.05),(.036,s*.53,.05)],(.004,0,0),stripe,tail)
 solid("Rotor mast",[(-.055,.85,-.01),(.055,.85,-.01),(.055,1.44,-.01),
       (-.055,1.44,-.01)],(0,0,.12),metal,body)
+
+# Exposed scissors and hub rotate with the main blades.
+for side in [-1,1]:
+    solid("Rotor linkage",[(side*.045,-.22,0),(side*.33,-.14,0),
+          (side*.22,.005,0),(side*.19,.005,0),(side*.29,-.13,0),
+          (side*.045,-.18,0)],(0,0,.035),metal,rotor)
+solid("Main rotor hub",[(-.29,-.038,-.09),(.29,-.038,-.09),
+      (.29,.065,-.09),(-.29,.065,-.09)],(0,0,.18),metal,rotor)
 
 def accessor(values,typ,fmt,components,target):
     while len(data)%4:data.append(0)
