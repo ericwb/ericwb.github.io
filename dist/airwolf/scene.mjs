@@ -1,3 +1,4 @@
+import { GLTFLoader } from './vendor/GLTFLoader.js';
 import * as THREE from './vendor/three.module.js';
 
 const S = Math.SQRT1_2;
@@ -108,70 +109,40 @@ function terrain(scene){
   for(let i=0;i<85;i++){const p=-22+rnd()*205,l=-23+rnd()*46;if(Math.abs(l-river(p))<4||Math.abs(l-road(p))<2.8)continue;const rock=new THREE.Mesh(rockGeo,rockMat);rock.position.copy(toWorld(l,p,groundHeight(l,p)+.16));rock.scale.set(.3+rnd()*.6,.18+rnd()*.4,.4+rnd()*.7);rock.rotation.y=rnd()*6.28;rock.castShadow=true;rock.receiveShadow=true;scene.add(rock);}
 }
 
-// Sections run from the nose through the tail gearbox. The canopy follows the
-// same skin as the cabin so its windows stay flush with the silhouette.
+const aircraft = await new GLTFLoader().loadAsync(new URL('./airwolf.glb', import.meta.url).href);
+
+// A sky gradient and two soft cloud banks reflect in the cabin and glazing.
+const skyCanvas=document.createElement('canvas');
+skyCanvas.width=256;skyCanvas.height=128;
+const sky=skyCanvas.getContext('2d');
+const gradient=sky.createLinearGradient(0,0,0,128);
+for(const [height,color] of [[0,'#809bb6'],[.43,'#d4e2e9'],[.50,'#ebefed'],[.54,'#728166'],[1,'#353d35']]){
+  gradient.addColorStop(height,color);
+}
+sky.fillStyle=gradient;sky.fillRect(0,0,256,128);
+for(const x of [57,193]){
+  const cloud=sky.createRadialGradient(x,42,1,x,42,18);
+  cloud.addColorStop(0,'#ffffff');cloud.addColorStop(1,'#ffffff00');
+  sky.fillStyle=cloud;sky.fillRect(x-18,24,36,36);
+}
+const reflection=new THREE.CanvasTexture(skyCanvas);
+reflection.mapping=THREE.EquirectangularReflectionMapping;
+reflection.colorSpace=THREE.SRGBColorSpace;
+aircraft.scene.traverse(part=>{
+  if(part.isMesh)part.material.envMap=reflection;
+});
+
 export function createAirwolf(){
-  const group=new THREE.Group();
-  const graphite=mat(0x30343b,.31,.32), pearl=mat(0xe3e3dd,.4,.16);
-  const canopy=mat(0x598393,.19,.22,{emissive:0x19313c,emissiveIntensity:.46});
-  const sections=[
-    [-3.75,.012,.015,-.19],[-3.34,.32,.16,-.15],[-2.81,.54,.29,-.09],
-    [-1.65,.75,.56,.04],[-1.09,.78,.63,.07],[-.99,.79,.64,.07],
-    [.02,.80,.63,.08],[.13,.79,.62,.09],[.99,.70,.53,.12],
-    [1.77,.48,.37,.19],[2.52,.29,.24,.26],[5.25,.08,.11,.55]
-  ];
-  const positions=[],indices=[],skin=new THREE.BufferGeometry(),segments=32;
-  for(const [z,width,height,center] of sections){
-    for(let n=0;n<segments;n++){
-      const angle=n*2*Math.PI/segments;
-      positions.push(width*Math.cos(angle),center+height*Math.sin(angle),z);
-    }
-  }
-  for(let j=0;j<sections.length-1;j++){
-    for(let n=0;n<segments;n++){
-      const a=j*segments+n,b=j*segments+(n+1)%segments;
-      const angle=(n+.5)*2*Math.PI/segments, y=Math.sin(angle);
-      const glazing=(j===2||j===3||j===5||j===7)&&y>-.04&&y<.99;
-      skin.addGroup(indices.length,6,glazing?2:y<-.05?1:0);
-      indices.push(a,b,a+segments,b,b+segments,a+segments);
-    }
-  }
-  skin.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  // Batch the panels by finish so the aircraft takes three skin draw calls.
-  const batches=[[],[],[]];
-  for(const panel of skin.groups)batches[panel.materialIndex].push(...indices.slice(panel.start,panel.start+6));
-  skin.clearGroups();let start=0;
-  batches.forEach((batch,index)=>{skin.addGroup(start,batch.length,index);start+=batch.length;});
-  skin.setIndex(batches.flat());skin.computeVertexNormals();
-  put(group,new THREE.Mesh(skin,[graphite,pearl,canopy]),0,0,0);
-  for(const side of [-1,1]){
-    // Long fairings share the cabin flank and taper aft into a narrow nozzle.
-    const outline=[[-1.35,.055],[-1.19,.14],[-.76,.22],[.12,.24],[.96,.20],[1.55,.10]];
-    const profile=outline.map(([length,radius])=>new THREE.Vector2(radius,length));
-    const fairing=put(group,new THREE.Mesh(new THREE.LatheGeometry(profile,28),graphite),side*.77,-.13,.33);
-    fairing.rotation.x=Math.PI/2;
-    fairing.scale.set(1.05,1,.8);
-    const engine=put(group,sphere(1,graphite,24),side*.29,.51,.59);
-    engine.scale.set(.23,.20,1.14);
-    const exhaust=put(group,cylinder(.14,.17,.36,steel),side*.29,.52,1.58);
-    exhaust.rotation.x=Math.PI/2;
-    put(group,box(.055,.055,.69,dark),side*.91,-.17,-.85);
-  }
-  const outline=new THREE.Shape();
-  outline.moveTo(0,0);outline.lineTo(.45,1.30);outline.lineTo(.72,1.36);
-  outline.lineTo(.65,.24);outline.lineTo(.86,0);outline.closePath();
-  const fin=put(group,new THREE.Mesh(new THREE.ExtrudeGeometry(outline,{depth:.055,bevelEnabled:true,bevelSize:.025,bevelThickness:.025}),graphite),.025,.44,4.49);
-  fin.rotation.y=-Math.PI/2;
-  const stabilizer=put(group,sphere(1,pearl,20),0,.46,4.1);
-  stabilizer.scale.set(.92,.045,.21);
-  put(group,cylinder(.075,.12,.32,steel),0,.79,.14);
-  const rotor=new THREE.Group();rotor.position.set(0,.98,.14);group.add(rotor);
-  put(rotor,box(8.9,.035,.19,dark),0,0,0,false);
-  put(rotor,cylinder(.15,.17,.10,steel),0,.04,0,false);
-  const tailRotor=new THREE.Group();tailRotor.position.set(.12,1.22,5.02);group.add(tailRotor);
-  put(tailRotor,box(.05,1.30,.12,dark),0,0,0,false);
-  const shadow=new THREE.Object3D();
-  return {group,rotor,tailRotor,shadow};
+  const group = aircraft.scene.clone(true);
+  group.traverse(part => {
+    if(part.isMesh) part.castShadow = part.receiveShadow = true;
+  });
+  return {
+    group,
+    rotor: group.getObjectByName('MainRotor'),
+    tailRotor: group.getObjectByName('TailRotor'),
+    shadow: new THREE.Object3D()
+  };
 }
 
 export function createTruck(){
