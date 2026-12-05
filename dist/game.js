@@ -1,12 +1,13 @@
 'use strict';
-const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),$=id=>document.getElementById(id),keys=new Set();let difficulty='normal';const CPU_LEVELS={easy:{reaction:[.2,.38],rest:[.7,1.2],accuracy:.75,think:[1.1,1.7],aim:25,jumpMiss:.22},normal:{reaction:[.09,.18],rest:[.35,.65],accuracy:.9,think:[.7,1.1],aim:14,jumpMiss:.13},hard:{reaction:[.025,.07],rest:[.12,.28],accuracy:.98,think:[.4,.7],aim:6,jumpMiss:.07}};let tug=null,claims=new Map(),dragonIn=0,mothIn=0,mosquitoIn=0,nextFlyIn=1;let weather={wait:25,left:0,intensity:0,time:0};let finale=null;let state='ready',remaining=90,t=0,flies=[],particles=[],frogs=[],duo=false,sound=true,audio,best=0;
+// `c` is reassigned only while drawFrogShadow renders a silhouette offscreen.
+const canvas=document.querySelector('canvas');let c=canvas.getContext('2d');const $=id=>document.getElementById(id),keys=new Set();let difficulty='normal';const CPU_LEVELS={easy:{reaction:[.2,.38],rest:[.7,1.2],accuracy:.75,think:[1.1,1.7],aim:25,jumpMiss:.22},normal:{reaction:[.09,.18],rest:[.35,.65],accuracy:.9,think:[.7,1.1],aim:14,jumpMiss:.13},hard:{reaction:[.025,.07],rest:[.12,.28],accuracy:.98,think:[.4,.7],aim:6,jumpMiss:.07}};let tug=null,claims=new Map(),dragonIn=0,mothIn=0,mosquitoIn=0,nextFlyIn=1;let weather={wait:25,left:0,intensity:0,time:0};let finale=null;let state='ready',remaining=90,t=0,flies=[],particles=[],frogs=[],duo=false,sound=true,audio,best=0;
 $('pause').disabled=true;
 try{best=+localStorage.getItem('pond-best')||0}catch{}$('best').textContent='BEST '+best;
 const rand=(a,b)=>a+Math.random()*(b-a),pads=[{x:220,y:450,r:140},{x:600,y:474,r:90},{x:980,y:450,r:140}];
 pads.forEach((p,i)=>Object.assign(p,{anchorX:p.x,anchorY:p.y,swayPhase:i*2.1,swayTime:0,swayTilt:0}));
 function ellipse(x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill()}
 function line(x,y,X,Y,color,width=2){c.strokeStyle=color;c.lineWidth=width;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()}
-function frog(x,color){return{x,y:410,vy:0,vx:0,dir:x<600?1:-1,color,score:0,cool:0,tongue:0,target:null,hooked:null,reject:null,ground:true,airTime:0,landing:0,walkPhase:0,walkBlend:0,waterTouched:false,kick:0,drive:0,stun:0,pad:null,brace:false,tugging:false,drowsy:0,wake:0,flinch:0,safety:0,predatorEscape:null,eliminated:false,eatenScale:1,recovery:null,ai:0}}
+function frog(x,color){return{x,y:410,vy:0,vx:0,dir:x<600?1:-1,color,score:0,cool:0,tongue:0,target:null,hooked:null,reject:null,ground:true,airTime:0,landing:0,walkPhase:0,walkBlend:0,hopT:-1,waterTouched:false,kick:0,drive:0,stun:0,pad:null,brace:false,tugging:false,drowsy:0,wake:0,flinch:0,safety:0,predatorEscape:null,eliminated:false,eatenScale:1,recovery:null,ai:0}}
 function spawn(){const fromLeft=Math.random()<.5,gold=Math.random()<.08;flies.push({x:fromLeft?rand(-55,-15):rand(1215,1255),entering:true,y:rand(255,390),vx:(gold?rand(155,195):rand(80,125))*(fromLeft?1:-1),vy:0,targetY:rand(265,385),turnIn:rand(.5,2.5),highTime:0,phase:rand(0,9),gold})}
 function updateMothFollow(a,dt){
  const lights=flies.filter(b=>b.gold&&!claims.has(b)&&b.x>=0&&b.x<=1200);
@@ -96,16 +97,17 @@ function updateHud(){frogs.forEach((f,i)=>renderFlyScore('s'+i,f.score));const s
 function burst(x,y,color,text){for(let i=0;i<12;i++)particles.push({x,y,vx:rand(-100,100),vy:rand(-130,30),life:1,color});if(text)particles.push({x,y,vx:0,vy:-40,life:1.2,color,text})}
 // A fixed forward/upward strike: no auto-aiming behind or above the frog.
 const TONGUE_LENGTH=110,TONGUE_ANGLE=Math.PI/7,TONGUE_DURATION=.22;
+const HOP_TIME=.42;
 function frogPose(f){
  const airborne=!f.ground&&(!f.recovery||!!f.recovery.climb),launch=airborne?Math.max(0,1-f.airTime/.18):0,fall=airborne?Math.max(0,Math.min(1,f.vy/420)):0,land=f.landing>0?Math.sin(f.landing/.2*Math.PI):0;
  const walk=airborne?0:f.walkBlend,stride=Math.sin(f.walkPhase);
- // Frogs cover ground in bounding hops, one per walk cycle (~97px): push off (u 0-.25), an arc that
+ // Frogs cover ground in bounding hops of HOP_TIME each: push off (u 0-.25), an arc that
  // spans most of the cycle so the forward travel happens in the air, then a brief front-feet touchdown
  // (u .8-1) with a small squash before the next push.
- const u=((f.walkPhase/(2*Math.PI))%1+1)%1,hop=walk*(u<.8?Math.sin(Math.PI*u/.8):0),touch=walk*(u>=.8?Math.sin(Math.PI*(u-.8)/.2):0);
- const hopPush=walk*.8*(u<.12?u/.12:u<.32?1:u<.6?1-(u-.32)/.28:0),hopReach=walk*(u>.25&&u<.85?Math.sin(Math.PI*(u-.25)/.6):0)*.85;
- const bob=(f.ground?Math.sin(t*3)*1.5*(1-walk)-hop*13:0)+(f.drowsy>0?Math.sin(t*2.5)*2:0);
- return {airborne,launch,fall,land,walk,stride,hop,touch,hopPush,hopReach,bob,sx:1-.12*launch+.2*land+touch*.1+(f.brace?.16:0),sy:1+.2*launch-.23*land-touch*.12+(f.brace?-.24:0),rotation:(f.reject?Math.sin(f.reject.age*40)*.09:0)+(f.flinch>0?Math.sin(f.flinch*70)*.16:0)+(airborne?f.dir*(-.12*launch+.12*fall):((f.pad?.tilt||0)+(f.pad?.swayTilt||0))-f.dir*walk*(u<.8?.14*Math.sin(2*Math.PI*u/.8):0))+(f.drowsy>MOTH_STUN-.22?Math.sin((MOTH_STUN-f.drowsy)*35)*.12:f.drowsy>0?Math.sin(t*2.5)*.07:f.wake>0?Math.sin(f.wake*55)*.12:0)};
+ const hw=f.ground&&f.hopT>=0?1:0,u=hw?Math.min(1,f.hopT/HOP_TIME):0,hop=hw*(u<.8?Math.sin(Math.PI*u/.8):0),touch=hw*(u>=.8?Math.sin(Math.PI*(u-.8)/.2):0);
+ const hopPush=hw*.8*(u<.12?u/.12:u<.32?1:u<.6?1-(u-.32)/.28:0),hopReach=hw*(u>.25&&u<.85?Math.sin(Math.PI*(u-.25)/.6):0)*.85;
+ const bob=(f.ground?Math.sin(t*3)*1.5*(1-hw)-hop*13:0)+(f.drowsy>0?Math.sin(t*2.5)*2:0);
+ return {airborne,launch,fall,land,walk,stride,hop,touch,hopPush,hopReach,bob,sx:1-.12*launch+.2*land+touch*.1+(f.brace?.16:0),sy:1+.2*launch-.23*land-touch*.12+(f.brace?-.24:0),rotation:(f.reject?Math.sin(f.reject.age*40)*.09:0)+(f.flinch>0?Math.sin(f.flinch*70)*.16:0)+(airborne?f.dir*(-.12*launch+.12*fall):((f.pad?.tilt||0)+(f.pad?.swayTilt||0))-f.dir*hw*(u<.8?.14*Math.sin(2*Math.PI*u/.8):0))+(f.drowsy>MOTH_STUN-.22?Math.sin((MOTH_STUN-f.drowsy)*35)*.12:f.drowsy>0?Math.sin(t*2.5)*.07:f.wake>0?Math.sin(f.wake*55)*.12:0)};
 }
 // Map a point on the drawn frog through its eased body motion (pitch, stretch, breath, lunge).
 function frogMotionPoint(f,x,y){const m=f.anim;if(!m)return [x,y];const px=m.airborne?0:-14,py=m.airborne?5:22,breath=Math.sin(t*1.7+(f.color==='#aa8055'?1.7:0)),X=(x-px)*(1+m.stretch+breath*.008),Y=(y-py)*(1-m.stretch*.6+breath*.018),cs=Math.cos(m.pitch),sn=Math.sin(m.pitch);return [X*cs-Y*sn+px+m.lunge*5,X*sn+Y*cs+py-m.lunge*1.5]}
@@ -401,7 +403,11 @@ function update(dt){t+=dt;if(state==='finishing'||state==='ended'){weather.time+
  else if(f.brace)f.drive*=Math.exp(-dt*20);
  else if(f.ground&&weather.intensity>.1)f.drive+=(desiredDrive-f.drive)*Math.min(1,dt*(moveDirection?6:1.8));
  else f.drive=desiredDrive;
- f.vx=f.drive+f.kick;if(moveDirection&&f.tongue<=0)f.dir=moveDirection;const walking=f.ground&&f.vx!==0;f.walkBlend+=(Number(walking)-f.walkBlend)*Math.min(1,dt*18);if(walking)f.walkPhase+=Math.abs(f.vx)*dt*.065;if(jump)hop(f);if(!jump&&!f.tugging&&f.stun<=0&&f.drowsy<=0&&f.vy<-180)f.vy+=1000*dt;if(fire)catchFly(f);const wasGround=f.ground,oldY=f.y,oldX=f.x;f.x=Math.max(35,Math.min(1165,f.x+f.vx*dt));blockLowPadEntry(f,oldX,oldY);f.vy+=920*dt;f.y+=f.vy*dt;f.ground=false;for(const p of pads){const top=padTop(p,f.x);if(f.vy>=0&&oldY<=padTop(p,oldX)+5&&f.y>=top&&Math.abs(f.x-p.x)<p.r-2){if(!wasGround&&f.vy>160)landOnPad(f,p,f.vy);if(f.vy>120)f.landing=.2;f.pad=p;f.y=top;f.vy=0;f.ground=true;f.waterTouched=false;f.airTime=0}}if(feetTouchWater(f))touchWater(f);if(!f.ground&&f.y>467)fallIntoPond(f,i)}applyPadImpacts();updatePredators(dt);if(state!=='playing')return;updateInteractions(dt);updateFlies(dt);for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);updateHud()}
+ f.vx=f.drive+f.kick;if(moveDirection&&f.tongue<=0)f.dir=moveDirection;const walking=f.ground&&f.vx!==0;f.walkBlend+=(Number(walking)-f.walkBlend)*Math.min(1,dt*18);if(walking)f.walkPhase+=Math.abs(f.vx)*dt*.065;
+ // Ground hops run on their own clock: once begun, a hop always finishes in HOP_TIME, and a new one
+ // starts only while the frog is really moving (a fading pad bump must not freeze it mid-hop).
+ if(!f.ground)f.hopT=-1;else if(f.hopT>=0){f.hopT+=dt;if(f.hopT>=HOP_TIME)f.hopT=Math.abs(f.vx)>40?f.hopT-HOP_TIME:-1}else if(Math.abs(f.vx)>40)f.hopT=0;
+if(jump)hop(f);if(!jump&&!f.tugging&&f.stun<=0&&f.drowsy<=0&&f.vy<-180)f.vy+=1000*dt;if(fire)catchFly(f);const wasGround=f.ground,oldY=f.y,oldX=f.x;f.x=Math.max(35,Math.min(1165,f.x+f.vx*dt));blockLowPadEntry(f,oldX,oldY);f.vy+=920*dt;f.y+=f.vy*dt;f.ground=false;for(const p of pads){const top=padTop(p,f.x);if(f.vy>=0&&oldY<=padTop(p,oldX)+5&&f.y>=top&&Math.abs(f.x-p.x)<p.r-2){if(!wasGround&&f.vy>160)landOnPad(f,p,f.vy);if(f.vy>120)f.landing=.2;f.pad=p;f.y=top;f.vy=0;f.ground=true;f.waterTouched=false;f.airTime=0}}if(feetTouchWater(f))touchWater(f);if(!f.ground&&f.y>467)fallIntoPond(f,i)}applyPadImpacts();updatePredators(dt);if(state!=='playing')return;updateInteractions(dt);updateFlies(dt);for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);updateHud()}
 function sunsetProgress(){return Math.max(0,Math.min(1,1-remaining/90))}
 function blendColor(from,to,amount){const rgb=from.map((v,i)=>Math.round(v+(to[i]-v)*amount));return 'rgb('+rgb.join(',')+')'}
 function background(){
@@ -438,7 +444,7 @@ const FROG_SPECKS=Array.from({length:30},(_,i)=>[-30+(i*37.3)%50,-12+(i*23.7)%26
 const clamp01=v=>Math.max(0,Math.min(1,v));
 // Eased per-frog motion state, so poses flow into each other instead of snapping.
 function frogMotion(f,pose){
- const m=f.anim||(f.anim={t,ext:0,pitch:0,stretch:0,reach:0,lunge:0,gulp:0,lookX:0,lookY:0,headTilt:0,wasStriking:false});
+ const m=f.anim||(f.anim={t,ext:0,pitch:0,stretch:0,reach:0,lunge:0,gulp:0,lookX:0,lookY:0,headTilt:0,wasStriking:false,hz:1});
  const dt=Math.min(.05,Math.max(0,t-m.t));m.t=t;
  const ease=(k,target,up,down=up)=>{m[k]+=(target-m[k])*Math.min(1,dt*(target>m[k]?up:down))};
  const swimming=!!f.recovery&&!f.recovery.climb,airborne=pose.airborne&&!swimming;
@@ -451,10 +457,14 @@ function frogMotion(f,pose){
  const lx=prey?clamp01(((prey.x-f.x)*f.dir+200)/400)*2-1:0,ly=prey?Math.max(-1,Math.min(1,(prey.y-f.y+20)/160)):0;
  ease('lookX',lx,6);ease('lookY',ly,6);
  ease('headTilt',prey&&!airborne&&best<420?Math.max(-.14,Math.min(.03,(prey.y-f.y)/900)):0,3);
+ // How horizontal the current leap is (1 = running jump, 0 = straight up). It is set by the speed at
+ // takeoff and then held for the whole flight, so steering in the air doesn't swing the legs around.
+ ease('hz',airborne&&f.airTime<.12?clamp01(Math.abs(f.vx)/160):m.hz,30);
  ease('ext',airborne?Math.max(pose.launch,Math.sqrt(rise)*.95,drop*.3):swimming?.5+.5*Math.sin(t*9):0,26,airborne?7:12);
  ease('reach',airborne?drop:0,9,14);
  ease('stretch',airborne?.12+.28*Math.max(pose.launch,Math.sqrt(rise)):0,18,9);
- ease('pitch',airborne?-.36*rise+.34*drop:striking?-.12:swimming?-.15:m.headTilt,airborne?9:14);
+ // Vertical jumps tip the nose up more steeply and come down feet-first rather than nose-down.
+ ease('pitch',airborne?(-.36*rise+.34*drop)*m.hz+(-.55*rise+.1*drop)*(1-m.hz):striking?-.12:swimming?-.15:m.headTilt,airborne?9:14);
  m.lunge=striking?Math.sin(Math.PI*progress):0;
  m.swimming=swimming;m.airborne=airborne;
  return m;
@@ -475,14 +485,14 @@ function frogLimb(a,b,w1,w2,top,bottom,at,fill,edge){
  c.arc(b[0],b[1],w2,Math.atan2(ny,nx),Math.atan2(-ny,-nx),!cw(nx,ny,ux,uy));
  c.quadraticCurveTo(mx-nx*bottom,my-ny*bottom,a[0]-nx*w1,a[1]-ny*w1);
  c.arc(a[0],a[1],w1,Math.atan2(-ny,-nx),Math.atan2(ny,nx),!cw(-nx,-ny,-ux,-uy));
- c.closePath();c.fillStyle=fill;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=.9;c.stroke()}
+ c.closePath();c.fillStyle=fill;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=.7;c.stroke()}
 }
 function frogHindLeg(s,pose,m,phase,far){
  const e=Math.max(m.ext,pose.hopPush),tuck=m.airborne?(1-e)*(1-m.reach)*.9:0,lift=0,sweep=0;
- const mix=(a,b)=>a+(b-a)*e,o=far?[4,-2+(m.swimming?Math.sin(t*9+1)*2:0)]:[0,0];
- const hip=[-19+o[0],8+o[1]],knee=[mix(2,-42)+sweep*.5+o[0],mix(20,18)-tuck*7-lift*.4+o[1]],heel=[mix(-33,-68)+sweep*.6+o[0],mix(24.5,22)-tuck*9-lift*.7+o[1]],toe=[mix(7,-102)+sweep+o[0],mix(28,19)+m.reach*6-tuck*8-lift+o[1]];
+ const v=1-m.hz,mix=(a,back,down)=>a+((down===undefined?back:back+(down-back)*v)-a)*e,o=far?[4,-2+(m.swimming?Math.sin(t*9+1)*2:0)]:[0,0];
+ const hip=[-19+o[0],8+o[1]],knee=[mix(2,-42,-20)+sweep*.5+o[0],mix(20,18,34)-tuck*7-lift*.4+o[1]],heel=[mix(-33,-68,-30)+sweep*.6+o[0],mix(24.5,22,54)-tuck*9-lift*.7+o[1]],toe=[mix(7,-102,-32)+sweep+o[0],mix(28,19,78)+m.reach*6-tuck*8-lift+o[1]];
  const fill=far?s.back:s.mid,base=[heel[0]+(toe[0]-heel[0])*.42,heel[1]+(toe[1]-heel[1])*.42];
- const edge=s.line+(far?'99':'cc');// A slim shin with a calf swelling underneath it.
+ const edge=s.back+(far?'33':'55');// A slim shin with a calf swelling underneath it.
  frogLimb(knee,heel,3.6,2.3,4.6,6.6,.38,fill,edge);if(!far)frogBands(knee,heel,4.5,s.spot+'99',[.35,.68]);
  // The teardrop thigh sits on top: thick at the hip, narrowing to a slim knee, lit along its upper edge.
  const tg=c.createLinearGradient(0,hip[1]-8,0,knee[1]+8);tg.addColorStop(0,far?s.back:s.light);tg.addColorStop(1,s.back);frogLimb(hip,knee,9.5,3.8,13,10,.3,tg,edge);
@@ -490,7 +500,7 @@ function frogHindLeg(s,pose,m,phase,far){
  // The foot goes on top so it stays visible: a long sole widening into a broad webbed paddle.
  // Toes spread wide when pushing off or kicking, and bunch up when folded.
  frogLimb(heel,base,2.3,3.1,3,3,.5,fill,edge);
- frogToes(base,toe,5,Math.hypot(toe[0]-base[0],toe[1]-base[1]),.55+e*.75,fill,s.line,.8,2.2+e*.4,1);
+ frogToes(base,toe,5,Math.hypot(toe[0]-base[0],toe[1]-base[1]),.55+e*.75,fill,s.back,.8,2.2+e*.4,1);
 }
 function frogArm(s,pose,m,phase,far,fidget){
  const o=far?[-3,-1]:[0,0],fill=far?s.back:s.mid;
@@ -498,8 +508,8 @@ function frogArm(s,pose,m,phase,far,fidget){
  // On a ground hop they stretch forward and down so the front feet touch first.
  const reach=m.reach,hop=pose.hopReach,land=pose.land+pose.touch,swim=m.swimming?1:0,lift=fidget*3;
  const shoulder=[6+o[0],9+o[1]],elbow=[5+reach*7+hop*5+land*3-swim*6+o[0],18-reach*4+hop*2+o[1]-swim*3],wrist=[11+reach*14+hop*10+land*5-swim*12+fidget*2+o[0],26-reach*9+hop*5-swim*8-lift+o[1]];
- frogLimb(shoulder,elbow,3.6,2.2,4.4,3.6,.35,fill,s.line+'aa');frogLimb(elbow,wrist,2.4,1.5,3.2,2.6,.35,fill,s.line+'aa');
- frogToes(wrist,[wrist[0]+6,wrist[1]+1+reach*2],4,5.5,1+land*.4,fill,s.line,0);
+ frogLimb(shoulder,elbow,3.6,2.2,4.4,3.6,.35,fill,s.back+'55');frogLimb(elbow,wrist,2.4,1.5,3.2,2.6,.35,fill,s.back+'55');
+ frogToes(wrist,[wrist[0]+6,wrist[1]+1+reach*2],4,5.5,1+land*.4,fill,s.back,0);
  if(!far)frogBands(shoulder,elbow,3.4,s.spot+'99',[.55]);
 }
 function frogBodyPath(){c.beginPath();c.moveTo(-30,19);c.bezierCurveTo(-36,6,-28,-8,-13,-10);c.bezierCurveTo(-4,-11,2,-14,10,-14);c.bezierCurveTo(17,-13.5,21.5,-8,23.5,-2.5);c.bezierCurveTo(24.6,1,22,5.5,17,10);c.bezierCurveTo(12,17,2,24,-10,25);c.bezierCurveTo(-20,26,-27,24,-30,19);c.closePath()}
@@ -531,8 +541,10 @@ function drawFrogBody(f,pose,{mouthOpen,victoryCroak,lift}){
  c.strokeStyle=s.line+'55';c.lineWidth=.8;c.beginPath();c.moveTo(4,-9.6);c.quadraticCurveTo(-12,-8.6,-27,4.5);c.stroke();
  g=c.createRadialGradient(-4,-14,2,-4,-10,26);g.addColorStop(0,'rgba(255,250,220,.14)');g.addColorStop(1,'rgba(255,250,220,0)');c.fillStyle=g;c.fillRect(-36,-16,62,44);
  g=c.createLinearGradient(0,10,0,27);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.32)');c.fillStyle=g;c.fillRect(-36,8,62,20);
+ // A soft shaded rim just inside the silhouette gives the body an edge without a drawn outline.
+ frogBodyPath();c.strokeStyle=s.back+'40';c.lineWidth=3.5;c.stroke();
  c.restore();
- frogBodyPath();c.strokeStyle=s.line+'dd';c.lineWidth=1.3;c.stroke();
+ frogBodyPath();c.strokeStyle=s.back+'50';c.lineWidth=.7;c.stroke();
  frogHindLeg(s,pose,m,f.walkPhase,false);frogArm(s,pose,m,f.walkPhase+Math.PI,false,fidget);
  g=c.createRadialGradient(-1.6,-4,.4,-1,-3.2,4);g.addColorStop(0,s.light+'99');g.addColorStop(1,s.mid+'00');frogOval(-1,-3.2,3.9,3.7,0,g);
  c.strokeStyle=s.line+'55';c.lineWidth=.7;c.beginPath();c.ellipse(-1,-3.2,3.9,3.7,0,0,Math.PI*2);c.stroke();
@@ -543,7 +555,7 @@ function drawFrogBody(f,pose,{mouthOpen,victoryCroak,lift}){
   frogOval(13,2+mouthOpen*4,6,1+mouthOpen*2,a*.5,'#d77c86');
   c.save();c.translate(hx,hy);c.rotate(a);g=c.createLinearGradient(0,0,0,9);g.addColorStop(0,s.light);g.addColorStop(1,s.belly);c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.lineTo(25,-.5);c.quadraticCurveTo(22,7,4,8);c.quadraticCurveTo(-1,5,0,0);c.fill();c.strokeStyle=s.line;c.lineWidth=1.1;c.beginPath();c.moveTo(0,0);c.lineTo(25,-.5);c.stroke();c.restore();
   c.strokeStyle=s.line;c.lineWidth=1.2;c.beginPath();c.moveTo(hx,hy);c.lineTo(23.4,-1);c.stroke();
- }else{c.strokeStyle=s.line;c.lineWidth=1.3;c.lineCap='round';c.beginPath();c.moveTo(23.2,-.6);c.quadraticCurveTo(12,3.6,-3,1.8);c.stroke();c.strokeStyle=s.light+'99';c.lineWidth=.8;c.beginPath();c.moveTo(21,1.2);c.quadraticCurveTo(12,4.8,-1,3.4);c.stroke()}
+ }else{c.strokeStyle=s.line+'aa';c.lineWidth=1;c.lineCap='round';c.beginPath();c.moveTo(23.2,-.6);c.quadraticCurveTo(12,3.6,-3,1.8);c.stroke();c.strokeStyle=s.light+'99';c.lineWidth=.8;c.beginPath();c.moveTo(21,1.2);c.quadraticCurveTo(12,4.8,-1,3.4);c.stroke()}
  // Raised eye with a gold iris; the pupil follows the nearest insect and the eye sinks on a gulp.
  c.save();c.translate(0,-lift+m.gulp*3);
  frogOval(4.5,-15.6,4.2,3.4,0,s.back);
@@ -583,11 +595,50 @@ function drawTongue(x0,y0,x1,y1,progress,holding){
  if(holding){c.fillStyle='rgba(255,235,238,.35)';c.beginPath();c.ellipse(4.2,.4,2.4,3.6,0,0,Math.PI*2);c.fill()}
  c.restore();
 }
+// The frog's cast shadow. Its silhouette is drawn offscreen, then laid flat on the surface below and
+// stretched away from the sun, which sits at x=620 behind the pond and sinks toward the hills over
+// the round. Shadows lengthen as the sun drops and fade out as it sets. They are clipped to the lily
+// pads; the part that falls on open water is much fainter. A soft contact shadow sits under the feet.
+const SUN_X=620,HORIZON_Y=300,WATER_Y=330,shadowCanvas=document.createElement('canvas');
+function padSurfaces(){c.beginPath();for(const p of pads){c.save();c.translate(p.x,p.y+(p.dip||0));c.rotate((p.tilt||0)+(p.swayTilt||0));c.translate(-p.x,-p.y);c.ellipse(p.x,p.y-5,p.r,21,0,0,Math.PI*2);c.restore()}}
+function drawFrogShadow(f,lift){
+ if(f.eatenScale<1||(f.recovery&&!f.recovery.climb))return;
+ const pose=frogPose(f),y=f.y+pose.bob-lift,pad=pads.find(p=>Math.abs(f.x-p.x)<p.r-4);
+ const ground=pad?padTop(pad,f.x)+27.5:457,height=Math.max(0,ground-(y+27.5));
+ // Sunlight: strongest early on, gone once the sun sinks behind the hills.
+ const sunY=138+sunsetProgress()*155,light=Math.max(0,Math.min(1,(HORIZON_Y-10-sunY)/60)),elevation=Math.max(.05,(HORIZON_Y-sunY)/165);
+ // The sideways lean is exaggerated: the pads are seen so edge-on that the toward-viewer part of a
+ // shadow would otherwise collapse into a sliver hidden behind the frog.
+ const length=Math.min(2.4,.45+(1-elevation)*1.8),ux=(f.x-SUN_X)/300,norm=Math.hypot(ux,1),sx=length*ux/norm,sy=length*.3/norm;
+ const k=canvas.width/1200,W=320,H=180,ox=160,oy=150;
+ if(light>.01){
+  // Silhouette: the same frog drawing, feet on y=0, filled solid.
+  if(shadowCanvas.width!==Math.ceil(W*k)){shadowCanvas.width=Math.ceil(W*k);shadowCanvas.height=Math.ceil(H*k)}
+  const s=shadowCanvas.getContext('2d'),main=c;s.setTransform(1,0,0,1,0,0);s.clearRect(0,0,shadowCanvas.width,shadowCanvas.height);
+  s.setTransform(k,0,0,k,ox*k,oy*k);c=s;
+  try{c.translate(0,-27.5);c.translate(0,26);c.rotate(pose.rotation);c.scale(pose.sx,pose.sy);c.translate(0,-26);c.scale(f.dir,1);drawFrogBody(f,pose,{mouthOpen:0,victoryCroak:false,lift:0})}finally{c=main}
+  s.setTransform(1,0,0,1,0,0);s.globalCompositeOperation='source-in';s.fillStyle='#06201c';s.fillRect(0,0,shadowCanvas.width,shadowCanvas.height);s.globalCompositeOperation='source-over';
+  const strength=.62*light*Math.max(.15,1-height/160),blur=(.4+height*.04+length*.25)*k;
+  for(const onPad of [true,false]){
+   c.save();
+   if(onPad)padSurfaces();else{c.beginPath();c.rect(0,WATER_Y,1200,566-WATER_Y);padSurfaces();}
+   c.clip(onPad?'nonzero':'evenodd');
+   c.globalAlpha=strength*(onPad?1:.3);c.filter='blur('+blur.toFixed(1)+'px)';
+   // Points h units above the ground land h*sx sideways and h*sy toward the viewer.
+   c.translate(f.x+sx*height,ground+sy*height);c.transform(1,0,-sx,-sy,0,0);
+   c.drawImage(shadowCanvas,-ox,-oy,W,H);
+   c.restore();
+  }
+ }
+ // Contact shadow where the feet meet the leaf, in any light.
+ if(pad&&height<14){c.save();padSurfaces();c.clip();c.globalAlpha=(1-height/14)*(.22+.18*light);c.filter='blur('+(1.5*k).toFixed(1)+'px)';ellipse(f.x-f.dir*6,ground+.5,26,3.6,'#06201c');c.restore()}
+}
 function drawFrog(f){
  if(f.eliminated)return;
  const recovery=f.recovery;
  // Small victory bounces after the frogs have safely returned to their pads.
  const celebration=finaleHop(f);const victoryCroak=finale&&!finale.shown&&finale.age>1.65&&finale.age<2.8&&(finale.winner<0||frogs[finale.winner]===f);
+ drawFrogShadow(f,celebration||0);
  c.save();if(f.eatenScale<1){c.translate(f.x,f.y);c.scale(f.eatenScale,f.eatenScale);c.translate(-f.x,-f.y)}if(celebration)c.translate(0,-celebration);
  // Ripples mark the underwater swim and the point of resurfacing.
  if(recovery&&!recovery.climb){const radius=15+(recovery.time*35)%30;c.save();c.strokeStyle='#b3ddd477';c.lineWidth=1.5;c.beginPath();c.ellipse(f.x,457,radius,radius*.22,0,0,Math.PI*2);c.stroke();c.restore()}
@@ -600,7 +651,6 @@ function drawFrog(f){
  const strike=f.tongue>0&&f.target,progress=strike?1-f.tongue/TONGUE_DURATION:0;
  const mouthOpen=victoryCroak?.75:f.reject?.65:f.drowsy>MOTH_STUN-.22?.8:strike?Math.sin(Math.PI*progress)**.5:0;
  c.save();c.translate(f.x,y);
- if(!recovery||recovery.climb){const pad=pads.find(p=>Math.abs(f.x-p.x)<p.r-4),ground=pad?padTop(pad,f.x)+29:455,k=Math.max(.3,1-Math.max(0,ground-(y+29))/220);c.globalAlpha=pad?k:k*.45;ellipse(0,ground-y,36*k,7*k,'#0b302d55');c.globalAlpha=1}
  c.translate(0,26);c.rotate(pose.rotation);c.scale(pose.sx,pose.sy);c.translate(0,-26);
  c.scale(f.dir,1);drawFrogBody(f,pose,{mouthOpen,victoryCroak,lift:recovery&&!recovery.climb?7:0});c.restore();
  if(strike){

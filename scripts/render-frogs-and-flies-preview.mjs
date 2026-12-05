@@ -100,10 +100,12 @@ await load(chosen.seed);
 const cover = await page.evaluate(dt => {
   // Hand the brown frog to an idle second player so it stays on its pad.
   duo = true; flies.length = 0;
-  Object.assign(frogs[0], {x: 285, dir: 1});
+  Object.assign(frogs[0], {x: 255, dir: 1});
   Object.assign(frogs[1], {x: 960, dir: -1});
   for (let i = 0; i < 40; i++) { keys.clear(); window.__clock(dt); }
-  // Hop right off the pad, then strike at a fly placed on the tongue's path near the apex.
+  // Run a few steps first so the leap leaves the pad at speed (legs trailing, not a straight-up jump),
+  // then hop right off the pad and strike at a fly placed on the tongue's path near the apex.
+  for (let i = 0; i < 8; i++) { keys.clear(); keys.add('ArrowRight'); window.__clock(dt); }
   for (let i = 0; i < 200 && (frogs[0].ground || frogs[0].vy < -120); i++) { keys.clear(); keys.add('ArrowUp'); keys.add('ArrowRight'); window.__clock(dt); }
   spawn(); const fly = flies[flies.length - 1], m = mouthPosition(frogs[0]);
   Object.assign(fly, {x: m.x + Math.cos(TONGUE_ANGLE) * 92, y: m.y - Math.sin(TONGUE_ANGLE) * 92, vx: 0, vy: 0, gold: false, moth: false, dragon: false, mosquito: false});
