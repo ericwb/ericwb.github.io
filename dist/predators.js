@@ -193,38 +193,91 @@ function gatorPose(p){
  const approachX=p.approachFrom===null?p.x+p.side*(170+(1-approach)*220):p.approachFrom+(p.x+p.side*120-p.approachFrom)*approach;
  return {x:approachX-p.side*(lunge*(p.approachFrom===null?80:30)+departure),y:515-snap*45,dir:-p.side,snap,strike};
 }
+// Alligator in profile, facing +x in local units (scaled 2x). The pond surface sits at scene y 525;
+// everything below it is tinted by murky water so only the back, eyes and nostrils show while cruising.
 function drawGator(x,y,side,snap,swimTime=0){
+ const wl=(525-y)/2,sw=swimTime*3.4,hinge=[-4,2],upA=-snap*.38,loA=snap*.22;
+ const wave=X=>X>-60?0:Math.sin(sw-(X+60)*.03)*Math.pow((-60-X)/240,1.4)*9;
+ const half=X=>X>-150?13+5.5*Math.sin(Math.PI*(X+150)/150):.8+11.2*Math.pow((X+300)/150,.9);
+ const top=X=>wave(X)-half(X)*.7,bot=X=>wave(X)+half(X)*1.2+(X>-40?(X+40)/40*5:0);
+ const pivot=a=>{c.translate(-8,0);c.scale(1.12,1.38);c.translate(8,0);c.translate(...hinge);c.rotate(a);c.translate(-hinge[0],-hinge[1])};
+ const bodyPath=()=>{c.beginPath();c.moveTo(-300,wave(-300));for(let X=-296;X<=0;X+=4)c.lineTo(X,top(X));c.lineTo(4,-6);c.lineTo(6,19);for(let X=0;X>=-300;X-=4)c.lineTo(X,bot(X));c.closePath()};
+ const upperPath=()=>{c.beginPath();c.moveTo(-16,-6);c.bezierCurveTo(-10,-13,-2,-16,4,-17);c.quadraticCurveTo(11,-18,13,-12);c.bezierCurveTo(30,-11,52,-10,62,-10);c.quadraticCurveTo(66,-13,69,-10);c.quadraticCurveTo(76,-7,74,-2);c.quadraticCurveTo(73,1,68,1);c.bezierCurveTo(48,0,30,3,12,1);c.quadraticCurveTo(2,0,-4,2);c.lineTo(-12,6);c.closePath()};
+ const lowerPath=()=>{c.beginPath();c.moveTo(-10,0);c.lineTo(70,.5);c.quadraticCurveTo(76,3,70,6);c.bezierCurveTo(45,8,15,13,-4,13);c.quadraticCurveTo(-14,11,-10,0);c.closePath()};
+ const tooth=(X,Y,h,down)=>{c.beginPath();c.moveTo(X-1.3,Y);c.quadraticCurveTo(X-.4,Y+(down?h*.7:-h*.7),X+.2,Y+(down?h:-h));c.quadraticCurveTo(X+.6,Y+(down?h*.5:-h*.5),X+1.3,Y);c.closePath();c.fill()};
  c.save();c.translate(x,y);c.scale(side*2,2);
- // A full, connected torso and tapering tail replace the narrow head-only silhouette.
- c.save();c.translate(-7,0);c.scale(1.7,1);c.translate(7,0);
- const tailWave=Math.sin(swimTime*3.4)*7,bodyRoll=Math.sin(swimTime*3.4-1)*.7;
- c.save();c.globalAlpha=.23;
- ellipse(-54,14,55,15,'#4b735e');
- for(const X of [-79,-25]){line(X,10,X-12,24,'#71916a',7);line(X-12,24,X+3,28,'#71916a',4);for(let j=0;j<3;j++)line(X+j*4,27,X+j*4+2,31,'#8ba080',1)}c.restore();
- const skin=c.createLinearGradient(0,-16,0,22);skin.addColorStop(0,'#80935a');skin.addColorStop(.48,'#567747');skin.addColorStop(.78,'#3e6951');skin.addColorStop(1,'rgba(49,91,76,.12)');
- c.fillStyle=skin;c.beginPath();c.moveTo(-69,-8+bodyRoll);
- c.bezierCurveTo(-100,-14,-130,tailWave-5,-180,tailWave+5);
- c.bezierCurveTo(-145,tailWave+9,-117,tailWave+19,-85,17);
- c.bezierCurveTo(-64,28,-27,24,-5,8);c.lineTo(-9,-6);c.quadraticCurveTo(-32,-19,-69,-8+bodyRoll);c.fill();
- ellipse(-48,-1+bodyRoll,48,15,skin);
- // Paired rows of scutes follow the back into the moving tail.
- for(let row=0;row<2;row++)for(let i=0;i<10;i++){
-  const X=-122+i*11,Y=(row?2:-9)+Math.sin(swimTime*3.4+(X+40)*.018)*(X<-80?2:.5);
-  c.fillStyle=row?'#617d48':'#97a269';c.beginPath();c.moveTo(X,Y+3);c.quadraticCurveTo(X+3,Y-4,X+5,Y-5);c.lineTo(X+10,Y+3);c.closePath();c.fill();
+
+ // Legs held against the body while swimming, deep enough to read only as dark shapes.
+ c.lineCap='round';c.lineJoin='round';
+ for(const [hip,knee,foot,w,far] of [[[-120,8],[-134,20],[-160,25],7,1],[[-24,8],[-36,19],[-52,22],5.5,1],[[-128,10],[-144,23],[-170,27],8,0],[[-30,10],[-42,21],[-58,25],6,0]]){
+  c.strokeStyle=far?'#1d3530':'#24403a';c.lineWidth=w;c.beginPath();c.moveTo(...hip);c.lineTo(...knee);c.lineTo(...foot);c.stroke();
+  c.lineWidth=1.4;for(let j=-1;j<=1;j++){c.beginPath();c.moveTo(...foot);c.lineTo(foot[0]-6,foot[1]+j*2.5);c.stroke()}
  }
- for(let row=0;row<2;row++)for(let i=0;i<8;i++){c.strokeStyle='#afbc7955';c.lineWidth=.8;const X=-91+i*10+row*4,Y=4+row*5;c.beginPath();c.moveTo(X,Y);c.quadraticCurveTo(X+3,Y-3,X+7,Y);c.stroke()}
- // A broad shoulder blends directly into the skull; no hard cut at the head.
- ellipse(-12,-2,22,12,skin);
+
+ // Torso and tail: dark olive on top, a little lighter on the flanks.
+ let g=c.createLinearGradient(0,-14,0,22);g.addColorStop(0,'#4a5236');g.addColorStop(.35,'#3a4330');g.addColorStop(.7,'#2f3a2a');g.addColorStop(1,'#26332a');
+ bodyPath();c.fillStyle=g;c.fill();
+ c.save();bodyPath();c.clip();
+ // Rows of rectangular flank scales and transverse rings around the tail.
+ c.strokeStyle='rgba(18,24,14,.13)';c.lineWidth=.5;
+ for(let j=0;j<4;j++)for(let X=-146+j*3;X<-10;X+=6.5){const Y=top(X)+4+j*3.6;c.beginPath();c.rect(X,Y,5,2.8);c.stroke()}
+ for(let X=-152;X>-296;X-=7){c.beginPath();c.moveTo(X,top(X));c.quadraticCurveTo(X+1.5,wave(X),X,bot(X));c.stroke()}
+ // A wet sheen along the spine.
+ c.strokeStyle='rgba(176,184,132,.22)';c.lineWidth=1.6;c.beginPath();for(let X=-280;X<=-4;X+=4)c.lineTo(X,top(X)+1.2);c.stroke();
  c.restore();
- // Open jaws reveal the pond between them instead of an opaque backdrop.
- c.save();c.translate(-7,0);c.rotate(-snap*.24);c.fillStyle='#7c955c';c.beginPath();c.moveTo(-10,-3);c.quadraticCurveTo(-4,-20,14,-14);c.bezierCurveTo(34,-10,54,-13,69,-7);c.quadraticCurveTo(80,-2,69,2);c.lineTo(2,4);c.quadraticCurveTo(-9,4,-10,-3);c.fill();
- c.strokeStyle='#a8b77a';c.lineWidth=2;c.beginPath();c.moveTo(18,-8);c.quadraticCurveTo(44,-6,64,-6);c.stroke();
- for(const X of [16,28,40,52,63]){c.fillStyle='#e5dfb4';c.beginPath();c.moveTo(X,2);c.lineTo(X+3,7);c.lineTo(X+5,2);c.fill()}
- ellipse(2,-14,9,7,'#8fa666');ellipse(4,-16,4,4,'#ebcd79');line(5,-18,5,-13,'#243b30',1.7);ellipse(3,-17,1,1,'#fff1bf');ellipse(62,-7,3,1.5,'#314e38');c.restore();
- c.save();c.translate(-7,3);c.rotate(snap*.32);c.fillStyle='#9ba76b';c.beginPath();c.moveTo(-6,0);c.lineTo(71,-1);c.quadraticCurveTo(78,5,63,8);c.lineTo(3,10);c.quadraticCurveTo(-10,9,-6,0);c.fill();
- for(const X of [20,34,48,61]){c.fillStyle='#eee7c2';c.beginPath();c.moveTo(X,1);c.lineTo(X+3,-4);c.lineTo(X+6,1);c.fill()}line(5,7,61,6,'#74814f',1);c.restore();
- // Surface glints anchor the animal in the pond.
- line(-119,9,-91,9,'#a9d1b15c',.8);line(-72,12,-32,12,'#a9d1b178',1);line(8,13,39,13,'#b7d8b787',1);c.restore();
+
+ // Bony scutes: two rows of keeled bumps down the back, merging into a single tail crest.
+ for(let X=-150;X>-292;X-=6.8){const k=(X+150)/-142,s=3.2-2*k,Y=top(X)+.8;
+  for(const [dx,dy,col] of (X>-215?[[3.2,1.1,'#262c1d'],[0,0,'#30382440']]:[[0,0,'#262c1d']])){c.fillStyle=col.length>7?'#2b3221':col;c.beginPath();c.moveTo(X+dx-s,Y+dy+1);c.quadraticCurveTo(X+dx-s*.2,Y+dy-s*1.3,X+dx+s,Y+dy+1);c.closePath();c.fill();c.strokeStyle='rgba(150,158,110,.5)';c.lineWidth=.5;c.beginPath();c.moveTo(X+dx-s*.8,Y+dy+.4);c.quadraticCurveTo(X+dx-s*.3,Y+dy-s*.9,X+dx+s*.2,Y+dy-s*.5);c.stroke()}
+ }
+ for(let X=-148;X<-14;X+=8.5)for(const [dy,shade] of [[2.4,'#283020'],[0,'#2d3523']]){const Y=top(X)+.8+dy;c.fillStyle=shade;c.beginPath();c.moveTo(X-3,Y+1.2);c.quadraticCurveTo(X,Y-3.2,X+3,Y+1.2);c.closePath();c.fill();c.strokeStyle='rgba(150,158,110,.45)';c.lineWidth=.5;c.beginPath();c.moveTo(X-2.4,Y);c.quadraticCurveTo(X,Y-3,X+1.6,Y-.8);c.stroke()}
+
+ // Mouth interior: pale flesh darkening into the throat, only while the jaws are apart.
+ if(snap>.04){c.save();c.translate(-8,0);c.scale(1.12,1.38);c.translate(8,0);const rot=(p,a)=>{const dx=p[0]-hinge[0],dy=p[1]-hinge[1];return [hinge[0]+dx*Math.cos(a)-dy*Math.sin(a),hinge[1]+dx*Math.sin(a)+dy*Math.cos(a)]};
+  const u=[[36,1.2],[22,1.5],[8,1.5]].map(p=>rot(p,upA)),l=[[8,1],[22,.8],[36,.8]].map(p=>rot(p,loA)),tip=[rot([40,1],upA),rot([40,1],loA)];
+  g=c.createLinearGradient(-4,0,68,0);g.addColorStop(0,'#3e2420');g.addColorStop(.3,'#8f5c50');g.addColorStop(1,'#c9a888');
+  c.fillStyle=g;c.beginPath();c.moveTo(...hinge);for(const p of [...u].reverse())c.lineTo(...p);c.quadraticCurveTo((tip[0][0]+tip[1][0])/2-24,(tip[0][1]+tip[1][1])/2,l[2][0],l[2][1]);c.lineTo(...l[1]);c.lineTo(...l[0]);c.closePath();c.fill();
+  c.fillStyle='rgba(150,90,80,.55)';c.beginPath();const tl=rot([6,1.5],loA),tt=rot([26,1],loA);c.ellipse((tl[0]+tt[0])/2,(tl[1]+tt[1])/2-1,9,1.8,loA,0,Math.PI*2);c.fill();c.restore()}
+
+ // Lower jaw: cream underneath, its teeth hidden inside the upper jaw when shut.
+ c.save();pivot(loA);
+ c.fillStyle='#ece3c0';for(const [X,h] of [[8,2.5],[15,3],[22,3.6],[29,3],[36,3.4],[43,2.8],[50,3.2],[57,2.6],[64,2.4]])tooth(X,.6,h,false);
+ g=c.createLinearGradient(0,0,0,13);g.addColorStop(0,'#3d4631');g.addColorStop(.45,'#5d6243');g.addColorStop(1,'#cfc79c');lowerPath();c.fillStyle=g;c.fill();
+ g=c.createLinearGradient(-14,0,18,0);g.addColorStop(0,'#2f3a2a');g.addColorStop(.45,'rgba(47,58,42,.75)');g.addColorStop(1,'rgba(47,58,42,0)');lowerPath();c.fillStyle=g;c.fill();
+ c.fillStyle='rgba(20,24,14,.45)';for(let X=10;X<66;X+=4.3)c.fillRect(X,3+Math.sin(X)*.4,.8,.8);
+ c.restore();
+
+ // Upper jaw and skull: long flat snout, a nostril bump at the tip, raised eye with a heavy lid.
+ c.save();pivot(upA);
+ c.fillStyle='#efe6c4';for(const [X,h] of [[6,2.4],[11,3],[17,3.8],[23,3.2],[29,4.4],[35,3.4],[41,3.8],[47,3],[53,3.4],[59,2.8],[64,3.4],[68,2.4]])tooth(X,X<60?1.2-((X-6)/54)*.8+Math.sin(X*.3)*.25:.7,h,true);
+ g=c.createLinearGradient(0,-18,0,3);g.addColorStop(0,'#5a6240');g.addColorStop(.45,'#414a32');g.addColorStop(1,'#323c29');upperPath();c.fillStyle=g;c.fill();
+ c.save();upperPath();c.clip();
+ c.strokeStyle='rgba(180,186,136,.28)';c.lineWidth=1.3;c.beginPath();c.moveTo(13,-11.3);c.bezierCurveTo(30,-10.3,52,-9.3,62,-9.3);c.stroke();
+ c.fillStyle='rgba(18,22,12,.4)';for(let X=14;X<68;X+=3.6)for(const Y of [-6,-2.2])c.fillRect(X+(Y>-3?1.6:0),Y+Math.sin(X*.7)*.5,.7,.7);
+ g=c.createRadialGradient(-6,-4,1,-6,-4,14);g.addColorStop(0,'rgba(20,26,16,.0)');g.addColorStop(1,'rgba(20,26,16,.0)');
+ c.strokeStyle='rgba(20,24,14,.5)';c.lineWidth=.9;c.beginPath();c.moveTo(68,1);c.bezierCurveTo(48,0,30,3,12,1);c.quadraticCurveTo(2,0,-4,2);c.stroke();
+ c.restore();
+ // Eye: a raised orbit, gold-green iris, vertical slit and a heavy upper lid.
+ g=c.createRadialGradient(6,-16,1,6,-14,7);g.addColorStop(0,'#59623f');g.addColorStop(1,'#353e2a');c.fillStyle=g;c.beginPath();c.ellipse(6,-14,6.4,4.8,0,0,Math.PI*2);c.fill();
+ g=c.createRadialGradient(7.4,-14,0,7.4,-14,3.6);g.addColorStop(0,'#e3cf6a');g.addColorStop(.7,'#a99632');g.addColorStop(1,'#5e5418');c.fillStyle=g;c.beginPath();c.ellipse(7.4,-14,3.6,2.6,0,0,Math.PI*2);c.fill();
+ c.fillStyle='#0b0d08';c.beginPath();c.ellipse(7.6,-14,.7,2.4,0,0,Math.PI*2);c.fill();
+ c.fillStyle='rgba(255,250,220,.85)';c.beginPath();c.arc(8.8,-15,.6,0,Math.PI*2);c.fill();
+ c.fillStyle='#2e3624';c.beginPath();c.moveTo(1,-14);c.quadraticCurveTo(7,-19.6,13.4,-14.4);c.quadraticCurveTo(7.4,-16.4,1,-14);c.fill();
+ c.fillStyle='rgba(20,24,14,.8)';c.beginPath();c.ellipse(68.4,-10.6,1.7,.9,-.2,0,Math.PI*2);c.fill();
+ c.strokeStyle='rgba(20,24,14,.55)';c.lineWidth=.9;c.beginPath();c.moveTo(-2,-12);c.lineTo(-8,-9.6);c.stroke();
+ c.restore();
+
+ // Murky water hides everything below the surface, deeper parts more than shallow ones.
+ c.save();c.beginPath();c.rect(-320,wl,420,80);c.clip();
+ g=c.createLinearGradient(0,wl,0,wl+26);g.addColorStop(0,'rgba(34,74,66,.5)');g.addColorStop(1,'rgba(26,62,58,.92)');c.fillStyle=g;
+ bodyPath();c.fill();c.save();pivot(loA);lowerPath();c.fill();c.restore();c.save();pivot(upA);upperPath();c.fill();c.restore();
+ c.strokeStyle=g;for(const [hip,knee,foot,w] of [[[-128,10],[-144,23],[-170,27],8],[[-30,10],[-42,21],[-58,25],6],[[-120,8],[-134,20],[-160,25],7],[[-24,8],[-36,19],[-52,22],5.5]]){c.lineWidth=w;c.beginPath();c.moveTo(...hip);c.lineTo(...knee);c.lineTo(...foot);c.stroke()}
+ c.restore();
+ // Surface: bright crescents where the snout and back break the water, plus thin glints.
+ c.strokeStyle='rgba(190,222,200,.55)';c.lineWidth=.9;c.lineCap='round';
+ for(const [a,b] of [[-246,-180],[-150,-118],[-96,-44],[-20,10],[30,58]]){c.beginPath();c.moveTo(a,wl);c.quadraticCurveTo((a+b)/2,wl+1.4,b,wl);c.stroke()}
+ c.strokeStyle='rgba(190,222,200,.3)';c.beginPath();c.moveTo(74,wl+.5);c.quadraticCurveTo(82,wl+2,90,wl+1);c.stroke();
+ c.restore();
 }
 function drawPredators(){
  const p=predator;if(!p)return;c.save();const approach=Math.min(1,p.age/p.warning);
