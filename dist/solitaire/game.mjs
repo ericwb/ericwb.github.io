@@ -38,7 +38,6 @@ let game = null,
   selected = null,
   paused = false,
   seconds = 0,
-  best = 0,
   bestThree = 0,
   audio = null,
   drag = null,
@@ -65,10 +64,8 @@ try {
   }
 } catch {}
 try {
-  best = Number(localStorage.getItem("solitaire-best")) || 0;
   bestThree = Number(localStorage.getItem("solitaire-best-three")) || 0;
 } catch {}
-$("best").textContent = `BEST ${best.toLocaleString()}`;
 const clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
 const money = (n) => (n < 0 ? `−$${(-n).toLocaleString()}` : `$${n.toLocaleString()}`);
 // Lifetime record, kept in this browser. A game counts as played from its
@@ -100,6 +97,11 @@ function abandonGame() {
   tally.inProgress = false;
   saveStats();
 }
+// The best shown on the page is the fastest win, not a score.
+function showBest() {
+  $("best").textContent = `BEST ${tally.fastest ? clock(tally.fastest) : "—"}`;
+}
+showBest();
 function recordWin() {
   if (!game || game.preview) return;
   countGame();
@@ -109,6 +111,7 @@ function recordWin() {
   tally.fastest = tally.fastest ? Math.min(tally.fastest, seconds) : seconds;
   tally.inProgress = false;
   saveStats();
+  showBest();
 }
 // Vegas scoring: every deal costs $52 from a bank that carries over between
 // games, and every card on a foundation pays $5. `open` holds the current
@@ -575,14 +578,8 @@ const SHUFFLE_TIME = 1250; // the deal waits for the shuffle to finish
 function message(s) {
   $("message").textContent = s;
 }
+// Draw three scores still unlock decks, though only the fastest win is shown.
 function score() {
-  if (game.score > best) {
-    best = game.score;
-    $("best").textContent = `BEST ${best.toLocaleString()}`;
-    try {
-      localStorage.setItem("solitaire-best", String(best));
-    } catch {}
-  }
   if (game.draw === 3 && game.score > bestThree) {
     bestThree = game.score;
     try {

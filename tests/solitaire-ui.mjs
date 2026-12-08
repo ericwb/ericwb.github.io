@@ -32,7 +32,7 @@ globalThis.document = {
   addEventListener() {},
 };
 globalThis.window = {};
-globalThis.localStorage = { getItem(key) { return { 'solitaire-best': '1200', 'solitaire-best-three': '1200', 'solitaire-score-version': '2' }[key] ?? null; }, setItem() {}, removeItem() {} };
+globalThis.localStorage = { getItem(key) { return { 'solitaire-best-three': '1200', 'solitaire-stats': '{"fastest":222}', 'solitaire-score-version': '2' }[key] ?? null; }, setItem() {}, removeItem() {} };
 globalThis.setInterval = () => 0;
 const oldRandom = Math.random;
 Math.random = () => 1 / 2 ** 32; // Seed 1 has A♦ face-up in column 2.
@@ -72,7 +72,7 @@ boardClick({ target: card() }); // A double tap sends the Ace to its foundation.
 assert.match(elements.get('foundations').innerHTML, /aria-label="A♦"/);
 assert.equal(elements.get('moves').textContent, 1);
 assert.equal(elements.get('score').textContent, '15');
-assert.equal(elements.get('best').textContent, 'BEST 1,200', 'best score is updated only after a win');
+assert.equal(elements.get('best').textContent, 'BEST 3:42', 'the best shown is the fastest win time, not a score');
 boardClick({ target: { dataset: { deal: '' }, closest() { return this; } } });
 assert.match(elements.get('stock').innerHTML, /stock-count">23</);
 assert.doesNotMatch(elements.get('waste').innerHTML, /deck-depth/);
