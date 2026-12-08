@@ -6,7 +6,7 @@ const html = fs.readFileSync("dist/index.html", "utf8");
 const markup = [...html.matchAll(/<a class="game-card\b[^\n]+<\/a>/g)].map(
   (m) => m[0],
 );
-assert.equal(markup.length, 20);
+assert.equal(markup.length, 21);
 assert.match(html, /arcade-preview\.js\?v=[a-z0-9-]+/);
 for (const card of markup) {
   const path = card.match(/href="([^"?]+)/)[1]
@@ -163,14 +163,14 @@ const saved = new Map();
 let view = page(saved);
 assert.equal(view.selected().title, "Airwolf");
 assert.equal(view.controls.hidden, false);
-view.cards[12].emit("click");
+view.cards[13].emit("click");
 assert.equal(saved.get(key), "moon-patrol/");
 // Clicking LITTLE ARCADE creates a new page; it must center the game just opened.
 view = page(saved);
 assert.equal(view.selected().title, "Moon Patrol");
-assert.equal(view.shelf.scrollLeft, view.target(12));
+assert.equal(view.shelf.scrollLeft, view.target(13));
 assert.equal(view.shelf.lastScroll.behavior, "instant");
-assert.equal(view.position.textContent, "13 / 20");
+assert.equal(view.position.textContent, "14 / 21");
 assert(
   view.cards.every((c) => c.focusCount === 0),
   "Restoring selection must not steal keyboard focus",
@@ -190,15 +190,18 @@ assert.equal(view.selected().title, "Sudoku");
 assert.equal(saved.get(key), "sudoku/");
 saved.set("sudoku-solved", "4");
 view.events.pageshow();
-assert.equal(view.cards[18].best.textContent, "4");
+assert.equal(view.cards[19].best.textContent, "4");
 saved.set("blackjack-best-bank", "1240");
 view.events.pageshow();
 assert.equal(view.cards[2].best.textContent, "$1,240");
+saved.set("craps-best-bank", "2500");
+view.events.pageshow();
+assert.equal(view.cards[4].best.textContent, "$2,500");
 view.key("ArrowRight");
 assert.equal(view.selected().title, "Zaxxon");
 view.next.emit("click");
 assert.equal(view.selected().title, "Airwolf");
-view.dots.children[9].emit("click");
+view.dots.children[10].emit("click");
 assert.equal(saved.get(key), "demolition-derby/");
 view = page(saved);
 assert.equal(view.selected().title, "Last Car Standing");
@@ -211,16 +214,16 @@ assert.equal(view.selected().title, "Mahjongg 1998");
 assert.equal(saved.get(key), "mahjongg-1998/");
 saved.set("mahjongg-1998-best-time", "245");
 view.events.pageshow();
-assert.equal(view.cards[10].best.textContent, "3");
-assert.equal(view.cards[11].best.textContent, "245 sec");
+assert.equal(view.cards[11].best.textContent, "3");
+assert.equal(view.cards[12].best.textContent, "245 sec");
 view.key("ArrowLeft");
 view.key("ArrowLeft");
-view.dots.children[6].emit("click");
+view.dots.children[7].emit("click");
 assert.equal(view.selected().title, "Fox and Geese");
 assert.equal(saved.get(key), "fox-and-geese/");
 // Swipes update the saved selection as well.
 view.shelf.emit("wheel");
-view.shelf.scrollLeft = view.target(7);
+view.shelf.scrollLeft = view.target(8);
 view.shelf.emit("scroll");
 view.flush();
 assert.equal(view.selected().title, "Frogs & Flies");
@@ -228,15 +231,15 @@ assert.equal(saved.get(key), "frogs-and-flies.html");
 // The browser's back/forward cache may restore a document with a stale scroll offset.
 view.shelf.scrollLeft = 0;
 view.events.pageshow();
-assert.equal(view.shelf.scrollLeft, view.target(7));
+assert.equal(view.shelf.scrollLeft, view.target(8));
 assert.equal(view.shelf.lastScroll.behavior, "instant");
 saved.set("fishing-derby-wins", "7");
 view.events.pageshow();
-assert.equal(view.cards[5].best.textContent, "7 vs CPU");
-assert.equal(view.cards[8].best.textContent, "5 built-in books");
+assert.equal(view.cards[6].best.textContent, "7 vs CPU");
+assert.equal(view.cards[9].best.textContent, "5 built-in books");
 view.events.resize();
-assert.equal(view.shelf.scrollLeft, view.target(7));
-view.cards[12].emit("auxclick");
+assert.equal(view.shelf.scrollLeft, view.target(8));
+view.cards[13].emit("auxclick");
 assert.equal(saved.get(key), "moon-patrol/");
 view = page(saved, { reorder: true, version: "new-cache-tag" });
 assert.equal(view.selected().title, "Moon Patrol");
@@ -244,7 +247,7 @@ assert.equal(view.shelf.scrollLeft, view.target(7));
 view = page(new Map([[key, "removed-game/"]]));
 assert.equal(view.selected().title, "Airwolf");
 view = page(new Map(), { blocked: true });
-view.cards[5].emit("click");
+view.cards[6].emit("click");
 view.events.pageshow();
 assert.equal(view.selected().title, "Fishing Derby");
 console.log(

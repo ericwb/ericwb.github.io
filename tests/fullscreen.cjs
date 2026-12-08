@@ -188,6 +188,7 @@ function environment({
       "double-dragon",
     "scorched-earth",
     "solitaire",
+    "craps",
     "seaquest",
     "mahjongg-1998",
     "mahjong",
@@ -197,9 +198,9 @@ function environment({
     const s = fs.readFileSync("dist/" + file, "utf8");
     assert(s.includes('id="fullscreen"'), file);
     // Solitaire and Mahjongg 1998 have no pause and keep sound in the game toolbar;
-    // their headers keep only Full screen.
+    // Craps has neither. Their headers keep only Full screen.
     // Mahjong has no pause: its clock stops on its own while the tab is hidden.
-    const controls = /^(solitaire|mahjongg-1998)\//.test(file)
+    const controls = /^(solitaire|mahjongg-1998|craps)\//.test(file)
       ? ["fullscreen"]
       : file.startsWith("mahjong/")
         ? ["sound", "fullscreen"]
@@ -259,7 +260,7 @@ function environment({
     );
   }
   console.log(
-    "PASS: all sixteen self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
+    "PASS: all seventeen self-contained game fullscreen controls, no external control downloads, consistent header placement/order/text, control group retained in fullscreen and restored on exit, DOM-ready bootstrap, document-level native entry/exit, browser Escape, touch controls, canvas aspect sizing, unavailable/rejected native fallback, Escape, labels and focus.",
   );
 })().catch((e) => {
   console.error(e);

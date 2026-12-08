@@ -23,6 +23,7 @@ jobs:
         run: |
           node tests/solitaire.mjs
           node tests/solitaire-ui.mjs
+          node tests/craps.mjs
           node tests/mahjongg-1998.mjs
           node tests/mahjong.mjs
           node tests/mahjong-table.mjs

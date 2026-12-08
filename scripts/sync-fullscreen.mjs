@@ -19,6 +19,7 @@ const pages = [
     "scorched-earth",
     "solitaire",
     "blackjack",
+    "craps",
     "seaquest",
     "mahjongg-1998",
     "mahjong",

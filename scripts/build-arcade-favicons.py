@@ -17,6 +17,11 @@ ICONS = {
       <path d="M24 80h80V65H92V51H78V38H50v13H36v14H24Z" fill="#d5b979"/>
       <path d="M24 78h80M38 63h52M52 49h24" stroke="#f4dfaa" stroke-width="5"/>
       <path d="M62 38V19" stroke="#ff8c69" stroke-width="7" stroke-linecap="round"/><circle cx="62" cy="15" r="5" fill="#ffcc76"/>'''),
+    'craps': ('Craps', '#0f5241', '''
+      <g transform="rotate(-14 44 74)"><rect x="14" y="44" width="58" height="58" rx="12" fill="#c8202f" stroke="#ff8f8f" stroke-width="3"/>
+      <circle cx="29" cy="59" r="6" fill="#fdf8ee"/><circle cx="43" cy="73" r="6" fill="#fdf8ee"/><circle cx="57" cy="87" r="6" fill="#fdf8ee"/></g>
+      <g transform="rotate(12 86 50)"><rect x="58" y="20" width="56" height="56" rx="12" fill="#e2343e" stroke="#ffb0b0" stroke-width="3"/>
+      <circle cx="72" cy="34" r="5.5" fill="#fdf8ee"/><circle cx="100" cy="34" r="5.5" fill="#fdf8ee"/><circle cx="72" cy="62" r="5.5" fill="#fdf8ee"/><circle cx="100" cy="62" r="5.5" fill="#fdf8ee"/></g>'''),
     'cosmic-ark': ('Cosmic Ark', '#090e25', '''
       <circle cx="20" cy="25" r="3" fill="#fff4d6"/><circle cx="105" cy="19" r="2" fill="#fff4d6"/><circle cx="104" cy="98" r="3" fill="#fff4d6"/>
       <path d="M15 57h14l12-12h46l12 12h14v20H99L87 89H41L29 77H15Z" fill="#ed6e7d"/>

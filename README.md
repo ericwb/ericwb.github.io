@@ -16,6 +16,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/japanese-n4/index.html`: adaptive JLPT N4 practice with a personal question bank.
 - `dist/mahjong/index.html`: Mahjong: solitaire with hand-drawn tiles, animation, three layouts and solvable deals, plus a four-player Hong Kong game against three computer players.
 - `dist/blackjack/index.html`: Blackjack from a six-deck shoe with doubles, splits, surrender, insurance and basic-strategy hints, using the Solitaire card decks.
+- `dist/craps/index.html`: Craps on a full Las Vegas layout: pass and don't pass, come bets, 3-4-5x odds, place bets, the field, hardways and one-roll bets, with tumbling 3D dice and hints.
 - `dist/sudoku/index.html`: Sudoku with four technique-graded levels, pencil notes, undo and explained hints.
 - `dist/mahjongg-1998/index.html`: Mahjongg 1998, the 1998 Java applet tile-matching game, ported to the browser. (Not `/mahjongg/`: the original ericwb/mahjongg repo has its own GitHub Pages site at that address, which takes precedence.)
 
@@ -26,6 +27,14 @@ Open `/blackjack/` or choose Blackjack in the arcade. Six decks, dealer stands o
 The cards, faces, the four deck designs and the card sounds come straight from Solitaire (`dist/solitaire/engine.mjs`, `cards.mjs` and `sounds/`). Crimson, Deco and Gold unlock at a $2,000, $3,500 and $5,000 bank, or as soon as they are unlocked in Solitaire. **Hint** (or `?`) gives the basic-strategy play with a reason. Keys: Space deals, H hit, S stand, D double, P split, R surrender, Y/N insurance, 1–4 add chips, C clears the bet; tapping the felt while cards are moving hurries the dealer.
 
 Run `node tests/blackjack.mjs` for the rules, payouts, insurance, splits, surrender, basic strategy, and a 40,000-hand session that checks every card and dollar is accounted for. The cover and carousel preview are recorded from the real page by `scripts/render-blackjack-preview.mjs` (usage in its header).
+
+## Craps
+
+Open `/craps/` or choose Craps in the arcade. Pick a chip from the rack and tap the felt to bet; right-click or Shift-click a spot to take a chip back. The come-out roll wins the pass line on 7 or 11, loses on 2, 3 or 12, and otherwise sets the point (the ON puck); the point must repeat before a 7. The layout has Pass and Don't Pass (12 is barred), Come and Don't Come, odds behind them at 3-4-5x (lay up to 6x) paying true odds, place bets on 4–10, the Field (2 pays double, 12 triple), the four hardways and one-roll bets (Any Seven, Any Craps, 2, 3, 11 and 12). Place bets, hardways and odds on come bets are off on the come-out. Winning bets stay up as at a real table; odds and come points come back with their winnings, paid to the cent. Line, place and field bets have a $5 minimum, propositions $1, and each spot a $1,000 limit. The bank starts at $1,000.
+
+**Hint** (or `?`) suggests the next bet with its house edge: the line, then full odds, then a come bet, and it points out the expensive bets. Hovering a spot shows what it pays and its edge. **Rebet** puts back what the last roll took. Keys: Space or R rolls, 1–5 pick a chip, U undoes the last chip, C clears, B rebets. The dice are CSS 3D cubes thrown against the back wall. Ivory, Onyx and Gold dice unlock at a $2,000, $3,500 and $5,000 bank, here or in Blackjack. The dice and chip sounds are from Kenney's CC0 Casino Audio (see `dist/audio-credits.txt`).
+
+Run `node tests/craps.mjs` for every bet's resolution and payout, contract bets, odds limits, minimums, hints and a 400,000-roll session that checks money is conserved roll by roll and that each bet's long-run cost matches its published house edge. The cover and carousel preview are recorded from the real page by `scripts/render-craps-preview.mjs` (usage in its header).
 
 ## Japanese Study
 

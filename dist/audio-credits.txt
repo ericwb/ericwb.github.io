@@ -12,6 +12,7 @@ Source: https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
 License: Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
 Files in dist/solitaire/sounds/: card-shuffle (first 1.3 s), card-place-1 to 4, card-slide-1/4/5/7, card-shove-1 and card-fan-1; converted to mono MP3, leading silence trimmed, shortened with a fade-out, and peak-levelled.
 Blackjack plays the same files from dist/solitaire/sounds/; its chip clicks and win chimes are synthesized in the browser with Web Audio.
+Craps dice and chip sounds, from the same pack. Files in dist/craps/sounds/: shake-1 to 3 (dice-shake, first 0.9 s), throw-1 to 3 (dice-throw) and chip-1 to 3 (chip-lay); converted to mono MP3, leading silence trimmed, shortened with a fade-out, and peak-levelled. Its win chimes are synthesized in the browser with Web Audio.
 
 Mahjongg 1998 sounds ("Doh" on an illegal move, "Woohoo" on a cleared board): from the original 1998 Mahjongg applet by Eric Brown and Alla Model, https://github.com/ericwb/mahjongg.
 Files in dist/mahjongg-1998/sounds/: converted from the applet's 8 kHz mu-law .au files to mono MP3, otherwise unchanged.
