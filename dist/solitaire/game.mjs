@@ -1163,6 +1163,9 @@ $("board").addEventListener("pointermove", (e) => {
     // Lifting the waste card uncovers the real next card.
     const under = drag.from.type === "waste" && $("waste").querySelector(".under");
     if (under) under.outerHTML = beneathCard(game.waste.at(-2));
+    // Lifting a whole column uncovers its empty King outline.
+    if (drag.from.type === "tableau" && drag.index === 0)
+      drag.cards[0].parentNode.insertAdjacentHTML("afterbegin", beneathCard(undefined, "K"));
   }
   e.preventDefault();
   for (const c of drag.cards) c.style.transform = `translate(${dx}px, ${dy}px)`;
