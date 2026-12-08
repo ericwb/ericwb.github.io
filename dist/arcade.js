@@ -62,7 +62,7 @@ document.fonts?.ready?.then(fitArcadeZoom);
       } catch {}
       record.querySelector('strong').textContent = best === null
         ? 'No score yet'
-        : best.toLocaleString() + record.dataset.scoreUnit;
+        : (record.dataset.scorePrefix ?? '') + best.toLocaleString() + record.dataset.scoreUnit;
     }
   }
   refreshRecords();

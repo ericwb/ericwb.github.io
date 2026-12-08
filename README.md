@@ -15,8 +15,17 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/seaquest/index.html`: underwater rescue, six-diver deliveries, oxygen management, sharks, submarines and a persistent surface patrol.
 - `dist/japanese-n4/index.html`: adaptive JLPT N4 practice with a personal question bank.
 - `dist/mahjong/index.html`: Mahjong: solitaire with hand-drawn tiles, animation, three layouts and solvable deals, plus a four-player Hong Kong game against three computer players.
+- `dist/blackjack/index.html`: Blackjack from a six-deck shoe with doubles, splits, surrender, insurance and basic-strategy hints, using the Solitaire card decks.
 - `dist/sudoku/index.html`: Sudoku with four technique-graded levels, pencil notes, undo and explained hints.
 - `dist/mahjongg-1998/index.html`: Mahjongg 1998, the 1998 Java applet tile-matching game, ported to the browser. (Not `/mahjongg/`: the original ericwb/mahjongg repo has its own GitHub Pages site at that address, which takes precedence.)
+
+## Blackjack
+
+Open `/blackjack/` or choose Blackjack in the arcade. Six decks, dealer stands on all 17s, blackjack pays 3 to 2 and insurance pays 2 to 1. Double on any two cards (also after a split), split to four hands (split aces take one card each), and surrender half a bet before taking a card. The shoe is reshuffled at the cut card, 78 cards from the end. The bank starts at $1,000 with a $5 minimum and $1,000 maximum bet; going broke offers a fresh $1,000. The bank, a round in progress and the lifetime record are saved in the browser, and the arcade card shows the best bank.
+
+The cards, faces, the four deck designs and the card sounds come straight from Solitaire (`dist/solitaire/engine.mjs`, `cards.mjs` and `sounds/`). Crimson, Deco and Gold unlock at a $2,000, $3,500 and $5,000 bank, or as soon as they are unlocked in Solitaire. **Hint** (or `?`) gives the basic-strategy play with a reason. Keys: Space deals, H hit, S stand, D double, P split, R surrender, Y/N insurance, 1–4 add chips, C clears the bet; tapping the felt while cards are moving hurries the dealer.
+
+Run `node tests/blackjack.mjs` for the rules, payouts, insurance, splits, surrender, basic strategy, and a 40,000-hand session that checks every card and dollar is accounted for. The cover and carousel preview are recorded from the real page by `scripts/render-blackjack-preview.mjs` (usage in its header).
 
 ## Japanese Study
 

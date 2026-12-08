@@ -18,6 +18,7 @@ const pages = [
     "double-dragon",
     "scorched-earth",
     "solitaire",
+    "blackjack",
     "seaquest",
     "mahjongg-1998",
     "mahjong",
