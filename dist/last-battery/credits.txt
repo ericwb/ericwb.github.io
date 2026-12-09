@@ -1,0 +1,8 @@
+Last Battery — Little Arcade
+
+An original game. Rules, artwork and sound were made for the Little Arcade.
+Artwork is drawn with the Canvas 2D API in art.mjs; sound is synthesized with
+Web Audio in audio.mjs. No sprites, samples, music or ROM data from any other
+game are used.
+
+Fonts: DM Sans and Space Grotesk via Google Fonts (SIL Open Font License).

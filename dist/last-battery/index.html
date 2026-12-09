@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#141a3a" />
+    <meta
+      name="description"
+      content="Crew the last anti-aircraft gun on the hill. Shoot down helicopters, transports and bombers, cut the parachutes, and keep the paratroopers from storming your walls."
+    />
+    <title>Last Battery — Little Arcade</title><meta property="og:type" content="website"><meta property="og:site_name" content="Little Arcade"><meta property="og:title" content="Last Battery — Little Arcade"><meta property="og:description" content="One gun. One hill. Keep them out of the sky and off your walls."><meta property="og:url" content="https://ericwb.github.io/last-battery/"><meta property="og:image" content="https://ericwb.github.io/last-battery/cover.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="600"><meta property="og:image:alt" content="A twin-barrel anti-aircraft gun on a sandbagged hill at dusk, firing at helicopters as paratroopers drift down"><meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <style id="arcade-screen-styles">
+#fullscreen {
+  display: inline-block !important;
+  white-space: nowrap;
+}
+.arcade-fullscreen-open {
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen {
+  box-sizing: border-box;
+  padding: var(--arcade-tools-height, 54px) 0 0 !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 10000 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  aspect-ratio: auto !important;
+  background: #07101b !important;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+[data-arcade-fullscreen].arcade-is-fullscreen > canvas {
+  flex: none;
+  width: var(--arcade-canvas-width) !important;
+  height: auto !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
+  aspect-ratio: var(--arcade-aspect) !important;
+  object-fit: contain;
+  touch-action: none;
+}
+.arcade-is-fullscreen > .toolbar,
+.arcade-is-fullscreen > .instruments {
+  flex: none;
+  width: 100%;
+  max-width: var(--arcade-canvas-width);
+}
+.arcade-is-fullscreen > .touch,
+.arcade-is-fullscreen > .touch-controls {
+  flex: none;
+  margin: 6px 0;
+  max-width: 100%;
+  position: relative;
+  z-index: 5;
+}
+@media (max-width: 700px) {
+  .toolbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .toolbar > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+
+/* The same controls and order on every game, including fullscreen. */
+.arcade-header {
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #ffffff18;
+  box-sizing: border-box;
+}
+.arcade-header > .arcade-home {
+  color: #e6eddf;
+  text-decoration: none;
+  font:
+    600 11px "DM Sans",
+    sans-serif;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+}
+.arcade-header > .arcade-game-title {
+  color: #b9c9c0;
+  font:
+    600 12px "DM Sans",
+    sans-serif;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-align: center;
+}
+.arcade-game-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+}
+.arcade-game-tools > button {
+  display: inline-block !important;
+  box-sizing: border-box;
+  min-height: 38px;
+  margin: 0 !important;
+  padding: 9px 13px !important;
+  border: 1px solid #adbeae40 !important;
+  border-radius: 7px !important;
+  background: #1b2d32 !important;
+  color: #e6eddf !important;
+  font:
+    500 12px/18px "DM Sans",
+    sans-serif !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.arcade-game-tools > button:hover {
+  border-color: #c6df9c !important;
+  background: #2b403b !important;
+}
+.arcade-game-tools > button:focus-visible {
+  outline: 3px solid #d0ed8a;
+  outline-offset: 3px;
+}
+.arcade-game-tools > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.arcade-is-fullscreen > .arcade-game-tools {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 100;
+}
+.arcade-page-best {
+  color: #b9c9c0;
+  font:
+    12px "DM Sans",
+    sans-serif;
+  text-align: right;
+  margin: 12px 0;
+}
+@media (max-width: 900px) {
+  .arcade-header > .arcade-game-title {
+    display: none !important;
+  }
+}
+@media (max-width: 600px) {
+  .arcade-header {
+    padding: 12px 16px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .arcade-header > .arcade-home {
+    flex: 1;
+  }
+  .arcade-header > .arcade-game-tools {
+    margin-left: auto;
+  }
+  .arcade-game-tools {
+    gap: 6px;
+  }
+  .arcade-game-tools > button {
+    font-size: 11px !important;
+    padding: 8px 10px !important;
+    min-height: 36px;
+  }
+  .arcade-is-fullscreen > .arcade-game-tools {
+    right: 8px;
+  }
+}
+.arcade-is-fullscreen > .hud {
+  top: calc(var(--arcade-tools-height, 54px) + 20px) !important;
+}
+.arcade-is-fullscreen > .notice {
+  top: calc(var(--arcade-tools-height, 54px) + 95px) !important;
+}
+.arcade-is-fullscreen > #weather-note {
+  top: calc(var(--arcade-tools-height, 54px) + 100px) !important;
+}
+.arcade-is-fullscreen > #predator-note {
+  top: calc(var(--arcade-tools-height, 54px) + 140px) !important;
+}
+
+/* Fit the game to the window outside full screen (see fit() in fullscreen.js). */
+[data-arcade-fullscreen].arcade-fit:not(.arcade-is-fullscreen) {
+  box-sizing: border-box;
+  width: var(--arcade-fit-width) !important;
+  max-width: none !important;
+  margin-left: calc((100% - var(--arcade-fit-width)) / 2) !important;
+  margin-right: calc((100% - var(--arcade-fit-width)) / 2) !important;
+}
+/* A short stage keeps its menus reachable by scrolling inside them. */
+[data-arcade-fullscreen] > .overlay,
+[data-arcade-fullscreen] > .menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-items: safe center;
+}
+</style></head>
+  <body>
+    <header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Last Battery</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="true" type="button">Sound on</button><button id="pause" type="button" disabled>Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header>
+    <main>
+      <div class="stage" id="stage">
+        <canvas
+          id="game"
+          width="1200"
+          height="800"
+          tabindex="0"
+          aria-label="Last Battery. Left and right arrows turn the gun, Space fires, Down arrow fires a flak shell. Or aim with the mouse and click to fire, right-click for flak."
+        ></canvas>
+        <section id="overlay" class="overlay">
+          <div class="panel">
+            <p id="eyebrow" class="eyebrow">ONE GUN · ONE HILL · NO RELIEF COMING</p>
+            <h1 id="title">Last Battery</h1>
+            <p id="description">Keep them out of the sky. Keep them off your walls.</p>
+            <div id="setup">
+              <div class="selectors">
+                <label
+                  >Difficulty
+                  <select id="difficulty">
+                    <option value="recruit">Recruit</option>
+                    <option value="regular" selected>Regular</option>
+                    <option value="veteran">Veteran</option>
+                  </select></label
+                >
+              </div>
+              <div class="brief">
+                <p><b>SWING AND FIRE</b> Turn the twin gun across the sky and lead your shots. Helicopters and transports drop soldiers; from wave 3, bombers aim at the gun.</p>
+                <p><b>CUT THE CHUTE</b> Shoot the canopy and the soldier drops like a stone, flattening anyone who has already landed beneath him.</p>
+                <p><b>HOLD THE WALLS</b> Landed soldiers line up at your sandbags. When a full squad gathers on one side, you have three seconds to break it up.</p>
+                <p><b>MIND THE BARREL</b> Firing heats the barrels; overheat and the gun locks until it cools. Flak shells burst in the air. A friendly supply plane drops crates of armor, flak and coolant: shoot them or let them land by the bunker, and hold fire on the plane.</p>
+              </div>
+            </div>
+            <button id="start" class="primary">Man the gun ↗</button><button id="restart" hidden>New battle</button>
+            <p id="best" class="hint"></p>
+            <p id="controls-hint" class="hint">← → or A D: turn · Space / ↑: fire · ↓ / Shift: flak · Mouse: aim, click to fire, right-click flak · P: pause</p>
+          </div>
+        </section>
+      </div>
+      <div class="touch-controls" aria-label="Gun controls">
+        <button data-control="left" type="button" aria-label="Turn left">◀</button><button data-control="flak" type="button">Flak</button><button data-control="fire" type="button" class="fire">Fire</button><button data-control="right" type="button" aria-label="Turn right">▶</button>
+      </div>
+      <p id="status" class="status" aria-live="polite">Helicopters inbound. Man the gun.</p>
+      <details>
+        <summary>Field manual</summary>
+        <p>
+          <b>Controls:</b> turn the gun with ← → (or A and D) and fire with Space, ↑ or W. ↓, S, X or Shift launches a flak shell. On a mouse, the gun follows the pointer: hold the left button to fire and the right button for flak. On a touch screen, touch and drag on the sky to aim and fire, or use the buttons under the game. A gamepad turns with the left stick (or aims with the right stick), fires with A and launches flak with B.
+        </p>
+        <p>
+          <b>Scoring:</b> helicopters 100, transports 150, bombers 300 (two hits), soldiers 25, parachutes 40, bombs in the air 50. A soldier or wreck that falls on landed troops earns 50 for each one crushed, and a bomb that misses and lands among them earns 25 each. Every wave you hold pays 250 × the wave number plus 100 for each armor plate left.
+        </p>
+        <p>
+          <b>The walls:</b> landed soldiers walk to the nearest sandbag wall and form a line. When the line on one side reaches four (five on Recruit), a three-second breach begins. Reduce the line before it ends or the battery is overrun. Wrecks, falling soldiers and stray bombs are your only weapons against troops on the ground.
+        </p>
+        <p>
+          <b>The gun:</b> each bomb that hits the gun pit costs an armor plate (Recruit 4, Regular 3, Veteran 2); lose them all and the gun is destroyed. Each shot adds heat; at 100% the barrels lock until they cool to 35%. Flak shells are limited, burst after a short flight and destroy everything airborne inside the burst. Supplies come from your own side: in most waves a pale gray supply plane with yellow bands, tagged <i>SUPPLY · HOLD FIRE</i>, crosses the top of the sky and parachutes a crate (two from wave 4). Crates hold an armor plate (+), two flak shells (F) or eight seconds of coolant (C), favoring what you are short of. Shoot a crate to collect it, or let it land within reach of the bunker and the crew will fetch it. Shooting the supply plane is friendly fire: −500 points and the crate is lost.
+        </p>
+        <p>
+          Last Battery is an original game for the Little Arcade, in the spirit of the turret-defense games of early 1980s home computers. Artwork and sound are made in the browser with Canvas and Web Audio.
+        </p>
+      </details>
+    </main>
+    <script type="module" src="game.mjs"></script>
+  <script id="arcade-screen-controls">
+(() => {
+  function initialize() {
+    const button = document.getElementById("fullscreen");
+    const stage =
+      document.getElementById("stage") ||
+      document.querySelector("section.game");
+    const canvas = stage?.querySelector("canvas");
+    if (!button || !stage || !canvas || button.dataset.fullscreenReady) return;
+    button.dataset.fullscreenReady = "true";
+    const originalRatio =
+      Number(canvas.getAttribute("width")) /
+      Number(canvas.getAttribute("height"));
+    const ratio =
+      Number.isFinite(originalRatio) && originalRatio > 0 ? originalRatio : 1.5;
+    stage.dataset.arcadeFullscreen = "";
+    const tools = button.closest(".arcade-game-tools");
+    const toolsParent = tools.parentNode,
+      toolsNext = tools.nextSibling;
+    const touch = document.querySelector(".touch-controls, .touch");
+    const touchParent = touch?.parentNode,
+      touchNext = touch?.nextSibling;
+    let expanded = false,
+      requesting = false,
+      nativeOwned = false;
+    const fullscreenElement = () =>
+      document.fullscreenElement || document.webkitFullscreenElement;
+    function resize() {
+      if (!expanded) return;
+      const toolsHeight = tools.getBoundingClientRect().height + 16;
+      stage.style.setProperty("--arcade-tools-height", `${toolsHeight}px`);
+      let reserved = toolsHeight;
+      for (const item of stage.querySelectorAll(
+        ".toolbar, .instruments, .touch, .touch-controls",
+      ))
+        reserved += item.getBoundingClientRect().height + 12;
+      stage.style.setProperty(
+        "--arcade-canvas-width",
+        `${Math.max(1, Math.min(window.innerWidth, (window.innerHeight - reserved) * ratio))}px`,
+      );
+      stage.style.setProperty("--arcade-aspect", String(ratio));
+    }
+    // Outside full screen, size the stage so the whole game fits the window:
+    // narrower on short screens (laptops, phones in landscape), wider than the
+    // page column on large monitors. The stage keeps its own aspect ratio.
+    let fitFrame = 0;
+    function fit() {
+      fitFrame = 0;
+      stage.classList.remove("arcade-fit");
+      if (expanded) return;
+      const parent = stage.parentElement;
+      const parentStyle = getComputedStyle(parent);
+      const parentWidth =
+        parent.clientWidth -
+        parseFloat(parentStyle.paddingLeft) -
+        parseFloat(parentStyle.paddingRight);
+      const viewWidth = document.documentElement.clientWidth;
+      const viewHeight = window.innerHeight;
+      const gutter = viewWidth < 700 ? 10 : 24;
+      const maxWidth = Math.max(parentWidth, viewWidth - gutter * 2);
+      const box = canvas.getBoundingClientRect();
+      if (!box.width || !box.height || !parentWidth) return;
+      const ratio = box.width / box.height;
+      // Everything stacked with the canvas inside the stage (instrument bars,
+      // borders); overlays and absolutely positioned layers do not count.
+      let extra = stage.offsetHeight - stage.clientHeight;
+      for (const child of stage.children) {
+        if (child === canvas || child === tools) continue;
+        const style = getComputedStyle(child);
+        if (style.display === "none" || /absolute|fixed/.test(style.position))
+          continue;
+        if (/overlay|menu|panel/.test(child.className)) continue;
+        extra += child.getBoundingClientRect().height;
+      }
+      // Touch controls under the stage must stay on screen with it.
+      if (touch && touch.parentNode !== stage && touch.offsetHeight)
+        extra += Math.min(
+          touch.getBoundingClientRect().height + 12,
+          viewHeight * 0.4,
+        );
+      const top = stage.getBoundingClientRect().top + window.scrollY;
+      // On short screens, let the page scroll its heading away; otherwise keep
+      // the game below the heading so it is fully visible on arrival.
+      const above = viewHeight < 560 ? 0 : Math.min(top, viewHeight * 0.35);
+      const height = viewHeight - above - 12 - extra;
+      const width = Math.round(
+        Math.max(280, Math.min(maxWidth, height * ratio)),
+      );
+      if (Math.abs(width - parentWidth) < 2) return;
+      stage.style.setProperty("--arcade-fit-width", `${width}px`);
+      stage.classList.add("arcade-fit");
+    }
+    function scheduleFit() {
+      if (!fitFrame && typeof requestAnimationFrame === "function")
+        fitFrame = requestAnimationFrame(fit);
+    }
+    function sync() {
+      stage.classList.toggle("arcade-is-fullscreen", expanded);
+      document.body.classList.toggle("arcade-fullscreen-open", expanded);
+      if (expanded && tools.parentNode !== stage) stage.append(tools);
+      if (!expanded && tools.parentNode === stage)
+        toolsParent.insertBefore(tools, toolsNext);
+      button.textContent = expanded ? "Exit full screen" : "Full screen";
+      button.setAttribute("aria-label", button.textContent);
+      button.setAttribute("aria-pressed", String(expanded));
+      if (
+        expanded &&
+        touch &&
+        matchMedia("(pointer: coarse)").matches &&
+        touch.parentNode !== stage
+      )
+        stage.append(touch);
+      if (!expanded && touch && touch.parentNode === stage)
+        touchParent.insertBefore(touch, touchNext);
+      resize();
+      scheduleFit();
+    }
+    async function leave() {
+      expanded = false;
+      sync();
+      if (nativeOwned && fullscreenElement()) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else await document.webkitExitFullscreen?.();
+        } catch {}
+      }
+      nativeOwned = false;
+      canvas.focus({ preventScroll: true });
+    }
+    async function toggle() {
+      if (expanded) {
+        await leave();
+        return;
+      }
+      // Expand immediately, even when the browser declines native fullscreen.
+      expanded = true;
+      sync();
+      requesting = true;
+      try {
+        // Fullscreen the document; the shared layout positions only the selected
+        // game over it. This avoids conflicting per-game :fullscreen styles.
+        const root = document.documentElement;
+        if (root.requestFullscreen) await root.requestFullscreen();
+        else if (root.webkitRequestFullscreen)
+          await root.webkitRequestFullscreen();
+        nativeOwned = !!fullscreenElement();
+      } catch {
+        nativeOwned = false;
+      } finally {
+        requesting = false;
+        resize();
+        canvas.focus({ preventScroll: true });
+      }
+    }
+    function nativeChanged() {
+      if (fullscreenElement()) nativeOwned = expanded;
+      else if (nativeOwned && !requesting) {
+        nativeOwned = false;
+        expanded = false;
+        sync();
+      }
+      resize();
+    }
+    button.addEventListener("click", toggle);
+    document.addEventListener("fullscreenchange", nativeChanged);
+    document.addEventListener("webkitfullscreenchange", nativeChanged);
+    window.addEventListener("resize", resize);
+    window.addEventListener("resize", scheduleFit);
+    window.addEventListener("load", scheduleFit);
+    // Menus opening, fonts loading and touch controls appearing all move the
+    // stage; refit when the page column or the stage contents change size.
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(scheduleFit);
+      observer.observe(stage.parentElement);
+      if (touch) observer.observe(touch);
+    }
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.code === "Escape" && expanded && !fullscreenElement()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          leave();
+        }
+      },
+      true,
+    );
+    sync();
+  }
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", initialize, { once: true });
+  else initialize();
+})();
+</script></body>
+</html>

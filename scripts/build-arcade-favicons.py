@@ -51,6 +51,12 @@ ICONS = {
       <path d="M43 88q21 14 42 0" fill="none" stroke="#28513f" stroke-width="5" stroke-linecap="round"/>
       <path d="M78 91q19-16 37-20" fill="none" stroke="#f28b8e" stroke-width="5" stroke-linecap="round"/>
       <circle cx="116" cy="69" r="5" fill="#f5d17b"/>'''),
+    'last-battery': ('Last Battery', '#2a2450', '''
+      <path d="M0 0h128v80H0Z" fill="#6b3f63"/><circle cx="98" cy="84" r="20" fill="#f6c47a"/>
+      <path d="M58 34a24 24 0 0 1 48 0Z" fill="#e9dcc0"/><path d="M66 34a16 24 0 0 1 32 0Z" fill="#d4743d"/>
+      <path d="M58 34l24 20 24-20" fill="none" stroke="#e9dcc0" stroke-width="2"/><rect x="77" y="52" width="10" height="13" rx="3" fill="#56653b"/>
+      <path d="M0 98h128v30H0Z" fill="#23281c"/><path d="M26 98l8-22h44l8 22Z" fill="#8d8f86"/>
+      <path d="M56 78 34 40" stroke="#41443d" stroke-width="9" stroke-linecap="round"/><circle cx="56" cy="80" r="16" fill="#6c7553"/>'''),
     'moon-patrol': ('Moon Patrol', '#171b31', '''
       <circle cx="99" cy="29" r="20" fill="#f4e0a6"/><path d="M0 99q36-22 67-7t61-9v45H0Z" fill="#626b82"/>
       <path d="M17 81h90l-12-19H39L25 73Z" fill="#eec867" stroke="#fff0b3" stroke-width="4"/>

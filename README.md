@@ -10,6 +10,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 
 - `dist/cosmic-ark/index.html`: meteor defense and planetary creature rescue.
 - `dist/atlantis/index.html`: three-cannon city defense against the Gorgon fleet.
+- `dist/last-battery/index.html`: Last Battery, an original hilltop anti-aircraft game: cut parachutes, crush landed troops and hold both sandbag walls.
 - `dist/double-dragon/index.html`: detailed street brawling, four missions and local two-player co-op.
 - `dist/scorched-earth/index.html`: sequential tank artillery, destructible mountains, weapon shopping and local multiplayer.
 - `dist/seaquest/index.html`: underwater rescue, six-diver deliveries, oxygen management, sharks, submarines and a persistent surface patrol.
@@ -134,6 +135,16 @@ The original manual and screenshot guided the rules, city layout and fixed-canno
 Run locally with `python3 -m http.server 8000 --directory dist`, then open `http://localhost:8000/atlantis/`. No build step or runtime dependencies are required.
 
 Checks: `node tests/atlantis.mjs` verifies shield priority, all cannon scores, one-shot limits, Bandit collateral, enemy descent and deathrays, last-chance interception, rebuilding and saved credits, co-op, evacuation, and physically fired first-wave wins at every difficulty. `node tests/atlantis-ui.mjs` verifies keyboard/touch/gamepad controls, pause/blur, co-op separation, center-disabled mode, results/restart and best-score storage with a mock DOM. Native Canvas gameplay, damaged-city and escape frames were visually inspected. A live browser/audio playtest remains unavailable.
+
+## Last Battery
+
+Play `/last-battery/` or choose Last Battery in the arcade. You crew a twin-barrel anti-aircraft gun on a sandbagged hill at dusk. Helicopters and transports cross the sky and drop paratroopers, and from wave 3 bombers aim at the gun. Turn with ← → (or A/D), fire with Space or ↑, and launch a flak airburst with ↓ or Shift. With a mouse the gun follows the pointer: hold the left button to fire, right button for flak. Touch screens get aim-and-fire on the sky plus on-screen buttons, and gamepads work too.
+
+Shoot a soldier's canopy and he falls, crushing anyone who has already landed beneath him (50 points each). Landed soldiers walk to the nearest sandbag wall and line up. Four on one side (five on Recruit) start a three-second breach: break the line with falling soldiers, wrecks or a bomb that misses, or the battery is overrun. Bombs that hit the gun pit cost an armor plate, and firing heats the barrels until they lock. Supply crates of armor, flak shells or coolant come from a friendly supply plane in most waves: shoot a crate or let it land by the bunker, and don't shoot the plane (−500). Each wave you hold pays a bonus. Best scores are kept per difficulty.
+
+Last Battery is an original game in the spirit of early-1980s home-computer turret defense games, with its own rules, Canvas artwork and synthesized Web Audio. The attract demo behind the menu and the carousel preview use the same seeded model and demo gunner (`autopilot` in `model.mjs`).
+
+Run `node tests/last-battery.mjs` for turning, heat and overheating, lead aiming, two-hit bombers, canopy versus body hits, crushing, wall lines and breaches, bomb damage, flak, crates and the friendly supply plane, wave bonuses, determinism and full idle and demo games. Run `node tests/last-battery-ui.mjs` for keyboard, mouse, touch and gamepad controls, pause and blur, results and per-difficulty best scores. Rebuild the cover and preview with `node scripts/render-last-battery-preview.mjs` (instructions at the top of the script).
 
 ## Zaxxon
 

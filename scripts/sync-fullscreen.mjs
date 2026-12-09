@@ -11,6 +11,7 @@ const pages = [
     "fishing-derby",
     "cosmic-ark",
     "atlantis",
+    "last-battery",
     "zaxxon",
     "demolition-derby",
     "moon-patrol",

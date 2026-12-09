@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Last Battery icon"><rect width="128" height="128" fill="#2a2450"/>
+      <path d="M0 0h128v80H0Z" fill="#6b3f63"/><circle cx="98" cy="84" r="20" fill="#f6c47a"/>
+      <path d="M58 34a24 24 0 0 1 48 0Z" fill="#e9dcc0"/><path d="M66 34a16 24 0 0 1 32 0Z" fill="#d4743d"/>
+      <path d="M58 34l24 20 24-20" fill="none" stroke="#e9dcc0" stroke-width="2"/><rect x="77" y="52" width="10" height="13" rx="3" fill="#56653b"/>
+      <path d="M0 98h128v30H0Z" fill="#23281c"/><path d="M26 98l8-22h44l8 22Z" fill="#8d8f86"/>
+      <path d="M56 78 34 40" stroke="#41443d" stroke-width="9" stroke-linecap="round"/><circle cx="56" cy="80" r="16" fill="#6c7553"/></svg>

@@ -1,0 +1,827 @@
+// Last Battery: rules and simulation. Pure, seeded and stepped at a fixed rate,
+// so tests, the attract demo and the preview renderer all share it.
+export const W = 1200,
+  H = 800,
+  GROUND = 720,
+  ROOF = 650,
+  PIVOT = { x: 600, y: 626 },
+  WALL = { left: 538, right: 662 },
+  BARREL = 58,
+  MAX_ANGLE = 1.36,
+  TURN = 2.7,
+  SHELL_SPEED = 960,
+  FLAK_SPEED = 760,
+  FLAK_FUSE = 440,
+  FLAK_RADIUS = 92,
+  FIRE_GAP = 0.11,
+  FLAK_GAP = 0.55,
+  HEAT_PER_SHOT = 13,
+  HEAT_PER_FLAK = 22,
+  COOLING = 40,
+  RESUME_HEAT = 35,
+  BREACH_TIME = 3,
+  SLOT = 13,
+  GRAVITY = 300;
+
+export const DIFFICULTY = {
+  recruit: { speed: 0.82, threshold: 5, armor: 4, open: [0.3, 0.8], drift: 44, bombError: 130, flak: 4 },
+  regular: { speed: 1, threshold: 4, armor: 3, open: [0.35, 1], drift: 50, bombError: 75, flak: 3 },
+  veteran: { speed: 1.2, threshold: 4, armor: 2, open: [0.5, 1.35], drift: 58, bombError: 35, flak: 2 },
+};
+
+export const POINTS = {
+  heli: 100,
+  plane: 150,
+  bomber: 300,
+  trooper: 25,
+  chute: 40,
+  crush: 50,
+  bomb: 50,
+  collateral: 25,
+  friendly: -500,
+};
+
+const KINDS = {
+  heli: { w: 46, h: 17, hp: 1, base: 92, perWave: 6 },
+  plane: { w: 58, h: 14, hp: 1, base: 225, perWave: 8 },
+  bomber: { w: 62, h: 15, hp: 2, base: 175, perWave: 6 },
+  // Your own side's supply plane: flies the top lane and must not be shot.
+  supply: { w: 58, h: 14, hp: 1, base: 165, perWave: 0 },
+};
+
+// The furthest a burning plane noses down as it sinks: about 17 degrees.
+export const WRECK_PITCH = 0.3;
+export const SUPPLY_Y = 42,
+  CREW_REACH = 95;
+
+export const CRATES = {
+  repair: "Armor plate restored",
+  flak: "Two flak shells loaded",
+  cool: "Coolant: no heat for 8 seconds",
+};
+
+export function rng(seed = 1) {
+  let a = seed >>> 0 || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function wavePlan(wave) {
+  const helis = Math.min(20, 4 + wave * 2),
+    planes = wave >= 2 ? Math.min(8, wave - 1) : 0,
+    bombers = wave >= 3 ? Math.min(6, Math.floor((wave - 1) / 2)) : 0;
+  return { helis, planes, bombers, gap: Math.max(0.85, 2.6 - wave * 0.16) };
+}
+
+export function createGame({ difficulty = "regular", seed = 1 } = {}) {
+  const d = DIFFICULTY[difficulty] ? difficulty : "regular";
+  const g = {
+    difficulty: d,
+    rules: DIFFICULTY[d],
+    random: rng(seed),
+    phase: "playing",
+    wave: 0,
+    score: 0,
+    time: 0,
+    clock: 0,
+    nextId: 1,
+    gun: { angle: 0, heat: 0, overheated: false, wait: 0, flakWait: 0, armor: DIFFICULTY[d].armor, flak: DIFFICULTY[d].flak, recoil: 0, flash: 0, cool: 0, hurt: 0 },
+    shells: [],
+    aircraft: [],
+    troopers: [],
+    bombs: [],
+    crates: [],
+    wrecks: [],
+    effects: [],
+    debris: [],
+    queue: [],
+    spawnIn: 1.2,
+    supplyIn: Infinity,
+    breach: null,
+    intermission: 0,
+    bonus: 0,
+    cause: null,
+    overClock: 0,
+    events: [],
+    notice: "",
+    stats: { shots: 0, hits: 0, aircraft: 0, troopers: 0, crushed: 0, landed: 0 },
+  };
+  startWave(g);
+  return g;
+}
+
+function between(g, a, b) {
+  return a + (b - a) * g.random();
+}
+
+function say(g, text) {
+  g.notice = text;
+}
+
+export function startWave(g) {
+  g.wave++;
+  const plan = wavePlan(g.wave),
+    queue = [
+      ...Array(plan.helis).fill("heli"),
+      ...Array(plan.planes).fill("plane"),
+      ...Array(plan.bombers).fill("bomber"),
+    ];
+  // Shuffle, but open each wave with a helicopter so the first threat is readable.
+  for (let i = queue.length - 1; i > 0; i--) {
+    const j = Math.floor(g.random() * (i + 1));
+    [queue[i], queue[j]] = [queue[j], queue[i]];
+  }
+  const first = queue.indexOf("heli");
+  if (first > 0) [queue[0], queue[first]] = [queue[first], queue[0]];
+  g.queue = queue;
+  g.gap = plan.gap;
+  g.spawnIn = 1.4;
+  // Most waves, a friendly supply plane flies over partway through.
+  g.supplyIn = g.random() < 0.75 ? between(g, 6, 6 + queue.length * plan.gap * 0.6) : Infinity;
+  g.phase = "playing";
+  g.events.push("wave");
+  say(g, `Wave ${g.wave}: ${plan.helis} helicopters${plan.planes ? `, ${plan.planes} transports` : ""}${plan.bombers ? `, ${plan.bombers} bombers` : ""} inbound.`);
+}
+
+export function spawnAircraft(g, kind, extra = {}) {
+  const k = KINDS[kind],
+    dir = g.random() < 0.5 ? 1 : -1,
+    speed = (k.base + g.wave * k.perWave) * g.rules.speed * between(g, 0.9, 1.12),
+    y = kind === "heli" ? [112, 166, 220][Math.floor(g.random() * 3)] : kind === "plane" ? between(g, 78, 104) : kind === "supply" ? SUPPLY_Y : 66,
+    a = {
+      id: g.nextId++,
+      kind,
+      x: dir > 0 ? -90 : W + 90,
+      y,
+      vx: dir * speed,
+      hp: k.hp,
+      w: k.w,
+      h: k.h,
+      drops: [],
+      crates: [],
+      friendly: kind === "supply",
+      bombAt: null,
+      hit: 0,
+      ...extra,
+    };
+  if (kind === "heli") {
+    const r = g.random(),
+      count = g.wave === 1 ? (r < 0.25 ? 0 : r < 0.85 ? 1 : 2) : r < 0.15 ? 0 : r < 0.6 ? 1 : r < 0.92 ? 2 : 3;
+    for (let i = 0; i < count; i++) a.drops.push(between(g, 70, W - 70));
+  }
+  if (kind === "supply") {
+    const count = g.wave >= 4 && g.random() < 0.4 ? 2 : 1,
+      start = between(g, 330, W - 330);
+    for (let i = 0; i < count; i++) a.crates.push({ x: start + i * dir * 120, kind: crateFor(g) });
+    a.crates.sort((p, q) => (p.x - q.x) * dir);
+  }
+  if (kind === "plane") {
+    const start = between(g, 140, W - 140),
+      stick = 2 + Math.floor(g.random() * (g.wave > 4 ? 3 : 2));
+    for (let i = 0; i < stick; i++) a.drops.push(start + i * dir * 34);
+  }
+  if (kind === "bomber") {
+    // Release so the bomb lands on the gun, give or take the crew's error.
+    const fall = Math.sqrt((2 * (ROOF - y - 10)) / GRAVITY);
+    a.bombAt = PIVOT.x - a.vx * fall + between(g, -1, 1) * g.rules.bombError;
+  }
+  if (extra.drops) a.drops = extra.drops;
+  a.drops.sort((p, q) => (p - q) * dir);
+  g.aircraft.push(a);
+  return a;
+}
+
+// Supplies favor what the battery is short of.
+export function crateFor(g) {
+  const gun = g.gun,
+    r = g.random();
+  if (gun.armor < g.rules.armor && r < 0.6) return "repair";
+  if (gun.flak <= 1 && r < 0.8) return "flak";
+  return ["repair", "flak", "cool"][Math.floor(g.random() * 3)];
+}
+
+export function spawnTrooper(g, x, y, vx = 0, extra = {}) {
+  const t = {
+    id: g.nextId++,
+    x,
+    y,
+    vx,
+    vy: 30,
+    state: "freefall",
+    openIn: between(g, ...g.rules.open),
+    phase: g.random() * 6,
+    walk: 0,
+    ...extra,
+  };
+  g.troopers.push(t);
+  return t;
+}
+
+export function muzzle(g) {
+  const a = g.gun.angle;
+  return { x: PIVOT.x + Math.sin(a) * BARREL, y: PIVOT.y - Math.cos(a) * BARREL };
+}
+
+export function fire(g, flak = false) {
+  const gun = g.gun;
+  if (g.phase === "over" || gun.overheated) return false;
+  if (flak ? gun.flakWait > 0 || gun.flak <= 0 : gun.wait > 0) return false;
+  const m = muzzle(g),
+    speed = flak ? FLAK_SPEED : SHELL_SPEED;
+  g.shells.push({ x: m.x, y: m.y, vx: Math.sin(gun.angle) * speed, vy: -Math.cos(gun.angle) * speed, flak, travel: 0 });
+  if (flak) {
+    gun.flak--;
+    gun.flakWait = FLAK_GAP;
+  } else {
+    g.stats.shots++;
+    gun.wait = FIRE_GAP;
+  }
+  gun.recoil = 1;
+  gun.flash = 1;
+  if (gun.cool <= 0) gun.heat += flak ? HEAT_PER_FLAK : HEAT_PER_SHOT;
+  if (gun.heat >= 100) {
+    gun.heat = 100;
+    gun.overheated = true;
+    g.events.push("overheat");
+    say(g, "Barrel overheated. Let it cool.");
+  }
+  g.events.push(flak ? "flak" : "shot");
+  return true;
+}
+
+function effect(g, kind, x, y, r = 30, life = 0.6) {
+  g.effects.push({ kind, x, y, r, t: 0, life });
+}
+
+function burst(g, x, y, n, colors, speed = 160) {
+  for (let i = 0; i < n; i++) {
+    const a = g.random() * Math.PI * 2,
+      s = speed * (0.3 + g.random());
+    g.debris.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - speed * 0.4, life: 0.6 + g.random() * 0.8, t: 0, color: colors[i % colors.length], size: 2 + g.random() * 3 });
+  }
+}
+
+function airborne(t) {
+  return t.state === "freefall" || t.state === "chute" || t.state === "plummet";
+}
+
+export function killTrooper(g, t, points = 0, cause = "trooper") {
+  if (t.dead) return;
+  t.dead = true;
+  g.score += points;
+  g.stats.troopers++;
+  if (cause === "crush" || cause === "collateral") g.stats.crushed++;
+  burst(g, t.x, t.y - 6, 6, ["#5b6b3f", "#3c4529", "#b0423a"], 90);
+}
+
+function blast(g, x, y, radius, { air = true, ground = true, points = POINTS.collateral, source = "blast" } = {}) {
+  let killed = 0;
+  for (const t of g.troopers) {
+    if (t.dead) continue;
+    const onGround = !airborne(t);
+    if ((onGround && !ground) || (!onGround && !air)) continue;
+    if (Math.hypot(t.x - x, t.y - 8 - y) <= radius) {
+      killTrooper(g, t, onGround ? points : POINTS.trooper, onGround ? "collateral" : "trooper");
+      killed++;
+    }
+  }
+  if (air) {
+    for (const a of g.aircraft) if (!a.dead && Math.hypot(a.x - x, a.y - y) <= radius + a.w * 0.4) destroyAircraft(g, a);
+    for (const b of g.bombs) if (!b.dead && Math.hypot(b.x - x, b.y - y) <= radius) shootBomb(g, b);
+    for (const c of g.crates) if (!c.dead && Math.hypot(c.x - x, c.y - y) <= radius) collectCrate(g, c);
+  }
+  if (killed && source !== "flak") g.events.push("crush");
+  return killed;
+}
+
+export function destroyAircraft(g, a) {
+  if (a.dead) return;
+  a.dead = true;
+  if (a.friendly) {
+    g.score = Math.max(0, g.score + POINTS.friendly);
+    g.events.push("friendlyFire");
+    say(g, `Friendly fire! You shot down the supply plane (${POINTS.friendly}).`);
+  } else {
+    g.score += POINTS[a.kind];
+    g.stats.aircraft++;
+  }
+  g.events.push("aircraftDown");
+  effect(g, "boom", a.x, a.y, a.kind === "heli" ? 46 : 56, 0.7);
+  burst(g, a.x, a.y, 16, ["#ffcf6b", "#f17a32", "#3b3b36", "#6f7556"], 220);
+  if (a.kind === "plane" || a.kind === "supply" || a.kind === "bomber") {
+    // A fixed-wing aircraft keeps its momentum and dives in burning, nose
+    // down along its path. It never tumbles end over end.
+    g.wrecks.push({ kind: a.kind, airframe: true, broken: false, t: 0, breakAt: between(g, 0.45, 0.85), x: a.x, y: a.y, vx: a.vx, vy: 0, rot: 0, dir: Math.sign(a.vx) });
+  } else g.wrecks.push({ kind: a.kind, x: a.x, y: a.y, vx: a.vx * 0.45, vy: -30, rot: 0, vr: (a.vx > 0 ? 1 : -1) * (1.2 + g.random() * 1.6), dir: Math.sign(a.vx) });
+}
+
+export function shootBomb(g, b) {
+  if (b.dead) return;
+  b.dead = true;
+  g.score += POINTS.bomb;
+  g.events.push("bombDown");
+  effect(g, "pop", b.x, b.y, 26, 0.4);
+}
+
+export function collectCrate(g, c) {
+  if (c.dead) return;
+  c.dead = true;
+  const gun = g.gun;
+  if (c.kind === "repair") gun.armor = Math.min(g.rules.armor, gun.armor + 1);
+  if (c.kind === "flak") gun.flak = Math.min(6, gun.flak + 2);
+  if (c.kind === "cool") {
+    gun.cool = 8;
+    gun.heat = 0;
+    gun.overheated = false;
+  }
+  g.events.push("powerup");
+  effect(g, "spark", c.x, c.y, 34, 0.5);
+  say(g, CRATES[c.kind] + ".");
+}
+
+function explodeFlak(g, s) {
+  s.dead = true;
+  g.events.push("flakBurst");
+  effect(g, "flak", s.x, s.y, FLAK_RADIUS, 2.6);
+  burst(g, s.x, s.y, 10, ["#2b2b2b", "#ffd27a", "#58534a"], 200);
+  blast(g, s.x, s.y, FLAK_RADIUS, { ground: false, source: "flak" });
+}
+
+// Shell-versus-target tests along the segment travelled this step, so fast
+// shells cannot skip over a thin parachute line.
+function segmentHits(x0, y0, x1, y1, cx, cy, rx, ry = rx) {
+  const dx = (x1 - x0) / rx,
+    dy = (y1 - y0) / ry,
+    fx = (x0 - cx) / rx,
+    fy = (y0 - cy) / ry,
+    a = dx * dx + dy * dy,
+    t = a ? Math.max(0, Math.min(1, -(fx * dx + fy * dy) / a)) : 0,
+    px = fx + dx * t,
+    py = fy + dy * t;
+  return px * px + py * py <= 1;
+}
+
+function stepShells(g, dt) {
+  for (const s of g.shells) {
+    const x0 = s.x,
+      y0 = s.y;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.travel += Math.hypot(s.vx, s.vy) * dt;
+    if (s.flak && s.travel >= FLAK_FUSE) {
+      explodeFlak(g, s);
+      continue;
+    }
+    let hit = null;
+    for (const a of g.aircraft)
+      if (!a.dead && segmentHits(x0, y0, s.x, s.y, a.x, a.y, a.w, a.h)) {
+        hit = () => {
+          a.hp--;
+          a.hit = 0.15;
+          if (a.hp <= 0) destroyAircraft(g, a);
+          else g.events.push("clang");
+        };
+        break;
+      }
+    if (!hit)
+      for (const b of g.bombs)
+        if (!b.dead && segmentHits(x0, y0, s.x, s.y, b.x, b.y, 10)) {
+          hit = () => shootBomb(g, b);
+          break;
+        }
+    if (!hit)
+      for (const c of g.crates)
+        if (!c.dead && (segmentHits(x0, y0, s.x, s.y, c.x, c.y, 15) || segmentHits(x0, y0, s.x, s.y, c.x, c.y - 30, 18, 12))) {
+          hit = () => collectCrate(g, c);
+          break;
+        }
+    if (!hit)
+      for (const t of g.troopers) {
+        if (t.dead || !airborne(t)) continue;
+        if (segmentHits(x0, y0, s.x, s.y, t.x, t.y - 1, 8, 14)) {
+          hit = () => {
+            killTrooper(g, t, POINTS.trooper);
+            g.events.push("trooperDown");
+          };
+          break;
+        }
+        if (t.state === "chute" && segmentHits(x0, y0, s.x, s.y, t.x, t.y - 42, 23, 14)) {
+          hit = () => {
+            t.state = "plummet";
+            t.vy = Math.max(t.vy, 40);
+            g.score += POINTS.chute;
+            g.events.push("chuteCut");
+            effect(g, "shred", t.x, t.y - 42, 22, 0.5);
+          };
+          break;
+        }
+      }
+    if (hit) {
+      if (s.flak) explodeFlak(g, s);
+      else {
+        s.dead = true;
+        g.stats.hits++;
+        hit();
+      }
+    } else if (s.x < -30 || s.x > W + 30 || s.y < -30) s.dead = true;
+  }
+}
+
+function stepAircraft(g, dt) {
+  for (const a of g.aircraft) {
+    if (a.dead) continue;
+    const before = a.x;
+    a.x += a.vx * dt;
+    a.hit = Math.max(0, a.hit - dt);
+    const dir = Math.sign(a.vx),
+      passed = (x) => (x - before) * dir >= 0 && (x - a.x) * dir <= 0;
+    while (a.drops.length && passed(a.drops[0])) {
+      a.drops.shift();
+      if (a.x > 20 && a.x < W - 20) {
+        spawnTrooper(g, a.x, a.y + a.h, a.vx * 0.22);
+        g.events.push("jump");
+      }
+    }
+    while (a.crates.length && passed(a.crates[0].x)) {
+      const c = a.crates.shift();
+      g.crates.push({ id: g.nextId++, kind: c.kind, x: a.x, y: a.y + a.h, vy: 40, sway: g.random() * 6 });
+      g.events.push("crateDrop");
+      say(g, "Supply drop! Shoot the crate or let it land by the bunker.");
+    }
+    if (a.bombAt !== null && passed(a.bombAt)) {
+      a.bombAt = null;
+      g.bombs.push({ x: a.x, y: a.y + a.h, vx: a.vx, vy: 0 });
+      g.events.push("bombAway");
+    }
+    if (a.x < -140 || a.x > W + 140) a.gone = true;
+  }
+}
+
+function landTrooper(g, t) {
+  const roof = Math.abs(t.x - PIVOT.x) < WALL.right - PIVOT.x;
+  if (t.state === "chute") {
+    t.state = "ground";
+    t.y = GROUND;
+    t.vx = 0;
+    if (roof) t.x = t.x < PIVOT.x ? WALL.left - 4 : WALL.right + 4;
+    g.stats.landed++;
+    g.events.push("land");
+    return;
+  }
+  // Without a canopy the fall is fatal and takes out anyone underneath.
+  t.y = roof ? ROOF : GROUND;
+  killTrooper(g, t, 0, "fall");
+  g.events.push("splat");
+  let crushed = 0;
+  if (!roof)
+    for (const o of g.troopers)
+      if (!o.dead && !airborne(o) && Math.abs(o.x - t.x) < 18) {
+        killTrooper(g, o, POINTS.crush, "crush");
+        crushed++;
+      }
+  if (crushed) {
+    g.events.push("crush");
+    say(g, crushed > 1 ? `${crushed} soldiers flattened.` : "A falling soldier flattened one below.");
+  }
+}
+
+function stepTroopers(g, dt) {
+  for (const t of g.troopers) {
+    if (t.dead) continue;
+    t.phase += dt;
+    if (t.state === "freefall") {
+      t.vy = Math.min(320, t.vy + 420 * dt);
+      t.vx *= Math.exp(-1.5 * dt);
+      t.openIn -= dt;
+      if (t.openIn <= 0) {
+        t.state = "chute";
+        g.events.push("chuteOpen");
+      }
+    } else if (t.state === "chute") {
+      t.vy += (g.rules.drift - t.vy) * Math.min(1, 3.2 * dt);
+      t.vx = Math.sin(t.phase * 1.3) * 14;
+    } else if (t.state === "plummet") {
+      t.vy = Math.min(420, t.vy + 520 * dt);
+      t.vx *= Math.exp(-dt);
+    }
+    if (airborne(t)) {
+      t.x = Math.max(12, Math.min(W - 12, t.x + t.vx * dt));
+      t.y += t.vy * dt;
+      const floor = Math.abs(t.x - PIVOT.x) < WALL.right - PIVOT.x ? ROOF : GROUND;
+      if (t.y >= floor) landTrooper(g, t);
+    }
+  }
+  // Landed soldiers walk to the sandbags and line up shoulder to shoulder.
+  for (const side of ["left", "right"]) {
+    const sign = side === "left" ? -1 : 1,
+      wall = WALL[side],
+      line = g.troopers
+        .filter((t) => !t.dead && !airborne(t) && (t.x < PIVOT.x) === (side === "left"))
+        .sort((p, q) => Math.abs(p.x - wall) - Math.abs(q.x - wall));
+    line.forEach((t, i) => {
+      const target = wall + sign * (8 + i * SLOT),
+        gap = target - t.x,
+        step = 26 * dt;
+      t.side = side;
+      t.slot = i;
+      if (Math.abs(gap) <= step) {
+        t.x = target;
+        if (t.state !== "wall") t.state = "wall";
+      } else {
+        t.x += Math.sign(gap) * step;
+        t.walk += dt;
+        t.state = Math.abs(gap) > 3 ? "ground" : "wall";
+      }
+    });
+  }
+}
+
+export function pressure(g, side) {
+  let n = 0;
+  const line = g.troopers.filter((t) => !t.dead && t.state === "wall" && t.side === side).sort((p, q) => p.slot - q.slot);
+  for (const t of line) if (t.slot === n) n++;
+  return n;
+}
+
+function stepBreach(g, dt) {
+  const need = g.rules.threshold,
+    left = pressure(g, "left"),
+    right = pressure(g, "right");
+  if (g.breach) {
+    if ((g.breach.side === "left" ? left : right) < need) {
+      g.breach = null;
+      g.events.push("breachStopped");
+      say(g, "Breach stopped. The sandbags hold.");
+      return;
+    }
+    g.breach.time -= dt;
+    if (g.breach.time <= 0) {
+      gameOver(g, "overrun");
+    }
+    return;
+  }
+  const side = left >= need ? "left" : right >= need ? "right" : null;
+  if (side) {
+    g.breach = { side, time: BREACH_TIME };
+    g.events.push("alarm");
+    say(g, `${side === "left" ? "Left" : "Right"} wall breached! Thin them out with falling soldiers, wrecks or bombs.`);
+  }
+}
+
+function stepFalling(g, dt) {
+  for (const b of g.bombs) {
+    if (b.dead) continue;
+    b.vy += GRAVITY * dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    const onRoof = Math.abs(b.x - PIVOT.x) < 70;
+    if (b.y >= (onRoof ? ROOF : GROUND)) {
+      b.dead = true;
+      effect(g, "boom", b.x, b.y - 6, 62, 0.75);
+      burst(g, b.x, b.y, 14, ["#6d5a3d", "#ffcf6b", "#3a352d"], 200);
+      if (onRoof) {
+        g.gun.armor--;
+        g.gun.hurt = 1;
+        g.events.push("gunHit");
+        blast(g, PIVOT.x, GROUND, 86, { air: false });
+        if (g.gun.armor <= 0) gameOver(g, "destroyed");
+        else say(g, `Direct hit! ${g.gun.armor} armor plate${g.gun.armor === 1 ? "" : "s"} left.`);
+      } else {
+        g.events.push("bombGround");
+        blast(g, b.x, GROUND, 58, { air: false });
+      }
+    }
+  }
+  for (const c of g.crates) {
+    if (c.dead) continue;
+    c.sway += dt;
+    c.y += 46 * dt;
+    c.x += Math.sin(c.sway * 1.4) * 10 * dt;
+    const roof = Math.abs(c.x - PIVOT.x) < WALL.right - PIVOT.x;
+    if (c.y >= (roof ? ROOF : GROUND) - 10) {
+      // The crew fetch anything that lands close to the bunker.
+      if (Math.abs(c.x - PIVOT.x) <= CREW_REACH) collectCrate(g, c);
+      else {
+        c.dead = true;
+        effect(g, "puff", c.x, GROUND - 6, 18, 0.5);
+      }
+    }
+  }
+  for (const w of g.wrecks) {
+    if (w.dead) continue;
+    if (w.airframe) {
+      w.t += dt;
+      // It carries all its momentum: only light drag on its airspeed. The
+      // damaged wing still gives some lift, so instead of dropping like a
+      // stone it sinks ever faster along a long curve, nose easing down.
+      w.vx *= Math.exp(-0.04 * dt);
+      w.vy = Math.min(w.vy + 110 * dt, 320);
+      w.rot += (w.dir * WRECK_PITCH - w.rot) * Math.min(1, dt * 0.9);
+      if (w.kind === "plane" && !w.broken && w.t >= w.breakAt) {
+        // The enemy transport's fuel tank goes: a burst of debris and a second fire.
+        w.broken = true;
+        g.events.push("breakup");
+        effect(g, "boom", w.x, w.y, 28, 0.5);
+        burst(g, w.x, w.y, 14, ["#5f6956", "#3f473a", "#ffcf6b", "#2a2a27"], 180);
+      }
+      if (g.random() < dt * 45) g.effects.push({ kind: "fire", x: w.x + (g.random() - 0.5) * 16, y: w.y + (g.random() - 0.5) * 10, r: 5 + g.random() * 5, t: 0, life: 0.35 });
+      if (g.random() < dt * 30) g.effects.push({ kind: "smoke", x: w.x, y: w.y, r: 9 + g.random() * 7, t: 0, life: 1.4 });
+    } else {
+      w.vy += 360 * dt;
+      w.rot += w.vr * dt;
+      if (g.random() < dt * 16) g.effects.push({ kind: "smoke", x: w.x, y: w.y, r: 7 + g.random() * 6, t: 0, life: 0.9 });
+    }
+    w.x += w.vx * dt;
+    w.y += w.vy * dt;
+    const onRoof = Math.abs(w.x - PIVOT.x) < 66;
+    if (w.y >= (onRoof ? ROOF - 4 : GROUND - 6) || w.x < -80 || w.x > W + 80) {
+      w.dead = true;
+      if (w.x > -40 && w.x < W + 40) {
+        effect(g, "boom", w.x, Math.min(w.y, GROUND - 8), w.airframe ? 72 : 48, w.airframe ? 0.95 : 0.7);
+        g.events.push("crash");
+        if (w.airframe) {
+          burst(g, w.x, Math.min(w.y, GROUND - 8), 20, ["#ffcf6b", "#f17a32", "#3f473a", "#2a2a27"], 260);
+          // Wreckage keeps burning where it hits.
+          g.effects.push({ kind: "burn", x: w.x, y: onRoof ? ROOF : GROUND, r: 34, t: 0, life: 3.2 });
+        }
+        if (!onRoof) {
+          const n = blast(g, w.x, GROUND, w.airframe ? 56 : 44, { air: false, points: POINTS.crush });
+          if (n) say(g, `The wreck took ${n} soldier${n > 1 ? "s" : ""} with it.`);
+        }
+      }
+    }
+  }
+}
+
+function stepEffects(g, dt) {
+  for (const e of g.effects) e.t += dt;
+  for (const p of g.debris) {
+    p.t += dt;
+    p.vy += 380 * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (p.y > GROUND) {
+      p.y = GROUND;
+      p.vy *= -0.25;
+      p.vx *= 0.6;
+    }
+  }
+  g.effects = g.effects.filter((e) => e.t < e.life);
+  g.debris = g.debris.filter((p) => p.t < p.life);
+}
+
+function gameOver(g, cause) {
+  if (g.phase === "over") return;
+  g.phase = "over";
+  g.cause = cause;
+  g.breach = null;
+  g.overClock = 0;
+  g.gun.flash = 0;
+  g.events.push("over");
+  effect(g, "boom", PIVOT.x, PIVOT.y, 110, 1.4);
+  burst(g, PIVOT.x, PIVOT.y, 40, ["#ffcf6b", "#f17a32", "#4a4d42", "#7a7c70"], 300);
+  say(g, cause === "overrun" ? "The battery was overrun." : "The battery took one bomb too many.");
+}
+
+function skyClear(g) {
+  return (
+    !g.queue.length &&
+    !g.aircraft.length &&
+    !g.bombs.length &&
+    !g.crates.length &&
+    !g.wrecks.length &&
+    !g.troopers.some((t) => !t.dead && airborne(t))
+  );
+}
+
+export function step(g, input = {}, dt = 1 / 120) {
+  g.events = [];
+  g.time += dt;
+  if (g.phase === "over") {
+    g.overClock += dt;
+    stepFalling(g, dt);
+    stepEffects(g, dt);
+    return g;
+  }
+  g.clock += dt;
+  const gun = g.gun;
+  // Aim: an absolute angle (mouse, touch) or a turn rate (keys, stick).
+  let turn = Math.max(-1, Math.min(1, input.turn || 0));
+  if (Number.isFinite(input.aim)) {
+    const want = Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, input.aim)),
+      diff = want - gun.angle,
+      most = TURN * 1.5 * dt;
+    gun.angle += Math.max(-most, Math.min(most, diff));
+  } else gun.angle += turn * TURN * dt;
+  gun.angle = Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, gun.angle));
+  gun.wait = Math.max(0, gun.wait - dt);
+  gun.flakWait = Math.max(0, gun.flakWait - dt);
+  gun.cool = Math.max(0, gun.cool - dt);
+  gun.recoil = Math.max(0, gun.recoil - dt * 9);
+  gun.flash = Math.max(0, gun.flash - dt * 14);
+  gun.hurt = Math.max(0, gun.hurt - dt * 1.5);
+  gun.heat = Math.max(0, gun.heat - COOLING * dt * (gun.overheated ? 0.8 : 1));
+  if (gun.overheated && gun.heat <= RESUME_HEAT) {
+    gun.overheated = false;
+    g.events.push("cooled");
+    say(g, "Barrel cool. Fire at will.");
+  }
+  if (input.flak) fire(g, true);
+  else if (input.fire) fire(g);
+
+  if (g.phase === "playing") {
+    g.spawnIn -= dt;
+    if (g.queue.length && g.spawnIn <= 0) {
+      spawnAircraft(g, g.queue.shift());
+      g.spawnIn = g.gap * between(g, 0.7, 1.25);
+    }
+    g.supplyIn -= dt;
+    if (g.supplyIn <= 0) {
+      g.supplyIn = Infinity;
+      spawnAircraft(g, "supply");
+      g.events.push("supplyInbound");
+      say(g, "Friendly supply plane overhead. Hold your fire.");
+    }
+  }
+  stepShells(g, dt);
+  stepAircraft(g, dt);
+  stepTroopers(g, dt);
+  stepFalling(g, dt);
+  stepEffects(g, dt);
+  if (g.phase !== "over") stepBreach(g, dt);
+
+  g.shells = g.shells.filter((s) => !s.dead);
+  g.aircraft = g.aircraft.filter((a) => !a.dead && !a.gone);
+  g.troopers = g.troopers.filter((t) => !t.dead);
+  g.bombs = g.bombs.filter((b) => !b.dead);
+  g.crates = g.crates.filter((c) => !c.dead);
+  g.wrecks = g.wrecks.filter((w) => !w.dead);
+  if (g.phase === "over") return g;
+
+  if (g.phase === "playing" && skyClear(g)) {
+    g.phase = "intermission";
+    g.intermission = 3.5;
+    g.bonus = 250 * g.wave + 100 * gun.armor;
+    g.score += g.bonus;
+    g.events.push("waveClear");
+    say(g, `Wave ${g.wave} held. Bonus ${g.bonus.toLocaleString("en-US")}.`);
+  } else if (g.phase === "intermission") {
+    g.intermission -= dt;
+    if (g.intermission <= 0) startWave(g);
+  }
+  return g;
+}
+
+// Where to aim to meet a target moving at a constant velocity.
+export function leadAngle(g, x, y, vx = 0, vy = 0, speed = SHELL_SPEED) {
+  let t = 0;
+  for (let i = 0; i < 4; i++) {
+    const px = x + vx * t,
+      py = y + vy * t;
+    t = Math.max(0, Math.hypot(px - PIVOT.x, py - PIVOT.y) - BARREL) / speed;
+  }
+  return Math.atan2(x + vx * t - PIVOT.x, PIVOT.y - (y + vy * t));
+}
+
+// A gunner for the attract demo and the preview: shoot chutes over crowded
+// ground, otherwise whatever threatens the gun most. Below full skill it lets
+// aircraft drop their soldiers first, aims loosely and pauses between bursts.
+export function autopilot(g, skill = 1) {
+  const gun = g.gun;
+  let best = null,
+    score = -Infinity;
+  const consider = (x, y, vx, vy, value) => {
+    if (y > PIVOT.y - 90 || x < 0 || x > W) return;
+    const angle = leadAngle(g, x, y, vx, vy);
+    if (Math.abs(angle) > MAX_ANGLE) return;
+    const v = value - Math.abs(angle - gun.angle) * 40;
+    if (v > score) {
+      score = v;
+      best = angle;
+    }
+  };
+  for (const b of g.bombs) consider(b.x, b.y, b.vx, b.vy + 60, 400);
+  for (const t of g.troopers) {
+    if (t.state === "chute") {
+      const below = g.troopers.some((o) => !airborne(o) && Math.abs(o.x - t.x) < 18);
+      consider(t.x, t.y - 42, t.vx, t.vy, below ? 260 : 120 + t.y / 6);
+    } else if (t.state === "freefall") consider(t.x, t.y, t.vx, t.vy + 40, 90);
+  }
+  for (const a of g.aircraft) {
+    if (a.friendly) continue;
+    if (skill < 1 && a.drops.length && a.kind !== "bomber") continue;
+    const value = a.kind === "bomber" ? 300 : a.drops.length ? 180 + a.drops.length * 20 : 60;
+    consider(a.x, a.y, a.vx, 0, value);
+  }
+  for (const c of g.crates) consider(c.x, c.y, 0, 46, 150);
+  if (best === null) return { aim: Math.sin(g.time * 0.6) * 0.5, fire: false };
+  const aim = best + Math.sin(g.time * 2.3) * 0.05 * (1 - skill),
+    close = Math.abs(aim - gun.angle) < 0.035,
+    resting = skill < 1 && g.time % 2 > 2 * skill;
+  return { aim, fire: close && !resting && gun.heat < 82 };
+}
