@@ -39,12 +39,22 @@ function clear() {
   pointerFire = pointerFlak = tapFire = tapFlak = false;
   for (const b of buttons) b.classList.remove("pressed");
 }
+// The view: normally the 3:2 battlefield. In immersive full screen the
+// canvas fills the screen, and the view widens (or heightens) to the screen's
+// shape so the game shows more of the world instead of leaving bars.
+let view = { w: W, h: H };
 function resize() {
   const d = Math.min(window.devicePixelRatio || 1, 2),
-    w = canvas.clientWidth || W;
+    w = canvas.clientWidth || W,
+    h = canvas.clientHeight || (w * H) / W,
+    stage = $("stage"),
+    immersive = !!stage?.classList?.contains("arcade-is-fullscreen") && stage.dataset?.arcadeImmersive !== undefined,
+    aspect = immersive && h > 0 ? w / h : W / H;
+  view = { w: Math.max(W, H * aspect), h: Math.max(H, W / aspect) };
   canvas.width = Math.round(w * d);
-  canvas.height = Math.round(((w * H) / W) * d);
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  canvas.height = Math.round((w / aspect) * d);
+  const k = canvas.width / view.w;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
 }
 new ResizeObserver(resize).observe(canvas);
 resize();
@@ -164,14 +174,16 @@ $("restart").addEventListener("click", () => {
 });
 $("pause").addEventListener("click", pause);
 $("difficulty").addEventListener("change", loadBest);
-$("sound").addEventListener("click", () => {
+$("sound").addEventListener("click", toggleSound);
+// M toggles sound too, for full screen, where the buttons are hidden.
+function toggleSound() {
   audio.enabled = !audio.enabled;
   $("sound").textContent = audio.enabled ? "Sound on" : "Sound off";
   $("sound").setAttribute("aria-pressed", String(audio.enabled));
   if (audio.enabled) audio.unlock();
   else audio.pause();
   canvas.focus();
-});
+}
 
 // Tracers: T, the gamepad's top face button, or the Tracer button.
 function toggleTracers() {
@@ -190,6 +202,11 @@ window.addEventListener("keydown", (e) => {
   if (e.target?.tagName === "SELECT") return;
   if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) {
     pause();
+    return;
+  }
+  if (e.code === "KeyM" && !e.repeat) {
+    e.preventDefault();
+    toggleSound();
     return;
   }
   if (e.code === "KeyT" && started) {
@@ -223,8 +240,8 @@ document.addEventListener("visibilitychange", () => {
 function pointAt(e) {
   const box = canvas.getBoundingClientRect?.();
   if (!box?.width) return;
-  const x = ((e.clientX - box.left) / box.width) * W,
-    y = ((e.clientY - box.top) / box.height) * H;
+  const x = ((e.clientX - box.left) / box.width) * view.w - (view.w - W) / 2,
+    y = ((e.clientY - box.top) / box.height) * view.h - (view.h - H);
   aim = Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, Math.atan2(x - PIVOT.x, Math.max(4, PIVOT.y - y))));
 }
 canvas.addEventListener("pointermove", (e) => {
@@ -313,6 +330,9 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05) || 0;
   last = now;
   acc += dt;
+  // Aircraft enter and leave beyond whatever the view shows.
+  g.pad = (view.w - W) / 2;
+  g.padTop = view.h - H;
   while (acc >= DT) {
     if (started && !paused) {
       if (laserTest && !g.gun.laser && g.phase !== "over") {
@@ -334,7 +354,7 @@ function frame(now) {
     acc -= DT;
   }
   audio.update(g, started && !paused);
-  render(ctx, g, { hud: started });
+  render(ctx, g, { hud: started, view });
   if (started && g.notice !== lastNotice) {
     lastNotice = g.notice;
     $("status").textContent = g.notice;

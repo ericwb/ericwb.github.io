@@ -26,6 +26,17 @@
   justify-content: center;
   overflow: hidden;
 }
+/* Immersive full screen: no buttons, no space kept for them, and the canvas
+   fills the whole screen (the game widens its view to match). */
+[data-arcade-fullscreen][data-arcade-immersive].arcade-is-fullscreen {
+  padding: 0 !important;
+}
+[data-arcade-fullscreen][data-arcade-immersive].arcade-is-fullscreen > canvas {
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+}
 [data-arcade-fullscreen].arcade-is-fullscreen > canvas {
   flex: none;
   width: var(--arcade-canvas-width) !important;

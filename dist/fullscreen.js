@@ -13,6 +13,10 @@
     const ratio =
       Number.isFinite(originalRatio) && originalRatio > 0 ? originalRatio : 1.5;
     stage.dataset.arcadeFullscreen = "";
+    // A game can ask for an immersive full screen (data-arcade-immersive on
+    // its stage): no buttons over it and no space kept for them, so the game
+    // fills the screen. Its keys (Esc to leave, and its own) still work.
+    const immersive = stage.dataset.arcadeImmersive !== undefined;
     const tools = button.closest(".arcade-game-tools");
     const toolsParent = tools.parentNode,
       toolsNext = tools.nextSibling;
@@ -26,7 +30,9 @@
       document.fullscreenElement || document.webkitFullscreenElement;
     function resize() {
       if (!expanded) return;
-      const toolsHeight = tools.getBoundingClientRect().height + 16;
+      const toolsHeight = immersive
+        ? 0
+        : tools.getBoundingClientRect().height + 16;
       stage.style.setProperty("--arcade-tools-height", `${toolsHeight}px`);
       let reserved = toolsHeight;
       for (const item of stage.querySelectorAll(
@@ -96,7 +102,8 @@
     function sync() {
       stage.classList.toggle("arcade-is-fullscreen", expanded);
       document.body.classList.toggle("arcade-fullscreen-open", expanded);
-      if (expanded && tools.parentNode !== stage) stage.append(tools);
+      if (expanded && !immersive && tools.parentNode !== stage)
+        stage.append(tools);
       if (!expanded && tools.parentNode === stage)
         toolsParent.insertBefore(tools, toolsNext);
       button.textContent = expanded ? "Exit full screen" : "Full screen";

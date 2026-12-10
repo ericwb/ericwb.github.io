@@ -17,6 +17,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css?v=3d-rework">
 
+
 <style id="arcade-screen-styles">
 #fullscreen {
   display: inline-block !important;
@@ -45,6 +46,17 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+/* Immersive full screen: no buttons, no space kept for them, and the canvas
+   fills the whole screen (the game widens its view to match). */
+[data-arcade-fullscreen][data-arcade-immersive].arcade-is-fullscreen {
+  padding: 0 !important;
+}
+[data-arcade-fullscreen][data-arcade-immersive].arcade-is-fullscreen > canvas {
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
 }
 [data-arcade-fullscreen].arcade-is-fullscreen > canvas {
   flex: none;
@@ -222,8 +234,7 @@
   overscroll-behavior: contain;
   align-items: safe center;
 }
-</style>
-</head>
+</style></head>
 <body>
   <header class="arcade-header">
     <a class="arcade-home" href="../">← LITTLE ARCADE</a>
@@ -261,6 +272,7 @@
   </main>
   <script type="module" src="game.mjs?v=cheek-intakes"></script>
 
+
 <script id="arcade-screen-controls">
 (() => {
   function initialize() {
@@ -277,6 +289,10 @@
     const ratio =
       Number.isFinite(originalRatio) && originalRatio > 0 ? originalRatio : 1.5;
     stage.dataset.arcadeFullscreen = "";
+    // A game can ask for an immersive full screen (data-arcade-immersive on
+    // its stage): no buttons over it and no space kept for them, so the game
+    // fills the screen. Its keys (Esc to leave, and its own) still work.
+    const immersive = stage.dataset.arcadeImmersive !== undefined;
     const tools = button.closest(".arcade-game-tools");
     const toolsParent = tools.parentNode,
       toolsNext = tools.nextSibling;
@@ -290,7 +306,9 @@
       document.fullscreenElement || document.webkitFullscreenElement;
     function resize() {
       if (!expanded) return;
-      const toolsHeight = tools.getBoundingClientRect().height + 16;
+      const toolsHeight = immersive
+        ? 0
+        : tools.getBoundingClientRect().height + 16;
       stage.style.setProperty("--arcade-tools-height", `${toolsHeight}px`);
       let reserved = toolsHeight;
       for (const item of stage.querySelectorAll(
@@ -360,7 +378,8 @@
     function sync() {
       stage.classList.toggle("arcade-is-fullscreen", expanded);
       document.body.classList.toggle("arcade-fullscreen-open", expanded);
-      if (expanded && tools.parentNode !== stage) stage.append(tools);
+      if (expanded && !immersive && tools.parentNode !== stage)
+        stage.append(tools);
       if (!expanded && tools.parentNode === stage)
         toolsParent.insertBefore(tools, toolsNext);
       button.textContent = expanded ? "Exit full screen" : "Full screen";
@@ -454,6 +473,5 @@
     document.addEventListener("DOMContentLoaded", initialize, { once: true });
   else initialize();
 })();
-</script>
-</body>
+</script></body>
 </html>

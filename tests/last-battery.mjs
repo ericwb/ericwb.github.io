@@ -754,7 +754,8 @@ for (const kind of ["plane", "supply", "bomber"]) {
         wave = g.wave;
         starts.push(g.time);
         if (g.nightWave) nightWaves.push(wave);
-        if (g.nightWave) assert.match(g.notice, /at night/);
+        if (g.nightWave) assert.match(g.notice, /at night.*Press T for tracers/, "a night wave recommends tracers");
+        else assert.doesNotMatch(g.notice, /tracers/);
       }
       if (g.dark === 1 && !wasDark) nightfalls.push(g.time);
       if (nightfalls.length && g.dark === 0) dawn = true;
@@ -768,6 +769,15 @@ for (const kind of ["plane", "supply", "bomber"]) {
     assert(nightWaves.length >= 1 && nightWaves[0] >= 4 && nightWaves[0] <= 7, `seed ${seed}: first night wave is wave ${nightWaves[0]}`);
     if (g.time > nightfalls[0] + SKY.night + SKY.dawn + 5) assert(dawn, `seed ${seed}: day comes back`);
   }
+}
+
+// With tracers already on, a night wave does not suggest them.
+{
+  const g = quiet();
+  setTracers(g, true);
+  g.sky = NIGHTFALL + 10;
+  startWave(g);
+  assert(g.nightWave && /at night/.test(g.notice) && !/Press T/.test(g.notice), "no tracer tip when they are on");
 }
 
 // Medals: each is awarded once a battle and shown in turn.

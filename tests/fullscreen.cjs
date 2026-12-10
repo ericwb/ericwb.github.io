@@ -7,6 +7,7 @@ function environment({
   reject = false,
   coarse = false,
   loading = false,
+  immersive = false,
 } = {}) {
   const events = {},
     winEvents = {};
@@ -50,6 +51,7 @@ function environment({
     header = node(),
     root = node();
   canvas.getAttribute = (k) => (k === "width" ? "1200" : "800");
+  if (immersive) stage.dataset.arcadeImmersive = "";
   touch.parentNode = parent;
   touch.nextSibling = null;
   tools.parentNode = header;
@@ -131,6 +133,18 @@ function environment({
   };
 }
 (async () => {
+  // Immersive: the buttons stay out of the game and no room is kept for
+  // them, so the canvas takes the whole height of the screen.
+  {
+    const im = environment({ native: true, immersive: true });
+    await im.button.handlers.click();
+    assert(im.stage.classList.contains("arcade-is-fullscreen"));
+    assert.equal(im.tools.parentNode, im.header, "immersive: the buttons are not brought over the game");
+    assert.equal(im.stage.style["--arcade-tools-height"], "0px");
+    assert.equal(im.stage.style["--arcade-canvas-width"], "1350px", "immersive: 900 px tall at 3:2 is 1350 px wide");
+    await im.doc.exitFullscreen();
+    assert(!im.stage.classList.contains("arcade-is-fullscreen"), "leaving native full screen restores the page");
+  }
   let e = environment({ native: true, coarse: true });
   await e.button.handlers.click();
   assert.equal(e.doc.fullscreenElement, e.root);

@@ -40,6 +40,17 @@
   justify-content: center;
   overflow: hidden;
 }
+/* Immersive full screen: no buttons, no space kept for them, and the canvas
+   fills the whole screen (the game widens its view to match). */
+[data-arcade-fullscreen][data-arcade-immersive].arcade-is-fullscreen {
+  padding: 0 !important;
+}
+[data-arcade-fullscreen][data-arcade-immersive].arcade-is-fullscreen > canvas {
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+}
 [data-arcade-fullscreen].arcade-is-fullscreen > canvas {
   flex: none;
   width: var(--arcade-canvas-width) !important;
@@ -220,7 +231,7 @@
   <body>
     <header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Last Battery</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="true" type="button">Sound on</button><button id="pause" type="button" disabled>Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header>
     <main>
-      <div class="stage" id="stage">
+      <div class="stage" id="stage" data-arcade-immersive>
         <canvas
           id="game"
           width="1200"
@@ -254,7 +265,7 @@
             <button id="start" class="primary">Man the gun ↗</button><button id="restart" hidden>New battle</button>
             <p id="best" class="hint"></p>
             <div id="medals" class="medals" aria-label="Medals"><p id="medal-count" class="medal-count"></p><div id="medal-case" class="medal-case"></div></div>
-            <p id="controls-hint" class="hint">← → or A D: turn · Space / ↑: fire · ↓ / Shift: flak · Mouse: aim, click to fire, right-click flak · T: tracers · P: pause</p>
+            <p id="controls-hint" class="hint">← → or A D: turn · Space / ↑: fire · ↓ / Shift: flak · Mouse: aim, click to fire, right-click flak · T: tracers · P: pause · M: sound</p>
           </div>
         </section>
       </div>
@@ -298,6 +309,10 @@
     const ratio =
       Number.isFinite(originalRatio) && originalRatio > 0 ? originalRatio : 1.5;
     stage.dataset.arcadeFullscreen = "";
+    // A game can ask for an immersive full screen (data-arcade-immersive on
+    // its stage): no buttons over it and no space kept for them, so the game
+    // fills the screen. Its keys (Esc to leave, and its own) still work.
+    const immersive = stage.dataset.arcadeImmersive !== undefined;
     const tools = button.closest(".arcade-game-tools");
     const toolsParent = tools.parentNode,
       toolsNext = tools.nextSibling;
@@ -311,7 +326,9 @@
       document.fullscreenElement || document.webkitFullscreenElement;
     function resize() {
       if (!expanded) return;
-      const toolsHeight = tools.getBoundingClientRect().height + 16;
+      const toolsHeight = immersive
+        ? 0
+        : tools.getBoundingClientRect().height + 16;
       stage.style.setProperty("--arcade-tools-height", `${toolsHeight}px`);
       let reserved = toolsHeight;
       for (const item of stage.querySelectorAll(
@@ -381,7 +398,8 @@
     function sync() {
       stage.classList.toggle("arcade-is-fullscreen", expanded);
       document.body.classList.toggle("arcade-fullscreen-open", expanded);
-      if (expanded && tools.parentNode !== stage) stage.append(tools);
+      if (expanded && !immersive && tools.parentNode !== stage)
+        stage.append(tools);
       if (!expanded && tools.parentNode === stage)
         toolsParent.insertBefore(tools, toolsNext);
       button.textContent = expanded ? "Exit full screen" : "Full screen";

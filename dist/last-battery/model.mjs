@@ -48,12 +48,16 @@ export const POINTS = {
   friendly: -500,
 };
 
+// Aircraft are drawn to one scale: a light helicopter about two thirds the
+// length of a twin-engine transport, the bomber a little bigger again. Hit
+// boxes (half-width w, half-height h) match the drawings at that scale.
+export const SPRITE_SCALE = { heli: 0.85, plane: 1.3, supply: 1.3, bomber: 1.35 };
 const KINDS = {
-  heli: { w: 46, h: 17, hp: 1, base: 92, perWave: 6 },
-  plane: { w: 58, h: 14, hp: 1, base: 225, perWave: 8 },
-  bomber: { w: 62, h: 15, hp: 2, base: 175, perWave: 6 },
+  heli: { w: 39, h: 15, hp: 1, base: 92, perWave: 6 },
+  plane: { w: 75, h: 18, hp: 1, base: 225, perWave: 8 },
+  bomber: { w: 84, h: 20, hp: 2, base: 175, perWave: 6 },
   // Your own side's supply plane: flies the top lane and must not be shot.
-  supply: { w: 58, h: 14, hp: 1, base: 165, perWave: 0 },
+  supply: { w: 75, h: 18, hp: 1, base: 165, perWave: 0 },
 };
 
 // The furthest a burning plane noses down as it sinks: about 17 degrees.
@@ -233,6 +237,11 @@ export function createGame({ difficulty = "regular", seed = 1, owned = [] } = {}
     skyGo: false,
     nightWave: false,
     dark: 0,
+    // Extra width shown beyond each side of the battlefield (a wide full
+    // screen). Aircraft enter and leave beyond it, so none pop in or out of
+    // view. Set by the page; 0 in a normal window.
+    pad: 0,
+    padTop: 0,
   };
   startWave(g);
   return g;
@@ -269,8 +278,11 @@ export function startWave(g) {
   g.supplyIn = g.random() < 0.75 ? between(g, 6, 6 + queue.length * plan.gap * 0.6) : Infinity;
   g.phase = "playing";
   alignSky(g);
+  g.waveAt = g.time;
   g.events.push("wave");
-  say(g, `Wave ${g.wave}${g.nightWave ? ", at night" : ""}: ${plan.helis} helicopters${plan.planes ? `, ${plan.planes} transports` : ""}${plan.bombers ? `, ${plan.bombers} bombers` : ""} inbound.`);
+  // A wave that opens in the dark comes with a nudge to load tracers.
+  const tip = g.nightWave && !g.gun.tracers ? " Press T for tracers." : "";
+  say(g, `Wave ${g.wave}${g.nightWave ? ", at night" : ""}: ${plan.helis} helicopters${plan.planes ? `, ${plan.planes} transports` : ""}${plan.bombers ? `, ${plan.bombers} bombers` : ""} inbound.${tip}`);
 }
 
 export function spawnAircraft(g, kind, extra = {}) {
@@ -281,7 +293,7 @@ export function spawnAircraft(g, kind, extra = {}) {
     a = {
       id: g.nextId++,
       kind,
-      x: dir > 0 ? -90 : W + 90,
+      x: dir > 0 ? -90 - (g.pad ?? 0) : W + 90 + (g.pad ?? 0),
       y,
       vx: dir * speed,
       hp: k.hp,
@@ -699,7 +711,7 @@ function stepShells(g, dt) {
         }
         hit();
       }
-    } else if (s.x < -30 || s.x > W + 30 || s.y < -30) s.dead = true;
+    } else if (s.x < -30 - g.pad || s.x > W + 30 + g.pad || s.y < -30 - g.padTop) s.dead = true;
   }
 }
 
@@ -729,7 +741,7 @@ function stepAircraft(g, dt) {
       g.bombs.push({ x: a.x, y: a.y + a.h, vx: a.vx, vy: 0 });
       g.events.push("bombAway");
     }
-    if (a.x < -140 || a.x > W + 140) a.gone = true;
+    if (a.x < -140 - g.pad || a.x > W + 140 + g.pad) a.gone = true;
   }
 }
 
@@ -1033,7 +1045,7 @@ function stepFalling(g, dt) {
     w.y += w.vy * dt;
     const onRoof = Math.abs(w.x - PIVOT.x) < 66;
     const floor = groundAt(w.x);
-    if (w.y >= (onRoof ? ROOF - 4 : floor - 6) || w.x < -80 || w.x > W + 80) {
+    if (w.y >= (onRoof ? ROOF - 4 : floor - 6) || w.x < -80 - g.pad || w.x > W + 80 + g.pad) {
       w.dead = true;
       if (w.x > -40 && w.x < W + 40) {
         effect(g, "boom", w.x, Math.min(w.y, floor - 8), w.airframe ? 72 : 48, w.airframe ? 0.95 : 0.7);
