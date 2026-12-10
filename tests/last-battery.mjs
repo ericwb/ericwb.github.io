@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {
   createGame,
+  setTracers,
+  TRACER_EVERY,
   startWave,
   skyAt,
   SKY,
@@ -865,6 +867,81 @@ for (const kind of ["plane", "supply", "bomber"]) {
   const sloppy = hold(5, (g) => Object.assign(g.tally, { bombHits: 1, reached: 1, overheated: true, shots: 20, hits: 11 }));
   assert.deepEqual(sloppy, [], "55% accuracy is not Marksman");
   assert(hold(10).includes("ten-waves"), "holding wave 10 earns Ten Waves");
+}
+
+// Tracers: with them on, every third round is a tracer that lights its path
+// but does no damage, passes through targets and is not counted as a shot.
+{
+  const g = quiet();
+  g.gun.angle = 0;
+  const shoot = () => {
+    g.gun.wait = 0;
+    g.gun.heat = 0;
+    fire(g);
+    return g.shells.at(-1);
+  };
+  assert(![1, 2, 3, 4].map(shoot).some((s) => s.tracer), "no tracers until they are switched on");
+  setTracers(g, true);
+  assert(g.events.includes("tracerSwitch"));
+  const rounds = [1, 2, 3, 4, 5, 6].map(shoot);
+  assert.deepEqual(rounds.map((s) => s.tracer), [false, false, true, false, false, true], `every ${TRACER_EVERY}rd round is a tracer`);
+  assert.equal(g.stats.shots, 8, "tracers are not counted toward accuracy");
+  assert(g.gun.heat > 0, "they still heat the barrels");
+  setTracers(g, false);
+  assert(!shoot().tracer && !shoot().tracer && !shoot().tracer, "and switched off, none");
+
+  // A tracer stops against an aircraft in sparks, without harming it.
+  const h = quiet();
+  h.gun.angle = 0;
+  setTracers(h, true);
+  const m = muzzle(h);
+  const heli = spawnAircraft(h, "heli");
+  Object.assign(heli, { x: m.x, y: m.y - 200, vx: 0 });
+  const hp = heli.hp;
+  const tracerAt = (g) => {
+    g.gun.round = TRACER_EVERY - 1;
+    g.gun.wait = 0;
+    fire(g);
+    const t = g.shells.at(-1);
+    assert(t.tracer);
+    return t;
+  };
+  const t = tracerAt(h);
+  for (let k = 0; k < 120 && !t.dead; k++) step(h, {}, DT);
+  assert(t.dead && t.y > m.y - 260, "the tracer stops at the helicopter");
+  assert(h.effects.some((e) => e.kind === "spark"), "it breaks up in sparks");
+  run(h, 1);
+  assert(!heli.dead && heli.hp === hp, "which is unharmed");
+  assert.equal(h.stats.hits, 0, "a tracer hit is not counted");
+  // An ordinary round from the same spot brings it down.
+  h.gun.round = 0;
+  h.gun.wait = 0;
+  fire(h);
+  run(h, 1);
+  assert(heli.dead, "a real round does");
+
+  // But a tracer still cuts a parachute and kills a soldier.
+  const p = quiet();
+  p.gun.angle = 0;
+  setTracers(p, true);
+  const pm = muzzle(p);
+  // Off to one side, so the tracer meets the wide canopy but not his body.
+  const chuted = spawnTrooper(p, pm.x + 15, pm.y - 160);
+  chuted.state = "chute";
+  chuted.vy = 0;
+  tracerAt(p);
+  run(p, 0.4);
+  assert.equal(chuted.state, "plummet", "a tracer cuts a parachute");
+  const q = quiet();
+  q.gun.angle = 0;
+  setTracers(q, true);
+  const qm = muzzle(q);
+  const falling = spawnTrooper(q, qm.x, qm.y - 160);
+  falling.state = "plummet";
+  falling.vy = 0;
+  tracerAt(q);
+  run(q, 0.4);
+  assert(falling.dead, "and kills a soldier");
 }
 
 // Determinism, and full games: an idle gun falls early; the demo gunner holds for a while.

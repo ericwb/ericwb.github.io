@@ -1,4 +1,4 @@
-import { createGame, step, autopilot, PIVOT, MAX_ANGLE, W, H, MEDALS } from "./model.mjs";
+import { createGame, step, autopilot, setTracers, PIVOT, MAX_ANGLE, W, H, MEDALS } from "./model.mjs";
 import { render, drawMedal } from "./art.mjs";
 import { BatteryAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
@@ -124,6 +124,8 @@ function start() {
   paused = false;
   resultShown = false;
   newMedals = new Set();
+  $("tracer").setAttribute("aria-pressed", "false");
+  $("tracer").classList.remove("on");
   acc = 0;
   aim = null;
   lastNotice = "";
@@ -171,10 +173,28 @@ $("sound").addEventListener("click", () => {
   canvas.focus();
 });
 
+// Tracers: T, the gamepad's top face button, or the Tracer button.
+function toggleTracers() {
+  if (!started || paused || g.phase === "over") return;
+  setTracers(g);
+  $("tracer").setAttribute("aria-pressed", String(g.gun.tracers));
+  $("tracer").classList.toggle("on", g.gun.tracers);
+}
+$("tracer").addEventListener("click", () => {
+  toggleTracers();
+  canvas.focus();
+});
+let padTracer = false;
+
 window.addEventListener("keydown", (e) => {
   if (e.target?.tagName === "SELECT") return;
   if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) {
     pause();
+    return;
+  }
+  if (e.code === "KeyT" && started) {
+    e.preventDefault();
+    if (!e.repeat) toggleTracers();
     return;
   }
   if (!controls.has(e.code) || !started) return;
@@ -259,6 +279,9 @@ function input() {
   let padAim = null;
   if (Math.hypot(rx, ry) > 0.5) padAim = Math.atan2(rx, Math.max(0.05, -ry));
   if (turn) aim = null;
+  const tracerButton = !!pad?.buttons?.[3]?.pressed;
+  if (tracerButton && !padTracer) toggleTracers();
+  padTracer = tracerButton;
   const tapped = { fire: tapFire, flak: tapFlak };
   tapFire = tapFlak = false;
   return {

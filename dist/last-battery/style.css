@@ -227,3 +227,9 @@ summary {
 .medal-case canvas.new {
   filter: drop-shadow(0 0 5px rgba(255, 214, 120, 0.9));
 }
+
+/* The tracer toggle lights up while tracers are on. */
+.touch-controls #tracer.on {
+  background: #ff9a6a;
+  color: #1a1208;
+}

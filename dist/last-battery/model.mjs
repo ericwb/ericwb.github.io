@@ -201,7 +201,7 @@ export function createGame({ difficulty = "regular", seed = 1, owned = [] } = {}
     time: 0,
     clock: 0,
     nextId: 1,
-    gun: { angle: 0, heat: 0, overheated: false, wait: 0, flakWait: 0, armor: DIFFICULTY[d].armor, flak: DIFFICULTY[d].flak, recoil: [0, 0], flash: [0, 0], barrel: 0, cool: 0, laser: false, hurt: 0 },
+    gun: { angle: 0, heat: 0, overheated: false, wait: 0, flakWait: 0, armor: DIFFICULTY[d].armor, flak: DIFFICULTY[d].flak, recoil: [0, 0], flash: [0, 0], barrel: 0, cool: 0, laser: false, hurt: 0, tracers: false, round: 0 },
     shells: [],
     aircraft: [],
     troopers: [],
@@ -373,6 +373,19 @@ export function laserLead(g, speed = SHELL_SPEED) {
   return Math.max(-most, Math.min(most, lead));
 }
 
+// Tracers: with them switched on, every third cannon round is a tracer. It
+// burns bright all the way and lights its path, but carries no charge: it
+// stops against an aircraft, bomb or crate in a shower of sparks without
+// harming it. It can still kill a soldier or cut his parachute. Ordinary
+// shells glow only as they leave the barrel.
+export const TRACER_EVERY = 3;
+export function setTracers(g, on = !g.gun.tracers) {
+  g.gun.tracers = on;
+  g.gun.round = 0;
+  g.events.push("tracerSwitch");
+  say(g, on ? "Tracers on: every third round lights its path, but cannot harm aircraft." : "Tracers off.");
+}
+
 export function fire(g, flak = false) {
   const gun = g.gun;
   if (g.phase === "over" || gun.overheated) return false;
@@ -381,13 +394,17 @@ export function fire(g, flak = false) {
     speed = flak ? FLAK_SPEED : SHELL_SPEED,
     course = gun.angle + laserLead(g, speed);
   // Shells always fly dead straight once fired.
-  g.shells.push({ x: m.x, y: m.y, vx: Math.sin(course) * speed, vy: -Math.cos(course) * speed, flak, travel: 0, guided: course !== gun.angle });
+  const tracer = !flak && gun.tracers && ++gun.round % TRACER_EVERY === 0;
+  g.shells.push({ x: m.x, y: m.y, vx: Math.sin(course) * speed, vy: -Math.cos(course) * speed, flak, tracer, age: 0, travel: 0, guided: course !== gun.angle });
   if (flak) {
     gun.flak--;
     gun.flakWait = FLAK_GAP;
   } else {
-    g.stats.shots++;
-    g.tally.shots++;
+    // Tracers are not counted toward accuracy: they cannot hit.
+    if (!tracer) {
+      g.stats.shots++;
+      g.tally.shots++;
+    }
     gun.wait = FIRE_GAP;
   }
   // The barrels take turns: this one recoils and flashes, the other fires next.
@@ -533,6 +550,12 @@ export function collectCrate(g, c) {
   say(g, CRATES[c.kind] + ".");
 }
 
+// A tracer striking something hard: it breaks up in a shower of sparks.
+function spark(g, s) {
+  g.effects.push({ kind: "spark", x: s.x, y: s.y, r: 10, t: 0, life: 0.3, a: Math.atan2(-s.vy, -s.vx) });
+  g.events.push("clang");
+}
+
 function explodeFlak(g, s) {
   s.dead = true;
   g.events.push("flakBurst");
@@ -614,6 +637,7 @@ function stepShells(g, dt) {
     s.x += s.vx * dt;
     s.y += s.vy * dt;
     s.travel += Math.hypot(s.vx, s.vy) * dt;
+    s.age += dt;
     if (s.flak && s.travel >= FLAK_FUSE) {
       explodeFlak(g, s);
       continue;
@@ -621,24 +645,26 @@ function stepShells(g, dt) {
     let hit = null;
     for (const a of g.aircraft)
       if (!a.dead && segmentHits(x0, y0, s.x, s.y, a.x, a.y, a.w, a.h)) {
-        hit = () => {
-          a.hp--;
-          a.hit = 0.15;
-          if (a.hp <= 0) destroyAircraft(g, a);
-          else g.events.push("clang");
-        };
+        hit = s.tracer
+          ? () => spark(g, s)
+          : () => {
+              a.hp--;
+              a.hit = 0.15;
+              if (a.hp <= 0) destroyAircraft(g, a);
+              else g.events.push("clang");
+            };
         break;
       }
     if (!hit)
       for (const b of g.bombs)
         if (!b.dead && segmentHits(x0, y0, s.x, s.y, b.x, b.y, 10)) {
-          hit = () => shootBomb(g, b);
+          hit = s.tracer ? () => spark(g, s) : () => shootBomb(g, b);
           break;
         }
     if (!hit)
       for (const c of g.crates)
         if (!c.dead && (segmentHits(x0, y0, s.x, s.y, c.x, c.y, 15) || segmentHits(x0, y0, s.x, s.y, c.x, c.y - 30, 18, 12))) {
-          hit = () => destroyCrate(g, c);
+          hit = s.tracer ? () => spark(g, s) : () => destroyCrate(g, c);
           break;
         }
     if (!hit)
@@ -666,8 +692,11 @@ function stepShells(g, dt) {
       if (s.flak) explodeFlak(g, s);
       else {
         s.dead = true;
-        g.stats.hits++;
-        g.tally.hits++;
+        // Tracer hits are not counted, as tracer shots are not.
+        if (!s.tracer) {
+          g.stats.hits++;
+          g.tally.hits++;
+        }
         hit();
       }
     } else if (s.x < -30 || s.x > W + 30 || s.y < -30) s.dead = true;

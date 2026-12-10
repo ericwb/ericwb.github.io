@@ -168,6 +168,11 @@ export class BatteryAudio {
         for (let i = 0; i < 6; i++) this.noise(0.04, 0.012 + i * 0.004, 3000, i * 0.045, "bandpass", { q: 0.8, curve: 2 });
         this.noise(0.12, 0.05, 2400, 0.3, "bandpass", { q: 0.7, curve: 2.5 });
         break;
+      case "tracerSwitch":
+        // The loader swapping the belt: a short metallic clack.
+        this.noise(0.05, 0.05, 2200, 0, "bandpass", { q: 3, curve: 3 });
+        this.noise(0.04, 0.04, 1600, 0.07, "bandpass", { q: 3, curve: 3 });
+        break;
       case "rifle":
         // A distant rifle crack: short, dry and quiet.
         this.noise(0.05, 0.035, 2400, 0, "bandpass", { q: 1.4, curve: 3 });

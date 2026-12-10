@@ -1949,7 +1949,16 @@ function nightLights(g) {
       lights.push([m.x, m.y, 260 * f, 0.9 * f]);
     }
   });
-  for (const sh of g.shells) lights.push([sh.x, sh.y, sh.flak ? 30 : 22, 0.6]);
+  for (const sh of g.shells) {
+    if (sh.tracer) {
+      // A tracer lights its path: around its head and along its trail.
+      lights.push([sh.x, sh.y, 46, 0.75]);
+      lights.push([sh.x - sh.vx * 0.04, sh.y - sh.vy * 0.04, 34, 0.45]);
+      continue;
+    }
+    const hot = Math.max(0, 1 - (sh.age ?? 0) / SHELL_COOL);
+    if (hot > 0) lights.push([sh.x, sh.y, (sh.flak ? 30 : 22) * hot, 0.6 * hot]);
+  }
   for (const e of g.effects) {
     const k = e.t / e.life;
     if (e.kind === "boom") lights.push([e.x, e.y, e.r * 4 * (1 - k * 0.5), 0.95 * (1 - k)]);
@@ -1957,6 +1966,7 @@ function nightLights(g) {
     else if (e.kind === "fire") lights.push([e.x, e.y, 34, 0.35 * (1 - k)]);
     else if (e.kind === "burn") lights.push([e.x, e.y - 10, 110, 0.6 * (1 - k * k)]);
     else if (e.kind === "tracer") lights.push([e.x, e.y, 40, 0.6 * (1 - k)]);
+    else if (e.kind === "spark") lights.push([e.x, e.y, 36, 0.7 * (1 - k)]);
   }
   for (const w of g.wrecks) lights.push([w.x, w.y, 90, 0.6]);
   if (g.breach?.grenade) lights.push([g.breach.grenade.x, g.breach.grenade.y, 20, 0.3]);
@@ -2087,6 +2097,18 @@ function moonSilhouettes(ctx, g) {
   // Keep only the shapes, filled near-black.
   s.globalCompositeOperation = "source-in";
   s.fillStyle = "rgb(6,7,14)";
+  s.fillRect(x0, y0, size, size);
+  // Then fade the silhouette with the moonlight behind it: solid over the
+  // bright disc, thinning with the halo to nothing at its edge, so a sprite
+  // darkens smoothly as it crosses rather than going black at a hard line.
+  s.globalCompositeOperation = "destination-in";
+  const fade = s.createRadialGradient(MOON.x, MOON.y, 0, MOON.x, MOON.y, MOON.r);
+  fade.addColorStop(0, "rgba(0,0,0,1)");
+  fade.addColorStop(19 / MOON.r, "rgba(0,0,0,1)");
+  fade.addColorStop(24 / MOON.r, "rgba(0,0,0,0.38)");
+  fade.addColorStop(0.6, "rgba(0,0,0,0.16)");
+  fade.addColorStop(1, "rgba(0,0,0,0)");
+  s.fillStyle = fade;
   s.fillRect(x0, y0, size, size);
   s.restore();
   ctx.save();
@@ -2458,6 +2480,20 @@ function drawEffects(ctx, g) {
       ctx.fill();
     } else if (e.kind === "flak") {
       drawFlak(ctx, e);
+    } else if (e.kind === "spark") {
+      // A tracer breaking up: bright splinters flung back from the strike.
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = "#ffd9a0";
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 7; i++) {
+        const a = (e.a ?? 0) + (hash(i * 3.3 + e.x) - 0.5) * 2.4,
+          r0 = 2 + k * 6,
+          r1 = r0 + 4 + hash(i * 1.7 + e.y) * 8;
+        ctx.beginPath();
+        ctx.moveTo(e.x + Math.cos(a) * r0, e.y + Math.sin(a) * r0);
+        ctx.lineTo(e.x + Math.cos(a) * r1, e.y + Math.sin(a) * r1);
+        ctx.stroke();
+      }
     } else if (e.kind === "fire") {
       // A scrap of flame shed from a burning wreck: a small licking tongue
       // that rises, shrinks and dies away.
@@ -2592,15 +2628,45 @@ function drawLaser(ctx, g) {
   ctx.restore();
 }
 
+// A shell leaves the barrel white-hot and cools within a fifth of a second
+// to dull gunmetal. A tracer burns red-orange all the way, with a fading
+// trail behind it.
+export const SHELL_COOL = 0.2;
 function drawShells(ctx, g) {
   for (const s of g.shells) {
-    const len = s.flak ? 0.012 : 0.02;
-    ctx.strokeStyle = s.flak ? "#ffb35c" : s.guided ? "#ffd2c4" : "#fff0b0";
-    ctx.lineWidth = s.flak ? 4 : 2.5;
+    ctx.save();
+    if (s.tracer) {
+      const tail = 0.07,
+        tx = s.x - s.vx * tail,
+        ty = s.y - s.vy * tail,
+        trail = ctx.createLinearGradient(s.x, s.y, tx, ty);
+      trail.addColorStop(0, "rgba(255,220,170,1)");
+      trail.addColorStop(0.25, "rgba(255,120,60,0.85)");
+      trail.addColorStop(1, "rgba(255,70,40,0)");
+      ctx.strokeStyle = trail;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.fillStyle = "#fff2dc";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 1.8, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
+    const hot = Math.max(0, 1 - s.age / SHELL_COOL),
+      len = s.flak ? 0.012 : 0.02 * (0.55 + 0.45 * hot);
+    // White-hot through orange to gunmetal.
+    ctx.strokeStyle = hot > 0.5 ? mix("#ff9a4a", s.flak ? "#ffd08a" : "#fff0b0", (hot - 0.5) * 2) : mix("#4d5156", "#ff9a4a", hot * 2);
+    ctx.lineWidth = s.flak ? 4 : 2.2 + hot * 0.5;
     ctx.beginPath();
     ctx.moveTo(s.x, s.y);
     ctx.lineTo(s.x - s.vx * len, s.y - s.vy * len);
     ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -2640,6 +2706,7 @@ function drawHud(ctx, g) {
     ctx.fill();
     text(ctx, "LASER GUIDANCE ON", W / 2 + 6, 36, { size: 13, color: "#ff8a7c", align: "center", weight: 700, font: "'DM Sans', sans-serif" });
   }
+  if (gun.tracers) text(ctx, "TRACERS ON · 1 IN 3", 28, 84, { size: 10, color: "#ff9a6a", weight: 700, font: "'DM Sans', sans-serif" });
   drawMedalToast(ctx, g);
   // Bottom strip: heat, flak, armor and wall pressure.
   pressureMeter(ctx, g, "left", 28);
