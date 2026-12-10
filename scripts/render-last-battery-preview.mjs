@@ -74,7 +74,7 @@ for (let f = 0; f < FPS * SECONDS; f++) {
   const png = frame.toBuffer("image/png");
   await writeFile(`${out}/${String(++n).padStart(4, "0")}.png`, png);
   const chutes = g.troopers.filter((t) => t.state === "chute").length,
-    busy = g.aircraft.length * 3 + chutes * 2 + g.troopers.length + g.effects.filter((e) => e.kind === "boom").length * 4 + (g.gun.flash > 0 ? 3 : 0);
+    busy = g.aircraft.length * 3 + chutes * 2 + g.troopers.length + g.effects.filter((e) => e.kind === "boom").length * 4 + (g.gun.flash.some((f) => f > 0) ? 3 : 0);
   if (busy > bestScore) {
     bestScore = busy;
     bestFrame = png;

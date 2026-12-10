@@ -1,6 +1,6 @@
 // Last Battery: Canvas artwork. Everything is drawn from the model each frame;
 // only the dusk landscape is cached. Alpha is always restored with save/restore.
-import { W, H, GROUND, ROOF, PIVOT, WALL, BARREL, BREACH_TIME, pressure } from "./model.mjs";
+import { W, H, GROUND, ROOF, PIVOT, WALL, BARREL, BARREL_SPREAD, BREACH_TIME, pressure } from "./model.mjs";
 
 const TAU = Math.PI * 2;
 let backdrop = null;
@@ -420,7 +420,8 @@ function roofFurniture(ctx, back) {
 // pivoting on trunnions at the top of the housing, so nothing swings outside it.
 function gunMount(ctx, g) {
   const gun = g.gun,
-    back = gun.recoil * 7,
+    // Each barrel recoils on its own; the breech moves with the larger kick.
+    back = Math.max(gun.recoil[0], gun.recoil[1]) * 7,
     // Steel only starts to glow once the barrels are properly hot.
     heat = Math.max(0, Math.min(1, (gun.heat / 100 - 0.4) / 0.6)),
     hurt = gun.hurt > 0 && Math.floor(g.time * 20) % 2,
@@ -438,8 +439,9 @@ function gunMount(ctx, g) {
   ctx.translate(X, Y);
   ctx.rotate(gun.angle);
   ctx.lineCap = "butt";
-  for (const off of [-6, 6]) {
-    const steel = ctx.createLinearGradient(off - 2.5, 0, off + 2.5, 0);
+  for (const [i, off] of [[0, -BARREL_SPREAD], [1, BARREL_SPREAD]]) {
+    const back = gun.recoil[i] * 7,
+      steel = ctx.createLinearGradient(off - 2.5, 0, off + 2.5, 0);
     steel.addColorStop(0, `rgb(${40 + heat * 170},${42 + heat * 40},40)`);
     steel.addColorStop(0.5, `rgb(${92 + heat * 150},${94 + heat * 50},86)`);
     steel.addColorStop(1, `rgb(${46 + heat * 160},${48 + heat * 30},44)`);
@@ -474,19 +476,21 @@ function gunMount(ctx, g) {
   ctx.fillStyle = "#c9b35b";
   ctx.fillRect(-9, -15.5 + back * 0.5, 5, 1);
   ctx.fillRect(4, -15.5 + back * 0.5, 5, 1);
-  if (gun.flash > 0) {
+  // Muzzle flash at whichever barrel just fired.
+  for (const [i, off] of [[0, -BARREL_SPREAD], [1, BARREL_SPREAD]]) {
+    if (gun.flash[i] <= 0) continue;
     ctx.save();
-    ctx.globalAlpha = Math.min(1, gun.flash);
-    for (const off of [-6, 6]) {
-      const f = ctx.createRadialGradient(off, -BARREL - 8, 1, off, -BARREL - 8, 16);
-      f.addColorStop(0, "#fff6c8");
-      f.addColorStop(0.4, "#ffc15a");
-      f.addColorStop(1, "rgba(255,120,40,0)");
-      ctx.fillStyle = f;
-      ctx.beginPath();
-      ctx.ellipse(off, -BARREL - 8, 8, 16, 0, 0, TAU);
-      ctx.fill();
-    }
+    ctx.globalAlpha = Math.min(1, gun.flash[i]);
+    // Anchored to the recoiling muzzle so it always leaves that barrel's mouth.
+    const y = -BARREL + gun.recoil[i] * 7 - 8,
+      f = ctx.createRadialGradient(off, y, 1, off, y, 16);
+    f.addColorStop(0, "#fff6c8");
+    f.addColorStop(0.4, "#ffc15a");
+    f.addColorStop(1, "rgba(255,120,40,0)");
+    ctx.fillStyle = f;
+    ctx.beginPath();
+    ctx.ellipse(off, y, 8, 16, 0, 0, TAU);
+    ctx.fill();
     ctx.restore();
   }
   ctx.restore();

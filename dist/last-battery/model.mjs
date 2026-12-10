@@ -90,7 +90,7 @@ export function createGame({ difficulty = "regular", seed = 1 } = {}) {
     time: 0,
     clock: 0,
     nextId: 1,
-    gun: { angle: 0, heat: 0, overheated: false, wait: 0, flakWait: 0, armor: DIFFICULTY[d].armor, flak: DIFFICULTY[d].flak, recoil: 0, flash: 0, cool: 0, hurt: 0 },
+    gun: { angle: 0, heat: 0, overheated: false, wait: 0, flakWait: 0, armor: DIFFICULTY[d].armor, flak: DIFFICULTY[d].flak, recoil: [0, 0], flash: [0, 0], barrel: 0, cool: 0, hurt: 0 },
     shells: [],
     aircraft: [],
     troopers: [],
@@ -222,9 +222,14 @@ export function spawnTrooper(g, x, y, vx = 0, extra = {}) {
   return t;
 }
 
-export function muzzle(g) {
-  const a = g.gun.angle;
-  return { x: PIVOT.x + Math.sin(a) * BARREL, y: PIVOT.y - Math.cos(a) * BARREL };
+// The twin barrels sit this far either side of the gun's centre line.
+export const BARREL_SPREAD = 6;
+
+// The tip of one barrel (0 left, 1 right; the one due to fire by default).
+export function muzzle(g, barrel = g.gun.barrel) {
+  const a = g.gun.angle,
+    off = barrel ? BARREL_SPREAD : -BARREL_SPREAD;
+  return { x: PIVOT.x + Math.cos(a) * off + Math.sin(a) * BARREL, y: PIVOT.y + Math.sin(a) * off - Math.cos(a) * BARREL };
 }
 
 export function fire(g, flak = false) {
@@ -241,8 +246,10 @@ export function fire(g, flak = false) {
     g.stats.shots++;
     gun.wait = FIRE_GAP;
   }
-  gun.recoil = 1;
-  gun.flash = 1;
+  // The barrels take turns: this one recoils and flashes, the other fires next.
+  gun.recoil[gun.barrel] = 1;
+  gun.flash[gun.barrel] = 1;
+  gun.barrel = 1 - gun.barrel;
   if (gun.cool <= 0) gun.heat += flak ? HEAT_PER_FLAK : HEAT_PER_SHOT;
   if (gun.heat >= 100) {
     gun.heat = 100;
@@ -681,7 +688,7 @@ function gameOver(g, cause) {
   g.cause = cause;
   g.breach = null;
   g.overClock = 0;
-  g.gun.flash = 0;
+  g.gun.flash = [0, 0];
   g.events.push("over");
   effect(g, "boom", PIVOT.x, PIVOT.y, 110, 1.4);
   burst(g, PIVOT.x, PIVOT.y, 40, ["#ffcf6b", "#f17a32", "#4a4d42", "#7a7c70"], 300);
@@ -722,8 +729,10 @@ export function step(g, input = {}, dt = 1 / 120) {
   gun.wait = Math.max(0, gun.wait - dt);
   gun.flakWait = Math.max(0, gun.flakWait - dt);
   gun.cool = Math.max(0, gun.cool - dt);
-  gun.recoil = Math.max(0, gun.recoil - dt * 9);
-  gun.flash = Math.max(0, gun.flash - dt * 14);
+  for (const i of [0, 1]) {
+    gun.recoil[i] = Math.max(0, gun.recoil[i] - dt * 9);
+    gun.flash[i] = Math.max(0, gun.flash[i] - dt * 14);
+  }
   gun.hurt = Math.max(0, gun.hurt - dt * 1.5);
   gun.heat = Math.max(0, gun.heat - COOLING * dt * (gun.overheated ? 0.8 : 1));
   if (gun.overheated && gun.heat <= RESUME_HEAT) {

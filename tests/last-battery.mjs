@@ -5,6 +5,7 @@ import {
   fire,
   spawnAircraft,
   WRECK_PITCH,
+  BARREL_SPREAD,
   destroyAircraft,
   spawnTrooper,
   pressure,
@@ -442,6 +443,28 @@ for (const kind of ["plane", "supply", "bomber"]) {
   const heli = spawnAircraft(h, "heli", { drops: [] });
   destroyAircraft(h, heli);
   assert(!h.wrecks[0].airframe, "helicopters still fall the old way");
+}
+
+// The twin barrels fire in turn, each shell leaving its own barrel's mouth.
+{
+  const g = quiet();
+  g.gun.angle = 0.5;
+  const left = muzzle(g, 0),
+    right = muzzle(g, 1);
+  assert(Math.abs(Math.hypot(right.x - left.x, right.y - left.y) - 2 * BARREL_SPREAD) < 1e-9, "the barrels sit side by side");
+  const starts = [];
+  for (let i = 0; i < 4; i++) {
+    const expected = muzzle(g);
+    assert(fire(g), "the gun fires");
+    const shell = g.shells.at(-1);
+    assert.deepEqual([shell.x, shell.y], [expected.x, expected.y], "the shell starts at the barrel's tip");
+    starts.push(g.gun.flash[0] === 1 ? "left" : "right");
+    g.gun.wait = 0;
+    step(g, {}, 0.02);
+  }
+  assert.deepEqual(starts, ["left", "right", "left", "right"], "the barrels alternate");
+  const tips = g.shells.map((s) => Math.round(s.x));
+  assert.notEqual(tips[0], tips[1], "consecutive shells come from different barrels");
 }
 
 // Determinism, and full games: an idle gun falls early; the demo gunner holds for a while.
