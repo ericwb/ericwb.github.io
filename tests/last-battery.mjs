@@ -6,6 +6,9 @@ import {
   spawnAircraft,
   WRECK_PITCH,
   BARREL_SPREAD,
+  LASER_REACH,
+  laserBeam,
+  collectCrate,
   destroyAircraft,
   spawnTrooper,
   pressure,
@@ -14,6 +17,7 @@ import {
   autopilot,
   crateFor,
   CREW_REACH,
+  COOLANT_TIME,
   SUPPLY_Y,
   muzzle,
   W,
@@ -25,6 +29,7 @@ import {
   ROOF,
   MAX_ANGLE,
   BREACH_TIME,
+  BAGS,
   FLAK_FUSE,
   FLAK_SPEED,
   RESUME_HEAT,
@@ -195,46 +200,86 @@ function landed(g, x) {
   assert.equal(g.stats.crushed, 2);
 }
 
-// Landed soldiers walk to their side's wall and line up; the line drives the breach.
+// Landed soldiers walk to the sandbags, no further, go prone and fire at the
+// bunker; a full line sends its last arrival up with a grenade.
 {
   const g = quiet();
   for (const x of [100, 160, 240, 300]) landed(g, x);
   landed(g, 1000);
-  for (let t = 0; t < 30 && !g.breach; t += DT) step(g, {}, DT);
+  let rifles = 0;
+  for (let t = 0; t < 30 && !g.breach; t += DT) {
+    step(g, {}, DT);
+    rifles += g.events.filter((e) => e === "rifle").length;
+  }
   assert.equal(pressure(g, "left"), 4);
   assert.equal(pressure(g, "right"), 1);
-  const line = g.troopers.filter((t) => t.side === "left").map((t) => t.x).sort((p, q) => q - p);
-  assert(line[0] < WALL.left && line[0] > WALL.left - 20);
-  assert(g.breach && g.breach.side === "left", "four at the wall start a breach");
+  const left = g.troopers.filter((t) => t.side === "left").map((t) => t.x);
+  assert(left.every((x) => x <= BAGS.left - 10), `nobody goes past the sandbags (${Math.max(...left).toFixed(0)} vs ${BAGS.left})`);
+  assert(Math.max(...left) > BAGS.left - 20, "the front soldier lies right at the sandbags");
+  const right = g.troopers.find((t) => t.side === "right");
+  assert(right.x >= BAGS.right + 10, "on the right too");
+  assert(rifles > 0, "soldiers at the sandbags fire at the bunker");
+  assert(g.effects.some((e) => e.kind === "tracer") || rifles > 2);
+  assert(g.breach && g.breach.side === "left", "four at the sandbags start the grenade attack");
+  const thrower = g.troopers.find((t) => t.id === g.breach.thrower);
+  assert(thrower.throwing && thrower.slot === 3, "the last to arrive is the one who throws");
   assert(g.events.includes("alarm") || g.breach.time < BREACH_TIME);
 }
 
-// A breach is cancelled when the line is broken, and lost when the clock runs out.
+// The attack stops if the thrower or his line is hit before he throws; once
+// the grenade is in the air, the bunker is lost.
 {
+  const line = (g, side) => {
+    const sign = side === "left" ? -1 : 1;
+    for (let i = 0; i < 4; i++) landed(g, BAGS[side] + sign * (12 + i * 26));
+  };
   const g = quiet();
-  for (const x of [WALL.left - 8, WALL.left - 21, WALL.left - 34, WALL.left - 47]) landed(g, x);
+  line(g, "left");
   run(g, 1);
-  assert(g.breach);
-  g.troopers[0].dead = true;
+  assert(g.breach && !g.breach.grenade);
+  g.troopers.find((t) => t.id === g.breach.thrower).dead = true;
   run(g, 0.1);
-  assert.equal(g.breach, null, "breach stopped");
+  assert.equal(g.breach, null, "killing the thrower stops the attack");
+  assert.notEqual(g.phase, "over");
+
+  const f = quiet();
+  line(f, "left");
+  run(f, 1);
+  f.troopers.find((t) => t.slot === 0).dead = true;
+  run(f, 0.1);
+  assert.equal(f.breach, null, "breaking the line stops it too");
+
   const h = quiet();
-  for (const x of [WALL.right + 8, WALL.right + 21, WALL.right + 34, WALL.right + 47]) landed(h, x);
-  run(h, BREACH_TIME + 1);
+  line(h, "right");
+  let thrown = false;
+  for (let t = 0; t < BREACH_TIME + 1 && h.phase !== "over"; t += DT) {
+    step(h, {}, DT);
+    if (h.breach?.grenade && !thrown) {
+      thrown = true;
+      // Too late: killing the whole line now does not stop the grenade.
+      for (const t of h.troopers) t.dead = true;
+    }
+  }
+  assert(thrown, "the grenade is thrown");
   assert.equal(h.phase, "over");
   assert.equal(h.cause, "overrun");
+  assert(h.events.includes("grenadeBlast") || h.notice.includes("grenade"));
+
   const r = quiet("recruit");
-  for (const x of [WALL.left - 8, WALL.left - 21, WALL.left - 34, WALL.left - 47]) landed(r, x);
+  line(r, "left");
   run(r, 2);
-  assert.equal(r.breach, null, "Recruit needs five at the wall");
+  assert.equal(r.breach, null, "Recruit needs five at the sandbags");
 }
 
-// Soldiers who land on the gun pit hop down beside the wall.
+// A soldier who lands on the bunker roof is shot by the crew.
 {
   const g = quiet();
   const t = spawnTrooper(g, PIVOT.x - 10, ROOF - 0.2, 0, { state: "chute", vy: 50 });
+  const before = g.score;
   step(g, {}, DT);
-  assert(t.x < WALL.left && t.state !== "chute");
+  assert(t.dead, "the crew shoot him");
+  assert.equal(g.score, before + POINTS.trooper);
+  assert(!g.troopers.some((o) => !o.dead && Math.abs(o.x - PIVOT.x) < BAGS.right - PIVOT.x - 10), "nobody stands inside the sandbags");
 }
 
 // Bombers aim at the gun; direct hits cost armor and too many destroy the battery.
@@ -290,18 +335,16 @@ function landed(g, x) {
   assert(!fire(g, true), "no flak left");
 }
 
-// Crates: armor, flak and coolant.
+// Crates: armor, flak and coolant, delivered by landing by the bunker.
 {
   const g = quiet();
   g.gun.armor = 1;
   g.gun.heat = 90;
-  for (const [kind, x] of [["repair", PIVOT.x], ["flak", PIVOT.x], ["cool", PIVOT.x]]) {
-    g.crates.push({ id: 99, kind, x, y: 320, vy: 0, sway: 0 });
-    g.gun.angle = 0;
-    g.gun.wait = 0;
-    g.gun.overheated = false;
-    fire(g);
-    run(g, 0.5);
+  for (const kind of ["repair", "flak", "cool"]) {
+    const c = { id: 99, kind, x: PIVOT.x + 20, y: 560, vy: 0, sway: 0 };
+    g.crates.push(c);
+    for (let i = 0; i < 600 && !c.dead; i++) step(g, {}, DT);
+    assert(c.dead, `the ${kind} crate lands`);
   }
   assert.equal(g.gun.armor, 2);
   assert.equal(g.gun.flak, DIFFICULTY.regular.flak + 2);
@@ -309,6 +352,19 @@ function landed(g, x) {
   const heat = g.gun.heat;
   fire(g);
   assert.equal(g.gun.heat, heat, "coolant: shots add no heat");
+  // Coolant lasts thirty seconds.
+  const cooled = quiet();
+  collectCrate(cooled, { kind: "cool", x: PIVOT.x, y: ROOF });
+  assert.equal(cooled.gun.cool, COOLANT_TIME);
+  assert(COOLANT_TIME >= 30);
+  run(cooled, 29);
+  assert(cooled.gun.cool > 0, "still cooled after 29 seconds");
+  cooled.gun.heat = 50;
+  cooled.gun.wait = 0;
+  fire(cooled);
+  assert.equal(cooled.gun.heat, 50, "a shot at 29 seconds adds no heat");
+  run(cooled, 1.5);
+  assert.equal(cooled.gun.cool, 0, "it wears off after thirty seconds");
 }
 
 // A cleared wave pays its bonus and the next one begins after a short pause.
@@ -348,7 +404,15 @@ function landed(g, x) {
     dropped = g.events.includes("crateDrop");
   }
   assert(dropped, "the supply plane drops its crate over the battlefield");
-  assert(g.crates.length >= 1 && g.crates[0].x > 250 && g.crates[0].x < W - 250);
+  assert(g.crates.length >= 1 && Math.abs(g.crates[0].x - PIVOT.x) < CREW_REACH - 20, "the drop is aimed at the bunker");
+  // Left alone, every crate from a supply run lands within the crew's reach.
+  const carried = g.crates.length + plane.crates.length;
+  let collected = 0;
+  for (let t = 0; t < 30 && (g.crates.length || plane.crates.length); t += DT) {
+    step(g, {}, DT);
+    collected += g.events.filter((e) => e === "powerup").length;
+  }
+  assert.equal(collected, carried, `every crate is collected when nobody shoots (${collected} of ${carried})`);
   // The demo gunner never targets the friendly plane.
   const d = quiet();
   const s = spawnAircraft(d, "supply");
@@ -384,6 +448,28 @@ function landed(g, x) {
   fire(poor);
   run(poor, 1);
   assert.equal(poor.score, 0, "the score never goes negative");
+}
+
+// Shooting a crate, or catching it in a flak burst, blows it apart: no perk.
+{
+  const g = quiet();
+  const flakBefore = g.gun.flak;
+  const c = { id: 7, kind: "flak", x: PIVOT.x, y: 320, vy: 0, sway: 0 };
+  g.crates.push(c);
+  g.gun.angle = 0;
+  fire(g);
+  run(g, 0.5);
+  assert(c.dead, "the shot crate is destroyed");
+  assert.equal(g.gun.flak, flakBefore, "a shot crate gives nothing");
+  assert(g.events.includes("crateLost") || g.notice.includes("supplies are lost"));
+  const laser = { id: 8, kind: "laser", x: PIVOT.x, y: 320, vy: 0, sway: 0 };
+  g.crates.push(laser);
+  g.gun.wait = 0;
+  g.gun.flakWait = 0;
+  g.gun.flak = 3;
+  fire(g, true);
+  run(g, 1);
+  assert(laser.dead && !g.gun.laser, "a flak burst destroys a crate too, with no perk");
 }
 
 // The crew collect crates that land near the bunker; the rest are lost.
@@ -465,6 +551,104 @@ for (const kind of ["plane", "supply", "bomber"]) {
   assert.deepEqual(starts, ["left", "right", "left", "right"], "the barrels alternate");
   const tips = g.shells.map((s) => Math.round(s.x));
   assert.notEqual(tips[0], tips[1], "consecutive shells come from different barrels");
+}
+
+// Laser guidance: a rare crate; while it lasts, flying shells ride the beam.
+{
+  const g = quiet();
+  let lasers = 0;
+  for (let i = 0; i < 400; i++) if (crateFor(g) === "laser") lasers++;
+  assert(lasers > 20 && lasers < 120, `laser crates are rare but do turn up (${lasers} of 400)`);
+  g.gun.flak = 3;
+  collectCrate(g, { kind: "laser", x: PIVOT.x, y: ROOF });
+  assert.equal(g.gun.laser, true, "the crate switches the laser on");
+  assert(g.events.includes("laserOn"));
+
+  // Shells never change direction in flight, laser or not.
+  const straight = (shell, steps = 40) => {
+    const heading = Math.atan2(shell.vy, shell.vx);
+    for (let i = 0; i < steps && !shell.dead; i++) {
+      g.gun.angle += 0.01;
+      step(g, {}, DT);
+      assert.equal(Math.atan2(shell.vy, shell.vx), heading, "a shell keeps its course while the gun turns");
+    }
+  };
+  // With the beam on empty sky there is no correction at all.
+  g.gun.angle = 0;
+  g.gun.barrel = 0;
+  fire(g);
+  const loose = g.shells.at(-1);
+  assert(!loose.guided && loose.vx === 0, "with nothing lit, shells leave along the barrel");
+  straight(loose);
+  g.shells = [];
+
+  // With the beam on a moving helicopter, the shell leaves leading it,
+  // corrected by no more than the difficulty allows, then flies straight.
+  const target = spawnAircraft(g, "heli", { drops: [] });
+  target.x = PIVOT.x + Math.sin(0.3) * 420;
+  target.y = PIVOT.y - Math.cos(0.3) * 420;
+  target.vx = 120;
+  g.gun.angle = 0.3;
+  g.gun.wait = 0;
+  assert.equal(laserBeam(g).hit, target, "the beam rests on the helicopter");
+  fire(g);
+  const shell = g.shells.at(-1),
+    course = Math.atan2(shell.vx, -shell.vy);
+  assert(shell.guided, "the lit target corrects the shot");
+  assert(course > 0.3 && course <= 0.3 + g.rules.assist + 1e-9, `it leads the helicopter by a capped amount (${(course - 0.3).toFixed(3)} rad)`);
+  assert(Math.abs(course - leadAngle(g, target.x, target.y, target.vx, 0)) < 0.02 || course - 0.3 === g.rules.assist, "the correction is the lead");
+  straight(shell);
+  target.dead = true;
+  g.aircraft = [];
+  g.shells = [];
+
+  // Without the laser the same shot flies straight.
+  const h = quiet();
+  h.gun.angle = 0;
+  fire(h);
+  const plain = h.shells.at(-1);
+  h.gun.angle = 0.35;
+  for (let i = 0; i < 30; i++) step(h, {}, DT);
+  assert(!plain.guided && plain.vx === 0, "without the laser shells fly straight");
+
+  // It has no timer: it stays on until a bomb hits the bunker.
+  run(g, 60);
+  assert.equal(g.gun.laser, true, "the laser stays on with no hit");
+  g.events = [];
+  const bomb = { x: PIVOT.x, y: ROOF - 2, vx: 0, vy: 50 };
+  g.bombs.push(bomb);
+  for (let i = 0; i < 60 && !bomb.dead; i++) step(g, {}, DT);
+  assert(bomb.dead, "the bomb lands on the bunker");
+  assert.equal(g.gun.laser, false, "a hit on the bunker knocks the laser out");
+  assert(g.events.includes("laserOff"));
+  assert(/laser is knocked out/.test(g.notice?.text ?? g.notice ?? ""), "the notice says so");
+  assert(["recruit", "regular", "veteran"].every((d, i, all) => i === 0 || DIFFICULTY[d].assist < DIFFICULTY[all[i - 1]].assist), "the correction is smaller on harder settings");
+}
+
+// The laser beam stops at the first solid thing in its path.
+{
+  const g = quiet();
+  g.gun.angle = 0;
+  let beam = laserBeam(g);
+  assert.equal(beam.hit, null, "an empty sky lets the beam run to the edge");
+  assert.equal(beam.length, LASER_REACH);
+  const far = spawnAircraft(g, "heli", { drops: [] });
+  far.x = PIVOT.x;
+  far.y = 150;
+  far.vx = 0;
+  beam = laserBeam(g);
+  assert.equal(beam.hit, far, "the beam stops at a helicopter");
+  assert(Math.abs(beam.endY - (150 + far.h)) < 0.5, `it stops at the helicopter's underside (${beam.endY.toFixed(1)})`);
+  const soldier = spawnTrooper(g, PIVOT.x, 400, 0, { state: "chute", vy: 0, phase: 0 });
+  beam = laserBeam(g);
+  assert.equal(beam.hit, soldier, "a paratrooper below the helicopter blocks the beam first");
+  assert(beam.endY > 380 && beam.endY < 420, "it stops at the soldier, not his canopy above");
+  soldier.x = PIVOT.x + 20;
+  beam = laserBeam(g);
+  assert.equal(beam.hit, soldier, "the wide canopy blocks the beam too");
+  assert(beam.endY < 372, "it stops at the canopy");
+  g.gun.angle = 0.8;
+  assert.equal(laserBeam(g).hit, null, "aimed away, the beam passes them by");
 }
 
 // Determinism, and full games: an idle gun falls early; the demo gunner holds for a while.

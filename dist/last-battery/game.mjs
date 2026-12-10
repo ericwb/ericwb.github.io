@@ -3,6 +3,11 @@ import { render } from "./art.mjs";
 import { BatteryAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
 
+// Open the page with ?laser to try laser guidance: it is on from the first
+// shot, and comes back three seconds after a hit knocks it out.
+const laserTest = new URLSearchParams(globalThis.location?.search ?? "").has("laser");
+let laserLostAt = null;
+
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),
@@ -60,6 +65,8 @@ function loadBest() {
 
 function start() {
   g = createGame({ difficulty: $("difficulty").value, seed: Date.now() >>> 0 });
+  if (laserTest) g.gun.laser = true;
+  laserLostAt = null;
   loadBest();
   started = true;
   paused = false;
@@ -230,6 +237,14 @@ function frame(now) {
   acc += dt;
   while (acc >= DT) {
     if (started && !paused) {
+      if (laserTest && !g.gun.laser && g.phase !== "over") {
+        laserLostAt ??= g.time;
+        if (g.time - laserLostAt > 3) {
+          g.gun.laser = true;
+          g.events.push("laserOn");
+          laserLostAt = null;
+        }
+      }
       step(g, input(), DT);
       for (const event of g.events) audio.play(event);
     } else if (!started) {

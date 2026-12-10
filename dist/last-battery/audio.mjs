@@ -6,7 +6,6 @@ export class BatteryAudio {
     this.rotor = null;
     this.engine = null;
     this.whistle = null;
-    this.alarmAt = 0;
   }
   unlock() {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -84,27 +83,27 @@ export class BatteryAudio {
         this.tone(120, 28, 0.8, "triangle", 0.13);
         break;
       case "breakup":
-        this.noise(0.35, 0.12, 900);
-        this.tone(300, 80, 0.3, "sawtooth", 0.03);
+        // The airframe tearing apart: a ragged crack, no tone.
+        this.noise(0.45, 0.14, 900, 0, "lowpass", { to: 250, q: 0.8, curve: 1.8 });
         break;
       case "crash":
         this.noise(0.6, 0.18, 380);
         break;
       case "clang":
-        this.tone(1250, 900, 0.12, "square", 0.03);
+        // A round glancing off armor plate: a short metallic tick.
+        this.noise(0.05, 0.06, 3800, 0, "bandpass", { q: 6, curve: 3 });
         break;
       case "trooperDown":
         this.noise(0.08, 0.06, 2500, 0, "bandpass");
         break;
       case "chuteCut":
+        // Canopy cloth tearing.
         this.noise(0.22, 0.08, 3200, 0, "highpass");
-        this.tone(900, 300, 0.22, "sine", 0.03);
         break;
       case "chuteOpen":
         this.noise(0.1, 0.035, 1500, 0, "bandpass");
         break;
       case "jump":
-        this.tone(520, 380, 0.08, "sine", 0.015);
         break;
       case "land":
         this.noise(0.07, 0.04, 400);
@@ -114,61 +113,87 @@ export class BatteryAudio {
         this.tone(90, 40, 0.15, "sine", 0.08);
         break;
       case "crush":
-        this.tone(330, 330, 0.08, "square", 0.03, 0.05);
-        this.tone(495, 495, 0.12, "square", 0.03, 0.13);
+        // A heavy thud.
+        this.noise(0.18, 0.12, 260, 0, "lowpass", { curve: 2.5 });
         break;
       case "bombAway":
         break;
       case "supplyInbound":
-        this.tone(660, 660, 0.12, "sine", 0.05);
-        this.tone(880, 880, 0.18, "sine", 0.05, 0.14);
         break;
       case "crateDrop":
         this.noise(0.1, 0.04, 1500, 0, "bandpass");
         break;
       case "friendlyFire":
-        this.tone(180, 120, 0.5, "square", 0.06);
-        this.tone(170, 110, 0.5, "square", 0.06, 0.05);
         break;
       case "bombDown":
-        this.noise(0.25, 0.12, 900);
-        this.tone(600, 200, 0.2, "triangle", 0.05);
+        // A bomb going off in the air: a sharp report over a dark rolling
+        // boom, a low thump and an echo off the hills.
+        this.noise(0.07, 0.1, 1200, 0, "bandpass", { to: 600, q: 1.1, curve: 1.5 });
+        this.noise(0.9, 0.2, 1300, 0, "lowpass", { to: 110, q: 0.7, curve: 1.6 });
+        this.tone(70, 28, 0.5, "sine", 0.12);
+        this.noise(0.7, 0.07, 400, 0.18, "lowpass", { to: 120, q: 0.7 });
         break;
       case "bombGround":
-        this.noise(0.6, 0.2, 450);
-        this.tone(70, 30, 0.5, "sine", 0.12);
+        // A bomb going off in the dirt: the same blast, a little further off.
+        this.noise(0.07, 0.1, 1000, 0, "bandpass", { to: 520, q: 1.1, curve: 1.5 });
+        this.noise(1.1, 0.22, 1200, 0, "lowpass", { to: 95, q: 0.7, curve: 1.6 });
+        this.tone(58, 26, 0.6, "sine", 0.12);
+        this.noise(0.8, 0.06, 360, 0.2, "lowpass", { to: 110, q: 0.7 });
         break;
       case "gunHit":
-        this.noise(0.9, 0.28, 520);
-        this.tone(160, 40, 0.7, "sawtooth", 0.08);
+        // A bomb bursting on the bunker: a hard report, a heavy dark boom,
+        // a deep thump, debris rattling down and an echo off the hills.
+        this.noise(0.08, 0.14, 1100, 0, "bandpass", { to: 550, q: 1.1, curve: 1.5 });
+        this.noise(1.3, 0.28, 1500, 0, "lowpass", { to: 90, q: 0.7, curve: 1.6 });
+        this.tone(55, 24, 0.7, "sine", 0.16);
+        this.noise(0.6, 0.04, 2600, 0.22, "bandpass", { q: 0.8, curve: 2.5 });
+        this.noise(0.9, 0.08, 380, 0.2, "lowpass", { to: 110, q: 0.7 });
         break;
       case "overheat":
+        // Steam hissing off the locked barrels.
         this.noise(0.9, 0.07, 4000, 0, "highpass");
-        this.tone(300, 140, 0.4, "square", 0.03);
         break;
       case "cooled":
-        this.tone(660, 990, 0.12, "sine", 0.04);
+        break;
+      case "rifle":
+        // A distant rifle crack: short, dry and quiet.
+        this.noise(0.05, 0.035, 2400, 0, "bandpass", { q: 1.4, curve: 3 });
+        break;
+      case "crewShot":
+        this.noise(0.04, 0.05, 2000, 0, "bandpass", { q: 1.2, curve: 3 });
+        this.noise(0.04, 0.05, 2000, 0.09, "bandpass", { q: 1.2, curve: 3 });
+        break;
+      case "grenadeThrow":
+        break;
+      case "grenadeBlast":
+        this.noise(0.07, 0.12, 1200, 0, "bandpass", { to: 600, q: 1.1, curve: 1.5 });
+        this.noise(1.1, 0.24, 1400, 0, "lowpass", { to: 100, q: 0.7, curve: 1.6 });
+        this.tone(60, 26, 0.6, "sine", 0.14);
+        break;
+      case "crateLost":
+        // Splintering wood.
+        this.noise(0.25, 0.1, 1600, 0, "bandpass", { q: 0.9 });
+        break;
+      case "laserOn":
+      case "laserOff":
         break;
       case "powerup":
-        [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.12, "triangle", 0.06, i * 0.07));
+        // The crate thumping down by the crew.
+        this.noise(0.12, 0.1, 500, 0, "lowpass", { curve: 2.5 });
         break;
       case "alarm":
-        this.alarmAt = 0;
         break;
       case "breachStopped":
-        this.tone(440, 660, 0.25, "triangle", 0.06);
         break;
       case "waveClear":
-        [392, 523, 659, 784].forEach((f, i) => this.tone(f, f, 0.22, "triangle", 0.07, i * 0.12));
-        this.tone(1047, 1047, 0.6, "triangle", 0.07, 0.5);
-        break;
       case "wave":
-        this.tone(220, 220, 0.15, "square", 0.025);
-        this.tone(220, 220, 0.15, "square", 0.025, 0.25);
         break;
       case "over":
-        this.noise(1.6, 0.32, 380);
-        this.tone(110, 25, 1.8, "triangle", 0.16);
+        // The bunker going up: the biggest, longest blast in the game.
+        this.noise(0.1, 0.16, 1000, 0, "bandpass", { to: 500, q: 1.1, curve: 1.5 });
+        this.noise(2.2, 0.32, 1400, 0, "lowpass", { to: 70, q: 0.7, curve: 1.4 });
+        this.tone(48, 22, 1.2, "sine", 0.18);
+        this.noise(1.4, 0.1, 340, 0.3, "lowpass", { to: 90, q: 0.7 });
         break;
     }
   }
@@ -205,12 +230,6 @@ export class BatteryAudio {
     this.engine.o.frequency.setTargetAtTime(82 + Math.sin(g.time * 3) * 4, t, 0.05);
     this.whistle.gain.gain.setTargetAtTime(bomb ? 0.018 : 0, t, 0.05);
     if (bomb) this.whistle.o.frequency.setTargetAtTime(Math.max(300, 1500 - bomb.y * 1.6), t, 0.03);
-    if (on && g.breach) {
-      if (t >= this.alarmAt) {
-        this.tone(880, 660, 0.22, "square", 0.04);
-        this.alarmAt = t + 0.45;
-      }
-    }
   }
   pause() {
     for (const l of [this.rotor, this.engine, this.whistle]) if (l) l.gain.gain.value = 0;

@@ -1,6 +1,6 @@
 // Last Battery: Canvas artwork. Everything is drawn from the model each frame;
 // only the dusk landscape is cached. Alpha is always restored with save/restore.
-import { W, H, GROUND, ROOF, PIVOT, WALL, BARREL, BARREL_SPREAD, BREACH_TIME, pressure } from "./model.mjs";
+import { W, H, GROUND, TOP, ROOF, PIVOT, WALL, groundAt, BARREL, BARREL_SPREAD, BREACH_TIME, GRENADE_FLIGHT, laserBeam, pressure } from "./model.mjs";
 
 const TAU = Math.PI * 2;
 let backdrop = null;
@@ -95,38 +95,65 @@ function paintBackdrop(ctx) {
   pines(ctx, 650, 70, 40, "#34283f", 34);
   ridge(ctx, 668, 26, 8.9, "#2c2236");
   pines(ctx, 690, 55, 90, "#211a29", 44);
-  // Foreground ground and the low hill the battery sits on.
-  const soil = ctx.createLinearGradient(0, GROUND - 30, 0, H);
-  soil.addColorStop(0, "#2e3324");
-  soil.addColorStop(0.3, "#23281c");
+  // Foreground: the plain, and the hill the battery holds, traced from the
+  // same ground profile the soldiers walk on.
+  const soil = ctx.createLinearGradient(0, TOP - 10, 0, H);
+  soil.addColorStop(0, "#353a28");
+  soil.addColorStop(0.35, "#262b1e");
   soil.addColorStop(1, "#14170f");
   ctx.fillStyle = soil;
   ctx.beginPath();
-  ctx.moveTo(0, GROUND);
-  ctx.lineTo(380, GROUND);
-  ctx.quadraticCurveTo(470, GROUND, 500, GROUND - 6);
-  ctx.lineTo(700, GROUND - 6);
-  ctx.quadraticCurveTo(730, GROUND, 820, GROUND);
-  ctx.lineTo(W, GROUND);
+  ctx.moveTo(0, H);
+  for (let x = 0; x <= W; x += 6) ctx.lineTo(x, groundAt(x));
   ctx.lineTo(W, H);
-  ctx.lineTo(0, H);
+  ctx.closePath();
+  ctx.fill();
+  // Light on the hill: the sun sets behind and to the right, so the right
+  // slope catches a warm glow and the left falls into shade, blending softly
+  // across the hilltop.
+  const light = ctx.createLinearGradient(PIVOT.x - 430, 0, PIVOT.x + 430, 0);
+  light.addColorStop(0, "rgba(10,10,20,0)");
+  light.addColorStop(0.2, "rgba(10,10,20,0.22)");
+  light.addColorStop(0.5, "rgba(10,10,20,0)");
+  light.addColorStop(0.8, "rgba(240,170,100,0.12)");
+  light.addColorStop(1, "rgba(240,170,100,0)");
+  ctx.fillStyle = light;
+  ctx.beginPath();
+  ctx.moveTo(PIVOT.x - 430, H);
+  for (let x = PIVOT.x - 430; x <= PIVOT.x + 430; x += 6) ctx.lineTo(x, groundAt(x) + 1);
+  ctx.lineTo(PIVOT.x + 430, H);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = "#566040";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(0, GROUND + 1);
-  ctx.lineTo(W, GROUND + 1);
+  for (let x = 0; x <= W; x += 6) ctx[x ? "lineTo" : "moveTo"](x, groundAt(x) + 1);
   ctx.stroke();
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 300; i++) {
     const x = hash(i * 2.9 + 1) * W,
+      y = groundAt(x) + 2,
       h = 3 + hash(i * 1.9) * 7;
     ctx.strokeStyle = hash(i * 4.1) < 0.5 ? "#4d5a37" : "#3a4529";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(x, GROUND + 2);
-    ctx.lineTo(x + (hash(i) - 0.5) * 4, GROUND + 2 - h);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (hash(i) - 0.5) * 4, y - h);
     ctx.stroke();
+  }
+  // A few rocks breaking through the slopes.
+  for (let i = 0; i < 9; i++) {
+    const side = i % 2 ? 1 : -1,
+      x = PIVOT.x + side * (170 + hash(i * 7.7) * 220),
+      y = groundAt(x) + 3,
+      r = 3 + hash(i * 3.1) * 4;
+    ctx.fillStyle = "#4a4a42";
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 1.5, r, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = "rgba(230,190,140,0.18)";
+    ctx.beginPath();
+    ctx.ellipse(x + r * 0.4, y - r * 0.5, r * 0.7, r * 0.35, 0, 0, TAU);
+    ctx.fill();
   }
 }
 
@@ -173,7 +200,7 @@ function bag(ctx, x, y, w, h, seed) {
 }
 
 // Staggered courses of bags, each course stepped in toward the bunker.
-function sandbags(ctx, from, to, rows, base = GROUND) {
+function sandbags(ctx, from, to, rows, base = TOP) {
   const dir = Math.sign(to - from);
   for (let r = 0; r < rows; r++) {
     const y = base - 11 - r * 10,
@@ -194,27 +221,27 @@ function sandbags(ctx, from, to, rows, base = GROUND) {
 }
 
 function berm(ctx) {
-  const soil = ctx.createLinearGradient(0, GROUND - 26, 0, GROUND + 4);
+  const soil = ctx.createLinearGradient(0, TOP - 26, 0, TOP + 4);
   soil.addColorStop(0, "#4a4a30");
   soil.addColorStop(0.5, "#33331f");
   soil.addColorStop(1, "#23281c");
   ctx.fillStyle = soil;
   ctx.beginPath();
-  ctx.moveTo(410, GROUND + 2);
-  ctx.bezierCurveTo(445, GROUND - 2, 470, GROUND - 22, 520, GROUND - 26);
-  ctx.lineTo(680, GROUND - 26);
-  ctx.bezierCurveTo(730, GROUND - 22, 755, GROUND - 2, 790, GROUND + 2);
+  ctx.moveTo(410, TOP + 2);
+  ctx.bezierCurveTo(445, TOP - 2, 470, TOP - 22, 520, TOP - 26);
+  ctx.lineTo(680, TOP - 26);
+  ctx.bezierCurveTo(730, TOP - 22, 755, TOP - 2, 790, TOP + 2);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = "rgba(230,170,110,0.25)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(680, GROUND - 26);
-  ctx.bezierCurveTo(730, GROUND - 22, 755, GROUND - 2, 790, GROUND + 2);
+  ctx.moveTo(680, TOP - 26);
+  ctx.bezierCurveTo(730, TOP - 22, 755, TOP - 2, 790, TOP + 2);
   ctx.stroke();
   for (let i = 0; i < 46; i++) {
     const x = 418 + hash(i * 3.3 + 7) * 364,
-      top = x < 520 ? GROUND + 2 - ((x - 410) / 110) * 28 : x > 680 ? GROUND + 2 - ((790 - x) / 110) * 28 : GROUND - 26,
+      top = x < 520 ? TOP + 2 - ((x - 410) / 110) * 28 : x > 680 ? TOP + 2 - ((790 - x) / 110) * 28 : TOP - 26,
       h = 3 + hash(i * 1.7) * 6;
     ctx.strokeStyle = hash(i * 5.9) < 0.5 ? "#55603a" : "#3e4a2b";
     ctx.lineWidth = 1;
@@ -232,7 +259,7 @@ function casemate(ctx, damage, time) {
   // Contact shadow where the concrete meets the earth.
   ctx.fillStyle = "rgba(10,10,8,0.45)";
   ctx.beginPath();
-  ctx.ellipse(PIVOT.x, GROUND - 1, 74, 6, 0, 0, TAU);
+  ctx.ellipse(PIVOT.x, TOP - 1, 74, 6, 0, 0, TAU);
   ctx.fill();
   // The face: sunlit on the right (the sun sets behind it), shaded left.
   const face = ctx.createLinearGradient(L, 0, R, 0);
@@ -241,10 +268,10 @@ function casemate(ctx, damage, time) {
   face.addColorStop(1, "#9a9284");
   ctx.fillStyle = face;
   ctx.beginPath();
-  ctx.moveTo(L, GROUND);
+  ctx.moveTo(L, TOP);
   ctx.lineTo(L + 11, top + 4);
   ctx.lineTo(R - 11, top + 4);
-  ctx.lineTo(R, GROUND);
+  ctx.lineTo(R, TOP);
   ctx.closePath();
   ctx.fill();
   ctx.save();
@@ -252,7 +279,7 @@ function casemate(ctx, damage, time) {
   // Board-form lines, aggregate speckle and rain streaks below the lip.
   ctx.strokeStyle = "rgba(40,40,36,0.22)";
   ctx.lineWidth = 1;
-  for (let y = top + 12; y < GROUND; y += 9) {
+  for (let y = top + 12; y < TOP; y += 9) {
     ctx.beginPath();
     ctx.moveTo(L, y);
     ctx.lineTo(R, y + 0.5);
@@ -260,7 +287,7 @@ function casemate(ctx, damage, time) {
   }
   for (let i = 0; i < 140; i++) {
     ctx.fillStyle = hash(i * 1.3) < 0.5 ? "rgba(40,38,34,0.35)" : "rgba(200,195,180,0.25)";
-    ctx.fillRect(L + hash(i * 2.7) * (R - L), top + hash(i * 4.9) * (GROUND - top), 1, 1);
+    ctx.fillRect(L + hash(i * 2.7) * (R - L), top + hash(i * 4.9) * (TOP - top), 1, 1);
   }
   for (let i = 0; i < 9; i++) {
     const x = L + 14 + hash(i * 6.1) * (R - L - 28),
@@ -272,11 +299,11 @@ function casemate(ctx, damage, time) {
     ctx.fillRect(x, top + 6, 2 + hash(i) * 3, len);
   }
   // Footing: darker, damp concrete with moss at the base.
-  const foot = ctx.createLinearGradient(0, GROUND - 14, 0, GROUND);
+  const foot = ctx.createLinearGradient(0, TOP - 14, 0, TOP);
   foot.addColorStop(0, "rgba(30,34,24,0)");
   foot.addColorStop(1, "rgba(30,38,22,0.75)");
   ctx.fillStyle = foot;
-  ctx.fillRect(L, GROUND - 14, R - L, 14);
+  ctx.fillRect(L, TOP - 14, R - L, 14);
   // Battle damage grows as armor is lost: scorches and cracks.
   const scorches = [
     [575, 676, 22],
@@ -323,11 +350,11 @@ function casemate(ctx, damage, time) {
   // Steel door to the magazine, riveted, slightly ajar.
   const dx = R - 33;
   ctx.fillStyle = "#3c4234";
-  ctx.fillRect(dx, top + 38, 15, GROUND - top - 42);
+  ctx.fillRect(dx, top + 38, 15, TOP - top - 42);
   ctx.fillStyle = "#14160f";
-  ctx.fillRect(dx - 2, top + 38, 2.5, GROUND - top - 42);
+  ctx.fillRect(dx - 2, top + 38, 2.5, TOP - top - 42);
   ctx.fillStyle = "#717a5e";
-  for (const ry of [top + 42, GROUND - 10]) for (const rx of [dx + 3, dx + 12]) ctx.fillRect(rx, ry, 1.2, 1.2);
+  for (const ry of [top + 42, TOP - 10]) for (const rx of [dx + 3, dx + 12]) ctx.fillRect(rx, ry, 1.2, 1.2);
   ctx.fillRect(dx + 2, top + 52, 4, 1.6);
   // Stencilled number.
   ctx.fillStyle = "rgba(225,215,190,0.55)";
@@ -1364,10 +1391,36 @@ function drawAircraft(ctx, g, a) {
   else if (a.kind === "plane" || a.kind === "supply") plane(ctx, g.time + a.id, flash, a.kind === "supply");
   else bomber(ctx, g.time + a.id, flash, a.hp < 2, a.bombAt !== null && Math.abs(a.x - a.bombAt) < 170);
   ctx.restore();
-  if (a.friendly) {
-    // A tag so the gunner can tell friend from foe at a glance.
-    text(ctx, "▼ SUPPLY · HOLD FIRE", a.x, a.y - 22, { size: 10, color: "#9be38a", align: "center", weight: 700, font: "'DM Sans', sans-serif" });
+}
+
+// A fire: several tapering tongues of flame from a base point, pointing along
+// `angle`, flickering in length and licking side to side. A white-hot root
+// shades through yellow and orange to a smoky red tip.
+function flame(ctx, x, y, angle, length, width, time, seed = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 4; i++) {
+    const phase = time * (13 + i * 3.7) + seed * 0.37 + i * 1.9,
+      len = length * (0.55 + 0.18 * i) * (0.82 + 0.18 * Math.sin(phase)),
+      half = width * (0.5 - i * 0.07),
+      lick = Math.sin(phase * 0.7 + i) * width * 0.35,
+      off = (i - 1.5) * width * 0.18,
+      grad = ctx.createLinearGradient(0, 0, len, 0);
+    grad.addColorStop(0, "rgba(255,250,215,0.95)");
+    grad.addColorStop(0.25, "rgba(255,206,90,0.9)");
+    grad.addColorStop(0.6, "rgba(245,120,35,0.65)");
+    grad.addColorStop(1, "rgba(150,40,20,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, off - half);
+    ctx.quadraticCurveTo(len * 0.45, off - half * 1.1 + lick * 0.5, len, off + lick);
+    ctx.quadraticCurveTo(len * 0.45, off + half * 1.1 + lick * 0.5, 0, off + half);
+    ctx.closePath();
+    ctx.fill();
   }
+  ctx.restore();
 }
 
 function drawWreck(ctx, g, w) {
@@ -1406,13 +1459,23 @@ function drawWreck(ctx, g, w) {
       ctx.arc(-28, -2, 6 + Math.sin(g.time * 29) * 1.5, 0, TAU);
       ctx.fill();
     }
-  } else {
-    ctx.fillStyle = `rgba(255,${140 + 60 * Math.sin(g.time * 40)},60,0.85)`;
-    ctx.beginPath();
-    ctx.arc(-6, -4, 8, 0, TAU);
-    ctx.fill();
   }
   ctx.restore();
+  if (!w.airframe) {
+    // A falling helicopter burns at the engine deck. The flames are drawn in
+    // world space so they stream away from its motion and rise, instead of
+    // spinning with the wreck.
+    const c = Math.cos(w.rot),
+      sn = Math.sin(w.rot),
+      lx = -6 * (w.dir < 0 ? -1 : 1),
+      ly = -6,
+      ex = w.x + c * lx - sn * ly,
+      ey = w.y + sn * lx + c * ly,
+      speed = Math.hypot(w.vx, w.vy) || 1,
+      dx = -w.vx / speed,
+      dy = -w.vy / speed - 0.7;
+    flame(ctx, ex, ey, Math.atan2(dy, dx), 30, 11, g.time, w.x);
+  }
 }
 
 function canopy(ctx, torn, time) {
@@ -1539,20 +1602,40 @@ function pose(kind, time) {
       gear: "jump",
     };
   }
-  if (kind === "crouch")
+  if (kind === "prone")
+    // Lying flat behind the rifle, propped on the elbows, legs out behind.
     return {
-      hip: [0, 4.4],
-      lean: 0.32,
+      hip: [0, 8.6],
+      lean: 1.47,
       legs: [
-        [0.18, -1.52],
-        [1.42, 0.02],
+        [-1.52, -1.6],
+        [-1.38, -1.72],
       ],
       arms: [
-        [1.0, 1.62],
-        [1.25, 1.57],
+        [0.5, 1.5],
+        [0.25, 1.52],
       ],
       gear: "aim",
     };
+  if (kind === "throw") {
+    // Up on one knee, then standing: the throwing arm cocked back with the
+    // grenade (wind = 0..1), the other arm pointing at the bunker.
+    const w = Math.min(1, time);
+    return {
+      hip: [0, 1.5 - 1.5 * w],
+      lean: -0.12 * w,
+      legs: [
+        [-0.35, -0.2],
+        [0.45, 0.2 - 0.5 * (1 - w)],
+      ],
+      arms: [
+        [1.95, 1.75],
+        [Math.PI + 0.35 + 0.45 * w, Math.PI + 0.1 + 0.6 * w],
+      ],
+      gear: "sling",
+      grenade: true,
+    };
+  }
   // Walking at the ready: a gait cycle with the rifle carried across the chest.
   const p = time * 8,
     step = (q) => {
@@ -1586,7 +1669,7 @@ function soldier(ctx, kind, time) {
   const farHand = arm(ctx, sx - 0.8, sy, s.arms[0][0], s.arms[0][1], KIT.far);
   // Back: a slung rifle when jumping, then the pack.
   const back = Math.PI - s.lean;
-  if (s.gear === "jump") rifle(ctx, sx - 3.4, sy + 4, -Math.PI / 2 - s.lean - 0.5, 6, 6);
+  if (s.gear === "jump" || s.gear === "sling") rifle(ctx, sx - 3.4, sy + 4, -Math.PI / 2 - s.lean - 0.5, 6, 6);
   const [px, py] = along(hx - 2.6, hy - 1.2, back, 4.2);
   ctx.save();
   ctx.translate(px, py);
@@ -1648,12 +1731,26 @@ function soldier(ctx, kind, time) {
   ctx.restore();
   // Near arm and the rifle in the hands.
   const nearHand = arm(ctx, sx + 0.5, sy + 0.3, s.arms[1][0], s.arms[1][1], KIT.near);
-  if (s.gear === "aim") rifle(ctx, nearHand[0] - 1.5, nearHand[1] - 0.4, -0.04, 5.5, 9);
+  let muzzle = null;
+  if (s.gear === "aim") {
+    rifle(ctx, nearHand[0] - 1.5, nearHand[1] - 0.4, -0.04, 5.5, 9);
+    muzzle = [nearHand[0] + 7.5, nearHand[1] - 0.8];
+  }
+  if (s.grenade) {
+    // A stick-less pineapple grenade in the throwing hand.
+    ctx.fillStyle = "#3b4430";
+    ctx.beginPath();
+    ctx.ellipse(nearHand[0], nearHand[1] - 1.6, 1.6, 2.1, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#8d8f84";
+    ctx.fillRect(nearHand[0] - 0.6, nearHand[1] - 4.2, 1.2, 1);
+  }
   if (s.gear === "carry") {
     // At the ready: muzzle forward and up, stock back by the hip.
     rifle(ctx, (nearHand[0] + farHand[0]) / 2, (nearHand[1] + farHand[1]) / 2, -0.7, 5.5, 8);
   }
   ctx.restore();
+  return muzzle;
 }
 
 function drawTrooper(ctx, g, t) {
@@ -1688,15 +1785,68 @@ function drawTrooper(ctx, g, t) {
     ctx.restore();
     return;
   }
-  ctx.translate(t.x, t.y - 13);
+  if (t.state === "freefall") ctx.translate(t.x, t.y - 13);
+  else {
+    // On the hill, soldiers lean with the slope under their feet.
+    const slope = Math.atan2(groundAt(t.x + 3) - groundAt(t.x - 3), 6);
+    ctx.translate(t.x, t.y);
+    ctx.rotate(slope);
+    ctx.translate(0, -13);
+  }
   ctx.scale(1.2, 1.2);
   if (t.state === "freefall") {
     ctx.rotate(Math.sin(t.phase * 6) * 0.3);
     soldier(ctx, "fall", g.time);
   } else {
     if (t.side === "right") ctx.scale(-1, 1);
-    soldier(ctx, t.state === "wall" ? "crouch" : "walk", t.walk);
+    if (t.state !== "wall") soldier(ctx, "walk", t.walk);
+    else if (t.throwing || t.threw > 0) {
+      // Winding up for the throw, then following through for a moment.
+      const b = g.breach,
+        wind = t.throwing && b ? (BREACH_TIME - b.time) / (BREACH_TIME - GRENADE_FLIGHT) : 1;
+      soldier(ctx, "throw", t.throwing ? wind : 0.25);
+    } else {
+      const muzzle = soldier(ctx, "prone", 0);
+      if (t.flash > 0 && muzzle) {
+        // Muzzle flash toward the bunker.
+        const [mx, my] = muzzle;
+        ctx.fillStyle = "rgba(255,236,170,0.95)";
+        ctx.beginPath();
+        ctx.moveTo(mx, my - 1.4);
+        ctx.lineTo(mx + 6, my);
+        ctx.lineTo(mx, my + 1.4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,170,60,0.7)";
+        ctx.beginPath();
+        ctx.arc(mx + 1, my, 2.2, 0, TAU);
+        ctx.fill();
+      }
+    }
   }
+  ctx.restore();
+}
+
+// The thrown grenade, tumbling on its way to the bunker with a smoking fuse.
+function drawGrenade(ctx, g) {
+  const n = g.breach?.grenade;
+  if (!n) return;
+  ctx.save();
+  ctx.translate(n.x, n.y);
+  ctx.rotate(n.spin);
+  ctx.fillStyle = "#3b4430";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 2.6, 3.4, 0, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = "#8d8f84";
+  ctx.fillRect(-1, -4.6, 2, 1.6);
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = "#cfc7b8";
+  ctx.beginPath();
+  ctx.arc(n.x - n.vx * 0.03, n.y - n.vy * 0.03, 2, 0, TAU);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -1712,22 +1862,93 @@ function drawCrate(ctx, g, c) {
   ctx.moveTo(17, -30);
   ctx.lineTo(9, -9);
   ctx.stroke();
-  ctx.fillStyle = "#7fae6a";
+  // The rare laser crate comes down under a red canopy.
+  const laser = c.kind === "laser";
+  ctx.fillStyle = laser ? "#d0564a" : "#7fae6a";
   ctx.beginPath();
   ctx.arc(0, -30, 18, Math.PI, 0);
   ctx.fill();
-  ctx.fillStyle = "#5c8a4c";
+  ctx.fillStyle = laser ? "#9e3a32" : "#5c8a4c";
   ctx.fillRect(-6, -48, 12, 18);
+  ctx.translate(0, 8);
+  crateBox(ctx, c.kind);
+  ctx.restore();
+}
+
+// The wooden crate itself, standing on y = 0, with its contents stenciled on.
+function crateBox(ctx, kind) {
   ctx.fillStyle = "#a9773e";
-  ctx.fillRect(-10, -10, 20, 18);
+  ctx.fillRect(-10, -18, 20, 18);
   ctx.strokeStyle = "#6a4a26";
   ctx.lineWidth = 2;
-  ctx.strokeRect(-10, -10, 20, 18);
+  ctx.strokeRect(-10, -18, 20, 18);
   ctx.fillStyle = "#fff3d0";
   ctx.font = "700 12px 'DM Sans', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(c.kind === "repair" ? "+" : c.kind === "flak" ? "F" : "C", 0, -1);
+  ctx.fillText({ repair: "+", flak: "F", cool: "C", laser: "L" }[kind], 0, -9);
+}
+
+// A crate that has just come down: it thumps and squashes, dust rolls out
+// low along the surface, and the parachute spills its air and collapses over
+// to one side. Then the crew haul it in and it fades away.
+function drawLanding(ctx, e) {
+  const t = e.t,
+    fade = t < e.life - 0.45 ? 1 : Math.max(0, (e.life - t) / 0.45),
+    canopy = e.crate === "laser" ? ["#d0564a", "#9e3a32"] : ["#7fae6a", "#5c8a4c"];
+  // Dust kicked up by the impact, spreading sideways and settling.
+  for (let i = 0; i < 6; i++) {
+    const side = i % 2 ? 1 : -1,
+      spread = (1 - Math.exp(-t * 5)) * (14 + i * 5),
+      r = 5 + t * 9 + i,
+      a = 0.42 * Math.max(0, 1 - t / 1.1);
+    if (a <= 0) continue;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = "#8f7d62";
+    ctx.beginPath();
+    ctx.ellipse(e.x + side * spread, e.y - 3 - t * 4, r, r * 0.42, 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalAlpha = fade;
+  // The canopy deflates: it sinks, leans over and settles flat on the
+  // surface beside the crate.
+  const p = Math.min(1, t / 0.75),
+    ease = p * p * (3 - 2 * p),
+    cx = e.x + e.dir * 30 * ease,
+    cy = e.y - 38 + 36 * ease,
+    w = 18 + 4 * ease,
+    h = 16 * (1 - ease) + 2.5,
+    tilt = e.dir * 0.35 * Math.sin(Math.PI * ease);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(tilt);
+  ctx.fillStyle = canopy[0];
+  ctx.beginPath();
+  ctx.moveTo(-w, 0);
+  ctx.quadraticCurveTo(-w * 0.5, -h * 1.3, 0, -h);
+  ctx.quadraticCurveTo(w * 0.5, -h * 1.3, w, 0);
+  // A wrinkled hem as the cloth folds.
+  for (let i = 4; i >= 0; i--) ctx.lineTo(-w + (i / 4) * 2 * w, (i % 2 ? 3 : 0) * ease);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = canopy[1];
+  ctx.fillRect(-4, -h, 8, h);
+  ctx.restore();
+  // Rigging lines from the canopy's hem back to the crate.
+  ctx.strokeStyle = "rgba(230,230,210,0.6)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const s of [-1, 1]) {
+    ctx.moveTo(cx + Math.cos(tilt) * w * s, cy + Math.sin(tilt) * w * s);
+    ctx.lineTo(e.x + s * 6, e.y - 17);
+  }
+  ctx.stroke();
+  // The crate itself, squashing for an instant on impact.
+  const squash = t < 0.14 ? 1 - 0.16 * Math.sin((t / 0.14) * Math.PI) : 1;
+  ctx.save();
+  ctx.translate(e.x, e.y);
+  ctx.scale(1 + (1 - squash) * 0.6, squash);
+  crateBox(ctx, e.crate);
   ctx.restore();
 }
 
@@ -1833,18 +2054,10 @@ function drawEffects(ctx, g) {
     } else if (e.kind === "flak") {
       drawFlak(ctx, e);
     } else if (e.kind === "fire") {
-      // A tongue of flame shed from a burning wreck: bright, shrinking, rising.
-      const r = e.r * (1 - k * 0.6),
-        y = e.y - k * 10,
-        f = ctx.createRadialGradient(e.x, y, 0, e.x, y, r);
-      f.addColorStop(0, "rgba(255,244,190,1)");
-      f.addColorStop(0.45, "rgba(255,160,50,0.9)");
-      f.addColorStop(1, "rgba(200,60,20,0)");
+      // A scrap of flame shed from a burning wreck: a small licking tongue
+      // that rises, shrinks and dies away.
       ctx.globalAlpha = 1 - k;
-      ctx.fillStyle = f;
-      ctx.beginPath();
-      ctx.arc(e.x, y, r, 0, TAU);
-      ctx.fill();
+      flame(ctx, e.x, e.y - k * 12, -Math.PI / 2, e.r * 2.6 * (1 - k * 0.5), e.r * 1.1 * (1 - k * 0.4), e.t + e.x, e.y);
     } else if (e.kind === "burn") {
       // Wreckage burning on the ground: flickering flames under rising smoke.
       const fade = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
@@ -1882,13 +2095,29 @@ function drawEffects(ctx, g) {
       ctx.globalAlpha = 1 - k;
       ctx.fillStyle = "#e9dcc0";
       for (let i = 0; i < 5; i++) ctx.fillRect(e.x + Math.cos(i * 1.3) * e.r * k, e.y + Math.sin(i * 2.1) * e.r * k, 4, 3);
-    } else if (e.kind === "spark") {
-      ctx.globalAlpha = 1 - k;
-      ctx.strokeStyle = "#c9ff9c";
-      ctx.lineWidth = 3;
+    } else if (e.kind === "tracer") {
+      // A rifle round's streak toward the bunker.
+      const f = Math.min(1, k * 1.6),
+        tx = e.x + (e.x1 - e.x) * f,
+        ty = e.y + (e.y1 - e.y) * f;
+      ctx.globalAlpha = 0.85 * (1 - k);
+      ctx.strokeStyle = "#ffe3a0";
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r * k, 0, TAU);
+      ctx.moveTo(tx - (e.x1 - e.x) * 0.12, ty - (e.y1 - e.y) * 0.12);
+      ctx.lineTo(tx, ty);
       ctx.stroke();
+    } else if (e.kind === "dust") {
+      // Grit kicked off the sandbags or concrete by a round.
+      ctx.globalAlpha = 0.5 * (1 - k);
+      ctx.fillStyle = "#b7a98e";
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(e.x + (i - 1) * 2.5 * (1 + k * 2), e.y - k * 6 - i, e.r * (0.5 + k), 0, TAU);
+        ctx.fill();
+      }
+    } else if (e.kind === "landing") {
+      drawLanding(ctx, e);
     } else {
       const r = e.r * (0.35 + 0.65 * Math.min(1, k * 2.5)),
         grad = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, r);
@@ -1913,10 +2142,55 @@ function drawEffects(ctx, g) {
   }
 }
 
+// The guidance beam: a thin red line from an emitter at the base of the barrels,
+// stopping at the first aircraft, soldier, crate or bomb it meets, with a
+// small spot where it lands. Kept faint so it guides without glaring.
+function drawLaser(ctx, g) {
+  const gun = g.gun;
+  if (!gun.laser) return;
+  const beam = laserBeam(g);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 0.08;
+  ctx.strokeStyle = "#ff3b30";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(beam.x, beam.y);
+  ctx.lineTo(beam.endX, beam.endY);
+  ctx.stroke();
+  ctx.globalAlpha = 0.38;
+  ctx.strokeStyle = "#ff5a4c";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  const spot = (x, y, r) => {
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+    glow.addColorStop(0, "rgba(255,230,220,1)");
+    glow.addColorStop(0.35, "rgba(255,70,50,0.85)");
+    glow.addColorStop(1, "rgba(255,40,30,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
+  };
+  ctx.globalAlpha = 0.75;
+  // A small emitter lens at the base of the barrels, and the spot on whatever
+  // the beam has found.
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "#1c1e19";
+  ctx.beginPath();
+  ctx.arc(beam.x, beam.y, 3.4, 0, TAU);
+  ctx.fill();
+  ctx.globalCompositeOperation = "lighter";
+  spot(beam.x, beam.y, 4.5);
+  if (beam.hit) spot(beam.endX, beam.endY, 5 + Math.sin(g.time * 40) * 0.8);
+  ctx.restore();
+}
+
 function drawShells(ctx, g) {
   for (const s of g.shells) {
     const len = s.flak ? 0.012 : 0.02;
-    ctx.strokeStyle = s.flak ? "#ffb35c" : "#fff0b0";
+    ctx.strokeStyle = s.flak ? "#ffb35c" : s.guided ? "#ffd2c4" : "#fff0b0";
     ctx.lineWidth = s.flak ? 4 : 2.5;
     ctx.beginPath();
     ctx.moveTo(s.x, s.y);
@@ -1955,6 +2229,14 @@ function drawHud(ctx, g) {
   text(ctx, `WAVE ${g.wave}`, W - 28, 44, { size: 22, align: "right" });
   const left = g.queue.length + g.aircraft.filter((a) => !a.friendly).length;
   text(ctx, left ? `${left} AIRCRAFT TO COME` : "SKY CLEARING", W - 28, 62, { size: 10, color: "#c7b9d6", align: "right", weight: 700, font: "'DM Sans', sans-serif" });
+  if (gun.laser) {
+    // Laser status, top centre: on until a hit on the bunker knocks it out.
+    ctx.fillStyle = "#ff5a4a";
+    ctx.beginPath();
+    ctx.arc(W / 2 - 72, 32, 4, 0, TAU);
+    ctx.fill();
+    text(ctx, "LASER GUIDANCE ON", W / 2 + 6, 36, { size: 13, color: "#ff8a7c", align: "center", weight: 700, font: "'DM Sans', sans-serif" });
+  }
   // Bottom strip: heat, flak, armor and wall pressure.
   pressureMeter(ctx, g, "left", 28);
   pressureMeter(ctx, g, "right", W - 28);
@@ -1965,7 +2247,8 @@ function drawHud(ctx, g) {
   ctx.beginPath();
   ctx.roundRect(hx, 764, hw, 14, 7);
   ctx.fill();
-  const heat = Math.min(1, gun.heat / 100);
+  // With coolant on, the whole bar shows blue for as long as it lasts.
+  const heat = gun.cool > 0 ? 1 : Math.min(1, gun.heat / 100);
   ctx.fillStyle = gun.cool > 0 ? "#7fd0f0" : gun.overheated ? "#ff6a4a" : heat > 0.7 ? "#f0a050" : "#d8c46a";
   if (heat > 0.01) {
     ctx.beginPath();
@@ -1986,14 +2269,7 @@ function drawHud(ctx, g) {
     ctx.fillRect(fx + 110 + i * 20, 764, 15, 16);
   }
   if (g.breach) {
-    const x = g.breach.side === "left" ? WALL.left - 70 : WALL.right + 70,
-      blink = Math.floor(g.time * 6) % 2;
-    ctx.fillStyle = blink ? "rgba(255,90,60,0.95)" : "rgba(255,190,120,0.95)";
-    ctx.beginPath();
-    ctx.roundRect(x - 62, GROUND - 92, 124, 40, 8);
-    ctx.fill();
-    text(ctx, "BREACH", x, GROUND - 70, { size: 14, color: "#2a120c", align: "center", weight: 700 });
-    text(ctx, `${Math.max(0, g.breach.time).toFixed(1)}s`, x, GROUND - 56, { size: 12, color: "#2a120c", align: "center", weight: 700 });
+    // No words: a red pulse over the scene (and the alarm) is the warning.
     ctx.fillStyle = `rgba(255,60,40,${0.06 + 0.05 * Math.sin(g.time * 12)})`;
     ctx.fillRect(0, 0, W, H);
   }
@@ -2021,7 +2297,9 @@ export function render(ctx, g, { hud = true } = {}) {
   for (const t of g.troopers) if (t.state === "ground" || t.state === "wall") drawTrooper(ctx, g, t);
   for (const t of g.troopers) if (t.state !== "ground" && t.state !== "wall") drawTrooper(ctx, g, t);
   for (const b of g.bombs) drawBomb(ctx, b);
+  drawLaser(ctx, g);
   drawShells(ctx, g);
+  drawGrenade(ctx, g);
   drawEffects(ctx, g);
   if (hud) drawHud(ctx, g);
   ctx.restore();

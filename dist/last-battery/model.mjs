@@ -2,9 +2,15 @@
 // so tests, the attract demo and the preview renderer all share it.
 export const W = 1200,
   H = 800,
+  // The plain far from the battery, and the hill it sits on: a flat top
+  // around the bunker falling away in gentle slopes either side.
   GROUND = 720,
-  ROOF = 650,
-  PIVOT = { x: 600, y: 626 },
+  HILL = 56,
+  TOP = GROUND - HILL,
+  HILL_FLAT = 150,
+  HILL_SLOPE = 270,
+  ROOF = TOP - 70,
+  PIVOT = { x: 600, y: TOP - 94 },
   WALL = { left: 538, right: 662 },
   BARREL = 58,
   MAX_ANGLE = 1.36,
@@ -20,13 +26,14 @@ export const W = 1200,
   COOLING = 40,
   RESUME_HEAT = 35,
   BREACH_TIME = 3,
-  SLOT = 13,
+  // Prone soldiers line up from the outer edge of the sandbags, this far apart.
+  SLOT = 26,
   GRAVITY = 300;
 
 export const DIFFICULTY = {
-  recruit: { speed: 0.82, threshold: 5, armor: 4, open: [0.3, 0.8], drift: 44, bombError: 130, flak: 4 },
-  regular: { speed: 1, threshold: 4, armor: 3, open: [0.35, 1], drift: 50, bombError: 75, flak: 3 },
-  veteran: { speed: 1.2, threshold: 4, armor: 2, open: [0.5, 1.35], drift: 58, bombError: 35, flak: 2 },
+  recruit: { speed: 0.82, threshold: 5, armor: 4, open: [0.3, 0.8], drift: 44, bombError: 130, flak: 4, assist: 0.22 },
+  regular: { speed: 1, threshold: 4, armor: 3, open: [0.35, 1], drift: 50, bombError: 75, flak: 3, assist: 0.16 },
+  veteran: { speed: 1.2, threshold: 4, armor: 2, open: [0.5, 1.35], drift: 58, bombError: 35, flak: 2, assist: 0.1 },
 };
 
 export const POINTS = {
@@ -51,14 +58,34 @@ const KINDS = {
 
 // The furthest a burning plane noses down as it sinks: about 17 degrees.
 export const WRECK_PITCH = 0.3;
+// How long a coolant crate keeps the barrels from heating.
+export const COOLANT_TIME = 30;
+// Height of the ground (its y) at x: the hilltop near the bunker, the slopes,
+// then the plain.
+export function groundAt(x) {
+  const d = Math.abs(x - PIVOT.x);
+  if (d <= HILL_FLAT) return TOP;
+  if (d >= HILL_FLAT + HILL_SLOPE) return GROUND;
+  const k = (d - HILL_FLAT) / HILL_SLOPE;
+  return TOP + HILL * k * k * (3 - 2 * k);
+}
+
+// The sandbags reach this far out from the bunker walls; soldiers stop here.
+export const BAGS = { left: WALL.left - 70, right: WALL.right + 70 };
+// The last soldier to reach the line throws a grenade: it is in the air this
+// long, and he spends the rest of the breach time winding up.
+export const GRENADE_FLIGHT = 1;
+
 export const SUPPLY_Y = 42,
   CREW_REACH = 95;
 
 export const CRATES = {
   repair: "Armor plate restored",
   flak: "Two flak shells loaded",
-  cool: "Coolant: no heat for 8 seconds",
+  cool: "Coolant: no heat for 30 seconds",
+  laser: "Laser guidance on until the bunker takes a hit",
 };
+
 
 export function rng(seed = 1) {
   let a = seed >>> 0 || 1;
@@ -90,7 +117,7 @@ export function createGame({ difficulty = "regular", seed = 1 } = {}) {
     time: 0,
     clock: 0,
     nextId: 1,
-    gun: { angle: 0, heat: 0, overheated: false, wait: 0, flakWait: 0, armor: DIFFICULTY[d].armor, flak: DIFFICULTY[d].flak, recoil: [0, 0], flash: [0, 0], barrel: 0, cool: 0, hurt: 0 },
+    gun: { angle: 0, heat: 0, overheated: false, wait: 0, flakWait: 0, armor: DIFFICULTY[d].armor, flak: DIFFICULTY[d].flak, recoil: [0, 0], flash: [0, 0], barrel: 0, cool: 0, laser: false, hurt: 0 },
     shells: [],
     aircraft: [],
     troopers: [],
@@ -175,9 +202,11 @@ export function spawnAircraft(g, kind, extra = {}) {
     for (let i = 0; i < count; i++) a.drops.push(between(g, 70, W - 70));
   }
   if (kind === "supply") {
+    // The drop is aimed at the bunker so that a crate left alone lands where
+    // the crew can fetch it.
     const count = g.wave >= 4 && g.random() < 0.4 ? 2 : 1,
-      start = between(g, 330, W - 330);
-    for (let i = 0; i < count; i++) a.crates.push({ x: start + i * dir * 120, kind: crateFor(g) });
+      start = PIVOT.x - dir * (count - 1) * 30 + between(g, -25, 25);
+    for (let i = 0; i < count; i++) a.crates.push({ x: start + i * dir * 60, kind: crateFor(g) });
     a.crates.sort((p, q) => (p.x - q.x) * dir);
   }
   if (kind === "plane") {
@@ -202,6 +231,8 @@ export function crateFor(g) {
     r = g.random();
   if (gun.armor < g.rules.armor && r < 0.6) return "repair";
   if (gun.flak <= 1 && r < 0.8) return "flak";
+  // Laser guidance is the rare prize.
+  if (g.random() < 0.18) return "laser";
   return ["repair", "flak", "cool"][Math.floor(g.random() * 3)];
 }
 
@@ -232,13 +263,27 @@ export function muzzle(g, barrel = g.gun.barrel) {
   return { x: PIVOT.x + Math.cos(a) * off + Math.sin(a) * BARREL, y: PIVOT.y + Math.sin(a) * off - Math.cos(a) * BARREL };
 }
 
+// Fire control: with the laser on a target at the moment of firing, the shell
+// leaves on a course that leads it, corrected by no more than the difficulty
+// allows. Without a lit target there is no correction.
+export function laserLead(g, speed = SHELL_SPEED) {
+  if (!g.gun.laser) return 0;
+  const hit = laserBeam(g).hit;
+  if (!hit) return 0;
+  const lead = leadAngle(g, hit.x, hit.y, hit.vx ?? 0, hit.vy ?? 0, speed) - g.gun.angle,
+    most = g.rules.assist;
+  return Math.max(-most, Math.min(most, lead));
+}
+
 export function fire(g, flak = false) {
   const gun = g.gun;
   if (g.phase === "over" || gun.overheated) return false;
   if (flak ? gun.flakWait > 0 || gun.flak <= 0 : gun.wait > 0) return false;
   const m = muzzle(g),
-    speed = flak ? FLAK_SPEED : SHELL_SPEED;
-  g.shells.push({ x: m.x, y: m.y, vx: Math.sin(gun.angle) * speed, vy: -Math.cos(gun.angle) * speed, flak, travel: 0 });
+    speed = flak ? FLAK_SPEED : SHELL_SPEED,
+    course = gun.angle + laserLead(g, speed);
+  // Shells always fly dead straight once fired.
+  g.shells.push({ x: m.x, y: m.y, vx: Math.sin(course) * speed, vy: -Math.cos(course) * speed, flak, travel: 0, guided: course !== gun.angle });
   if (flak) {
     gun.flak--;
     gun.flakWait = FLAK_GAP;
@@ -300,7 +345,7 @@ function blast(g, x, y, radius, { air = true, ground = true, points = POINTS.col
   if (air) {
     for (const a of g.aircraft) if (!a.dead && Math.hypot(a.x - x, a.y - y) <= radius + a.w * 0.4) destroyAircraft(g, a);
     for (const b of g.bombs) if (!b.dead && Math.hypot(b.x - x, b.y - y) <= radius) shootBomb(g, b);
-    for (const c of g.crates) if (!c.dead && Math.hypot(c.x - x, c.y - y) <= radius) collectCrate(g, c);
+    for (const c of g.crates) if (!c.dead && Math.hypot(c.x - x, c.y - y) <= radius) destroyCrate(g, c);
   }
   if (killed && source !== "flak") g.events.push("crush");
   return killed;
@@ -332,7 +377,20 @@ export function shootBomb(g, b) {
   b.dead = true;
   g.score += POINTS.bomb;
   g.events.push("bombDown");
-  effect(g, "pop", b.x, b.y, 26, 0.4);
+  // The bomb goes off in mid-air: a fireball, burning fragments and smoke.
+  effect(g, "boom", b.x, b.y, 54, 0.8);
+  burst(g, b.x, b.y, 16, ["#ffcf6b", "#f17a32", "#3a352d", "#26292a"], 240);
+  g.effects.push({ kind: "smoke", x: b.x, y: b.y - 4, r: 22, t: 0, life: 1.6 });
+}
+
+// A crate hit in the air blows apart, and its supplies are lost.
+export function destroyCrate(g, c) {
+  if (c.dead) return;
+  c.dead = true;
+  g.events.push("crateLost");
+  effect(g, "boom", c.x, c.y, 30, 0.5);
+  burst(g, c.x, c.y, 14, ["#a9773e", "#6a4a26", "#ffcf6b", "#7fae6a"], 190);
+  say(g, "You hit the supply crate! Its supplies are lost.");
 }
 
 export function collectCrate(g, c) {
@@ -342,12 +400,22 @@ export function collectCrate(g, c) {
   if (c.kind === "repair") gun.armor = Math.min(g.rules.armor, gun.armor + 1);
   if (c.kind === "flak") gun.flak = Math.min(6, gun.flak + 2);
   if (c.kind === "cool") {
-    gun.cool = 8;
+    gun.cool = COOLANT_TIME;
     gun.heat = 0;
     gun.overheated = false;
   }
+  if (c.kind === "laser") {
+    // Already on: the spare is wasted, but the crate still counts as collected.
+    if (!gun.laser) g.events.push("laserOn");
+    gun.laser = true;
+  }
   g.events.push("powerup");
-  effect(g, "spark", c.x, c.y, 34, 0.5);
+  // The crate thumps down where it landed and its parachute collapses beside
+  // it, before the crew haul it in.
+  const onRoof = Math.abs(c.x - PIVOT.x) < WALL.right - PIVOT.x;
+  // On the roof the canopy falls inward, so it never hangs over the edge.
+  const dir = onRoof ? (c.x < PIVOT.x ? 1 : -1) : Math.sin(c.sway * 1.4) < 0 ? -1 : 1;
+  g.effects.push({ kind: "landing", x: c.x, y: onRoof ? ROOF : groundAt(c.x), crate: c.kind, dir, t: 0, life: 1.9 });
   say(g, CRATES[c.kind] + ".");
 }
 
@@ -371,6 +439,58 @@ function segmentHits(x0, y0, x1, y1, cx, cy, rx, ry = rx) {
     px = fx + dx * t,
     py = fy + dy * t;
   return px * px + py * py <= 1;
+}
+
+// Distance along a ray (unit direction dx, dy) to where it enters an ellipse,
+// or Infinity if it misses.
+function rayEllipse(ox, oy, dx, dy, cx, cy, rx, ry = rx) {
+  const px = (ox - cx) / rx,
+    py = (oy - cy) / ry,
+    qx = dx / rx,
+    qy = dy / ry,
+    a = qx * qx + qy * qy,
+    b = 2 * (px * qx + py * qy),
+    c = px * px + py * py - 1;
+  if (c <= 0) return 0;
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return Infinity;
+  const t = (-b - Math.sqrt(disc)) / (2 * a);
+  return t >= 0 ? t : Infinity;
+}
+
+// The laser beam runs from an emitter at the base of the barrels, up between
+// them, until it meets the first solid thing in the sky, using the same shapes
+// shells hit.
+export const LASER_REACH = 1500,
+  LASER_BASE = 14;
+export function laserBeam(g) {
+  const a = g.gun.angle,
+    dx = Math.sin(a),
+    dy = -Math.cos(a),
+    x = PIVOT.x + dx * LASER_BASE,
+    y = PIVOT.y + dy * LASER_BASE;
+  let length = LASER_REACH,
+    hit = null;
+  const test = (thing, cx, cy, rx, ry) => {
+    const t = rayEllipse(x, y, dx, dy, cx, cy, rx, ry);
+    if (t < length) {
+      length = t;
+      hit = thing;
+    }
+  };
+  for (const p of g.aircraft) if (!p.dead) test(p, p.x, p.y, p.w, p.h);
+  for (const b of g.bombs) if (!b.dead) test(b, b.x, b.y, 10, 10);
+  for (const c of g.crates)
+    if (!c.dead) {
+      test(c, c.x, c.y, 15, 15);
+      test(c, c.x, c.y - 30, 18, 12);
+    }
+  for (const t of g.troopers) {
+    if (t.dead || !airborne(t)) continue;
+    test(t, t.x, t.y - 1, 8, 14);
+    if (t.state === "chute") test(t, t.x, t.y - 42, 23, 14);
+  }
+  return { x, y, dx, dy, length, hit, endX: x + dx * length, endY: y + dy * length };
 }
 
 function stepShells(g, dt) {
@@ -404,7 +524,7 @@ function stepShells(g, dt) {
     if (!hit)
       for (const c of g.crates)
         if (!c.dead && (segmentHits(x0, y0, s.x, s.y, c.x, c.y, 15) || segmentHits(x0, y0, s.x, s.y, c.x, c.y - 30, 18, 12))) {
-          hit = () => collectCrate(g, c);
+          hit = () => destroyCrate(g, c);
           break;
         }
     if (!hit)
@@ -458,7 +578,7 @@ function stepAircraft(g, dt) {
       const c = a.crates.shift();
       g.crates.push({ id: g.nextId++, kind: c.kind, x: a.x, y: a.y + a.h, vy: 40, sway: g.random() * 6 });
       g.events.push("crateDrop");
-      say(g, "Supply drop! Shoot the crate or let it land by the bunker.");
+      say(g, "Supply drop! Hold your fire and let the crate land by the bunker.");
     }
     if (a.bombAt !== null && passed(a.bombAt)) {
       a.bombAt = null;
@@ -471,17 +591,25 @@ function stepAircraft(g, dt) {
 
 function landTrooper(g, t) {
   const roof = Math.abs(t.x - PIVOT.x) < WALL.right - PIVOT.x;
+  if (t.state === "chute" && roof) {
+    // A soldier who comes down on the bunker roof is past the sandbags: the
+    // crew shoot him there.
+    t.y = ROOF;
+    killTrooper(g, t, POINTS.trooper, "crew");
+    g.events.push("crewShot");
+    say(g, "The crew shot a soldier who landed on the roof.");
+    return;
+  }
   if (t.state === "chute") {
     t.state = "ground";
-    t.y = GROUND;
+    t.y = groundAt(t.x);
     t.vx = 0;
-    if (roof) t.x = t.x < PIVOT.x ? WALL.left - 4 : WALL.right + 4;
     g.stats.landed++;
     g.events.push("land");
     return;
   }
   // Without a canopy the fall is fatal and takes out anyone underneath.
-  t.y = roof ? ROOF : GROUND;
+  t.y = roof ? ROOF : groundAt(t.x);
   killTrooper(g, t, 0, "fall");
   g.events.push("splat");
   let crushed = 0;
@@ -519,33 +647,59 @@ function stepTroopers(g, dt) {
     if (airborne(t)) {
       t.x = Math.max(12, Math.min(W - 12, t.x + t.vx * dt));
       t.y += t.vy * dt;
-      const floor = Math.abs(t.x - PIVOT.x) < WALL.right - PIVOT.x ? ROOF : GROUND;
+      const floor = Math.abs(t.x - PIVOT.x) < WALL.right - PIVOT.x ? ROOF : groundAt(t.x);
       if (t.y >= floor) landTrooper(g, t);
     }
   }
-  // Landed soldiers walk to the sandbags and line up shoulder to shoulder.
+  // Landed soldiers walk to the sandbags, no further, and line up outward
+  // from them. There they go prone and fire at the bunker.
   for (const side of ["left", "right"]) {
     const sign = side === "left" ? -1 : 1,
-      wall = WALL[side],
+      edge = BAGS[side],
       line = g.troopers
         .filter((t) => !t.dead && !airborne(t) && (t.x < PIVOT.x) === (side === "left"))
-        .sort((p, q) => Math.abs(p.x - wall) - Math.abs(q.x - wall));
+        .sort((p, q) => Math.abs(p.x - edge) - Math.abs(q.x - edge));
     line.forEach((t, i) => {
-      const target = wall + sign * (8 + i * SLOT),
+      const target = edge + sign * (12 + i * SLOT),
         gap = target - t.x,
         step = 26 * dt;
       t.side = side;
       t.slot = i;
+      t.flash = Math.max(0, (t.flash ?? 0) - dt);
+      // Soldiers walk up and down the slopes.
+      t.y = groundAt(t.x);
+      t.threw = Math.max(0, (t.threw ?? 0) - dt);
       if (Math.abs(gap) <= step) {
         t.x = target;
-        if (t.state !== "wall") t.state = "wall";
+        if (t.state !== "wall") {
+          t.state = "wall";
+          t.fireIn = between(g, 0.4, 1.4);
+        }
       } else {
         t.x += Math.sign(gap) * step;
         t.walk += dt;
         t.state = Math.abs(gap) > 3 ? "ground" : "wall";
       }
+      if (t.state === "wall" && !t.throwing) proneFire(g, t, dt);
     });
   }
+}
+
+// A prone soldier fires at the bunker now and then: a flash, a tracer and a
+// puff of dust where the round strikes the sandbags or concrete.
+function proneFire(g, t, dt) {
+  t.fireIn = (t.fireIn ?? 1) - dt;
+  if (t.fireIn > 0) return;
+  t.fireIn = between(g, 0.9, 2.2);
+  t.flash = 0.07;
+  const toward = t.side === "left" ? 1 : -1,
+    x0 = t.x + toward * 15,
+    y0 = groundAt(t.x) - 5,
+    x1 = (t.side === "left" ? WALL.left : WALL.right) - toward * between(g, 0, 60),
+    y1 = TOP - between(g, 14, 60);
+  g.effects.push({ kind: "tracer", x: x0, y: y0, x1, y1, t: 0, life: 0.1 });
+  g.effects.push({ kind: "dust", x: x1, y: y1, r: 5, t: 0, life: 0.45 });
+  g.events.push("rifle");
 }
 
 export function pressure(g, side) {
@@ -555,28 +709,62 @@ export function pressure(g, side) {
   return n;
 }
 
+// When a line at the sandbags is full, its last arrival gets up, pulls the pin
+// and winds up; thin the line or kill him in that time and the attack stops.
+// Once the grenade is thrown it lands on the bunker and destroys it.
 function stepBreach(g, dt) {
   const need = g.rules.threshold,
     left = pressure(g, "left"),
     right = pressure(g, "right");
-  if (g.breach) {
-    if ((g.breach.side === "left" ? left : right) < need) {
-      g.breach = null;
-      g.events.push("breachStopped");
-      say(g, "Breach stopped. The sandbags hold.");
+  const b = g.breach;
+  if (b) {
+    const thrower = g.troopers.find((t) => t.id === b.thrower);
+    if (!b.grenade) {
+      if (!thrower || thrower.dead || (b.side === "left" ? left : right) < need) {
+        if (thrower) thrower.throwing = false;
+        g.breach = null;
+        g.events.push("breachStopped");
+        say(g, "Attack stopped. The sandbags hold.");
+        return;
+      }
+      b.time -= dt;
+      if (b.time <= GRENADE_FLIGHT) {
+        // The throw: a lob that lands on the bunker roof by the gun.
+        const sign = b.side === "left" ? -1 : 1,
+          x0 = thrower.x - sign * 6,
+          y0 = groundAt(thrower.x) - 30,
+          x1 = PIVOT.x + sign * 22,
+          y1 = ROOF - 3,
+          T = GRENADE_FLIGHT;
+        b.grenade = { x: x0, y: y0, vx: (x1 - x0) / T, vy: (y1 - y0 - 0.5 * GRAVITY * T * T) / T, spin: 0 };
+        thrower.throwing = false;
+        thrower.threw = 0.5;
+        g.events.push("grenadeThrow");
+      }
       return;
     }
-    g.breach.time -= dt;
-    if (g.breach.time <= 0) {
+    const n = b.grenade;
+    n.vy += GRAVITY * dt;
+    n.x += n.vx * dt;
+    n.y += n.vy * dt;
+    n.spin += dt * 14;
+    b.time -= dt;
+    if (b.time <= 0) {
+      effect(g, "boom", n.x, n.y, 70, 0.9);
+      burst(g, n.x, n.y, 18, ["#ffcf6b", "#f17a32", "#3a352d", "#7a7c70"], 260);
+      g.events.push("grenadeBlast");
       gameOver(g, "overrun");
     }
     return;
   }
   const side = left >= need ? "left" : right >= need ? "right" : null;
   if (side) {
-    g.breach = { side, time: BREACH_TIME };
+    // The thrower is the soldier who completed the line.
+    const thrower = g.troopers.find((t) => !t.dead && t.state === "wall" && t.side === side && t.slot === need - 1);
+    if (!thrower) return;
+    thrower.throwing = true;
+    g.breach = { side, time: BREACH_TIME, thrower: thrower.id, grenade: null };
     g.events.push("alarm");
-    say(g, `${side === "left" ? "Left" : "Right"} wall breached! Thin them out with falling soldiers, wrecks or bombs.`);
   }
 }
 
@@ -587,7 +775,7 @@ function stepFalling(g, dt) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     const onRoof = Math.abs(b.x - PIVOT.x) < 70;
-    if (b.y >= (onRoof ? ROOF : GROUND)) {
+    if (b.y >= (onRoof ? ROOF : groundAt(b.x))) {
       b.dead = true;
       effect(g, "boom", b.x, b.y - 6, 62, 0.75);
       burst(g, b.x, b.y, 14, ["#6d5a3d", "#ffcf6b", "#3a352d"], 200);
@@ -595,12 +783,18 @@ function stepFalling(g, dt) {
         g.gun.armor--;
         g.gun.hurt = 1;
         g.events.push("gunHit");
-        blast(g, PIVOT.x, GROUND, 86, { air: false });
+        // The hit knocks out the laser emitter.
+        const laserLost = g.gun.laser;
+        if (laserLost) {
+          g.gun.laser = false;
+          g.events.push("laserOff");
+        }
+        blast(g, PIVOT.x, TOP, 86, { air: false });
         if (g.gun.armor <= 0) gameOver(g, "destroyed");
-        else say(g, `Direct hit! ${g.gun.armor} armor plate${g.gun.armor === 1 ? "" : "s"} left.`);
+        else say(g, `Direct hit! ${g.gun.armor} armor plate${g.gun.armor === 1 ? "" : "s"} left${laserLost ? ", and the laser is knocked out" : ""}.`);
       } else {
         g.events.push("bombGround");
-        blast(g, b.x, GROUND, 58, { air: false });
+        blast(g, b.x, groundAt(b.x), 58, { air: false });
       }
     }
   }
@@ -610,12 +804,12 @@ function stepFalling(g, dt) {
     c.y += 46 * dt;
     c.x += Math.sin(c.sway * 1.4) * 10 * dt;
     const roof = Math.abs(c.x - PIVOT.x) < WALL.right - PIVOT.x;
-    if (c.y >= (roof ? ROOF : GROUND) - 10) {
+    if (c.y >= (roof ? ROOF : groundAt(c.x)) - 10) {
       // The crew fetch anything that lands close to the bunker.
       if (Math.abs(c.x - PIVOT.x) <= CREW_REACH) collectCrate(g, c);
       else {
         c.dead = true;
-        effect(g, "puff", c.x, GROUND - 6, 18, 0.5);
+        effect(g, "puff", c.x, groundAt(c.x) - 6, 18, 0.5);
       }
     }
   }
@@ -646,18 +840,19 @@ function stepFalling(g, dt) {
     w.x += w.vx * dt;
     w.y += w.vy * dt;
     const onRoof = Math.abs(w.x - PIVOT.x) < 66;
-    if (w.y >= (onRoof ? ROOF - 4 : GROUND - 6) || w.x < -80 || w.x > W + 80) {
+    const floor = groundAt(w.x);
+    if (w.y >= (onRoof ? ROOF - 4 : floor - 6) || w.x < -80 || w.x > W + 80) {
       w.dead = true;
       if (w.x > -40 && w.x < W + 40) {
-        effect(g, "boom", w.x, Math.min(w.y, GROUND - 8), w.airframe ? 72 : 48, w.airframe ? 0.95 : 0.7);
+        effect(g, "boom", w.x, Math.min(w.y, floor - 8), w.airframe ? 72 : 48, w.airframe ? 0.95 : 0.7);
         g.events.push("crash");
         if (w.airframe) {
-          burst(g, w.x, Math.min(w.y, GROUND - 8), 20, ["#ffcf6b", "#f17a32", "#3f473a", "#2a2a27"], 260);
+          burst(g, w.x, Math.min(w.y, floor - 8), 20, ["#ffcf6b", "#f17a32", "#3f473a", "#2a2a27"], 260);
           // Wreckage keeps burning where it hits.
-          g.effects.push({ kind: "burn", x: w.x, y: onRoof ? ROOF : GROUND, r: 34, t: 0, life: 3.2 });
+          g.effects.push({ kind: "burn", x: w.x, y: onRoof ? ROOF : floor, r: 34, t: 0, life: 3.2 });
         }
         if (!onRoof) {
-          const n = blast(g, w.x, GROUND, w.airframe ? 56 : 44, { air: false, points: POINTS.crush });
+          const n = blast(g, w.x, floor, w.airframe ? 56 : 44, { air: false, points: POINTS.crush });
           if (n) say(g, `The wreck took ${n} soldier${n > 1 ? "s" : ""} with it.`);
         }
       }
@@ -672,8 +867,8 @@ function stepEffects(g, dt) {
     p.vy += 380 * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    if (p.y > GROUND) {
-      p.y = GROUND;
+    if (p.y > groundAt(p.x)) {
+      p.y = groundAt(p.x);
       p.vy *= -0.25;
       p.vx *= 0.6;
     }
@@ -692,7 +887,7 @@ function gameOver(g, cause) {
   g.events.push("over");
   effect(g, "boom", PIVOT.x, PIVOT.y, 110, 1.4);
   burst(g, PIVOT.x, PIVOT.y, 40, ["#ffcf6b", "#f17a32", "#4a4d42", "#7a7c70"], 300);
-  say(g, cause === "overrun" ? "The battery was overrun." : "The battery took one bomb too many.");
+  say(g, cause === "overrun" ? "The bunker was destroyed." : "The battery took one bomb too many.");
 }
 
 function skyClear(g) {
@@ -827,10 +1022,11 @@ export function autopilot(g, skill = 1) {
     const value = a.kind === "bomber" ? 300 : a.drops.length ? 180 + a.drops.length * 20 : 60;
     consider(a.x, a.y, a.vx, 0, value);
   }
-  for (const c of g.crates) consider(c.x, c.y, 0, 46, 150);
   if (best === null) return { aim: Math.sin(g.time * 0.6) * 0.5, fire: false };
   const aim = best + Math.sin(g.time * 2.3) * 0.05 * (1 - skill),
     close = Math.abs(aim - gun.angle) < 0.035,
-    resting = skill < 1 && g.time % 2 > 2 * skill;
-  return { aim, fire: close && !resting && gun.heat < 82 };
+    resting = skill < 1 && g.time % 2 > 2 * skill,
+    // Hold fire while a supply crate is in the line of fire.
+    crateInWay = g.crates.some((c) => !c.dead && Math.abs(Math.atan2(c.x - PIVOT.x, PIVOT.y - c.y) - gun.angle) < 0.09);
+  return { aim, fire: close && !resting && !crateInWay && gun.heat < 82 };
 }
