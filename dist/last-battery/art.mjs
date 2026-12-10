@@ -1,6 +1,6 @@
 // Last Battery: Canvas artwork. Everything is drawn from the model each frame;
 // only the dusk landscape is cached. Alpha is always restored with save/restore.
-import { W, H, GROUND, TOP, ROOF, PIVOT, WALL, groundAt, BARREL, BARREL_SPREAD, BREACH_TIME, GRENADE_FLIGHT, laserBeam, pressure } from "./model.mjs";
+import { W, H, GROUND, TOP, ROOF, PIVOT, WALL, groundAt, BARREL, BARREL_SPREAD, BREACH_TIME, GRENADE_FLIGHT, WIRE_AT, WIRE_REACH, CUT_TIME, MEDALS, MEDAL_SHOW, SKY, skyAt, laserBeam, muzzle, pressure } from "./model.mjs";
 
 const TAU = Math.PI * 2;
 let backdrop = null;
@@ -37,6 +37,10 @@ function ridge(ctx, base, amp, seed, color, step = 24) {
 }
 
 function pines(ctx, base, count, seed, color, size) {
+  // The forest floor: ground in the forest's own color, its top just above
+  // the tree bases, so every tree rises out of it rather than hovering over
+  // the lighter ridge behind.
+  ridge(ctx, base + 1, 4, seed * 1.9, color, 12);
   ctx.fillStyle = color;
   for (let i = 0; i < count; i++) {
     const x = hash(seed + i) * W,
@@ -53,54 +57,126 @@ function pines(ctx, base, count, seed, color, size) {
   }
 }
 
-function paintBackdrop(ctx) {
-  const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
-  sky.addColorStop(0, "#141a3a");
-  sky.addColorStop(0.38, "#36325e");
-  sky.addColorStop(0.66, "#8c4f63");
-  sky.addColorStop(0.86, "#e08a58");
-  sky.addColorStop(1, "#f6c47a");
-  ctx.fillStyle = sky;
+// The sky is painted live from the sky clock: its colors blend from
+// afternoon through dusk to night and back; the sun arcs from the left to
+// sink behind the far range on the right, and the clouds catch its light.
+const SKY_DAY = ["#2f5f98", "#4d7db3", "#7fa3c6", "#b9c2c0", "#e3d3a6"],
+  SKY_DUSK = ["#141a3a", "#36325e", "#8c4f63", "#e08a58", "#f6c47a"],
+  SKY_NIGHT = ["#04060e", "#090d1e", "#10162d", "#181c38", "#1f2242"],
+  STOPS = [0, 0.38, 0.66, 0.86, 1];
+function mix(a, b, k) {
+  const pa = parseInt(a.slice(1), 16),
+    pb = parseInt(b.slice(1), 16),
+    ch = (p, sh) => (p >> sh) & 255,
+    c = (sh) => Math.round(ch(pa, sh) + (ch(pb, sh) - ch(pa, sh)) * k);
+  return `rgb(${c(16)},${c(8)},${c(0)})`;
+}
+function hexOf(rgb) {
+  const [r, g, b] = rgb.match(/\d+/g).map(Number);
+  return "#" + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+}
+// The sun's place on screen for a point along its arc (0 rising, 1 setting).
+export function sunAt(u) {
+  return { x: 220 + u * 685, y: 640 - Math.sin(Math.PI * Math.max(0, Math.min(1, u))) * 460 };
+}
+export function moonAt(u) {
+  return { x: 140 + u * 920, y: 610 - Math.sin(Math.PI * Math.max(0, Math.min(1, u))) * 470 };
+}
+function drawSky(ctx, g) {
+  const sky = skyAt(g.sky ?? SKY.start),
+    up = sky.sun > -0.12 && sky.sun < 1.12,
+    // How high the sun stands, 0 at the horizon.
+    rise = up ? Math.sin(Math.PI * Math.max(0, Math.min(1, sky.sun))) : 0,
+    warm = Math.min(1, rise / 0.4),
+    colors = SKY_DUSK.map((c, i) => (sky.dark > 0 ? mix(c, SKY_NIGHT[i], sky.dark) : mix(c, SKY_DAY[i], smoothK(warm))));
+  const grad = ctx.createLinearGradient(0, 0, 0, GROUND);
+  colors.forEach((c, i) => grad.addColorStop(STOPS[i], c));
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
-  for (let i = 0; i < 110; i++) {
-    const x = hash(i * 1.3) * W,
-      y = hash(i * 7.7) * 330,
-      r = hash(i * 3.1) < 0.12 ? 1.6 : 0.9;
-    ctx.fillStyle = `rgba(255,248,226,${(0.25 + hash(i * 5.3) * 0.6) * (1 - y / 360)})`;
-    ctx.fillRect(x, y, r, r);
+  // Faint stars come out as the light goes.
+  const starLight = Math.max(0, 1 - warm * 1.6) * (1 - sky.dark * 0.3);
+  if (starLight > 0.02)
+    for (let i = 0; i < 110; i++) {
+      const x = hash(i * 1.3) * W,
+        y = hash(i * 7.7) * 330,
+        r = hash(i * 3.1) < 0.12 ? 1.6 : 0.9;
+      ctx.fillStyle = `rgba(255,248,226,${(0.25 + hash(i * 5.3) * 0.6) * (1 - y / 360) * starLight})`;
+      ctx.fillRect(x, y, r, r);
+    }
+  if (up) {
+    const p = sunAt(sky.sun),
+      low = 1 - warm;
+    const glow = ctx.createRadialGradient(p.x, p.y, 10, p.x, p.y, 220 + low * 40);
+    glow.addColorStop(0, `rgba(255,${Math.round(236 - low * 10)},${Math.round(190 - low * 40)},0.95)`);
+    glow.addColorStop(0.18, `rgba(255,${Math.round(220 - low * 30)},${Math.round(160 - low * 50)},${0.35 + low * 0.2})`);
+    glow.addColorStop(1, "rgba(255,170,100,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(p.x - 270, p.y - 270, 540, 540);
+    ctx.fillStyle = mix("#ffe2a4", "#fff8e4", warm);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 34 - warm * 6, 0, TAU);
+    ctx.fill();
   }
-  // A low sun sinking behind the far range.
-  const sun = ctx.createRadialGradient(905, 560, 10, 905, 560, 220);
-  sun.addColorStop(0, "rgba(255,226,150,0.95)");
-  sun.addColorStop(0.18, "rgba(255,190,110,0.55)");
-  sun.addColorStop(1, "rgba(255,150,90,0)");
-  ctx.fillStyle = sun;
-  ctx.fillRect(600, 330, 600, 390);
-  ctx.fillStyle = "#ffe2a4";
-  ctx.beginPath();
-  ctx.arc(905, 565, 34, 0, TAU);
-  ctx.fill();
-  // Thin cloud bands lit from below.
+  // Thin cloud bands: pale by day, lit pink and gold from below at dusk.
   for (let i = 0; i < 7; i++) {
     const y = 300 + i * 38 + hash(i) * 20,
       x = hash(i * 4.4) * W - 200,
-      w = 260 + hash(i * 2.2) * 420;
-    ctx.fillStyle = `rgba(${i > 3 ? "255,190,150" : "190,140,170"},${0.12 + hash(i * 6.6) * 0.12})`;
+      w = 260 + hash(i * 2.2) * 420,
+      dusk = i > 3 ? "#ffbe96" : "#be8caa",
+      day = "#f4f1ea",
+      tint = hexOf(mix(dusk, day, smoothK(warm)));
+    ctx.fillStyle = `rgba(${parseInt(tint.slice(1, 3), 16)},${parseInt(tint.slice(3, 5), 16)},${parseInt(tint.slice(5, 7), 16)},${(0.12 + hash(i * 6.6) * 0.12) * (1 + warm * 0.6)})`;
     ctx.beginPath();
     ctx.ellipse(x + w / 2, y, w / 2, 5 + hash(i * 8.8) * 5, 0, 0, TAU);
     ctx.fill();
   }
-  ridge(ctx, 590, 70, 1.7, "#6b4a68");
-  ridge(ctx, 625, 52, 4.2, "#4b3753");
-  pines(ctx, 650, 70, 40, "#34283f", 34);
-  ridge(ctx, 668, 26, 8.9, "#2c2236");
-  pines(ctx, 690, 55, 90, "#211a29", 44);
+  // How much daylight the land is in: full once the sun is well up.
+  return sky.dark > 0 ? 0 : smoothK(warm);
+}
+function smoothK(k) {
+  return k * k * (3 - 2 * k);
+}
+
+// The land: far ranges, forest, the plain and the hill. Painted once onto a
+// transparent layer and laid over the live sky.
+// Landscape colors: at dusk the far ranges are violet against the sunset;
+// in daylight they are hazy blue-grey and the forest and grass are green.
+const LAND = {
+  dusk: {
+    ridges: ["#6b4a68", "#4b3753", "#34283f", "#2c2236", "#211a29"],
+    soil: ["#353a28", "#262b1e", "#14170f"],
+    shade: "rgba(10,10,20,0.22)",
+    glow: "rgba(240,170,100,0.12)",
+    edge: "#566040",
+    grass: ["#4d5a37", "#3a4529"],
+    rock: "#4a4a42",
+    rockLight: "rgba(230,190,140,0.18)",
+  },
+  day: {
+    // Graded by distance: the far range a pale grey-green haze, each nearer
+    // layer a little darker and greener, the near forest a deep muted green.
+    ridges: ["#8a948c", "#6d7a6c", "#56634f", "#47543f", "#34402f"],
+    soil: ["#465530", "#364228", "#1d2416"],
+    shade: "rgba(10,20,10,0.14)",
+    glow: "rgba(255,240,200,0.08)",
+    edge: "#6f8048",
+    grass: ["#5e7040", "#485832"],
+    rock: "#6a6a60",
+    rockLight: "rgba(255,250,235,0.22)",
+  },
+};
+function paintBackdrop(ctx, P = LAND.dusk) {
+  ridge(ctx, 590, 70, 1.7, P.ridges[0]);
+  ridge(ctx, 625, 52, 4.2, P.ridges[1]);
+  pines(ctx, 650, 70, 40, P.ridges[2], 34);
+  ridge(ctx, 668, 26, 8.9, P.ridges[3]);
+  pines(ctx, 690, 55, 90, P.ridges[4], 44);
   // Foreground: the plain, and the hill the battery holds, traced from the
   // same ground profile the soldiers walk on.
   const soil = ctx.createLinearGradient(0, TOP - 10, 0, H);
-  soil.addColorStop(0, "#353a28");
-  soil.addColorStop(0.35, "#262b1e");
-  soil.addColorStop(1, "#14170f");
+  soil.addColorStop(0, P.soil[0]);
+  soil.addColorStop(0.35, P.soil[1]);
+  soil.addColorStop(1, P.soil[2]);
   ctx.fillStyle = soil;
   ctx.beginPath();
   ctx.moveTo(0, H);
@@ -113,9 +189,9 @@ function paintBackdrop(ctx) {
   // across the hilltop.
   const light = ctx.createLinearGradient(PIVOT.x - 430, 0, PIVOT.x + 430, 0);
   light.addColorStop(0, "rgba(10,10,20,0)");
-  light.addColorStop(0.2, "rgba(10,10,20,0.22)");
+  light.addColorStop(0.2, P.shade);
   light.addColorStop(0.5, "rgba(10,10,20,0)");
-  light.addColorStop(0.8, "rgba(240,170,100,0.12)");
+  light.addColorStop(0.8, P.glow);
   light.addColorStop(1, "rgba(240,170,100,0)");
   ctx.fillStyle = light;
   ctx.beginPath();
@@ -124,7 +200,7 @@ function paintBackdrop(ctx) {
   ctx.lineTo(PIVOT.x + 430, H);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = "#566040";
+  ctx.strokeStyle = P.edge;
   ctx.lineWidth = 2;
   ctx.beginPath();
   for (let x = 0; x <= W; x += 6) ctx[x ? "lineTo" : "moveTo"](x, groundAt(x) + 1);
@@ -133,7 +209,7 @@ function paintBackdrop(ctx) {
     const x = hash(i * 2.9 + 1) * W,
       y = groundAt(x) + 2,
       h = 3 + hash(i * 1.9) * 7;
-    ctx.strokeStyle = hash(i * 4.1) < 0.5 ? "#4d5a37" : "#3a4529";
+    ctx.strokeStyle = hash(i * 4.1) < 0.5 ? P.grass[0] : P.grass[1];
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -146,24 +222,39 @@ function paintBackdrop(ctx) {
       x = PIVOT.x + side * (170 + hash(i * 7.7) * 220),
       y = groundAt(x) + 3,
       r = 3 + hash(i * 3.1) * 4;
-    ctx.fillStyle = "#4a4a42";
+    ctx.fillStyle = P.rock;
     ctx.beginPath();
     ctx.ellipse(x, y, r * 1.5, r, 0, Math.PI, 0);
     ctx.fill();
-    ctx.fillStyle = "rgba(230,190,140,0.18)";
+    ctx.fillStyle = P.rockLight;
     ctx.beginPath();
     ctx.ellipse(x + r * 0.4, y - r * 0.5, r * 0.7, r * 0.35, 0, 0, TAU);
     ctx.fill();
   }
 }
 
-function drawBackdrop(ctx) {
+// The land in dusk colors, with the daylight version laid over it as the
+// sun climbs. Both are painted once and cached.
+let dayLand = null;
+function drawBackdrop(ctx, g) {
+  const warm = drawSky(ctx, g);
   if (backdrop === null) {
     backdrop = layer(W, H) || false;
-    if (backdrop) paintBackdrop(backdrop.getContext("2d"));
+    if (backdrop) paintBackdrop(backdrop.getContext("2d"), LAND.dusk);
+    dayLand = layer(W, H) || false;
+    if (dayLand) paintBackdrop(dayLand.getContext("2d"), LAND.day);
   }
-  if (backdrop) ctx.drawImage(backdrop, 0, 0, W, H);
-  else paintBackdrop(ctx);
+  if (!backdrop || !dayLand) {
+    paintBackdrop(ctx, warm > 0.5 ? LAND.day : LAND.dusk);
+    return;
+  }
+  if (warm < 1) ctx.drawImage(backdrop, 0, 0, W, H);
+  if (warm > 0) {
+    ctx.save();
+    ctx.globalAlpha = warm;
+    ctx.drawImage(dayLand, 0, 0, W, H);
+    ctx.restore();
+  }
 }
 
 // One burlap sandbag: shaded, slightly sagging, with a seam and a tied ear.
@@ -1617,6 +1708,23 @@ function pose(kind, time) {
       ],
       gear: "aim",
     };
+  if (kind === "cut") {
+    // Kneeling at the wire, reaching forward with the cutters, working them.
+    const snip = Math.sin(time * 9) * 0.18;
+    return {
+      hip: [0, 5.2],
+      lean: 0.55,
+      legs: [
+        [0.25, -1.45],
+        [1.5, 0.05],
+      ],
+      arms: [
+        [1.35 + snip, 1.75 - snip],
+        [1.2 - snip, 1.6 + snip],
+      ],
+      gear: "sling",
+    };
+  }
   if (kind === "throw") {
     // Up on one knee, then standing: the throwing arm cocked back with the
     // grenade (wind = 0..1), the other arm pointing at the bunker.
@@ -1799,7 +1907,8 @@ function drawTrooper(ctx, g, t) {
     soldier(ctx, "fall", g.time);
   } else {
     if (t.side === "right") ctx.scale(-1, 1);
-    if (t.state !== "wall") soldier(ctx, "walk", t.walk);
+    if (t.state === "cutting") soldier(ctx, "cut", t.cut ?? 0);
+    else if (t.state !== "wall") soldier(ctx, "walk", t.walk);
     else if (t.throwing || t.threw > 0) {
       // Winding up for the throw, then following through for a moment.
       const b = g.breach,
@@ -1822,6 +1931,302 @@ function drawTrooper(ctx, g, t) {
         ctx.arc(mx + 1, my, 2.2, 0, TAU);
         ctx.fill();
       }
+    }
+  }
+  ctx.restore();
+}
+
+// Night: a dark wash over the whole scene with light cut through it where
+// something glows (the gun's muzzle flashes, shells, bursts, fires, rifle
+// flashes, the laser spot, a hooded lamp on the bunker). Aircraft then show
+// only by their running lights and exhaust; the friendly plane shows green.
+let shade = null;
+function nightLights(g) {
+  const lights = [[PIVOT.x, PIVOT.y + 30, 190, 0.55]];
+  g.gun.flash.forEach((f, i) => {
+    if (f > 0) {
+      const m = muzzle(g, i);
+      lights.push([m.x, m.y, 260 * f, 0.9 * f]);
+    }
+  });
+  for (const sh of g.shells) lights.push([sh.x, sh.y, sh.flak ? 30 : 22, 0.6]);
+  for (const e of g.effects) {
+    const k = e.t / e.life;
+    if (e.kind === "boom") lights.push([e.x, e.y, e.r * 4 * (1 - k * 0.5), 0.95 * (1 - k)]);
+    else if (e.kind === "flak") lights.push([e.x, e.y, e.r * 3, 0.8 * Math.max(0, 1 - k * 3)]);
+    else if (e.kind === "fire") lights.push([e.x, e.y, 34, 0.35 * (1 - k)]);
+    else if (e.kind === "burn") lights.push([e.x, e.y - 10, 110, 0.6 * (1 - k * k)]);
+    else if (e.kind === "tracer") lights.push([e.x, e.y, 40, 0.6 * (1 - k)]);
+  }
+  for (const w of g.wrecks) lights.push([w.x, w.y, 90, 0.6]);
+  if (g.breach?.grenade) lights.push([g.breach.grenade.x, g.breach.grenade.y, 20, 0.3]);
+  if (g.gun.laser) {
+    const beam = laserBeam(g);
+    lights.push([beam.endX, beam.endY, 46, 0.5]);
+  }
+  return lights;
+}
+
+function drawNight(ctx, g) {
+  const d = g.dark ?? 0;
+  if (d <= 0.005) return;
+  if (shade === null) shade = layer(W, H) || false;
+  // Moonlight keeps the darkest sky just short of black, and the ground a
+  // shade lighter so soldiers on the slopes stay faintly visible.
+  const wash = (c) => {
+    const grad = c.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, `rgba(3,5,18,${0.93 * d})`);
+    grad.addColorStop(0.8, `rgba(6,9,24,${0.84 * d})`);
+    grad.addColorStop(1, `rgba(6,9,22,${0.7 * d})`);
+    c.fillStyle = grad;
+    c.fillRect(0, 0, W, H);
+  };
+  if (shade) {
+    const s = shade.getContext("2d");
+    s.save();
+    s.clearRect(0, 0, W, H);
+    wash(s);
+    s.globalCompositeOperation = "destination-out";
+    for (const [x, y, r, k] of nightLights(g)) {
+      if (r <= 1 || k <= 0) continue;
+      const grad = s.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, `rgba(0,0,0,${Math.min(1, k)})`);
+      grad.addColorStop(0.45, `rgba(0,0,0,${Math.min(1, k) * 0.45})`);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      s.fillStyle = grad;
+      s.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    s.restore();
+    ctx.drawImage(shade, 0, 0, W, H);
+  } else {
+    ctx.save();
+    wash(ctx);
+    ctx.restore();
+  }
+  ctx.save();
+  // The moon, climbing from behind the hills on the left and crossing to
+  // set on the right; it fades in and out low over the horizon.
+  const moon = moonPos(g);
+  if (moon) {
+    ctx.globalAlpha = moon.alpha;
+    const halo = ctx.createRadialGradient(moon.x, moon.y, 4, moon.x, moon.y, MOON_R);
+    halo.addColorStop(0, "rgba(230,232,255,0.35)");
+    halo.addColorStop(1, "rgba(230,232,255,0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(moon.x - MOON_R, moon.y - MOON_R, MOON_R * 2, MOON_R * 2);
+    ctx.fillStyle = "#e6e4d6";
+    ctx.beginPath();
+    ctx.arc(moon.x, moon.y, 17, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "rgba(170,170,160,0.5)";
+    for (const [dx, dy, r] of [[-6, -6, 4], [7, 5, 3], [-3, 9, 2]]) {
+      ctx.beginPath();
+      ctx.arc(moon.x + dx, moon.y + dy, r, 0, TAU);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = d;
+  for (let i = 0; i < 70; i++) {
+    const x = hash(i * 9.1 + 3) * W,
+      y = hash(i * 4.7 + 1) * 420,
+      tw = 0.5 + 0.5 * Math.sin(g.time * (1 + hash(i) * 2) + i);
+    // A star is hidden while an aircraft passes in front of it.
+    if (g.aircraft.some((a) => Math.abs(x - a.x) < a.w && Math.abs(y - a.y) < a.h * 1.2)) continue;
+    ctx.fillStyle = `rgba(235,236,255,${0.25 + 0.45 * tw})`;
+    ctx.fillRect(x, y, 1.2, 1.2);
+  }
+  ctx.restore();
+  // The moon is the farthest thing in the sky: anything flying across it
+  // shows as a black silhouette against its light.
+  moonSilhouettes(ctx, g);
+  ctx.save();
+  ctx.globalAlpha = d;
+  // Running lights.
+  for (const a of g.aircraft) runningLights(ctx, g, a);
+  ctx.restore();
+}
+
+const MOON_R = 70;
+// Where the moon is now, and how strongly it shows (it fades in as it clears
+// the far range and as the dark deepens); null when it is down.
+function moonPos(g) {
+  const sky = skyAt(g.sky ?? 0);
+  if (sky.moon <= 0 || sky.moon >= 1) return null;
+  const p = moonAt(sky.moon),
+    alpha = Math.max(0, Math.min(1, (520 - p.y) / 60)) * Math.min(1, sky.dark * 1.4);
+  return alpha > 0.01 ? { ...p, alpha } : null;
+}
+let silLayer = null;
+function moonSilhouettes(ctx, g) {
+  const MOON = moonPos(g);
+  if (!MOON) return;
+  MOON.r = MOON_R;
+  const near = (x, y, reach) => Math.hypot(x - MOON.x, y - MOON.y) < MOON.r + reach;
+  const sky = [];
+  for (const a of g.aircraft) if (near(a.x, a.y, a.w * 1.3)) sky.push(() => drawAircraft(silLayer.ctx, g, a));
+  for (const w of g.wrecks) if (near(w.x, w.y, 90)) sky.push(() => drawWreck(silLayer.ctx, g, w));
+  for (const t of g.troopers) if (t.state !== "ground" && t.state !== "wall" && t.state !== "cutting" && t.state !== "waiting" && near(t.x, t.y - 30, 60)) sky.push(() => drawTrooper(silLayer.ctx, g, t));
+  for (const c of g.crates) if (near(c.x, c.y - 20, 60)) sky.push(() => drawCrate(silLayer.ctx, g, c));
+  for (const b of g.bombs) if (near(b.x, b.y, 20)) sky.push(() => drawBomb(silLayer.ctx, b));
+  if (!sky.length) return;
+  if (silLayer === null) {
+    const c = layer(W, H);
+    silLayer = c ? { c, ctx: c.getContext("2d") } : false;
+  }
+  if (!silLayer) return;
+  const x0 = MOON.x - MOON.r,
+    y0 = MOON.y - MOON.r,
+    size = MOON.r * 2,
+    s = silLayer.ctx;
+  s.save();
+  s.clearRect(x0, y0, size, size);
+  s.beginPath();
+  s.rect(x0, y0, size, size);
+  s.clip();
+  for (const draw of sky) draw();
+  // Keep only the shapes, filled near-black.
+  s.globalCompositeOperation = "source-in";
+  s.fillStyle = "rgb(6,7,14)";
+  s.fillRect(x0, y0, size, size);
+  s.restore();
+  ctx.save();
+  ctx.globalAlpha = MOON.alpha;
+  ctx.drawImage(silLayer.c, x0, y0, size, size, x0, y0, size, size);
+  ctx.restore();
+}
+
+function glow(ctx, x, y, r, color) {
+  const grad = ctx.createRadialGradient(x, y, 0, x, y, r);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+function runningLights(ctx, g, a) {
+  const dir = Math.sign(a.vx) || 1,
+    blink = Math.sin(g.time * 7 + a.id * 1.7) > 0.55,
+    beacon = a.friendly ? "rgba(110,255,140," : "rgba(255,60,50,";
+  // Exhaust: a dull orange glow at the engines.
+  glow(ctx, a.x - dir * a.w * 0.15, a.y + a.h * 0.1, a.kind === "heli" ? 12 : 16, "rgba(255,150,70,0.45)");
+  // Beacon on top, flashing; a steady white light at the tail.
+  if (blink) {
+    glow(ctx, a.x, a.y - a.h * 0.55, 14, beacon + "0.9)");
+    ctx.fillStyle = beacon + "1)";
+    ctx.fillRect(a.x - 1.2, a.y - a.h * 0.55 - 1.2, 2.4, 2.4);
+  }
+  glow(ctx, a.x - dir * a.w * 0.85, a.y - a.h * 0.25, 7, "rgba(255,255,235,0.7)");
+}
+
+// A medal: a two-colored ribbon above a bronze disc stamped with a star.
+// Drawn to fit a box of the given height, centered on x, top at y.
+export function drawMedal(ctx, id, x, y, h = 44, earned = true) {
+  const m = MEDALS.find((v) => v.id === id) ?? MEDALS[0],
+    s = h / 44;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  if (!earned) ctx.globalAlpha = 0.28;
+  // Ribbon: folded V, striped.
+  ctx.beginPath();
+  ctx.moveTo(-9, 0);
+  ctx.lineTo(9, 0);
+  ctx.lineTo(9, 18);
+  ctx.lineTo(0, 24);
+  ctx.lineTo(-9, 18);
+  ctx.closePath();
+  ctx.fillStyle = m.ribbon[0];
+  ctx.fill();
+  ctx.fillStyle = m.ribbon[1];
+  ctx.fillRect(-2.5, 0, 5, 21);
+  ctx.strokeStyle = "rgba(0,0,0,0.35)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // Disc.
+  const disc = ctx.createRadialGradient(-3, 27, 1, 0, 31, 11);
+  disc.addColorStop(0, earned ? "#ffe6a0" : "#bdb6a2");
+  disc.addColorStop(0.6, earned ? "#c9993f" : "#8c867a");
+  disc.addColorStop(1, earned ? "#7a5520" : "#5a564e");
+  ctx.fillStyle = disc;
+  ctx.beginPath();
+  ctx.arc(0, 32, 10.5, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(60,40,10,0.6)";
+  ctx.stroke();
+  // Star.
+  ctx.fillStyle = earned ? "#7a5520" : "#4a463e";
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 2.6 : 6,
+      a = -Math.PI / 2 + (i * Math.PI) / 5;
+    ctx.lineTo(Math.cos(a) * r, 32 + Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+// The medal just earned, shown under the top line for a few seconds.
+function drawMedalToast(ctx, g) {
+  if (!g.medal) return;
+  const m = MEDALS.find((v) => v.id === g.medal.id);
+  if (!m) return;
+  const t = g.medal.t,
+    k = Math.min(1, t / 0.3, (MEDAL_SHOW - t) / 0.4),
+    y = 78 + (1 - Math.min(1, t / 0.3)) * -10;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, k);
+  ctx.fillStyle = "rgba(12,14,24,0.72)";
+  ctx.beginPath();
+  ctx.roundRect?.(W / 2 - 190, y - 4, 380, 56, 10);
+  if (!ctx.roundRect) ctx.rect(W / 2 - 190, y - 4, 380, 56);
+  ctx.fill();
+  drawMedal(ctx, m.id, W / 2 - 160, y, 46);
+  text(ctx, `MEDAL · ${m.name.toUpperCase()}`, W / 2 - 130, y + 20, { size: 15, color: "#f0d58a", weight: 700, font: "'DM Sans', sans-serif" });
+  text(ctx, m.how, W / 2 - 130, y + 39, { size: 12, color: "#d8d2c0", weight: 500, font: "'DM Sans', sans-serif" });
+  ctx.restore();
+}
+
+// Barbed wire across each slope: wooden stakes holding a concertina coil,
+// drawn as overlapping loops with a few barbs. It rolls out when strung, and
+// stays until a soldier cuts through it; as he works, the coil in front of
+// him parts and sags.
+function drawWire(ctx, g) {
+  if (!g.wire) return;
+  const up = Math.min(1, (g.time - g.wire.left.at) / 0.6);
+  ctx.save();
+  for (const [side, sign] of [["left", -1], ["right", 1]]) {
+    const wire = g.wire[side];
+    if (!wire.up) continue;
+    const cx = PIVOT.x + sign * WIRE_AT,
+      span = WIRE_REACH * up,
+      // The cutter works in from the outer side of the coil.
+      progress = wire.cut / CUT_TIME;
+    ctx.strokeStyle = "#4a3a26";
+    ctx.lineWidth = 2;
+    for (const off of [-span, 0, span]) {
+      const x = cx + off,
+        y = groundAt(x);
+      ctx.beginPath();
+      ctx.moveTo(x, y + 1);
+      ctx.lineTo(x + sign * 1.5, y - 17);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(178,180,170,0.85)";
+    ctx.lineWidth = 0.9;
+    for (let x = cx - span; x <= cx + span; x += 5) {
+      // Loops near the cutter are opened up: drawn slack and low.
+      const cut = (x - cx) * sign > span * (1 - 2 * progress),
+        y = groundAt(x) - (cut ? 3 : 8);
+      ctx.beginPath();
+      ctx.ellipse(x, y, cut ? 5.5 : 5, cut ? 3 : 8, 0.35 * sign, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(235,215,180,0.8)";
+    for (let i = 0; i < 12 * up; i++) {
+      const x = cx - span + (i / 11) * span * 2,
+        y = groundAt(x) - 8 + Math.sin(i * 2.3) * 7;
+      if ((x - cx) * sign <= span * (1 - 2 * progress)) ctx.fillRect(x - 0.6, y - 0.6, 1.4, 1.4);
     }
   }
   ctx.restore();
@@ -1886,7 +2291,7 @@ function crateBox(ctx, kind) {
   ctx.font = "700 12px 'DM Sans', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText({ repair: "+", flak: "F", cool: "C", laser: "L" }[kind], 0, -9);
+  ctx.fillText({ repair: "+", flak: "F", cool: "C", laser: "L", wire: "W" }[kind], 0, -9);
 }
 
 // A crate that has just come down: it thumps and squashes, dust rolls out
@@ -2227,8 +2632,6 @@ function drawHud(ctx, g) {
   text(ctx, g.score.toLocaleString("en-US"), 28, 44, { size: 30, weight: 600 });
   text(ctx, "SCORE", 30, 62, { size: 10, color: "#c7b9d6", weight: 700, font: "'DM Sans', sans-serif" });
   text(ctx, `WAVE ${g.wave}`, W - 28, 44, { size: 22, align: "right" });
-  const left = g.queue.length + g.aircraft.filter((a) => !a.friendly).length;
-  text(ctx, left ? `${left} AIRCRAFT TO COME` : "SKY CLEARING", W - 28, 62, { size: 10, color: "#c7b9d6", align: "right", weight: 700, font: "'DM Sans', sans-serif" });
   if (gun.laser) {
     // Laser status, top centre: on until a hit on the bunker knocks it out.
     ctx.fillStyle = "#ff5a4a";
@@ -2237,6 +2640,7 @@ function drawHud(ctx, g) {
     ctx.fill();
     text(ctx, "LASER GUIDANCE ON", W / 2 + 6, 36, { size: 13, color: "#ff8a7c", align: "center", weight: 700, font: "'DM Sans', sans-serif" });
   }
+  drawMedalToast(ctx, g);
   // Bottom strip: heat, flak, armor and wall pressure.
   pressureMeter(ctx, g, "left", 28);
   pressureMeter(ctx, g, "right", W - 28);
@@ -2289,18 +2693,23 @@ function drawHud(ctx, g) {
 
 export function render(ctx, g, { hud = true } = {}) {
   ctx.save();
-  drawBackdrop(ctx);
+  drawBackdrop(ctx, g);
   for (const a of g.aircraft) drawAircraft(ctx, g, a);
   for (const w of g.wrecks) drawWreck(ctx, g, w);
-  for (const c of g.crates) drawCrate(ctx, g, c);
   drawBattery(ctx, g);
-  for (const t of g.troopers) if (t.state === "ground" || t.state === "wall") drawTrooper(ctx, g, t);
-  for (const t of g.troopers) if (t.state !== "ground" && t.state !== "wall") drawTrooper(ctx, g, t);
+  // Crates come down in front of the bunker and gun, matching where their
+  // landing is drawn, so they never pop from behind the turret to in front.
+  for (const c of g.crates) drawCrate(ctx, g, c);
+  drawWire(ctx, g);
+  const grounded = (t) => t.state === "ground" || t.state === "wall" || t.state === "cutting" || t.state === "waiting";
+  for (const t of g.troopers) if (grounded(t)) drawTrooper(ctx, g, t);
+  for (const t of g.troopers) if (!grounded(t)) drawTrooper(ctx, g, t);
   for (const b of g.bombs) drawBomb(ctx, b);
   drawLaser(ctx, g);
   drawShells(ctx, g);
   drawGrenade(ctx, g);
   drawEffects(ctx, g);
+  drawNight(ctx, g);
   if (hud) drawHud(ctx, g);
   ctx.restore();
 }

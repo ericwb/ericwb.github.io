@@ -1,5 +1,5 @@
-import { createGame, step, autopilot, PIVOT, MAX_ANGLE, W, H } from "./model.mjs";
-import { render } from "./art.mjs";
+import { createGame, step, autopilot, PIVOT, MAX_ANGLE, W, H, MEDALS } from "./model.mjs";
+import { render, drawMedal } from "./art.mjs";
 import { BatteryAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
 
@@ -63,14 +63,67 @@ function loadBest() {
   best = highScore(bestKey($("difficulty").value), showBest);
 }
 
+// Medals are kept across battles and difficulties in this browser.
+const MEDAL_KEY = "last-battery-medals";
+let medals = loadMedals(),
+  newMedals = new Set();
+function loadMedals() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(MEDAL_KEY) ?? "[]");
+    return new Set(Array.isArray(saved) ? saved.filter((id) => MEDALS.some((m) => m.id === id)) : []);
+  } catch {
+    return new Set();
+  }
+}
+function saveMedals(earned) {
+  let changed = false;
+  for (const id of earned)
+    if (!medals.has(id)) {
+      medals.add(id);
+      newMedals.add(id);
+      changed = true;
+    }
+  if (!changed) return;
+  try {
+    // Merge with what another tab may have saved meanwhile.
+    for (const id of loadMedals()) medals.add(id);
+    localStorage.setItem(MEDAL_KEY, JSON.stringify([...medals]));
+  } catch {}
+}
+function showMedals() {
+  $("medal-count").textContent = `MEDALS ${medals.size} OF ${MEDALS.length}`;
+  const box = $("medal-case");
+  if (!box.replaceChildren || !document.createElement) return;
+  box.replaceChildren(
+    ...MEDALS.map((m) => {
+      const c = document.createElement("canvas"),
+        earned = medals.has(m.id),
+        scale = 2;
+      c.width = 26 * scale;
+      c.height = 44 * scale;
+      c.title = `${m.name}${earned ? "" : " (not yet earned)"}: ${m.how}`;
+      c.setAttribute("role", "img");
+      c.setAttribute("aria-label", c.title);
+      if (newMedals.has(m.id)) c.classList.add("new");
+      const x = c.getContext("2d");
+      x.scale(scale, scale);
+      drawMedal(x, m.id, 13, 0, 44, earned);
+      return c;
+    }),
+  );
+}
+
 function start() {
-  g = createGame({ difficulty: $("difficulty").value, seed: Date.now() >>> 0 });
+  // Medals already earned in earlier battles are not awarded again.
+  medals = new Set([...medals, ...loadMedals()]);
+  g = createGame({ difficulty: $("difficulty").value, seed: Date.now() >>> 0, owned: [...medals] });
   if (laserTest) g.gun.laser = true;
   laserLostAt = null;
   loadBest();
   started = true;
   paused = false;
   resultShown = false;
+  newMedals = new Set();
   acc = 0;
   aim = null;
   lastNotice = "";
@@ -223,7 +276,9 @@ function showResult() {
     accuracy = g.stats.shots ? Math.round((g.stats.hits / g.stats.shots) * 100) : 0;
   $("eyebrow").textContent = record ? "NEW BEST ON THIS HILL" : g.cause === "overrun" ? "THE WALL GAVE WAY" : "THE GUN FELL SILENT";
   $("title").textContent = g.cause === "overrun" ? "Overrun." : "Knocked out.";
-  $("description").textContent = `You held to wave ${g.wave} for ${g.score.toLocaleString("en-US")} points. ${g.stats.aircraft} aircraft down, ${g.stats.troopers} soldiers stopped (${g.stats.crushed} crushed), ${accuracy}% accuracy.`;
+  const fresh = MEDALS.filter((m) => newMedals.has(m.id)).map((m) => m.name);
+  $("description").textContent = `You held to wave ${g.wave} for ${g.score.toLocaleString("en-US")} points. ${g.stats.aircraft} aircraft down, ${g.stats.troopers} soldiers stopped (${g.stats.crushed} crushed), ${accuracy}% accuracy.${fresh.length ? ` New medal${fresh.length > 1 ? "s" : ""}: ${fresh.join(", ")}.` : ""}`;
+  showMedals();
   $("setup").hidden = false;
   $("start").textContent = "Man the gun again ↗";
   $("restart").hidden = true;
@@ -247,6 +302,7 @@ function frame(now) {
       }
       step(g, input(), DT);
       for (const event of g.events) audio.play(event);
+      if (g.medals.length) saveMedals(g.medals);
     } else if (!started) {
       // Attract demo behind the briefing.
       step(g, autopilot(g, 0.7), DT);
@@ -265,6 +321,7 @@ function frame(now) {
 }
 
 loadBest();
+showMedals();
 $("pause").disabled = true;
 overlay(true);
 requestAnimationFrame(frame);

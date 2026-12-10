@@ -155,6 +155,19 @@ export class BatteryAudio {
         break;
       case "cooled":
         break;
+      case "snip":
+        // Wire cutters biting through a strand: a tiny metallic click.
+        this.noise(0.03, 0.035, 4200, 0, "bandpass", { q: 5, curve: 3 });
+        break;
+      case "wireCut":
+        // The last strand parting with a twang of released tension, as noise.
+        this.noise(0.18, 0.06, 2800, 0, "bandpass", { to: 900, q: 2, curve: 2 });
+        break;
+      case "medal":
+        // A short snare roll: soft brushed noise, rising, then a tap.
+        for (let i = 0; i < 6; i++) this.noise(0.04, 0.012 + i * 0.004, 3000, i * 0.045, "bandpass", { q: 0.8, curve: 2 });
+        this.noise(0.12, 0.05, 2400, 0.3, "bandpass", { q: 0.7, curve: 2.5 });
+        break;
       case "rifle":
         // A distant rifle crack: short, dry and quiet.
         this.noise(0.05, 0.035, 2400, 0, "bandpass", { q: 1.4, curve: 3 });

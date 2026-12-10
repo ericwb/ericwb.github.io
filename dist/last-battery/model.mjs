@@ -70,6 +70,13 @@ export function groundAt(x) {
   return TOP + HILL * k * k * (3 - 2 * k);
 }
 
+// Barbed wire: how far out on each slope it is strung (beyond where the line
+// forms), and how long one soldier must work to cut through it. It stays up
+// until he does; kill him and the next man starts over.
+export const WIRE_AT = 300,
+  WIRE_REACH = 34,
+  CUT_TIME = 30;
+
 // The sandbags reach this far out from the bunker walls; soldiers stop here.
 export const BAGS = { left: WALL.left - 70, right: WALL.right + 70 };
 // The last soldier to reach the line throws a grenade: it is in the air this
@@ -84,6 +91,7 @@ export const CRATES = {
   flak: "Two flak shells loaded",
   cool: "Coolant: no heat for 30 seconds",
   laser: "Laser guidance on until the bunker takes a hit",
+  wire: "Barbed wire strung across both slopes",
 };
 
 
@@ -105,7 +113,83 @@ export function wavePlan(wave) {
   return { helis, planes, bombers, gap: Math.max(0.85, 2.6 - wave * 0.16) };
 }
 
-export function createGame({ difficulty = "regular", seed = 1 } = {}) {
+// The sky turns on its own clock, in seconds: day (sunrise to sunset), dusk
+// (sunset to full dark, the moon rising), night, then dawn, and round again.
+// The battle opens in mid-afternoon. The clock's pace is nudged each wave so
+// that full dark usually falls as a new wave begins; if it gets there early,
+// deep dusk lingers until the next wave starts.
+export const SKY = { day: 260, dusk: 60, night: 100, dawn: 40, start: 156 };
+export const CYCLE = SKY.day + SKY.dusk + SKY.night + SKY.dawn,
+  NIGHTFALL = SKY.day + SKY.dusk;
+const LINGER = 4;
+const smooth = (k) => k * k * (3 - 2 * k);
+
+// Where the sky stands at a clock reading: how dark it is (0 to 1), and how
+// far the sun and moon are along their arcs (0 rising, 1 setting; outside
+// that range they are below the horizon).
+export function skyAt(clock) {
+  const c = ((clock % CYCLE) + CYCLE) % CYCLE,
+    dawnAt = NIGHTFALL + SKY.night;
+  const dark = c < SKY.day ? 0 : c < NIGHTFALL ? smooth((c - SKY.day) / SKY.dusk) : c < dawnAt ? 1 : 1 - smooth((c - dawnAt) / SKY.dawn);
+  // The sun is up from 0 to SKY.day; it is shown a little either side so it
+  // can sink behind (and climb from behind) the far range.
+  const sun = c > CYCLE - 30 ? (c - CYCLE) / SKY.day : c / SKY.day,
+    // The moon rises soon after sunset and sets soon after dawn.
+    m = c < SKY.dawn ? c + CYCLE : c,
+    moon = (m - (SKY.day + 10)) / (SKY.dusk + SKY.night + SKY.dawn + 20);
+  return { clock: c, dark, sun, moon };
+}
+
+function expectedWave(g) {
+  return g.queue.length * g.gap + 13.5;
+}
+
+// At each wave start, steer the sky so full dark lands on a wave start.
+function alignSky(g) {
+  const c = ((g.sky % CYCLE) + CYCLE) % CYCLE,
+    edge = NIGHTFALL - LINGER;
+  g.skyRate = 1;
+  g.skyGo = false;
+  if (c < NIGHTFALL) {
+    const left = edge - c,
+      e = expectedWave(g);
+    if (left <= Math.max(LINGER, e * 0.3)) {
+      // Close enough: let night fall over the first few seconds of this wave.
+      g.skyGo = true;
+      g.skyRate = Math.max(1, (NIGHTFALL - c) / 4);
+    } else if (left < e) g.skyRate = Math.max(0.5, left / e);
+  }
+  g.nightWave = g.skyGo || (c >= NIGHTFALL && c < NIGHTFALL + SKY.night - 5);
+}
+
+// Medals, kept across battles by the page. Each has a name, how to earn it,
+// and its ribbon colors.
+export const MEDALS = [
+  { id: "clean-sky", name: "Clean Sky", how: "Hold a wave from wave 3 on with no bomb hitting the gun", ribbon: ["#3a6fb0", "#e8e2cf"] },
+  { id: "hold-the-line", name: "Hold the Line", how: "Hold a wave with no soldier reaching the sandbags", ribbon: ["#a33a32", "#e8e2cf"] },
+  { id: "cool-head", name: "Cool Head", how: "Hold a wave from wave 3 on without overheating", ribbon: ["#4aa3b8", "#1f3e5a"] },
+  { id: "last-plate", name: "Last Plate", how: "Hold a wave with only one armor plate left", ribbon: ["#5a5f66", "#c9a24a"] },
+  { id: "marksman", name: "Marksman", how: "Hold a wave with 60% accuracy over at least 20 shots", ribbon: ["#2f6b3a", "#e8e2cf"] },
+  { id: "night-owl", name: "Night Owl", how: "Hold a night wave", ribbon: ["#1a1d3d", "#c7c9e8"] },
+  { id: "flak-ace", name: "Flak Ace", how: "Bring down a bomber with a flak shell", ribbon: ["#c06a2a", "#2b2b2b"] },
+  { id: "domino", name: "Domino", how: "Flatten three soldiers with one falling soldier", ribbon: ["#6b4a8a", "#e8c86a"] },
+  { id: "snipped", name: "Snipped", how: "Kill a soldier while he is cutting the wire", ribbon: ["#8a8f86", "#3c4529"] },
+  { id: "bomb-disposal", name: "Bomb Disposal", how: "Shoot down five bombs in one battle", ribbon: ["#c9a24a", "#a33a32"] },
+  { id: "special-delivery", name: "Special Delivery", how: "Collect three supply crates in one battle", ribbon: ["#6f7556", "#e8e2cf"] },
+  { id: "ten-waves", name: "Ten Waves", how: "Hold wave 10", ribbon: ["#a33a32", "#c9a24a"] },
+];
+
+// Medals are achievements: once earned they are the player's for good. A
+// battle is told which the player already holds (owned) and only awards,
+// and announces, the others. Each new one is shown in turn for a few seconds.
+export function award(g, id) {
+  if (g.medals.includes(id) || g.owned.includes(id)) return;
+  g.medals.push(id);
+  g.medalQueue.push(id);
+  g.events.push("medal");
+}
+
+export function createGame({ difficulty = "regular", seed = 1, owned = [] } = {}) {
   const d = DIFFICULTY[difficulty] ? difficulty : "regular";
   const g = {
     difficulty: d,
@@ -130,13 +214,25 @@ export function createGame({ difficulty = "regular", seed = 1 } = {}) {
     spawnIn: 1.2,
     supplyIn: Infinity,
     breach: null,
+    wire: null,
     intermission: 0,
     bonus: 0,
     cause: null,
     overClock: 0,
     events: [],
     notice: "",
-    stats: { shots: 0, hits: 0, aircraft: 0, troopers: 0, crushed: 0, landed: 0 },
+    stats: { shots: 0, hits: 0, aircraft: 0, troopers: 0, crushed: 0, landed: 0, bombs: 0, crates: 0 },
+    // This wave's record, for the medals.
+    tally: null,
+    owned: [...owned],
+    medals: [],
+    medalQueue: [],
+    medal: null,
+    sky: SKY.start,
+    skyRate: 1,
+    skyGo: false,
+    nightWave: false,
+    dark: 0,
   };
   startWave(g);
   return g;
@@ -152,6 +248,7 @@ function say(g, text) {
 
 export function startWave(g) {
   g.wave++;
+  g.tally = { bombHits: 0, reached: 0, overheated: false, shots: 0, hits: 0 };
   const plan = wavePlan(g.wave),
     queue = [
       ...Array(plan.helis).fill("heli"),
@@ -171,8 +268,9 @@ export function startWave(g) {
   // Most waves, a friendly supply plane flies over partway through.
   g.supplyIn = g.random() < 0.75 ? between(g, 6, 6 + queue.length * plan.gap * 0.6) : Infinity;
   g.phase = "playing";
+  alignSky(g);
   g.events.push("wave");
-  say(g, `Wave ${g.wave}: ${plan.helis} helicopters${plan.planes ? `, ${plan.planes} transports` : ""}${plan.bombers ? `, ${plan.bombers} bombers` : ""} inbound.`);
+  say(g, `Wave ${g.wave}${g.nightWave ? ", at night" : ""}: ${plan.helis} helicopters${plan.planes ? `, ${plan.planes} transports` : ""}${plan.bombers ? `, ${plan.bombers} bombers` : ""} inbound.`);
 }
 
 export function spawnAircraft(g, kind, extra = {}) {
@@ -233,7 +331,7 @@ export function crateFor(g) {
   if (gun.flak <= 1 && r < 0.8) return "flak";
   // Laser guidance is the rare prize.
   if (g.random() < 0.18) return "laser";
-  return ["repair", "flak", "cool"][Math.floor(g.random() * 3)];
+  return ["repair", "flak", "cool", "wire"][Math.floor(g.random() * 4)];
 }
 
 export function spawnTrooper(g, x, y, vx = 0, extra = {}) {
@@ -289,16 +387,19 @@ export function fire(g, flak = false) {
     gun.flakWait = FLAK_GAP;
   } else {
     g.stats.shots++;
+    g.tally.shots++;
     gun.wait = FIRE_GAP;
   }
   // The barrels take turns: this one recoils and flashes, the other fires next.
   gun.recoil[gun.barrel] = 1;
   gun.flash[gun.barrel] = 1;
   gun.barrel = 1 - gun.barrel;
-  if (gun.cool <= 0) gun.heat += flak ? HEAT_PER_FLAK : HEAT_PER_SHOT;
+  if (gun.cool > 0) gun.coolRunning = true;
+  else gun.heat += flak ? HEAT_PER_FLAK : HEAT_PER_SHOT;
   if (gun.heat >= 100) {
     gun.heat = 100;
     gun.overheated = true;
+    g.tally.overheated = true;
     g.events.push("overheat");
     say(g, "Barrel overheated. Let it cool.");
   }
@@ -328,6 +429,7 @@ export function killTrooper(g, t, points = 0, cause = "trooper") {
   g.score += points;
   g.stats.troopers++;
   if (cause === "crush" || cause === "collateral") g.stats.crushed++;
+  if (t.state === "cutting") award(g, "snipped");
   burst(g, t.x, t.y - 6, 6, ["#5b6b3f", "#3c4529", "#b0423a"], 90);
 }
 
@@ -343,7 +445,7 @@ function blast(g, x, y, radius, { air = true, ground = true, points = POINTS.col
     }
   }
   if (air) {
-    for (const a of g.aircraft) if (!a.dead && Math.hypot(a.x - x, a.y - y) <= radius + a.w * 0.4) destroyAircraft(g, a);
+    for (const a of g.aircraft) if (!a.dead && Math.hypot(a.x - x, a.y - y) <= radius + a.w * 0.4) destroyAircraft(g, a, source);
     for (const b of g.bombs) if (!b.dead && Math.hypot(b.x - x, b.y - y) <= radius) shootBomb(g, b);
     for (const c of g.crates) if (!c.dead && Math.hypot(c.x - x, c.y - y) <= radius) destroyCrate(g, c);
   }
@@ -351,9 +453,10 @@ function blast(g, x, y, radius, { air = true, ground = true, points = POINTS.col
   return killed;
 }
 
-export function destroyAircraft(g, a) {
+export function destroyAircraft(g, a, by = "shell") {
   if (a.dead) return;
   a.dead = true;
+  if (a.kind === "bomber" && by === "flak") award(g, "flak-ace");
   if (a.friendly) {
     g.score = Math.max(0, g.score + POINTS.friendly);
     g.events.push("friendlyFire");
@@ -376,6 +479,8 @@ export function shootBomb(g, b) {
   if (b.dead) return;
   b.dead = true;
   g.score += POINTS.bomb;
+  g.stats.bombs++;
+  if (g.stats.bombs >= 5) award(g, "bomb-disposal");
   g.events.push("bombDown");
   // The bomb goes off in mid-air: a fireball, burning fragments and smoke.
   effect(g, "boom", b.x, b.y, 54, 0.8);
@@ -397,12 +502,21 @@ export function collectCrate(g, c) {
   if (c.dead) return;
   c.dead = true;
   const gun = g.gun;
+  g.stats.crates++;
+  if (g.stats.crates >= 3) award(g, "special-delivery");
   if (c.kind === "repair") gun.armor = Math.min(g.rules.armor, gun.armor + 1);
   if (c.kind === "flak") gun.flak = Math.min(6, gun.flak + 2);
   if (c.kind === "cool") {
+    // The coolant's thirty seconds start with the first shot fired on it.
     gun.cool = COOLANT_TIME;
+    gun.coolRunning = false;
     gun.heat = 0;
     gun.overheated = false;
+  }
+  if (c.kind === "wire") {
+    // Fresh wire on both slopes, uncut.
+    const fresh = () => ({ up: true, cut: 0, cutter: null, at: g.time });
+    g.wire = { left: fresh(), right: fresh() };
   }
   if (c.kind === "laser") {
     // Already on: the spare is wasted, but the crate still counts as collected.
@@ -553,6 +667,7 @@ function stepShells(g, dt) {
       else {
         s.dead = true;
         g.stats.hits++;
+        g.tally.hits++;
         hit();
       }
     } else if (s.x < -30 || s.x > W + 30 || s.y < -30) s.dead = true;
@@ -619,6 +734,7 @@ function landTrooper(g, t) {
         killTrooper(g, o, POINTS.crush, "crush");
         crushed++;
       }
+  if (crushed >= 3) award(g, "domino");
   if (crushed) {
     g.events.push("crush");
     say(g, crushed > 1 ? `${crushed} soldiers flattened.` : "A falling soldier flattened one below.");
@@ -659,6 +775,10 @@ function stepTroopers(g, dt) {
       line = g.troopers
         .filter((t) => !t.dead && !airborne(t) && (t.x < PIVOT.x) === (side === "left"))
         .sort((p, q) => Math.abs(p.x - edge) - Math.abs(q.x - edge));
+    const wire = g.wire?.[side],
+      wireX = PIVOT.x + sign * WIRE_AT,
+      // Soldiers still beyond standing wire, nearest the wire first.
+      outside = wire?.up ? line.filter((t) => (t.x - wireX) * sign > 0.5) : [];
     line.forEach((t, i) => {
       const target = edge + sign * (12 + i * SLOT),
         gap = target - t.x,
@@ -669,9 +789,51 @@ function stepTroopers(g, dt) {
       // Soldiers walk up and down the slopes.
       t.y = groundAt(t.x);
       t.threw = Math.max(0, (t.threw ?? 0) - dt);
+      // Barbed wire: soldiers from beyond it queue at the wire. The first
+      // kneels and cuts; the rest wait behind him.
+      const q = outside.indexOf(t);
+      if (q >= 0) {
+        // The cutter kneels at the outer edge of the coil; the rest wait
+        // behind him, further down the slope.
+        const hold = wireX + sign * (WIRE_REACH + 4 + q * 16),
+          to = hold - t.x;
+        if (Math.abs(to) > step) {
+          t.x += Math.sign(to) * step;
+          t.walk += dt;
+          t.state = "ground";
+          return;
+        }
+        t.x = hold;
+        if (q > 0) {
+          t.state = "waiting";
+          return;
+        }
+        t.state = "cutting";
+        if (wire.cutter !== t.id) {
+          // A new man at the wire starts the job from the beginning.
+          wire.cutter = t.id;
+          wire.cut = 0;
+          t.snipIn = 0.3;
+        }
+        wire.cut += dt;
+        t.cut = wire.cut;
+        t.snipIn -= dt;
+        if (t.snipIn <= 0) {
+          t.snipIn = between(g, 0.5, 0.9);
+          g.events.push("snip");
+        }
+        if (wire.cut >= CUT_TIME) {
+          wire.up = false;
+          g.events.push("wireCut");
+          say(g, `The ${side} wire has been cut.`);
+        }
+        return;
+      }
       if (Math.abs(gap) <= step) {
         t.x = target;
         if (t.state !== "wall") {
+          if (!t.reached) g.tally.reached++;
+          t.reached = true;
           t.state = "wall";
           t.fireIn = between(g, 0.4, 1.4);
         }
@@ -780,6 +942,7 @@ function stepFalling(g, dt) {
       effect(g, "boom", b.x, b.y - 6, 62, 0.75);
       burst(g, b.x, b.y, 14, ["#6d5a3d", "#ffcf6b", "#3a352d"], 200);
       if (onRoof) {
+        g.tally.bombHits++;
         g.gun.armor--;
         g.gun.hurt = 1;
         g.events.push("gunHit");
@@ -923,7 +1086,7 @@ export function step(g, input = {}, dt = 1 / 120) {
   gun.angle = Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, gun.angle));
   gun.wait = Math.max(0, gun.wait - dt);
   gun.flakWait = Math.max(0, gun.flakWait - dt);
-  gun.cool = Math.max(0, gun.cool - dt);
+  if (gun.coolRunning) gun.cool = Math.max(0, gun.cool - dt);
   for (const i of [0, 1]) {
     gun.recoil[i] = Math.max(0, gun.recoil[i] - dt * 9);
     gun.flash[i] = Math.max(0, gun.flash[i] - dt * 14);
@@ -957,6 +1120,7 @@ export function step(g, input = {}, dt = 1 / 120) {
   stepTroopers(g, dt);
   stepFalling(g, dt);
   stepEffects(g, dt);
+  stepSky(g, dt);
   if (g.phase !== "over") stepBreach(g, dt);
 
   g.shells = g.shells.filter((s) => !s.dead);
@@ -973,6 +1137,7 @@ export function step(g, input = {}, dt = 1 / 120) {
     g.bonus = 250 * g.wave + 100 * gun.armor;
     g.score += g.bonus;
     g.events.push("waveClear");
+    waveMedals(g);
     say(g, `Wave ${g.wave} held. Bonus ${g.bonus.toLocaleString("en-US")}.`);
   } else if (g.phase === "intermission") {
     g.intermission -= dt;
@@ -980,6 +1145,38 @@ export function step(g, input = {}, dt = 1 / 120) {
   }
   return g;
 }
+
+// Medals earned by how a wave was held.
+function waveMedals(g) {
+  const t = g.tally;
+  if (g.wave >= 3 && t.bombHits === 0) award(g, "clean-sky");
+  if (t.reached === 0) award(g, "hold-the-line");
+  if (g.wave >= 3 && !t.overheated) award(g, "cool-head");
+  if (g.gun.armor === 1) award(g, "last-plate");
+  if (t.shots >= 20 && t.hits / t.shots >= 0.6) award(g, "marksman");
+  if (g.nightWave) award(g, "night-owl");
+  if (g.wave >= 10) award(g, "ten-waves");
+}
+
+// The sky clock runs on, held at deep dusk if night would otherwise fall in
+// the middle of a wave; medals take turns on screen.
+function stepSky(g, dt) {
+  const c = ((g.sky % CYCLE) + CYCLE) % CYCLE;
+  if (g.skyGo && c >= NIGHTFALL) {
+    g.skyGo = false;
+    g.skyRate = 1;
+  }
+  const hold = !g.skyGo && g.phase !== "over" && c >= NIGHTFALL - LINGER && c < NIGHTFALL;
+  if (!hold) g.sky += g.skyRate * dt;
+  g.dark = skyAt(g.sky).dark;
+  if (g.medal) {
+    g.medal.t += dt;
+    if (g.medal.t >= MEDAL_SHOW) g.medal = null;
+  }
+  if (!g.medal && g.medalQueue.length) g.medal = { id: g.medalQueue.shift(), t: 0 };
+}
+
+export const MEDAL_SHOW = 3.4;
 
 // Where to aim to meet a target moving at a constant velocity.
 export function leadAngle(g, x, y, vx = 0, vy = 0, speed = SHELL_SPEED) {

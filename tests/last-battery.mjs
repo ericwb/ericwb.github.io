@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import {
   createGame,
+  startWave,
+  skyAt,
+  SKY,
+  CYCLE,
+  NIGHTFALL,
+  award,
+  MEDALS,
+  MEDAL_SHOW,
+  killTrooper,
+  shootBomb,
   step,
   fire,
   spawnAircraft,
@@ -18,6 +28,8 @@ import {
   crateFor,
   CREW_REACH,
   COOLANT_TIME,
+  WIRE_AT,
+  CUT_TIME,
   SUPPLY_Y,
   muzzle,
   W,
@@ -352,19 +364,23 @@ function landed(g, x) {
   const heat = g.gun.heat;
   fire(g);
   assert.equal(g.gun.heat, heat, "coolant: shots add no heat");
-  // Coolant lasts thirty seconds.
+  // Coolant lasts thirty seconds, counted from the first shot fired on it.
   const cooled = quiet();
   collectCrate(cooled, { kind: "cool", x: PIVOT.x, y: ROOF });
   assert.equal(cooled.gun.cool, COOLANT_TIME);
   assert(COOLANT_TIME >= 30);
+  run(cooled, 10);
+  assert.equal(cooled.gun.cool, COOLANT_TIME, "the clock waits for the first shot");
+  cooled.gun.wait = 0;
+  fire(cooled);
   run(cooled, 29);
-  assert(cooled.gun.cool > 0, "still cooled after 29 seconds");
+  assert(cooled.gun.cool > 0, "still cooled 29 seconds after the first shot");
   cooled.gun.heat = 50;
   cooled.gun.wait = 0;
   fire(cooled);
   assert.equal(cooled.gun.heat, 50, "a shot at 29 seconds adds no heat");
   run(cooled, 1.5);
-  assert.equal(cooled.gun.cool, 0, "it wears off after thirty seconds");
+  assert.equal(cooled.gun.cool, 0, "it wears off thirty seconds after the first shot");
 }
 
 // A cleared wave pays its bonus and the next one begins after a short pause.
@@ -649,6 +665,206 @@ for (const kind of ["plane", "supply", "bomber"]) {
   assert(beam.endY < 372, "it stops at the canopy");
   g.gun.angle = 0.8;
   assert.equal(laserBeam(g).hit, null, "aimed away, the beam passes them by");
+}
+
+// Barbed wire stays up until a soldier cuts through it, which takes him
+// CUT_TIME; others wait behind him; kill him and the next starts over.
+{
+  const g = quiet();
+  let wires = 0;
+  for (let i = 0; i < 400; i++) if (crateFor(g) === "wire") wires++;
+  assert(wires > 30, `wire crates turn up in the supply mix (${wires} of 400)`);
+  collectCrate(g, { kind: "wire", x: PIVOT.x, y: ROOF });
+  assert(g.wire.left.up && g.wire.right.up, "the crate strings wire on both slopes");
+  run(g, 90);
+  assert(g.wire.left.up && g.wire.right.up, "with nobody cutting, the wire stays up");
+
+  const first = landed(g, PIVOT.x - WIRE_AT - 60),
+    second = landed(g, PIVOT.x - WIRE_AT - 140),
+    inside = landed(g, PIVOT.x - WIRE_AT + 60);
+  let snips = 0,
+    startedAt = null,
+    t = 0;
+  for (; t < 60 && g.wire.left.up; t += DT) {
+    step(g, {}, DT);
+    snips += g.events.filter((e) => e === "snip").length;
+    if (first.state === "cutting" && startedAt === null) startedAt = t;
+    for (const s of [first, second]) assert(s.x < PIVOT.x - WIRE_AT, "nobody passes standing wire");
+    if (startedAt !== null) assert.equal(second.state === "cutting", false, "only one man cuts at a time");
+  }
+  assert(startedAt !== null, "the first soldier kneels at the wire to cut it");
+  assert(Math.abs(t - startedAt - CUT_TIME) < 0.1, `cutting takes ${CUT_TIME} s (${(t - startedAt).toFixed(2)} s)`);
+  assert.equal(second.state, "waiting", "the next man waits behind him");
+  assert(snips > 20, "cutting makes snips");
+  assert(!g.wire.left.up && g.wire.right.up, "only the left wire is cut");
+  assert.notEqual(inside.state, "cutting", "a soldier inside the wire is not held up");
+  run(g, 15);
+  assert(first.x > PIVOT.x - WIRE_AT && second.x > PIVOT.x - WIRE_AT, "once it is cut, they all go through");
+
+  // Kill the cutter and the next man starts from nothing.
+  const h = quiet();
+  collectCrate(h, { kind: "wire", x: PIVOT.x, y: ROOF });
+  const a = landed(h, PIVOT.x + WIRE_AT + 60),
+    b = landed(h, PIVOT.x + WIRE_AT + 140);
+  run(h, 3);
+  run(h, 20);
+  assert(a.state === "cutting" && h.wire.right.cut > 15);
+  a.dead = true;
+  run(h, 1);
+  assert.equal(b.state, "cutting", "the next man moves up and takes over");
+  assert(h.wire.right.cut < 1, `and starts over (${h.wire.right.cut.toFixed(2)} s done)`);
+  run(h, CUT_TIME - 2);
+  assert(h.wire.right.up, "he needs the full time");
+  run(h, 3);
+  assert(!h.wire.right.up, "then the wire is cut");
+
+  // A new crate restrings both sides.
+  collectCrate(h, { kind: "wire", x: PIVOT.x, y: ROOF });
+  assert(h.wire.right.up && h.wire.right.cut === 0, "a new wire crate puts up fresh wire");
+}
+
+// The sky turns: sunset, dusk, night, dawn and round again, steered so that
+// full dark falls as a wave begins.
+{
+  const at = (c) => skyAt(c);
+  assert.equal(at(SKY.start).dark, 0, "the battle opens in daylight");
+  assert(at(SKY.start).sun > 0.5 && at(SKY.start).sun < 1, "with the sun past noon, going down");
+  assert(at(SKY.day + SKY.dusk / 2).dark > 0.3 && at(SKY.day + SKY.dusk / 2).dark < 0.7, "dusk darkens gradually");
+  assert.equal(at(NIGHTFALL + 10).dark, 1, "then night");
+  assert(at(NIGHTFALL + 10).moon > 0 && at(NIGHTFALL + 10).moon < 1, "with the moon up");
+  assert(at(NIGHTFALL + 10).sun < 0 || at(NIGHTFALL + 10).sun > 1, "and the sun down");
+  assert.equal(at(CYCLE + 30).dark, 0, "the sun comes up again");
+  assert.deepEqual(at(SKY.start + CYCLE), at(SKY.start + 2 * CYCLE), "and the cycle repeats");
+
+  // In real battles, full dark lands at (or within a few seconds of) the
+  // start of a wave, that wave is announced as a night wave, and day returns.
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const g = createGame({ seed });
+    let starts = [0],
+      wave = 1,
+      nightfalls = [],
+      wasDark = false,
+      nightWaves = [],
+      dawn = false;
+    while (g.phase !== "over" && g.time < 800) {
+      step(g, autopilot(g, 1), DT);
+      if (g.wave !== wave) {
+        wave = g.wave;
+        starts.push(g.time);
+        if (g.nightWave) nightWaves.push(wave);
+        if (g.nightWave) assert.match(g.notice, /at night/);
+      }
+      if (g.dark === 1 && !wasDark) nightfalls.push(g.time);
+      if (nightfalls.length && g.dark === 0) dawn = true;
+      wasDark = g.dark === 1;
+    }
+    assert(nightfalls.length >= 1, `seed ${seed}: night falls`);
+    for (const t of nightfalls) {
+      const lag = Math.min(...starts.filter((s) => s <= t + 1e-6).map((s) => t - s));
+      assert(lag <= 6, `seed ${seed}: full dark ${lag.toFixed(1)} s after a wave began`);
+    }
+    assert(nightWaves.length >= 1 && nightWaves[0] >= 4 && nightWaves[0] <= 7, `seed ${seed}: first night wave is wave ${nightWaves[0]}`);
+    if (g.time > nightfalls[0] + SKY.night + SKY.dawn + 5) assert(dawn, `seed ${seed}: day comes back`);
+  }
+}
+
+// Medals: each is awarded once a battle and shown in turn.
+{
+  const g = quiet();
+  award(g, "domino");
+  award(g, "domino");
+  award(g, "snipped");
+  assert.deepEqual(g.medals, ["domino", "snipped"], "a medal is awarded once");
+  assert.equal(g.events.filter((e) => e === "medal").length, 2);
+  step(g, {}, DT);
+  assert.equal(g.medal.id, "domino", "the first is shown");
+  run(g, MEDAL_SHOW + 0.05);
+  assert.equal(g.medal.id, "snipped", "then the next");
+  run(g, MEDAL_SHOW + 0.05);
+  assert.equal(g.medal, null);
+  assert.equal(new Set(MEDALS.map((m) => m.id)).size, MEDALS.length, "medal ids are unique");
+  // Medals already earned in earlier battles are kept, never awarded again.
+  const veteran = createGame({ seed: 3, owned: ["domino"] });
+  award(veteran, "domino");
+  award(veteran, "snipped");
+  assert.deepEqual(veteran.medals, ["snipped"], "an owned medal is not awarded again");
+}
+// Medals earned in the action.
+{
+  const has = (g, id) => g.medals.includes(id);
+  // Flak Ace: only for a bomber brought down by flak.
+  const g = quiet();
+  const shelled = spawnAircraft(g, "bomber");
+  destroyAircraft(g, shelled);
+  assert(!has(g, "flak-ace"), "a bomber shot down by cannon earns nothing special");
+  g.gun.angle = 0;
+  const m = muzzle(g);
+  const b = spawnAircraft(g, "bomber");
+  Object.assign(b, { x: m.x, y: m.y - FLAK_FUSE, vx: 0 });
+  fire(g, true);
+  run(g, 1.5);
+  assert(b.dead && has(g, "flak-ace"), "a bomber downed by flak earns Flak Ace");
+  // Domino: three flattened by one falling soldier.
+  const d = quiet();
+  for (const dx of [-5, 0, 5]) landed(d, 110 + dx);
+  const faller = spawnTrooper(d, 110, GROUND - 10);
+  faller.state = "plummet";
+  faller.vy = 200;
+  run(d, 0.3);
+  assert(has(d, "domino"), "three crushed at once earns Domino");
+  const d2 = quiet();
+  for (const dx of [-5, 5]) landed(d2, 110 + dx);
+  const f2 = spawnTrooper(d2, 110, GROUND - 10);
+  f2.state = "plummet";
+  f2.vy = 200;
+  run(d2, 0.3);
+  assert(!has(d2, "domino"), "two is not enough");
+  // Snipped: a soldier killed at the wire.
+  const w = quiet();
+  collectCrate(w, { kind: "wire", x: PIVOT.x, y: ROOF });
+  const cutter = landed(w, PIVOT.x - WIRE_AT - 60);
+  run(w, 4);
+  assert.equal(cutter.state, "cutting");
+  killTrooper(w, cutter, POINTS.trooper);
+  assert(has(w, "snipped"), "killing the cutter earns Snipped");
+  // Bomb Disposal: five bombs in a battle.
+  const bd = quiet();
+  for (let i = 0; i < 4; i++) shootBomb(bd, { x: 300, y: 300 });
+  assert(!has(bd, "bomb-disposal"));
+  shootBomb(bd, { x: 300, y: 300 });
+  assert(has(bd, "bomb-disposal"), "the fifth bomb earns Bomb Disposal");
+  // Special Delivery: three crates collected.
+  const sd = quiet();
+  collectCrate(sd, { kind: "flak", x: PIVOT.x, y: ROOF });
+  collectCrate(sd, { kind: "repair", x: PIVOT.x, y: ROOF });
+  assert(!has(sd, "special-delivery"));
+  collectCrate(sd, { kind: "cool", x: PIVOT.x, y: ROOF });
+  assert(has(sd, "special-delivery"), "the third crate earns Special Delivery");
+}
+// Medals earned by how a wave is held.
+{
+  const hold = (wave, setup = () => {}) => {
+    const g = quiet();
+    g.wave = wave - 1;
+    startWave(g);
+    g.supplyIn = Infinity;
+    g.queue = [];
+    setup(g);
+    for (let t = 0; t < 10 && g.phase !== "intermission"; t += DT) step(g, {}, DT);
+    assert.equal(g.phase, "intermission");
+    return g.medals;
+  };
+  assert.deepEqual(hold(1), ["hold-the-line"], "wave 1 held cleanly: only Hold the Line");
+  assert.deepEqual(hold(3).sort(), ["clean-sky", "cool-head", "hold-the-line"], "wave 3 held cleanly");
+  const rough = hold(4, (g) => {
+    g.nightWave = true;
+    Object.assign(g.tally, { bombHits: 1, reached: 2, overheated: true, shots: 20, hits: 12 });
+    g.gun.armor = 1;
+  });
+  assert.deepEqual(rough.sort(), ["last-plate", "marksman", "night-owl"], "a rough night wave, held on one plate with sharp shooting");
+  const sloppy = hold(5, (g) => Object.assign(g.tally, { bombHits: 1, reached: 1, overheated: true, shots: 20, hits: 11 }));
+  assert.deepEqual(sloppy, [], "55% accuracy is not Marksman");
+  assert(hold(10).includes("ten-waves"), "holding wave 10 earns Ten Waves");
 }
 
 // Determinism, and full games: an idle gun falls early; the demo gunner holds for a while.

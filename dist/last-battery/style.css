@@ -203,3 +203,27 @@ summary {
     display: none;
   }
 }
+
+/* The medal case: every medal in a row, earned ones lit, new ones glowing. */
+.medals {
+  margin-top: 10px;
+}
+.medal-count {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #d8c9a6;
+}
+.medal-case {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.medal-case canvas {
+  width: 26px;
+  height: 44px;
+}
+.medal-case canvas.new {
+  filter: drop-shadow(0 0 5px rgba(255, 214, 120, 0.9));
+}
