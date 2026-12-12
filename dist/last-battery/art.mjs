@@ -2607,6 +2607,39 @@ function drawEffects(ctx, g) {
 // The guidance beam: a thin red line from an emitter at the base of the barrels,
 // stopping at the first aircraft, soldier, crate or bomb it meets, with a
 // small spot where it lands. Kept faint so it guides without glaring.
+// At night the beam shows: a thin red line with a soft halo and a bright
+// spot on its target, drawn over the dark and growing with it. By day this
+// adds nothing, and the beam stays faint.
+function drawLaserGlow(ctx, g) {
+  const night = g.dark ?? 0;
+  if (!g.gun.laser || night <= 0.02) return;
+  const beam = laserBeam(g);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(beam.x, beam.y);
+  ctx.lineTo(beam.endX, beam.endY);
+  for (const [width, alpha, color] of [[7, 0.07, "#ff3020"], [3, 0.16, "#ff4030"], [1.1, 0.6, "#ff7060"]]) {
+    ctx.globalAlpha = alpha * night;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  const spot = (x, y, r, k) => {
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+    glow.addColorStop(0, "rgba(255,230,220,1)");
+    glow.addColorStop(0.3, "rgba(255,70,50,0.8)");
+    glow.addColorStop(1, "rgba(255,40,30,0)");
+    ctx.globalAlpha = k * night;
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  spot(beam.x, beam.y, 7, 0.6);
+  if (beam.hit) spot(beam.endX, beam.endY, 11 + Math.sin(g.time * 40) * 1.2, 0.9);
+  ctx.restore();
+}
+
 function drawLaser(ctx, g) {
   const gun = g.gun;
   if (!gun.laser) return;
@@ -2871,6 +2904,7 @@ export function render(ctx, g, { hud = true, view = null } = {}) {
   drawGrenade(ctx, g);
   drawEffects(ctx, g);
   drawNight(ctx, g);
+  drawLaserGlow(ctx, g);
   drawTracerGlow(ctx, g);
   if (hud) drawHud(ctx, g);
   ctx.restore();
