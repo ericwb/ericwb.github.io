@@ -1,43 +1,53 @@
 import assert from 'node:assert/strict';
-import { patrol, pursue } from '../dist/airwolf/pursuit.mjs';
+import { movePlayer, flightPlan, attackRun, BOSS_TIME, PACE } from '../dist/airwolf/pursuit.mjs';
 
-const player=()=>({lane:0,progress:40,vLane:0,vProgress:0,altitude:3,yaw:0});
-const enemy=()=>({lane:0,progress:54,altitude:4,side:1,hp:5});
+const p={offset:0,lane:0,advance:0,vLane:0,altitude:3.2};
 const dt=1/60;
-
-for(const ace of [false,true]){
-  const p=player(), d={...enemy(),ace};
-  p.vLane=6;
-  for(let i=0;i<120&&!d.warning;i++)assert.equal(pursue(d,p,[d],dt),false);
-  assert.ok(d.warning && d.aimX>p.lane,'cut off lateral travel');
-  const committed=[d.aimX,d.aimZ,d.aimAlt];
-  p.vLane=-12;
-  p.altitude=6;
-  let shots=0;
-  for(let i=0;i<120&&!d.passes;i++){
-    p.lane=Math.max(-16,p.lane+p.vLane*dt);
-    if(pursue(d,p,[d],dt))shots++;
-    assert.deepEqual([d.aimX,d.aimZ,d.aimAlt],committed,'a dodge must clear the telegraphed burst');
+let scroll=0;
+function hold(...codes){
+  const keys=new Set(codes);
+  for(let i=0;i<180;i++){
+    scroll+=PACE*dt;
+    movePlayer(p,keys,dt,scroll,16);
+    assert.ok(Math.abs(p.lane)<=16 && p.offset>=-2 && p.offset<=22);
+    assert.equal(p.progress,scroll+p.offset);
   }
-  assert.equal(shots,ace?6:3);
-  assert.equal(d.mode,'break');
-  assert.equal(d.side,-1);
-  for(let i=0;i<240&&!d.warning;i++)pursue(d,p,[d],dt);
-  assert.ok(d.warning,'another attack after a breakaway');
 }
+hold();
+assert.equal(p.progress,scroll);
+hold('KeyW','KeyD','ShiftLeft');
+assert.deepEqual([p.offset,p.lane],[22,16]);
+hold('ArrowDown','KeyQ');
+assert.deepEqual([p.offset,p.lane],[-2,-16]);
+const atRear=p.progress;
+hold('KeyS');
+assert.ok(Math.abs(p.progress-atRear-3*PACE)<.001,'scroll continues against the rear boundary');
+hold('KeyR','KeyE');
+assert.deepEqual([p.altitude,p.lane],[8,16]);
+hold('KeyF');
+assert.equal(p.altitude,2);
 
-const damaged={...enemy(),hit:true};
-pursue(damaged,player(),[damaged],dt);
-assert.equal(damaged.mode,'evade');
-const guard={...enemy(),raider:true};
-const truck={lane:-8,progress:44,vLane:.69,vProgress:2.6};
-for(let i=0;i<180&&!guard.warning;i++){
-  truck.progress+=truck.vProgress*dt;
-  truck.lane+=truck.vLane*dt;
-  pursue(guard,truck,[guard],dt);
+const plan=flightPlan(1);
+assert.deepEqual(plan.map(w=>w.at),plan.map(w=>w.at).sort((a,b)=>a-b));
+assert.equal(plan.at(-1).kind,'boss');
+assert.equal(plan.at(-1).at,BOSS_TIME);
+assert.deepEqual(['radar','pilot'].map(k=>plan.filter(w=>w.kind===k).length),[3,3]);
+assert.ok(flightPlan(2).length>plan.length);
+
+function run(kind,slot,lane,target,seconds,hit=false){
+  const unit={kind,slot,lane,age:0,offset:41,hit};
+  for(let i=0;i<seconds*60;i++){
+    unit.age+=dt;
+    attackRun(unit,target,16,dt);
+    assert.ok(Number.isFinite(unit.lane+unit.offset));
+  }
+  return unit;
 }
-assert.ok(guard.aimZ>truck.progress+2 && guard.aimX>truck.lane,'lead the moving truck through the warning');
-const unit={lane:-9,origin:40,progress:42,hit:true};
-patrol(unit,player(),dt);
-assert.ok(unit.progress>42,'patrol moves away from exposed position');
-console.log('PASS: interception, dodge windows, attack runs, evasive breaks, convoy and patrol movement');
+const still={lane:0,vLane:0};
+assert.ok(run('dart',1,6,still,1).lane>6,'formation opens');
+assert.ok(run('dart',1,6,still,3).lane<0,'wing crosses after opening');
+assert.ok(run('sweeper',-1,-23,still,3).lane>0,'flank attack');
+const hunter=run('hunter',1,11,{lane:-3,vLane:10},3.5);
+assert.ok(hunter.dive>-3 && hunter.vy<0,'hunter commits to predicted lane');
+assert.ok(run('hunter',1,11,still,1,true).evaded);
+console.log('PASS: fixed scroll, player bounds, controls, wave schedule and enemy maneuvers');

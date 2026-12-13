@@ -40,9 +40,8 @@ main{max-width:1272px;margin:auto;padding:18px 26px 28px}.page-heading{display:f
   .touch-pad { gap:3px }
 }
 
-#speed { font-size:10px; color:var(--gold); font-weight:700; white-space:nowrap }
+.route { position:absolute; height:3px; inset:auto 0 0; background:#0e2630 }
+.route i { display:block; height:100%; background:#87e8cc }
 @media(max-width:700px) {
-  #speed { font-size:8px }
-  .hud-top .hud-stat:has(#speed) { flex:1.28 }
-  .stage-status { max-width:51% }
+  .stage-status { max-width:55% }
 }

@@ -1,59 +1,21 @@
 import * as THREE from './vendor/three.module.js';
-import { toWorld, groundHeight } from './scene.mjs?v=valley-rush';
+import { toWorld } from './scene.mjs?v=sky-run';
 
-const clamp = THREE.MathUtils.clamp;
-const damp = THREE.MathUtils.damp;
-const axis = (keys, plus, minus) => Number(plus.some(k => keys.has(k))) - Number(minus.some(k => keys.has(k)));
+import { movePlayer } from './pursuit.mjs?v=sky-run';
 
-export function fly(p, keys, dt, clock) {
-  const thrust = axis(keys, ['KeyW','ArrowUp'], ['KeyS','ArrowDown']);
-  const turn = axis(keys, ['KeyD','ArrowRight'], ['KeyA','ArrowLeft']);
-  const slide = axis(keys, ['KeyE'], ['KeyQ']);
-  const lift = axis(keys, ['KeyR','PageUp'], ['KeyF','PageDown']);
-  const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
-  // Short taps make small course corrections. Release arrests yaw immediately.
-  p.turnTime = turn && turn === p.lastTurn ? p.turnTime + dt : 0;
-  p.lastTurn = turn;
-  p.yaw += turn * dt * (1.12 + Math.min(1, p.turnTime * 3) * 1.64);
-  const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-  // A short coast into hover keeps the winch controllable even after a sprint.
-  const ahead = thrust * (thrust < 0 ? 11 : boost ? 30 : 18);
-  const lateral = slide * (boost ? 18 : 12);
-  const limit = Math.max(Math.abs(ahead),Math.abs(lateral),1);
-  const scale = limit/Math.max(limit,Math.hypot(ahead,lateral));
-  const response = thrust || slide ? 8 : 12;
-  p.vLane = damp(p.vLane, (ahead*sin + lateral*cos)*scale, response, dt);
-  p.vProgress = damp(p.vProgress, (ahead*cos - lateral*sin)*scale, response, dt);
-  p.lane = clamp(p.lane + p.vLane*dt, -17, 17);
-  p.progress = clamp(p.progress + p.vProgress*dt, -7, 162);
-  if(Math.abs(p.lane)===17)p.vLane=0;
-  if(p.progress===-7 || p.progress===162)p.vProgress=0;
-  p.altitude = clamp(p.altitude + lift*dt*6.5, 1.6, 8);
-  p.lift=lift;
-  const along=p.vLane*sin+p.vProgress*cos;
-  const speed=Math.hypot(p.vLane,p.vProgress);
-  p.bank = damp(p.bank, -turn*(.09+.28*Math.min(1,speed/18))-.21*slide, 8, dt);
-  const pitch=clamp(-along*.006+(along-ahead)*.006,-.21,.15);
-  p.pitch=damp(p.pitch??0,pitch,9,dt);
-  const {group,rotor,tailRotor} = p.visual;
-  group.rotation.set(p.pitch, Math.PI/4 - p.yaw, p.bank, 'YXZ');
-  const ground = groundHeight(p.lane,p.progress);
-  group.position.copy(toWorld(p.lane,p.progress,ground+p.altitude+.052*Math.sin(clock*4)));
-  rotor.rotation.y += dt*(29+speed*.09+lift*.75);
-  tailRotor.rotation.x += dt*40;
+export function fly(p,keys,dt,clock,scroll,width){
+  movePlayer(p,keys,dt,scroll,width);
+  p.bank=THREE.MathUtils.damp(p.bank,-p.vLane*.014,10,dt);
+  const {group,rotor,tailRotor}=p.visual;
+  group.rotation.set(-p.vProgress*.005,Math.PI/4,p.bank,'YXZ');
+  group.position.copy(toWorld(p.lane,p.progress,p.altitude+.05*Math.sin(clock*4)));
+  rotor.rotation.y+=dt*(29+Math.hypot(p.vLane,p.vProgress)*.09+p.lift*.75);
+  tailRotor.rotation.x+=dt*40;
 }
 
-// Distances are in the game's world units. Both the sight and the projectiles
-// use the same heading and gravity, independently of any objects in the scene.
-export function forward(p) {
-  return toWorld(Math.sin(p.yaw),Math.cos(p.yaw));
-}
-const speed = 50;
-const gravity = 4;
-export function sightPoint(p, range) {
-  const point = p.visual.group.position.clone().addScaledVector(forward(p), range);
-  point.y -= .25 + gravity * .5 * ((range-1.8)/speed)**2;
-  return point;
+const speed=66;
+export function sightPoint(p,range){
+  return toWorld(p.lane,p.progress+range,p.visual.group.position.y-.25);
 }
 
 const tracerGeometry = new THREE.CylinderGeometry(.031,.061,1.65,6);
@@ -63,9 +25,9 @@ const flashMaterial = new THREE.MeshBasicMaterial({color:0xfff2b2,toneMapped:fal
 const up = new THREE.Vector3(0,1,0);
 
 export function launchRound(scene, player, side) {
-  const heading = forward(player);
+  const heading = toWorld(0,1);
   const pos = sightPoint(player,1.8);
-  const right = toWorld(Math.cos(player.yaw),-Math.sin(player.yaw));
+  const right = toWorld(1,0);
   pos.addScaledVector(right,1.19*side);
   const flash = new THREE.Mesh(flashGeometry,flashMaterial);
   flash.position.copy(pos);
@@ -78,12 +40,12 @@ export function launchRound(scene, player, side) {
   return {mesh,flash,age:0,velocity:heading.multiplyScalar(speed)};
 }
 
-export function stepRound(round, dt, targets, onHit, onDust) {
+export function stepRound(round, dt, targets, onHit) {
   const pos = round.mesh.position;
   const previous = pos.clone();
   round.age += dt;
   round.flash.visible = round.age < .061;
-  round.velocity.y -= gravity*dt;
+
   pos.addScaledVector(round.velocity,dt);
   // Test the segment swept this frame so shots cannot tunnel through a target.
   const segment = new THREE.Line3(previous,pos);
@@ -96,8 +58,7 @@ export function stepRound(round, dt, targets, onHit, onDust) {
     if (t>=closest) continue;
     segment.at(t,hit);
     if (Math.hypot(hit.x-center.x,hit.z-center.z)>target.radius) continue;
-    const height = hit.y-center.y;
-    if (height<target.bottom || height>target.top) continue;
+
     closest=t;
     victim=target;
   }
@@ -105,13 +66,7 @@ export function stepRound(round, dt, targets, onHit, onDust) {
     onHit(victim,segment.at(closest,hit));
     return false;
   }
-  const lane=(pos.x-pos.z)*Math.SQRT1_2;
-  const progress=-(pos.x+pos.z)*Math.SQRT1_2;
-  if (pos.y<=groundHeight(lane,progress)+.1) {
-    onDust(pos);
-    return false;
-  }
-  return round.age<.52;
+  return round.age<.82;
 }
 
 let noise;

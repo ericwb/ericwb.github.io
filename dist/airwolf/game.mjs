@@ -1,25 +1,24 @@
 import * as THREE from './vendor/three.module.js';
 import {
-  createScene, createAirwolf, createTruck, createHelicopter, createStation, createRelay, createPatrol, createTurret, createPilot,
-  createPad, createBuilding, createExplosion, createTracer,
+  createScene, createAirwolf, createJet, createHelicopter, createStation, createMine, createPatrol, createTurret, createPilot,
+  road, createExplosion, createTracer,
   toWorld, groundHeight,
-} from './scene.mjs?v=valley-rush';
-import { fly, forward, sightPoint, launchRound, stepRound, cannonSound } from './flight.mjs?v=valley-rush';
+} from './scene.mjs?v=sky-run';
+import { fly, sightPoint, launchRound, stepRound, cannonSound } from './flight.mjs?v=sky-run';
 
-import { createRotor } from './rotor.mjs?v=valley-rush';
-import { pursue, patrol } from './pursuit.mjs?v=valley-rush';
+import { createRotor } from './rotor.mjs?v=sky-run';
+import { PACE, BOSS_TIME, flightPlan, attackRun, clamp } from './pursuit.mjs?v=sky-run';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
 const overlay = $('overlay');
 const stage = $('stage');
-const clamp = (value,min,max) => Math.max(min,Math.min(max,value));
 const distance = (a,b) => Math.hypot(a.lane-b.lane,a.progress-b.progress);
 const held = new Set();
 const world = createScene(canvas);
 const {scene,camera,renderer} = world;
 const mouse={down:false,tap:false};
-let audioContext, soundOn=true, best=0, state, previous=performance.now(), cameraLane=0, cameraProgress=0;
+let audioContext, soundOn=true, best=0, state, previous=performance.now();
 try {best=Number(localStorage.getItem('airwolf-best'))||0;} catch {}
 
 let rotor;
@@ -50,105 +49,106 @@ function sound(frequency=420,duration=.16,type='triangle',volume=.025,end=freque
 }
 function status(message,seconds=2.5){state.messageTime=seconds;$('stage-status').textContent=message;}
 function saveBest(){if(state.score<=best)return;best=state.score;try{localStorage.setItem('airwolf-best',String(best));}catch{}}
-const sizes = {
-  radar:[1.6,0,5], turret:[1.38,0,1.85], patrol:[1.42,0,2.36],
-  drone:[1.55,-1.08,1.08], relay:[1.53,0,2.94]
+const stats={
+  dart:[2,1.35,130],sweeper:[3,1.52,200],hunter:[6,1.68,400],
+  turret:[4,1.6,260],patrol:[4,1.56,300],radar:[7,1.92,600],
+  mine:[2,1.32,100],pilot:[1,1,800],boss:[65,5.0,3000]
 };
-function addObject(kind,lane,progress,hp,visual){
-  const [radius,bottom,top]=sizes[kind]||[1,0,1];
-  return {kind,lane,progress,hp,maxHp:hp,radius,bottom,top,...visual,
-    fire:1.4,burst:0,warning:0,clock:0};
-}
-
+const halfWidth=()=>Math.min(33,camera.right-4.2);
+const topEdge=()=>camera.top+13;
+const airborne=new Set(['dart','hunter','sweeper','boss']);
 function clearInput(){
   held.clear();
-  mouse.down=false;
-  mouse.tap=false;
+  mouse.down=mouse.tap=false;
 }
-
 function removeEffect(effect){
   const node=effect.group||effect.mesh;
   scene.remove(node);
   node.traverse(child=>{
-    if(!child.isMesh && !child.isLine)return;
-    child.geometry.dispose();
-    child.material.dispose();
+    if(child.isMesh||child.isLine){
+      child.geometry.dispose();
+      child.material.dispose();
+    }
   });
 }
-
+function retire(unit){
+  scene.remove(unit.group);
+  unit.group.traverse(child=>{
+    if(child.isMesh){
+      child.geometry.dispose();
+      child.material.dispose();
+    }
+  });
+}
 function newMission(level=1,score=0){
   if(state){
-    for(const object of [...state.radars,...state.turrets,...state.relays,...state.pilots,
-      ...state.buildings,state.pad,state.convoy,...state.drones])scene.remove(object.group);
+    for(const unit of state.units)retire(unit);
     for(const effect of [...state.effects,...state.enemyShots,...state.missiles])removeEffect(effect);
     for(const round of state.rounds)scene.remove(round.mesh,round.flash);
-    scene.remove(state.player.visual.group,state.player.visual.shadow);
+    scene.remove(state.player.visual.group);
   }
   clearInput();
   world.downwash(null,0);
-  const mirror=level%2===0?-1:1;
-  const radars=[[0,30],[-4*mirror,76],[2*mirror,122]].map(([lane,progress],index)=>
-    addObject('radar',lane,progress,8+index*2,createStation(scene,lane,progress)));
-  const turrets=[[-8,36],[1,68],[-13,87],[13,115],[-5,134]].map(([lane,progress])=>
-    addObject('turret',lane,progress,4,createTurret(scene,lane,progress)));
-  for(const progress of [64,108]){
-    const patrol=addObject('patrol',-9,progress,5,createPatrol(scene,-9,progress));
-    patrol.origin=progress;
-    turrets.push(patrol);
-  }
-  const relays=[[-5,112],[14,128]].map(([lane,progress])=>
-    addObject('relay',lane,progress,5,createRelay(scene,lane,progress)));
-  const shield=new THREE.Mesh(new THREE.SphereGeometry(3.6,32,16,0,Math.PI*2,0,Math.PI/2),
-    new THREE.MeshBasicMaterial({color:0x44cfff,transparent:true,opacity:.24,depthWrite:false}));
-  shield.scale.y=1.6;
-  radars[2].group.add(shield);
-  radars[2].shield=shield;
-  const pilots=[[-6,52],[14,97]].map(([lane,progress])=>({
-    ...addObject('pilot',lane,progress,1,createPilot(scene,lane,progress)),saved:false,hold:0
-  }));
-  const buildings=[[-15,59],[15,106],[-14,73],[0,131]].map(([lane,progress])=>
-    addObject('building',lane,progress,1,createBuilding(scene,lane,progress)));
-  const pad=addObject('pad',0,153,1,createPad(scene,0,153));
   const visual=createAirwolf();
-  visual.group.scale.setScalar(1.35);
-  scene.add(visual.group,visual.shadow);
-  const player={lane:0,progress:0,vLane:0,vProgress:0,hp:150,invulnerable:0,visual,
-    altitude:3.2,yaw:0,turnTime:0,bank:0};
-  state={phase:'ready',level,score,player,radars,turrets,relays,pilots,buildings,pad,drones:[],
+  visual.group.scale.setScalar(1.23);
+  scene.add(visual.group);
+  const player={lane:0,offset:0,progress:0,vLane:0,vProgress:PACE,advance:0,
+    hp:150,invulnerable:0,visual,altitude:3.2,bank:0};
+  state={phase:'ready',level,score,player,units:[],plan:flightPlan(level),
     effects:[],enemyShots:[],rounds:[],missiles:[],gunCooldown:0,gunHeat:0,overheated:false,
-    rocketCooldown:0,chain:0,chainTime:0,spawnTimer:1.2,clock:0,messageTime:0,side:1};
-  state.convoy={group:createTruck(),lane:-9,progress:119,hp:100,started:false,wave:0,vLane:9*2.6/34,vProgress:2.6};
-  scene.add(state.convoy.group);
-  placeTruck(state.convoy);
-  cameraLane=0;cameraProgress=4;camera.zoom=1;camera.updateProjectionMatrix();
-  fly(player,held,0,0);
-  world.follow(0,4);
+    rocketCooldown:0,chain:0,chainTime:0,clock:0,scroll:0,messageTime:0,side:1,
+    rescued:0,kills:0,radars:0,sector:0};
+  fly(player,held,0,0,0,halfWidth());
+  world.follow(0);
   updateHud();
 }
 
-function activeThreats(){
-  return [...state.radars,...state.turrets,...state.relays,...state.drones].filter(o=>o.hp>0);
+function spawn({kind,lane,slot}){
+  const offset=topEdge()+(kind==='boss'?9:5);
+  const progress=state.scroll+offset;
+  if(kind==='patrol')lane=road(progress);
+  if(kind==='sweeper')lane=slot*(camera.right+3);
+  let visual;
+  if(kind==='hunter'){
+    visual=createHelicopter(0xc04832,true);
+    scene.add(visual.group);
+  }else if(airborne.has(kind))visual=createJet(scene,kind);
+  else{
+    const build={radar:createStation,turret:createTurret,patrol:createPatrol,pilot:createPilot,mine:createMine};
+    visual=build[kind](scene,lane,progress);
+  }
+  const [hp,radius]=stats[kind];
+  const unit={...visual,kind,hp,maxHp:hp,lane,progress,offset,slot,age:0,radius,
+    vx:0,vy:0,shots:0,fire:kind==='hunter'?1.37:kind==='dart'?1.25:1.58};
+  if(kind==='boss'){
+    state.boss=unit;
+    unit.maxHp=unit.hp+=Math.min(35,(state.level-1)*10);
+    unit.phase=0;
+    unit.timer=1.5;
+    status('NIGHTFALL · WATCH FOR THE GAPS',2);
+  }
+  state.units.push(unit);
 }
 
+function activeThreats(){
+  return state.units.filter(o=>o.hp>0 && o.kind!=='pilot' && o.offset<topEdge()-4.5 && Math.abs(o.lane)<camera.right);
+}
 function missileTarget(){
   const p=state.player;
-  const heading=forward(p);
   let best=null,rank=Infinity;
   for(const obj of activeThreats()){
-    if(obj.shield?.visible)continue;
-    const range=distance(p,obj);
-    if(range>22 || range<.1)continue;
-    const alignment=heading.dot(toWorld(obj.lane-p.lane,obj.progress-p.progress))/range;
-    const cost=range+40*(1-alignment);
-    if(alignment>.87 && cost<rank){best=obj;rank=cost;}
+    const ahead=obj.progress-p.progress;
+    const dx=Math.abs(obj.lane-p.lane);
+    const cost=ahead+dx*2;
+    if(ahead>0 && ahead<=36 && dx<3+ahead*.52 && cost<rank){
+      best=obj;
+      rank=cost;
+    }
   }
   return best;
 }
-
 function targetPoint(obj){
-  const point=obj.group.position.clone();
-  point.y+=(obj.bottom+obj.top)/2;
-  return point;
+  return obj.group.position.clone();
 }
 function explosion(point,color=0xf7a25f){state.effects.push(createExplosion(scene,point,color));}
 function sparks(point){
@@ -172,30 +172,36 @@ function award(points){
 
 function damageTarget(obj,amount,point=targetPoint(obj)){
   if(obj.hp<=0)return;
-  if(obj.shield?.visible){
-    obj.shield.material.opacity=.72;
-    if(state.messageTime<.6)status('SHIELD ACTIVE · DESTROY BOTH RELAYS',1.4);
-    return;
-  }
   obj.hp=Math.max(0,obj.hp-amount);
   obj.hit=true;
+  if(!obj.hp)obj.group.visible=false;
   if(obj.hp>0){
-    if(amount===1)sparks(point);else explosion(point,0xffd08b);
+    sparks(point);
     sound(185,.06,'triangle',.02,78);
     return;
   }
-  obj.group.visible=false;
   explosion(targetPoint(obj),0xff9640);
   sound(160,.45,'sawtooth',.045,45);
-  const rewards={radar:600,drone:300,patrol:450,relay:400,turret:350};
-  award(obj.ace?1500:rewards[obj.kind]);
-  const remaining=state.relays.filter(r=>r.hp>0).length;
-  state.radars[2].shield.visible=remaining>0;
-  const messages={radar:'RADAR SILENCED',drone:'GUNSHIP DOWN',patrol:'PATROL STOPPED',
-    turret:'BATTERY DOWN',relay:remaining?'ONE RELAY LEFT':'SHIELD DOWN · RADAR EXPOSED'};
-  status(obj.ace?'ACE DOWN · +'+1500*state.chain:messages[obj.kind],1.6);
+  state.kills++;
+  award(stats[obj.kind][2]);
+  if(obj.kind==='radar'){
+    state.radars++;
+    for(const other of state.units){
+      if(other.kind==='turret' && distance(obj,other)<15){
+        other.disabled=true;
+        other.warning=0;
+      }
+    }
+    status('RADAR DOWN · BATTERIES OFFLINE',1.5);
+  }
+  if(obj===state.boss){
+    state.victory=1.6;
+    for(const side of [-1,1])explosion(targetPoint(obj).add(toWorld(side*4,1)));
+    for(const shot of state.enemyShots)removeEffect(shot);
+    state.enemyShots.length=0;
+    status('NIGHTFALL DOWN',1.5);
+  }
 }
-
 function fireCannon(){
   if(state.gunCooldown>0 || state.overheated)return;
   state.gunCooldown=.087;
@@ -210,10 +216,10 @@ function fireCannon(){
 }
 
 function fireMissile(){
-  if(state.phase!=='playing'||state.rocketCooldown>0)return;
+  if(state.phase!=='playing'||state.victory||state.rocketCooldown>0)return;
   const target=missileTarget();
-  if(!target){status('FACE A TARGET WITHIN 22 m',1.2);return;}
-  state.rocketCooldown=4.2;
+  if(!target){status('NO FORWARD LOCK',1.2);return;}
+  state.rocketCooldown=3.2;
   const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,3,8),
     new THREE.MeshStandardMaterial({color:0xf5e8c8,emissive:0xc87831,emissiveIntensity:.55}));
   mesh.position.copy(sightPoint(state.player,1));
@@ -225,7 +231,7 @@ function fireMissile(){
 function updateFire(dt){
   const targets=activeThreats();
   state.rounds=state.rounds.filter(round=>{
-    if(stepRound(round,dt,targets,(obj,hit)=>damageTarget(obj,1,hit),pos=>explosion(pos,0xba9862)))return true;
+    if(stepRound(round,dt,targets,(obj,hit)=>damageTarget(obj,1,hit)))return true;
     scene.remove(round.mesh,round.flash);
     return false;
   });
@@ -233,9 +239,9 @@ function updateFire(dt){
     m.life-=dt;
     const delta=targetPoint(m.target).sub(m.mesh.position);
     if(m.target.hp>0 && m.life>0){
-      if(delta.length()>dt*32+.4){
+      if(delta.length()>dt*49+.4){
         delta.normalize();
-        m.mesh.position.addScaledVector(delta,dt*32);
+        m.mesh.position.addScaledVector(delta,dt*49);
         m.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta);
         return true;
       }
@@ -245,88 +251,173 @@ function updateFire(dt){
     return false;
   });
   state.enemyShots=state.enemyShots.filter(shot=>{
-    shot.life-=dt;
-    const pos=shot.mesh.position;
-    pos.addScaledVector(shot.velocity,dt);
-    const delta=pos.clone().sub(state.player.visual.group.position);
-    const truck=state.convoy;
-    if(Math.abs(delta.y)<1.05 && Math.hypot(delta.x,delta.z)<1.58){
+    shot.lane+=shot.vx*dt;
+    shot.offset+=shot.vy*dt;
+    shot.mesh.position.copy(toWorld(shot.lane,state.scroll+shot.offset,8.6));
+    const p=state.player;
+    if(Math.hypot(shot.lane-p.lane,shot.offset-p.offset)<1.22){
       damagePlayer();
-    }else if(shot.raider && truck.progress<153 && pos.distanceTo(truck.group.position)<1.85){
-      truck.hp=Math.max(0,truck.hp-8);
-      sparks(pos);
-      if(!truck.hp)finish(false);
-    }else if(shot.life>0 && pos.y>0)return true;
+    }else if(shot.offset>-11 && shot.offset<topEdge()+2 && Math.abs(shot.lane)<camera.right+2)return true;
     removeEffect(shot);
     return false;
   });
 }
 
-function aimPoint(obj){
-  return toWorld(obj.aimX,obj.aimZ,groundHeight(obj.aimX,obj.aimZ)+obj.aimAlt);
-}
-
-function shootEnemy(obj){
-  const origin=targetPoint(obj);
-  const velocity=aimPoint(obj).sub(origin);
-  if(obj.kind==='drone'){
-    // Once a pass overshoots, the rest of the burst carries on ahead.
-    const direction=toWorld(Math.sin(obj.run),Math.cos(obj.run));
-    if(velocity.dot(direction)<2)velocity.copy(direction);
-  }
-  velocity.normalize().multiplyScalar(24+Math.min(state.level,6)+(obj.ace?4:0));
-  const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.81,3,6),
-    new THREE.MeshBasicMaterial({color:0xff582e,toneMapped:false}));
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),velocity.clone().normalize());
-  mesh.position.copy(origin);
+function shoot(lane,offset,angle,speed,color=0xff5b3b){
+  const mesh=new THREE.Mesh(new THREE.CapsuleGeometry(.21,.62,3,7),
+    new THREE.MeshBasicMaterial({color,toneMapped:false}));
+  const vx=Math.sin(angle)*speed,vy=-Math.cos(angle)*speed;
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),toWorld(vx,vy).normalize());
+  mesh.position.copy(toWorld(lane,state.scroll+offset,8.6));
   scene.add(mesh);
-  state.enemyShots.push({mesh,velocity,life:1.32,raider:obj.raider});
-  sound(185,.11,'square',.015,105);
+  state.enemyShots.push({mesh,lane,offset,vx,vy});
 }
 
-function damagePlayer(){const p=state.player;if(p.invulnerable>0)return;state.chainTime=0;state.chain=0;p.hp=Math.max(0,p.hp-11);p.invulnerable=.55;explosion(p.visual.group.position.clone(),0xff8f67);sound(280,.3,'sawtooth',.035,95);status('HULL HIT · '+p.hp+'/150');if(p.hp<=0)finish(false);}
-function rescue(pilot){pilot.saved=true;pilot.group.visible=false;award(850);state.player.hp=Math.min(150,state.player.hp+25);explosion(targetPoint(pilot),0x8cf2d8);sound(450,.43,'triangle',.035,840);status('PILOT ABOARD · HULL REPAIRED',2.7);}
-function placeTruck(truck){
-  truck.group.position.copy(toWorld(truck.lane,truck.progress,groundHeight(truck.lane,truck.progress)));
-  truck.group.rotation.y=Math.PI/4;
-}
-function escort(dt){
-  const truck=state.convoy;
-  if(state.ace?.hp || state.pilots.some(pilot=>!pilot.saved)||state.radars.some(radar=>radar.hp>0))return;
-  if(!truck.started){
-    if(distance(state.player,truck)>7)return;
-    truck.started=true;
-    state.player.hp=Math.min(150,state.player.hp+35);
-    status('FIELD REPAIR · GUARD THE TRUCK',3);
-  }
-  if(truck.progress>=153)return;
-  truck.progress=Math.min(153,truck.progress+dt*2.6);
-  truck.lane=-9*(153-truck.progress)/34;
-  placeTruck(truck);
-  if(truck.wave<3 && truck.progress>=120+truck.wave*11){
-    const side=truck.wave%2===0?1:-1;
-    truck.wave++;
-    const visual=createHelicopter(0xa75f4e,true);
-    scene.add(visual.group);
-    const raider=addObject('drone',clamp(truck.lane+side*15,-17,17),truck.progress+10,6,visual);
-    Object.assign(raider,{clock:0,raider:true,side,altitude:3.5,fire:2.8});
-    state.drones.push(raider);
-    status(side>0?'INTERCEPTOR FROM THE RIGHT':'INTERCEPTOR FROM THE LEFT',2);
-  }
-}
-function missionObjective(){
-  const todo=[...state.radars.filter(o=>o.hp>0 && !o.shield?.visible),
-    ...state.pilots.filter(o=>!o.saved),...state.relays.filter(o=>o.hp>0)];
-  return todo.sort((a,b)=>a.progress-b.progress)[0]||(state.ace?.hp?state.ace:null)||(state.convoy.progress<153?state.convoy:state.pad);
+function damagePlayer(){
+  const p=state.player;
+  if(p.invulnerable>0||state.victory||state.phase!=='playing')return;
+  state.chainTime=state.chain=0;
+  p.hp=Math.max(0,p.hp-13);
+  p.invulnerable=1;
+  explosion(p.visual.group.position.clone(),0xff8f67);
+  sound(280,.3,'sawtooth',.035,95);
+  if(!p.hp)finish(false);
 }
 
+function updateBoss(b,dt){
+  const p=state.player;
+  const rage=b.hp<=b.maxHp/2;
+  for(const flare of b.vents)flare.scale.z=(rage?2.1:1.6)+.32*Math.sin(b.age*34);
+  const width=halfWidth();
+  const span=Math.min(width-5,16);
+  b.offset=Math.max(21,b.offset-11*dt);
+  if(b.offset>21)return;
+  b.timer-=dt;
+  // Alternating fans, marked dives and a moving opening through a curtain.
+  const pattern=b.phase%3;
+  const x=pattern===1 && b.mark!==undefined?b.mark:Math.sin(b.age*.86)*span;
+  b.lane+=clamp(x-b.lane,-dt*14,dt*14);
+  if(b.timer<=.9 && b.mark===undefined){
+    const gap=p.lane+(p.lane<0?8:-8);
+    b.mark=clamp(pattern===2?gap:p.lane+p.vLane*.22,-width+4,width-4);
+    b.warning=pattern===1;
+  }
+  if(b.timer>0)return;
+  if(pattern===0){
+    for(let i=-4;i<=4;i++)shoot(b.lane,b.offset-2,i*.25,rage?19:15);
+  }else if(pattern===1){
+    for(const dx of [-2.4,0,2.4]){
+      for(let j=0;j<3;j++)shoot(b.mark+dx,b.offset+j*2.2,0,26);
+    }
+  }else{
+    for(let x=-width;x<=width;x+=3.25){
+      if(Math.abs(x-b.mark)>4.7)shoot(x,b.offset+3,0,rage?16:12,0xff9950);
+    }
+  }
+  sound(146,.21,'square',.024,65);
+  b.phase++;
+  b.mark=undefined;
+  b.warning=false;
+  b.timer=rage?1.35:1.92;
+}
+
+function engage(d,dt){
+  const p=state.player;
+  if(d.disabled||d.offset>topEdge()-6||Math.abs(d.lane)>camera.right-1||d.offset<p.offset-4)return;
+  const kind=d.kind;
+  const air=airborne.has(kind);
+  if(air && d.shots>=(kind==='hunter'?2:1))return;
+  d.fire-=dt;
+  if(!d.warning && d.fire<.52){
+    d.aim=clamp(p.lane+p.vLane*.42,-halfWidth(),halfWidth());
+    d.aimY=p.offset;
+    d.warning=true;
+  }
+  if(d.fire>0)return;
+  const angle=Math.atan2(d.aim-d.lane,d.offset-d.aimY);
+  const fan=kind==='hunter'||kind==='turret'?1:0;
+  for(let i=-fan;i<=fan;i++){
+    shoot(d.lane,d.offset,angle+i*.22,17+Math.min(state.level,6));
+  }
+  sound(185,.11,'square',.014,105);
+  d.shots++;
+  d.fire=air?1.3:1.77;
+  d.warning=false;
+}
+
+function updateEnemies(dt){
+  const p=state.player;
+  while(state.plan.length && state.clock>=state.plan[0].at)spawn(state.plan.shift());
+  for(const d of state.units){
+    if(!d.hp)continue;
+    d.age+=dt;
+    const kind=d.kind;
+    const air=airborne.has(kind);
+    if(air){
+      if(kind==='boss')updateBoss(d,dt);
+      else attackRun(d,p,halfWidth(),dt);
+      d.progress=state.scroll+d.offset;
+      const yaw=kind==='hunter'?Math.atan2(p.lane-d.lane,p.offset-d.offset):Math.atan2(d.vx,d.vy||-1);
+      d.group.rotation.set(0,Math.PI/4-yaw,-d.vx*.013,'YXZ');
+      if(d.rotor){
+        d.rotor.rotation.y+=dt*27;
+        d.tailRotor.rotation.x+=dt*35;
+      }
+      d.group.position.copy(toWorld(d.lane,d.progress,kind==='boss'?5:4));
+    }else{
+      if(kind==='patrol'){
+        d.progress+=dt*3;
+        d.lane=road(d.progress);
+        d.group.position.copy(toWorld(d.lane,d.progress,groundHeight(d.lane,d.progress)+.42));
+        d.group.rotation.y=Math.PI/4-Math.atan(road(d.progress+.5)-road(d.progress-.5));
+      }
+      if(d.head)d.head.rotation.y=Math.PI/4-Math.atan2(p.lane-d.lane,p.progress-d.progress)-d.group.rotation.y;
+      d.offset=d.progress-state.scroll;
+    }
+    const gap=distance(p,d);
+    if(kind==='pilot'){
+      d.ring.scale.setScalar(1+Math.sin(d.age*5)*.11);
+      if(gap<3.4){
+        d.hp=0;
+        state.rescued++;
+        p.hp=Math.min(150,p.hp+35);
+        award(stats.pilot[2]);
+        sound(450,.43,'triangle',.035,840);
+        status('PILOT ABOARD · HULL REPAIRED',1.5);
+      }
+    }else if(kind==='radar'){
+      d.dishPivot.rotation.y+=dt*1.7;
+      d.light.visible=Math.sin(d.age*6)>0;
+    }else if(kind==='mine'){
+      if(!d.announced && d.offset<topEdge()-6){
+        d.announced=true;
+        status('MINES · SHOOT OR CLIMB TO 5 m',2);
+      }
+      d.light.visible=Math.sin(d.age*12)>0;
+      if(gap<2.45 && p.altitude<5){
+        d.hp=0;
+        explosion(targetPoint(d));
+        damagePlayer();
+      }
+    }else{
+      if(kind!=='boss')engage(d,dt);
+      if(air && gap<d.radius+.7)damagePlayer();
+    }
+  }
+  state.units=state.units.filter(d=>{
+    if(d.hp>0 && d.offset>-16 && (d.kind!=='sweeper'||d.lane*d.slot>-camera.right-4))return true;
+    retire(d);
+    d.hp=0;
+    return false;
+  });
+}
 const sight=$('sight');
 const hud=$('sight').parentElement;
 const hudBar=hud.querySelector('.hud-top');
 const ctx=sight.getContext('2d');
 function drawSight(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
-  if(!w || !h)return;
+  if(!w||!h)return;
   const scale=Math.min(2,devicePixelRatio||1);
   if(sight.width!==Math.round(w*scale)||sight.height!==Math.round(h*scale)){
     sight.width=Math.round(w*scale);
@@ -334,99 +425,95 @@ function drawSight(){
   }
   ctx.setTransform(scale,0,0,scale,0,0);
   ctx.clearRect(0,0,w,h);
+  const unit=w/(2*camera.right);
+  const x=lane=>w/2+lane*unit;
+  const y=offset=>h-(offset+10)*unit;
+  const p=state.player;
+  const ceiling=hudBar.offsetHeight;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0,ceiling,w,h-ceiling);
+  ctx.clip();
   ctx.shadowColor='#001417';
   ctx.shadowBlur=3;
-  const project=point=>{
-    const v=point.project(camera);
-    return [(v.x+1)*w/2,(1-v.y)*h/2];
-  };
-  const p=state.player,goal=missionObjective();
-  const ceiling=hudBar.offsetHeight+18;
-  const lock=state.rocketCooldown<=0?missileTarget():null;
-  // Screen-space telegraphs project the same fixed point used by the burst.
-  for(const obj of [...state.drones,...state.turrets]){
-    if(!obj.warning||obj.hp<=0)continue;
-    const [x,y]=project(targetPoint(obj));
-    const [a,b]=project(aimPoint(obj));
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0,ceiling-16,w,h-ceiling+16);
-    ctx.clip();
-    ctx.strokeStyle=obj.raider?'#ffbc60':'#ff674e';
-    ctx.lineWidth=2;
-    ctx.setLineDash([6,5]);
-    ctx.lineDashOffset=-state.clock*33;
-    ctx.beginPath();
-    ctx.moveTo(x,y);
-    ctx.lineTo(a,b);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    const remaining=obj.kind==='drone'?obj.time:obj.fire;
-    ctx.arc(a,b,6+Math.max(0,remaining)*(w<600?14:28),0,Math.PI*2);
-    ctx.stroke();
-    ctx.restore();
-  }
   ctx.fillStyle='#ffebaa';
-  for(const range of [5,8,11,14,17,20]){
-    const [x,y]=project(sightPoint(p,range));
+  for(let range=5;range<=20;range+=3){
     ctx.beginPath();
-    ctx.arc(x,y,range===11?5:1.6,0,Math.PI*2);
-    ctx.strokeStyle='#ffebaa';
-    ctx.lineWidth=1.6;
-    if(range===11)ctx.stroke();else ctx.fill();
+    ctx.arc(x(p.lane),y(p.offset+range),1.45,0,Math.PI*2);
+    ctx.fill();
   }
   ctx.font='bold '+(w<600?10:12)+'px sans-serif';
   ctx.textAlign='center';
-  for(const obj of [...activeThreats(),...state.pilots.filter(a=>!a.saved),state.convoy,state.pad]){
-    if(!obj.maxHp && obj!==goal)continue;
-    if(obj.kind==='pad' && goal!==obj)continue;
-    const point=obj.group.position.clone();
-    point.y+=(obj.top??2)+.7;
-    const [x,rawY]=project(point);
-    if(obj.kind==='drone' && (x<12||x>w-12||rawY<ceiling-12||rawY>h-14)){
-      if(!obj.leaving && distance(p,obj)<34){
-        const [px,py]=project(p.visual.group.position.clone());
-        ctx.save();
-        ctx.translate(clamp(x,12,w-12),clamp(rawY,ceiling,h-14));
-        ctx.rotate(Math.atan2(rawY-py,x-px));
-        ctx.fillStyle=obj.ace?'#ffca72':'#ff7859';
-        ctx.beginPath();
-        ctx.moveTo(9,0);
-        ctx.lineTo(-7,7);
-        ctx.lineTo(-4,0);
-        ctx.lineTo(-7,-7);
-        ctx.fill();
-        ctx.restore();
-      }
+  const lock=state.rocketCooldown<=0?missileTarget():null;
+  for(const d of state.units){
+    const cx=x(d.lane),cy=y(d.offset),r=d.radius*unit;
+    if(d.kind==='pilot'){
+      ctx.fillStyle='#a7ffdf';
+      ctx.fillText('RESCUE +',cx,cy-2*unit);
+      ctx.strokeStyle='#71ffd5';
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.arc(cx,cy,unit*2.2,0,Math.PI*2);
+      ctx.stroke();
       continue;
     }
-    if(x<0||x>w||rawY< -46||rawY>h)continue;
-    const y=Math.max(rawY,ceiling);
-    const color=obj.warning?'#ff8051':obj===goal?'#92ffdb':obj===lock?'#ffe489':'#fff5e0';
-    ctx.fillStyle='#102128c9';
-    const width=w<600?28:42;
-    ctx.fillRect(x-width/2-1,y-1,width+2,6);
-    ctx.fillStyle=color;
-    ctx.fillRect(x-width/2,y,width*obj.hp/(obj.maxHp||100),4);
-    const tip=obj.ace?'ACE':obj.shield?.visible?'SHIELD':obj===goal?objectiveName(obj):'';
-    const label=obj.warning ? (obj.ace?'ACE · BREAK!':'⚠ BURST') : obj===lock ? (tip ? '◆ '+tip : '◆ LOCK') : tip;
-    if(label)ctx.fillText(label,x,y-5);
-    if(!obj.maxHp || obj.kind==='pilot' || obj.kind==='pad')continue;
-    const range=distance(obj,p);
-    const yShot=sightPoint(p,range).y-obj.group.position.y;
-    if(range<23 && (obj===goal||obj===lock) && (yShot>obj.top||yShot<obj.bottom)){
-      ctx.fillText(yShot>obj.top?'↓ LOWER':'↑ CLIMB',x,y+17);
+    if(d.kind==='mine'){
+      ctx.strokeStyle=p.altitude>=5?'#86ffbe':'#ff714f';
+      ctx.lineWidth=1.5;
+      ctx.beginPath();
+      ctx.arc(cx,cy,r*1.4,0,Math.PI*2);
+      ctx.stroke();
+    }
+    if(d.kind==='boss' && d.phase%3===2 && d.mark!==undefined){
+      ctx.strokeStyle='#8dffdf';
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(x(d.mark-3),cy);
+      ctx.lineTo(x(d.mark-3),cy+unit);
+      ctx.lineTo(x(d.mark+3),cy+unit);
+      ctx.lineTo(x(d.mark+3),cy);
+      ctx.stroke();
+    }
+    if(d.warning && d.kind==='boss'){
+      ctx.fillStyle='#ff523445';
+      ctx.fillRect(x(d.mark-3.4),cy,6.8*unit,h-cy);
+      ctx.strokeStyle='#ff6640';
+      ctx.strokeRect(x(d.mark-3.4),cy,6.8*unit,h-cy);
+    }else if(d.warning && d.offset>p.offset-4 && d.kind!=='dart' && d.kind!=='sweeper'){
+      ctx.save();
+      ctx.strokeStyle='#ff8067';
+      ctx.setLineDash([6,5]);
+      ctx.lineDashOffset=-state.clock*34;
+      ctx.beginPath();
+      ctx.moveTo(cx,cy);
+      ctx.lineTo(x(d.aim),y(d.aimY));
+      ctx.stroke();
+      ctx.restore();
+    }
+    if(d===lock){
+      ctx.strokeStyle='#ffdd74';
+      ctx.lineWidth=2;
+      for(let i=0;i<4;i++){
+        ctx.beginPath();
+        ctx.arc(cx,cy,r*1.28,i*Math.PI/2+.45,i*Math.PI/2+1.12);
+        ctx.stroke();
+      }
+    }
+    if(d.kind==='boss'||d.hp<d.maxHp||d.kind==='radar'){
+      const width=d.kind==='boss'?Math.min(w*.35,225):32;
+      const top=d.kind==='boss'?Math.max(ceiling+7,cy-r-16):cy-r-11;
+      ctx.fillStyle='#0c1b24';
+      ctx.fillRect(cx-width/2-1,top-1,width+2,6);
+      ctx.fillStyle=d.kind==='boss'?'#ff7555':'#ffe7a9';
+      ctx.fillRect(cx-width/2,top,width*d.hp/d.maxHp,4);
     }
   }
-}
-
-function objectiveName(obj){
-  if(obj.ace)return 'ACE';
-  if(obj===state.convoy)return obj.started?'ESCORT':'RENDEZVOUS';
-  if(obj===state.pad)return 'EXTRACT';
-  if(obj.kind==='pilot')return 'RESCUE';
-  return obj.kind==='relay'?'RELAY':'RADAR';
+  if(p.invulnerable>.7){
+    ctx.strokeStyle='rgba(255,89,59,'+(p.invulnerable-.7)*2+')';
+    ctx.lineWidth=18;
+    ctx.strokeRect(0,ceiling,w,h-ceiling);
+  }
+  ctx.restore();
 }
 
 function updateHud(){
@@ -435,179 +522,64 @@ function updateHud(){
   $('best').textContent=state.chain?('×'+Math.min(5,state.chain+1)+' NEXT · '+state.chainTime.toFixed(1)+'s'):'BEST '+String(best).padStart(6,'0');
   $('health').textContent=p.hp+'/150';
   $('health-bar').style.width=(p.hp/150*100)+'%';
-  $('radars').textContent=state.radars.filter(o=>o.hp<=0).length+'/3';
-  $('pilots').textContent=state.pilots.filter(o=>o.saved).length+'/2';
-  const speed=Math.round(Math.hypot(p.vLane,p.vProgress));
-  $('speed').textContent=(speed>19?'BOOST · ':'')+speed+' m/s';
+  $('radars').textContent=state.radars+'/3';
+  $('pilots').textContent=state.rescued+'/3';
   $('altitude').textContent=p.altitude.toFixed(1)+' m';
   $('gun-heat').value=state.gunHeat;
   $('missile').textContent=state.rocketCooldown>0?state.rocketCooldown.toFixed(1)+'s':missileTarget()?'LOCK':'READY';
-  const goal=missionObjective();
-  const angle=Math.atan2(goal.lane-p.lane,goal.progress-p.progress);
-  const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
-  const arrow=arrows[(Math.round(angle/(Math.PI/4))+8)%8];
-  const health=goal===state.convoy && goal.started?' '+goal.hp+'%':'';
-  $('objective').textContent=arrow+' '+objectiveName(goal)+health+' · '+Math.ceil(distance(goal,p))+' m';
+  const sector=Math.min(3,Math.floor(state.clock/22));
+  $('progress').style.width=Math.min(100,state.clock/BOSS_TIME*100)+'%';
+  $('objective').textContent=['01 · VALLEY','02 · CROSSING','03 · BLOCKADE','BOSS · NIGHTFALL'][sector];
 }
-
 function showOverlay(title,copy,button,kicker){clearInput();$('overlay-title').textContent=title;$('overlay-copy').textContent=copy;$('start').textContent=button;$('overlay-kicker').textContent=kicker;overlay.hidden=false;stage.classList.add('menu-open');syncEngine();}
-function start(){if(state.phase==='won')newMission(state.level+1,state.score);else if(state.phase==='lost')newMission(state.level);state.phase='playing';overlay.hidden=true;stage.classList.remove('menu-open');syncEngine();$('pause').disabled=false;$('pause').textContent='Pause';status('FOLLOW THE GOLD DOTS · FIRE IN BURSTS',3);canvas.focus({preventScroll:true});sound(320,.35,'triangle',.03,610);}
-function finish(won){if(state.phase!=='playing')return;state.phase=won?'won':'lost';$('pause').disabled=true;if(won){state.score+=1000+state.player.hp*8;saveBest();showOverlay('Mission complete.','Both pilots and the convoy made it to extraction. Ready for the next operation?','Next operation ↗','MISSION CLEAR');sound(380,.7,'triangle',.04,860);}else{showOverlay(state.convoy.hp?'Aircraft lost.':'Convoy lost.',state.convoy.hp?'Your crew can make another run.':'Intercept the gunships before they close on the truck.','Retry operation ↗','MISSION FAILED');sound(210,.6,'sawtooth',.04,75);}updateHud();}
+function start(){if(state.phase==='won')newMission(state.level+1,state.score);else if(state.phase==='lost')newMission(state.level);state.phase='playing';overlay.hidden=true;stage.classList.remove('menu-open');syncEngine();$('pause').disabled=false;$('pause').textContent='Pause';status('STRAFE TO DODGE · FIRE IN BURSTS',3);canvas.focus({preventScroll:true});sound(320,.35,'triangle',.03,610);}
+function finish(won){
+  if(state.phase!=='playing')return;
+  state.phase=won?'won':'lost';
+  $('pause').disabled=true;
+  if(won){state.score+=1000+state.player.hp*8;saveBest();}
+  const recap=state.kills+' targets down · '+state.rescued+'/3 pilots rescued · '+state.score+' points';
+  showOverlay(won?'Mission complete.':'Aircraft lost.',recap,
+    won?'Next operation ↗':'Retry operation ↗',won?'MISSION CLEAR':'MISSION FAILED');
+  sound(won?380:210,.6,won?'triangle':'sawtooth',.04,won?860:75);
+  updateHud();
+}
 function togglePause(){if(state.phase==='playing'){state.phase='paused';$('pause').textContent='Resume';showOverlay('Flight paused.','The helicopter is holding position.','Resume flight ↗','OPERATION ON HOLD');}else if(state.phase==='paused'){state.phase='playing';overlay.hidden=true;stage.classList.remove('menu-open');syncEngine();$('pause').textContent='Pause';canvas.focus({preventScroll:true});}}
-
-function engage(unit,dt){
-  const p=state.player;
-  const range=distance(p,unit);
-  const detection=Math.min(23,8+p.altitude*3.6);
-  if(range>detection){
-    unit.burst=0;
-    unit.fire=.95;
-    unit.warning=false;
-    return;
-  }
-  unit.fire-=dt;
-  if(!unit.warning && !unit.burst && unit.fire<.62){
-    // The first round aims where the player was headed when the warning began.
-    const lead=Math.min(.75,.25+range/27);
-    unit.aimX=clamp(p.lane+p.vLane*lead,-17,17);
-    unit.aimZ=clamp(p.progress+p.vProgress*lead,-7,162);
-    unit.aimAlt=p.altitude;
-    unit.warning=true;
-  }
-  if(unit.fire>0)return;
-  unit.warning=false;
-  if(!unit.burst)unit.burst=unit.kind==='patrol'?2:3;
-  shootEnemy(unit);
-  unit.burst--;
-  unit.fire=unit.burst ? .15:Math.max(1.7,2.85-state.level*.16)+Math.random()*.55;
-}
-
-function spawnInterceptor(side,ace=false){
-  const p=state.player;
-  const lane=clamp(p.lane+side*15,-19,19);
-  const progress=p.progress+(p.progress>134?-13:13);
-  const visual=createHelicopter(ace?0x842632:0xb45539,true);
-  const unit=addObject('drone',lane,progress,ace?16:5,visual);
-  Object.assign(unit,{side,altitude:4.3,ace});
-  if(ace){
-    state.ace=unit;
-    unit.group.scale.setScalar(1.22);
-    unit.radius*=1.22;
-    unit.top*=1.22;
-    unit.bottom*=1.22;
-  }
-  unit.group.position.copy(toWorld(lane,progress,unit.altitude));
-  scene.add(unit.group);
-  state.drones.push(unit);
-}
-
-function updateEnemies(dt){
-  const p=state.player;
-  const shield=state.radars[2].shield;
-  shield.material.opacity=THREE.MathUtils.damp(shield.material.opacity,.21+.06*Math.sin(state.clock*4),7,dt);
-  for(const radar of state.radars){
-    if(radar.hp<=0)continue;
-    radar.dishPivot.rotation.y+=dt*1.1;
-    radar.light.visible=Math.sin(state.clock*5)>0;
-    if(radar===state.radars[1] && !radar.alerted && distance(p,radar)<24){
-      radar.alerted=true;
-      if(state.drones.filter(d=>d.hp>0).length<2){
-        spawnInterceptor(state.drones.length?-state.drones[0].side:p.lane>0?-1:1);
-        status('RADAR CONTACT · INTERCEPTOR INBOUND',1.8);
-      }
-    }
-  }
-  for(const unit of state.turrets){
-    if(unit.hp<=0)continue;
-    if(unit.kind==='patrol'){
-      patrol(unit,p,dt);
-      unit.group.position.copy(toWorld(unit.lane,unit.progress,groundHeight(unit.lane,unit.progress)+.39));
-      const angle=Math.PI/4-Math.atan2(.0625*Math.cos(unit.progress/32),1)+(unit.speed<-.2?Math.PI:0);
-      const diff=angle-unit.group.rotation.y;
-      unit.group.rotation.y+=clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),-dt*4,dt*4);
-    }
-    engage(unit,dt);
-    const locked=unit.warning||unit.burst;
-    const yaw=Math.atan2((locked?unit.aimX:p.lane)-unit.lane,(locked?unit.aimZ:p.progress)-unit.progress);
-    unit.head.rotation.y=Math.PI/4-yaw-unit.group.rotation.y;
-  }
-  state.spawnTimer-=dt;
-  const truck=state.convoy;
-  if(!state.ace && state.relays.every(relay=>relay.hp===0)){
-    spawnInterceptor(p.lane>0?-1:1,true);
-    status('ACE INBOUND · DODGE THE RED LINE',2.5);
-  }else if(state.spawnTimer<=0 && !truck.started && !state.ace && state.drones.length<2){
-    spawnInterceptor(state.drones.length?-state.drones[0].side:p.lane>0?-1:1);
-    state.spawnTimer=Math.max(6,11-state.level);
-  }
-  for(const d of state.drones){
-    if(d.hp<=0)continue;
-    d.clock+=dt;
-    d.rotor.rotation.y+=dt*27;
-    d.tailRotor.rotation.x+=dt*35;
-    if(!d.raider && !d.ace && (truck.started||d.clock>18||d.passes>=3)){
-      d.leaving=true;
-      d.warning=false;
-      d.progress+=dt*12;
-      d.lane+=dt*d.side*13;
-      d.group.position.copy(toWorld(d.lane,d.progress,d.altitude));
-      d.group.rotation.y=Math.PI/4-Math.atan2(d.side*13,12);
-      continue;
-    }
-    const attacking=d.raider && truck.progress<153;
-    const fire=pursue(d,attacking?truck:p,state.drones,dt);
-    d.group.position.copy(toWorld(d.lane,d.progress,groundHeight(d.lane,d.progress)+d.altitude));
-    d.group.rotation.set(-.07,Math.PI/4-d.heading,d.bank,'YXZ');
-    if(fire)shootEnemy(d);
-  }
-  state.drones=state.drones.filter(d=>{
-    if(d.hp>0 && (!d.leaving || (d.clock<25 && distance(d,p)<35)))return true;
-    scene.remove(d.group);
-    return false;
-  });
-}
-function pickups(dt){
-  const p=state.player;
-  for(const pilot of state.pilots){
-    if(pilot.saved)continue;
-    pilot.ring.scale.setScalar(1+Math.sin(state.clock*4)*.08);
-    pilot.beacon.intensity=1.8+Math.sin(state.clock*5)*.5;
-    if(distance(pilot,p)>4.2){pilot.hold=0;continue;}
-    const low=p.altitude<=3;
-    const steady=Math.hypot(p.vLane,p.vProgress)<4;
-    pilot.hold=low && steady ? pilot.hold+dt : 0;
-    if(pilot.hold>=.8){rescue(pilot);continue;}
-    status(!low?'DESCEND TO 3 m':!steady?'HOVER TO RESCUE':'WINCH · '+Math.floor(pilot.hold*125)+'%',.25);
-  }
-  if(distance(p,state.pad)<3.7 && state.convoy.progress>=153){
-    if(p.altitude<=3)finish(true);
-    else status('DESCEND TO 3 m TO EXTRACT',.4);
-  }
-}
 
 function update(dt){
   if(state.phase!=='playing')return;
   const p=state.player;
   state.clock+=dt;
+  const sector=Math.min(3,Math.floor(state.clock/22));
+  if(state.sector!==sector){
+    state.sector=sector;
+    if(sector===1)status('CROSSING · HUNTERS ON BOTH FLANKS',2);
+    if(sector===2)status('BLOCKADE · CLEAR A PATH',2);
+  }
   state.chainTime=Math.max(0,state.chainTime-dt);
   if(!state.chainTime)state.chain=0;
   p.invulnerable=Math.max(0,p.invulnerable-dt);
   state.gunCooldown=Math.max(0,state.gunCooldown-dt);
   state.rocketCooldown=Math.max(0,state.rocketCooldown-dt);
-  fly(p,held,dt,state.clock);
+  state.scroll=state.clock*PACE;
+  world.follow(state.scroll);
+  fly(p,held,dt,state.clock,state.scroll,halfWidth());
+  p.visual.group.visible=!p.invulnerable || Math.sin(state.clock*35)>-.78;
   world.downwash(p,dt);
   const firing=held.has('Space')||held.has('KeyJ')||mouse.down||mouse.tap;
   const cooling=firing && !state.overheated ? .09 : .56;
   state.gunHeat=Math.max(0,state.gunHeat-dt*cooling);
   if(state.gunHeat<.12)state.overheated=false;
-  if(firing){fireCannon();mouse.tap=false;}
+  if(firing && !state.victory){fireCannon();mouse.tap=false;}
 
-  escort(dt);
-  updateEnemies(dt);
+  if(!state.victory)updateEnemies(dt);
   if(state.phase!=='playing')return;
   updateFire(dt);
   if(state.phase!=='playing')return;
-  pickups(dt);
+  if(state.victory){
+    state.victory-=dt;
+    if(state.victory<=0){finish(true);return;}
+  }
   for(const effect of state.effects){
     effect.life-=dt;
     if(effect.group){
@@ -625,16 +597,6 @@ function update(dt){
   });
   state.messageTime-=dt;
   if(state.messageTime<=0)$('stage-status').textContent='';
-  const speed=Math.hypot(p.vLane,p.vProgress);
-  const zoom=THREE.MathUtils.damp(camera.zoom,1-.19*Math.min(speed/30,1),4,dt);
-  if(Math.abs(camera.zoom-zoom)>.0001){
-    camera.zoom=zoom;
-    camera.updateProjectionMatrix();
-  }
-  cameraLane=THREE.MathUtils.damp(cameraLane,p.lane+Math.sin(p.yaw)*4+p.vLane*.26,7,dt);
-  cameraProgress=THREE.MathUtils.damp(cameraProgress,p.progress+Math.cos(p.yaw)*9-5+p.vProgress*.29+Math.max(0,p.altitude-3.2)*1.6,7,dt);
-  world.follow(cameraLane,cameraProgress);
-  updateHud();
 }
 
 function frame(now){
@@ -647,7 +609,7 @@ function frame(now){
   }
   if(soundOn && state.phase==='playing' && !document.hidden)rotor?.(state.player,true);
   renderer.render(scene,camera);
-  if(state.phase==='playing')drawSight();
+  if(state.phase==='playing'){updateHud();drawSight();}
   requestAnimationFrame(frame);
 }
 newMission();

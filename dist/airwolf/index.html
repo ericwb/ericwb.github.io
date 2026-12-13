@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101c23">
-  <meta name="description" content="Airwolf is a 3D isometric helicopter shooter. Silence radar sites, rescue stranded pilots, and reach the extraction pad.">
+  <meta name="description" content="Airwolf is a vertical scrolling helicopter shooter. Fly through three waves, rescue pilots and defeat Nightfall.">
   <title>Airwolf — Little Arcade</title>
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Little Arcade">
@@ -15,7 +15,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=valley-rush">
+  <link rel="stylesheet" href="style.css?v=sky-run">
 
 
 <style id="arcade-screen-styles">
@@ -248,10 +248,11 @@
   <main>
     <div class="page-heading"><div><span class="eyebrow">A LITTLE ARCADE ORIGINAL</span><h1>Airwolf <em>· Valley Run</em></h1></div><p>LOW FLIGHT. HIGH STAKES.</p></div>
     <section class="stage menu-open" id="stage" aria-label="Airwolf game">
-      <canvas id="game" width="1200" height="760" tabindex="0" aria-label="3D isometric helicopter battlefield"></canvas>
+      <canvas id="game" width="1200" height="760" tabindex="0" aria-label="Vertical scrolling helicopter battlefield"></canvas>
       <div class="flight-hud">
         <canvas id="sight" aria-hidden="true"></canvas>
-        <div class="hud-top"><div class="hud-score"><small>OPERATION SCORE</small><strong id="score">000000</strong><span id="best">BEST 000000</span></div><div class="hud-stat"><small>HULL</small><strong id="health">150/150</strong><i><i id="health-bar"></i></i></div><div class="hud-stat"><small>ALT</small><strong id="altitude"></strong><span id="speed"></span></div><div class="hud-stat"><small>RADARS</small><strong id="radars">0/3</strong></div><div class="hud-stat"><small>PILOTS</small><strong id="pilots">0/2</strong></div><div class="hud-stat"><small>GUN HEAT</small><meter id="gun-heat" min="0" max="1" low=".65" high=".85" optimum="0" value="0" style="width:100%" aria-label="Cannon heat"></meter></div><div class="hud-stat"><small>MISSILE</small><strong id="missile">READY</strong></div></div>
+        <div class="hud-top"><div class="hud-score"><small>OPERATION SCORE</small><strong id="score">000000</strong><span id="best">BEST 000000</span></div><div class="hud-stat"><small>HULL</small><strong id="health">150/150</strong><i><i id="health-bar"></i></i></div><div class="hud-stat"><small>ALT</small><strong id="altitude"></strong></div><div class="hud-stat"><small>RADARS</small><strong id="radars">0/3</strong></div><div class="hud-stat"><small>PILOTS</small><strong id="pilots">0/3</strong></div><div class="hud-stat"><small>GUN HEAT</small><meter id="gun-heat" min="0" max="1" low=".65" high=".85" optimum="0" value="0" style="width:100%" aria-label="Cannon heat"></meter></div><div class="hud-stat"><small>MISSILE</small><strong id="missile">READY</strong></div></div>
+        <div class="route"><i id="progress"></i></div>
         <div class="stage-status" id="stage-status" aria-live="polite">Ready for launch</div>
         <div class="hud-objective" id="objective">↑ SILENCE RADAR · 30m</div>
       </div>
@@ -259,25 +260,24 @@
         <div class="briefing">
           <span class="eyebrow" id="overlay-kicker">OPERATION 01 / BRIEFING</span>
           <h2 id="overlay-title">Valley Run</h2>
-          <p id="overlay-copy">Fire along the gold dots. Dodge red lines before the rings close. Take out three radars, both shield relays and the enemy ace. Hover at 3 m or lower for rescues, then protect the convoy.</p>
+          <p id="overlay-copy">The valley scrolls beneath you. Dodge incoming fire, fly over pilots for repairs and defeat Nightfall. Take out radars to silence nearby turrets.</p>
           <div class="briefing-controls">
-            <span>W / S <b>fly / reverse</b></span><span>A / D <b>turn</b></span>
-            <span>Q / E <b>strafe</b></span><span>R / F <b>rise / lower</b></span>
-            <span>SHIFT <b>boost</b></span><span>SPACE <b>cannon</b></span><span>K <b>missile</b></span>
+            <span>W / S <b>up / down</b></span><span>A / D <b>strafe</b></span>
+            <span>SHIFT <b>boost</b></span><span>R / F <b>rise / lower</b></span>
+            <span>SPACE <b>cannon</b></span><span>K <b>missile</b></span>
           </div>
           <button id="start" class="launch" type="button">Launch operation <span>↗</span></button>
         </div>
       </div>
     </section>
     <div class="touch-controls" aria-label="Touch controls">
-      <div class="touch-pad"><button data-control="KeyA" aria-label="Turn left">◀</button><span><button data-control="KeyW" aria-label="Accelerate">▲</button><button data-control="KeyS" aria-label="Reverse">▼</button></span><button data-control="KeyD" aria-label="Turn right">▶</button></div>
-      <div class="lift-pad"><button data-control="KeyQ" aria-label="Strafe left">⇤</button><button data-control="KeyE" aria-label="Strafe right">⇥</button></div>
+      <div class="touch-pad"><button data-control="KeyA" aria-label="Strafe left">◀</button><span><button data-control="KeyW" aria-label="Move up">▲</button><button data-control="KeyS" aria-label="Move down">▼</button></span><button data-control="KeyD" aria-label="Strafe right">▶</button></div>
       <div class="lift-pad"><button data-control="KeyR">RISE</button><button data-control="KeyF">LOWER</button></div>
       <div class="touch-actions"><button data-control="ShiftLeft">BOOST</button><button data-control="Space" class="touch-fire">FIRE</button><button data-control="KeyK" class="touch-missile">MISSILE</button></div>
     </div>
-    <p class="instructions">W/S fly forward or reverse · A/D turn · Q/E strafe · R/F climb or descend · Shift boosts speed · Space or click fires straight ahead · K or right-click launches on a forward lock · P pauses<br>Chain kills and rescues within five seconds for up to 5× points. Taking a hit breaks the chain.</p>
+    <p class="instructions">WASD or arrows move · Q/E also strafe · R/F climb or descend · Shift boosts speed · Space or click fires straight ahead · K or right-click launches on a forward lock · P pauses<br>Chain kills and rescues within five seconds for up to 5× points. Taking a hit breaks the chain.</p>
   </main>
-  <script type="module" src="game.mjs?v=valley-rush"></script>
+  <script type="module" src="game.mjs?v=sky-run"></script>
 
 
 <script id="arcade-screen-controls">
