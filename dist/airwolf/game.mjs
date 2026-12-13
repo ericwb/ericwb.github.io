@@ -3,7 +3,7 @@ import {
   createScene, createAirwolf, createTruck, createHelicopter, createRadar, createTurret, createPilot,
   createPad, createBuilding, createExplosion, createTracer,
   toWorld, fromWorld, groundHeight,
-} from './scene.mjs?v=cheek-intakes';
+} from './scene.mjs?v=blender-flight';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
