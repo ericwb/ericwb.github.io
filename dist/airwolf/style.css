@@ -29,7 +29,7 @@ main{max-width:1272px;margin:auto;padding:18px 26px 28px}.page-heading{display:f
 @media (pointer:coarse) and (orientation:portrait) {
   #stage.arcade-is-fullscreen > #game {
     width:100vw !important;
-    height:min(125vw,calc(100dvh - var(--arcade-tools-height,54px) - 118px)) !important;
+    height:min(125vw,calc(100dvh - var(--arcade-tools-height,54px) - 161px)) !important;
     aspect-ratio:auto !important;
   }
   #stage.arcade-is-fullscreen > .touch-controls { width:96vw }
@@ -38,4 +38,11 @@ main{max-width:1272px;margin:auto;padding:18px 26px 28px}.page-heading{display:f
   .touch-controls button { min-width:34px; padding:4px }
   .touch-actions button { width:61px }
   .touch-pad { gap:3px }
+}
+
+#speed { font-size:10px; color:var(--gold); font-weight:700; white-space:nowrap }
+@media(max-width:700px) {
+  #speed { font-size:8px }
+  .hud-top .hud-stat:has(#speed) { flex:1.28 }
+  .stage-status { max-width:51% }
 }

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { toWorld, groundHeight } from './scene.mjs?v=manual-flight';
+import { toWorld, groundHeight } from './scene.mjs?v=valley-rush';
 
 const clamp = THREE.MathUtils.clamp;
 const damp = THREE.MathUtils.damp;
@@ -16,18 +16,30 @@ export function fly(p, keys, dt, clock) {
   p.lastTurn = turn;
   p.yaw += turn * dt * (1.12 + Math.min(1, p.turnTime * 3) * 1.64);
   const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-  const ahead = thrust * (thrust < 0 ? 6 : boost ? 14 : 9);
-  p.vLane = damp(p.vLane, ahead*sin + slide*7*cos, 6, dt);
-  p.vProgress = damp(p.vProgress, ahead*cos - slide*7*sin, 6, dt);
+  // A short coast into hover keeps the winch controllable even after a sprint.
+  const ahead = thrust * (thrust < 0 ? 11 : boost ? 30 : 18);
+  const lateral = slide * (boost ? 18 : 12);
+  const limit = Math.max(Math.abs(ahead),Math.abs(lateral),1);
+  const scale = limit/Math.max(limit,Math.hypot(ahead,lateral));
+  const response = thrust || slide ? 8 : 12;
+  p.vLane = damp(p.vLane, (ahead*sin + lateral*cos)*scale, response, dt);
+  p.vProgress = damp(p.vProgress, (ahead*cos - lateral*sin)*scale, response, dt);
   p.lane = clamp(p.lane + p.vLane*dt, -17, 17);
   p.progress = clamp(p.progress + p.vProgress*dt, -7, 162);
-  p.altitude = clamp(p.altitude + lift*dt*4.2, 1.6, 8);
-  p.bank = damp(p.bank, -.23*turn - .17*slide, 7, dt);
+  if(Math.abs(p.lane)===17)p.vLane=0;
+  if(p.progress===-7 || p.progress===162)p.vProgress=0;
+  p.altitude = clamp(p.altitude + lift*dt*6.5, 1.6, 8);
+  p.lift=lift;
+  const along=p.vLane*sin+p.vProgress*cos;
+  const speed=Math.hypot(p.vLane,p.vProgress);
+  p.bank = damp(p.bank, -turn*(.09+.28*Math.min(1,speed/18))-.21*slide, 8, dt);
+  const pitch=clamp(-along*.006+(along-ahead)*.006,-.21,.15);
+  p.pitch=damp(p.pitch??0,pitch,9,dt);
   const {group,rotor,tailRotor} = p.visual;
-  group.rotation.set(0, Math.PI/4 - p.yaw, p.bank, 'YXZ');
+  group.rotation.set(p.pitch, Math.PI/4 - p.yaw, p.bank, 'YXZ');
   const ground = groundHeight(p.lane,p.progress);
   group.position.copy(toWorld(p.lane,p.progress,ground+p.altitude+.052*Math.sin(clock*4)));
-  rotor.rotation.y += dt*30;
+  rotor.rotation.y += dt*(29+speed*.09+lift*.75);
   tailRotor.rotation.x += dt*40;
 }
 

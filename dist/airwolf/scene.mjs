@@ -78,6 +78,7 @@ function firCrown(){
   return g;
 }
 
+const river=p=>8+2.2*Math.sin(p/19)+.7*Math.sin(p/5);
 function terrain(scene){
   const pos=[],color=[],index=[];const c=new THREE.Color();
   for(let p=-60;p<=220;p+=1){for(let l=-60;l<=60;l+=1){const v=toWorld(l,p,groundHeight(l,p));pos.push(v.x,v.y,v.z);
@@ -88,7 +89,7 @@ function terrain(scene){
   const cols=121,rows=281;for(let row=0;row<rows-1;row++)for(let col=0;col<cols-1;col++){const a=row*cols+col,b=a+cols;index.push(a,b,a+1,a+1,b,b+1);}
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(color,3));geometry.setIndex(index);geometry.computeVertexNormals();
   const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({map:surfaceDetail(geometry,"grass"),vertexColors:true,roughness:1,side:THREE.DoubleSide}));mesh.receiveShadow=true;scene.add(mesh);
-  const river=p=>8+2.2*Math.sin(p/19)+.7*Math.sin(p/5);
+
   strip(scene,river,7.2,mat(0x726d51,.97),.58);
   strip(scene,river,5.5,mat(0x216879,.2,.2,{emissive:0x0c4255,emissiveIntensity:.16}),.72);
   const road=p=>-10+2*Math.sin(p/32);
@@ -233,6 +234,61 @@ export function createBuilding(scene,lane,progress){const group=new THREE.Group(
 export function createExplosion(scene,point,color=0xf8a667){const group=new THREE.Group();group.position.copy(point);scene.add(group);const particles=[];for(let i=0;i<15;i++){const mesh=sphere(.12+Math.random()*.23,new THREE.MeshBasicMaterial({color,transparent:true,opacity:1}),6);group.add(mesh);const v=new THREE.Vector3((Math.random()-.5)*6,Math.random()*5,(Math.random()-.5)*6);particles.push({mesh,v});}return {group,particles,life:.65};}
 export function createTracer(scene,a,b,color=0xffe2a3){const geometry=new THREE.BufferGeometry().setFromPoints([a,b]);const material=new THREE.LineBasicMaterial({color,transparent:true,opacity:1});const mesh=new THREE.Line(geometry,material);scene.add(mesh);return {mesh,life:.13};}
 
+// Keep the wash in world space so low passes leave a wake along the river.
+function rotorWash(scene){
+  const count=128;
+  const geometry=new THREE.PlaneGeometry(.085,.38);
+  const material=new THREE.MeshBasicMaterial({transparent:true,opacity:.52,
+    depthWrite:false,side:THREE.DoubleSide});
+  const mesh=new THREE.InstancedMesh(geometry,material,count);
+  mesh.frustumCulled=false;
+  scene.add(mesh);
+  const dummy=new THREE.Object3D(),color=new THREE.Color();
+  const particles=Array.from({length:count},()=>({life:0}));
+  let cursor=0,budget=0;
+  return (p,dt)=>{
+    if(!p){
+      for(const part of particles)part.life=0;
+      mesh.count=budget=0;
+      return;
+    }
+    const wet=Math.abs(p.lane-river(p.progress))<2.75;
+    const road=Math.abs(p.lane+10-2*Math.sin(p.progress/32))<2;
+    const strength=THREE.MathUtils.clamp((4.2-p.altitude)/2,0,1);
+    budget+=dt*strength*(wet?230:road?115:54);
+    while(budget>=1){
+      budget--;
+      const a=Math.random()*Math.PI*2;
+      const r=1+Math.random()*1.6;
+      const dx=Math.sin(a),dz=Math.cos(a);
+      const speed=4+Math.random()*6;
+      Object.assign(particles[cursor],{
+        x:p.lane+r*dx,z:p.progress+r*dz,vx:speed*dx,vz:speed*dz,
+        y:groundHeight(p.lane,p.progress)+(wet ? .78 : road ? .48 : .1),
+        life:.34+Math.random()*.2,angle:Math.PI/4-a,
+        tint:wet?0xc9fcff:road?0xe8c191:0xb4b274
+      });
+      cursor=(cursor+1)%count;
+    }
+    let visible=0;
+    for(const part of particles){
+      if(part.life<=0)continue;
+      part.life-=dt;
+      part.x+=part.vx*dt;
+      part.z+=part.vz*dt;
+      part.y+=part.life*dt*4;
+      dummy.position.copy(toWorld(part.x,part.z,part.y));
+      dummy.rotation.set(-Math.PI*.36,part.angle,0,'YXZ');
+      dummy.scale.setScalar(Math.max(0,part.life*2.2));
+      dummy.updateMatrix();
+      mesh.setMatrixAt(visible,dummy.matrix);
+      mesh.setColorAt(visible++,color.setHex(part.tint));
+    }
+    mesh.count=visible;
+    if(visible)mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+  };
+}
+
 export function createScene(canvas){
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));renderer.setSize(canvas.clientWidth||1200,canvas.clientHeight||760,false);
@@ -244,7 +300,7 @@ export function createScene(canvas){
   terrain(scene);
   function follow(lane,progress){const target=toWorld(lane,progress+6,0);camera.position.copy(target).add(new THREE.Vector3(28,21,28));camera.lookAt(target);sun.position.copy(target).add(new THREE.Vector3(-25,40,24));sun.target.position.copy(target);sun.target.updateMatrixWorld();}
   function resize(){const w=canvas.clientWidth||1200,h=canvas.clientHeight||760;renderer.setSize(w,h,false);const ratio=w/h,visible=27;camera.left=-visible*ratio/2;camera.right=visible*ratio/2;camera.top=visible/2;camera.bottom=-visible/2;camera.updateProjectionMatrix();}
-  resize();return {THREE,renderer,scene,camera,follow,resize};
+  resize();return {THREE,renderer,scene,camera,follow,resize,downwash:rotorWash(scene)};
 }
 
 export function createStation(scene,lane,progress) {
