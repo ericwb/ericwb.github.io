@@ -45,3 +45,17 @@ main{max-width:1272px;margin:auto;padding:18px 26px 28px}.page-heading{display:f
 @media(max-width:700px) {
   .stage-status { max-width:55% }
 }
+
+#routes:not([hidden]) { display:flex; gap:6px; margin-top:13px }
+#routes button { flex:1; padding:9px 2px; color:#c2d7d9; background:#182d36; border:1px solid #668087; border-radius:6px; font:600 12px 'DM Sans',sans-serif }
+#routes button:hover { border-color:var(--cyan) }
+#routes button[aria-pressed=true] { color:#0b2328; background:#9de1d0; border-color:#9de1d0 }
+#guns { color:#ffda80 }
+@media(max-width:700px) {
+  #routes button { font-size:10px; padding:8px 1px }
+  .hud-top .hud-score { flex:1.38 }
+  .hud-top small { white-space:nowrap; font-size:6.6px }
+}
+@media (pointer:fine) and (min-width:701px) {
+  .briefing-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+}

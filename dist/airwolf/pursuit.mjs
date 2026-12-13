@@ -1,7 +1,8 @@
+import { stages } from './stages.mjs?v=campaign';
+
 // Positions along the course are measured from the scrolling camera's origin.
 // Ground units stay at their map coordinates, aircraft can keep pace with it.
 export const PACE=8;
-export const BOSS_TIME=66;
 export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
 
 export function movePlayer(p,keys,dt,scroll,width){
@@ -26,52 +27,42 @@ export function movePlayer(p,keys,dt,scroll,width){
 // beyond the frame and steer into formation before attacking.
 export function flightPlan(level){
   const waves=[];
-  const mirror=level%2===0?-1:1;
-  const add=(at,kind,lane=0,slot=0)=>waves.push({at,kind,lane:lane*mirror,slot:slot*mirror});
+  const add=(at,kind,lane=0,slot=0)=>waves.push({at,kind,lane,slot});
   const wedge=(t,x)=>{for(const slot of [0,-1,1])add(t+Math.abs(slot)*.26,'dart',x+slot*6,slot)};
   const crossing=(t,side)=>{for(let i=0;i<3;i++)add(t+i*.54,'sweeper',side*14,side)};
+  const hunter=(t,side)=>add(t,'hunter',side*12,side);
   const battery=(t,x)=>{
     add(t,'radar',x);
     add(t+.72,'turret',x-6);
     add(t+1.12,'turret',x+6);
   };
-  wedge(0,0);
-  add(3.2,'hunter',-12,-1);
-  add(5,'patrol');
-  crossing(6,1);
-  battery(9,0);
-  add(11.5,'hunter',13,1);
-  add(14,'pilot',-5);
-  wedge(15,-6);
-  crossing(18,-1);
-  add(20,'patrol');
-  add(22,'hunter',11,1);
-  add(22.6,'hunter',-11,-1);
-  for(const x of [-13,-4,5,14])add(25,'mine',x);
-  wedge(26.5,5);
-  battery(29,-5);
-  crossing(31.5,1);
-  add(34,'hunter',-13,-1);
-  add(35,'pilot',12);
-  add(37,'patrol');
-  wedge(39,-7);
-  wedge(40,8);
-  add(43,'hunter',-11,-1);
-  crossing(44.5,1);
-  for(const x of [-14,-6,2,10])add(47,'mine',x);
-  add(48,'patrol');
-  battery(49,3);
-  add(51,'hunter',14,1);
-  add(52,'hunter',-14,-1);
-  add(54,'pilot',0);
-  crossing(55,-1);
-  crossing(56,1);
-  wedge(59,0);
-  if(level>1)for(const t of [7,16,28,38,57])add(t,'hunter',12,1);
-  add(BOSS_TIME,'boss');
+  // Four-second slots keep the pace steady. Each sector uses a different
+  // combination of waves, with recovery windows after concentrated attacks.
+  const schedules=[
+    ['VhXBVHPXv','DXBMhPVHX','vDBXMVPHW'],
+    ['XhBvDMPHVx','MVHXBhPXWD','DBWHMPvxHW'],
+    ['HVBXvDPMWXh','XWHBMDvPXWH','DBvWHPXMWHW']
+  ];
+  const encounters={
+    V:(t,s)=>wedge(t,t===0?0:s*5), v:(t,s)=>wedge(t,-s*7),
+    X:crossing, x:(t,s)=>crossing(t,-s),
+    h:hunter, H:(t,s)=>{hunter(t,s);hunter(t+.85,-s);},
+    B:(t,s)=>battery(t,s*3),
+    P:(t,s)=>{add(t,'pilot',s*6);add(t+.7,'patrol');},
+    D:(t,s)=>{add(t,'patrol');hunter(t+1,-s);},
+    M:(t,s)=>{for(const x of [-13,-4,5,14])add(t,'mine',s*x); wedge(t+1,-5*s);},
+    W:(t,s)=>{wedge(t,-7*s);wedge(t+1,7*s);}
+  };
+  const script=schedules[level-1].join('');
+  [...script].forEach((code,i)=>encounters[code](i*4,i%2?1:-1));
+
+  const duration=stages[level-1].duration;
+  for(const [i,at] of [3,17,34,51,70,duration-10].entries()){
+    add(at,i%2?'rocket':'gun',[0,6,-5,4,-7,0][i]);
+  }
+  add(duration,'boss');
   return waves.sort((a,b)=>a.at-b.at);
 }
-
 export function attackRun(d,p,width,dt){
   const t=d.age;
   if(d.kind==='dart'){

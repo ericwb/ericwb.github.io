@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
-import { toWorld } from './scene.mjs?v=sky-run';
+import { toWorld } from './scene.mjs?v=campaign';
 
-import { movePlayer } from './pursuit.mjs?v=sky-run';
+import { movePlayer } from './pursuit.mjs?v=campaign';
 
 export function fly(p,keys,dt,clock,scroll,width){
   movePlayer(p,keys,dt,scroll,width);
@@ -53,7 +53,12 @@ export function stepRound(round, dt, targets, onHit) {
   let closest = 2, victim;
   for (const target of targets) {
     if (target.hp<=0) continue;
-    const center = target.group.position;
+    // Test the projected silhouette so a low turret and a high jet are hit
+    // where the tracer appears to cross them in the isometric view.
+    const center = target.group.position.clone();
+    const height = {radar:2.65,patrol:1.25,turret:1,mine:.45}[target.kind]||0;
+    const dz = (center.y+height-pos.y)*Math.SQRT2;
+    center.add(toWorld(0,dz));
     const t = segment.closestPointToPointParameter(center,true);
     if (t>=closest) continue;
     segment.at(t,hit);

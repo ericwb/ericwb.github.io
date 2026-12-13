@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { toWorld } from './scene.mjs?v=sky-run';
+import { toWorld } from './scene.mjs?v=campaign';
 
 function smokeTexture(){
   const canvas=document.createElement('canvas');
@@ -93,7 +93,7 @@ export function createEffects(scene){
     if(p.smokeTimer>0)return;
     p.smokeTimer=.085-.062*damage;
     const x=p.lane+p.hitSide*.65;
-    const exhaust=toWorld(x,p.progress-1.05,p.altitude+1);
+    const exhaust=toWorld(x,p.progress-1.05,p.visual.group.position.y+1);
     const plume=puff(exhaust,damage>.56?0x292626:0xa6a8a6,.45+damage*.53,1.5+damage*2,.22+damage*.65);
     plume.velocity.add(toWorld(0,-3));
     if(damage>.72){

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { toWorld } from './scene.mjs?v=sky-run';
+import { toWorld } from './scene.mjs?v=campaign';
 
 export function launchMissile(scene,player,target){
   const mesh=new THREE.Group();
