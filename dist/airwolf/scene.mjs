@@ -192,15 +192,13 @@ export function createHelicopter(color=0x5d737b,enemy=false){
   return {group,rotor,tailRotor,shadow};
 }
 
-export function createRadar(scene,lane,progress){
+function createRadar(scene,lane,progress){
   const group=new THREE.Group();paint(group,lane,progress);scene.add(group);
   put(group,box(3,.45,3,mat(0x6c7773,.84)),0,.23,0);
   put(group,cylinder(.85,1.07,2.6,mat(0x899894,.78,.2)),0,1.7,0);
   put(group,box(1.85,.22,1.85,dark),0,3,0);
   put(group,cylinder(.12,.14,.75,steel),0,3.48,0);
   const dishPivot=new THREE.Group();dishPivot.position.y=3.9;group.add(dishPivot);
-  const dish=put(dishPivot,sphere(1,steel,18),0,.15,0);dish.scale.set(1.35,.22,.7);dish.rotation.x=-.27;
-  put(dishPivot,box(.05,.92,.08,dark),0,.45,-.2);
   const light=put(group,sphere(.17,mat(0xff554a,.25,0,{emissive:0xff3333,emissiveIntensity:2}),8),0,3.4,0,false);
   return {group,dishPivot,light};
 }
@@ -247,4 +245,58 @@ export function createScene(canvas){
   function follow(lane,progress){const target=toWorld(lane,progress+6,0);camera.position.copy(target).add(new THREE.Vector3(28,21,28));camera.lookAt(target);sun.position.copy(target).add(new THREE.Vector3(-25,40,24));sun.target.position.copy(target);sun.target.updateMatrixWorld();}
   function resize(){const w=canvas.clientWidth||1200,h=canvas.clientHeight||760;renderer.setSize(w,h,false);const ratio=w/h,visible=27;camera.left=-visible*ratio/2;camera.right=visible*ratio/2;camera.top=visible/2;camera.bottom=-visible/2;camera.updateProjectionMatrix();}
   resize();return {THREE,renderer,scene,camera,follow,resize};
+}
+
+export function createStation(scene,lane,progress) {
+  const station=createRadar(scene,lane,progress);
+  const {group,dishPivot}=station;
+  const panel=mat(0x445966), trim=mat(0xd0dbc9);
+  const base=put(group,box(4.6,.45,4.6,panel),0,.1,0);
+  base.rotation.y=Math.PI/4;
+  for (const x of [-1,1]) {
+    put(group,box(.96,1.32,2,panel),x*1.36,.87,.05);
+    for (let n=0;n<4;n++) put(group,box(.68,.065,.1,steel),x*1.36,.67+n*.18,1.07);
+    put(group,box(.98,.13,2.05,warning),x*1.36,1.42,.05);
+  }
+  // A rotating parabolic dish with a visible feed and rim.
+  const profile=[];
+  for(let i=0;i<=12;i++) profile.push(new THREE.Vector2(i*.13,.0034*i*i));
+  const dish=put(dishPivot,new THREE.Mesh(new THREE.LatheGeometry(profile,32),
+    mat(0xcdd8d9,.49,.26,{side:THREE.DoubleSide})),0,.03,0);
+  dish.rotation.x=.85;
+  const rim=put(dish,new THREE.Mesh(new THREE.TorusGeometry(1.56,.055,6,32),warning),0,.49,0);
+  rim.rotation.x=Math.PI/2;
+  put(dish,cylinder(.04,.08,1.1,trim),0,.55,0);
+  put(dish,sphere(.14,dark),0,1.14,0);
+  return station;
+}
+
+export function createRelay(scene,lane,progress) {
+  const group=paint(new THREE.Group(),lane,progress);
+  scene.add(group);
+  put(group,box(2.8,.4,2.8,dark),0,.2,0);
+  for(const x of [-.71,.71]) {
+    put(group,cylinder(.62,.62,2.05,steel,16),x,1.38,0);
+    for(const y of [.63,2.16])put(group,cylinder(.65,.65,.22,warning,16),x,y,0);
+    put(group,cylinder(.43,.58,.28,dark),x,2.53,0);
+  }
+  put(group,box(1.56,.15,.22,steel),0,2.68,0);
+  put(group,sphere(.19,new THREE.MeshBasicMaterial({color:0x70efff})),0,2.93,0);
+  return {group};
+}
+
+export function createPatrol(scene,lane,progress) {
+  const group=createTruck();
+  scene.add(group);
+  paint(group,lane,progress);
+  const head=new THREE.Group();
+  head.position.set(0,1.92,.52);
+  group.add(head);
+  put(head,cylinder(.62,.73,.42,dark),0,0,0);
+  for(const side of [-1,1]) {
+    const barrel=put(head,cylinder(.095,.14,1.75,steel),side*.35,.16,-.7);
+    barrel.rotation.x=Math.PI/2;
+    put(group,box(.28,.22,.11,warning),side*.48,1.01,-1.39);
+  }
+  return {group,head};
 }
