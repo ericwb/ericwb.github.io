@@ -1,4 +1,4 @@
-import {W,H,SURFACE,ROWS,GOAL,WEEDS,TROPHY_WEIGHT,TUNA_WEIGHT,seabed,mouth,clamp} from './model.mjs?v=tuna-crab';
+import {W,H,SURFACE,ROWS,GOAL,WEEDS,TROPHY_WEIGHT,TUNA_WEIGHT,seabed,mouth,clamp} from './model.mjs?v=kelly-sign';
 export const FISH_COLORS={2:['#7dabad','#c2d8c0','#4d7d8d'],4:['#c79745','#e9d79a','#87613b'],6:['#bc6f5d','#e1b99a','#794e4f'],8:['#2c4f7a','#c9d3dc','#13203a'],10:['#3456b8','#d3dbe8','#17246a']};
 const TAU=Math.PI*2;
 function ellipse(c,x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,Math.abs(rx),Math.abs(ry),0,0,TAU);c.fill()}
@@ -89,7 +89,9 @@ function drawCrab(c,k,g){const x=k.x,y=seabed(x)+3,walking=k.pause<=0,step=k.wal
  softShadow(c,x,y+4,38,5,.4);c.save();c.translate(x,y-15.5-bob*1.3);c.scale(1.3,1.3);
  for(const s of [-1,1])for(let i=0;i<4;i++){const ph=step+i*1.6+(s>0?Math.PI:0),lift=walking?Math.max(0,Math.sin(ph))*4:0,swing=walking?Math.cos(ph)*2:0,hx=s*(9+i*1.6),hy=1+i*1.6,kx=s*(18+i*2.2)+swing,ky=-5+i*2.4-lift,fx=s*(23+i*2.6)+swing*1.4,fy=14+bob-lift*.6;
   limb(c,hx,hy,kx,ky,3.6,3,shade(body,.12));limb(c,kx,ky,fx,fy,3,1.4,shade(body,.2))}
- for(const s of [-1,1]){const open=.18+.32*Math.max(0,Math.sin(k.claw*2.3+s*1.4))**3,ex=s*17,ey=-14,cx=s*15,cy=-21;limb(c,s*8,-3,ex,ey,4.4,4,body);limb(c,ex,ey,cx,cy,4,4.6,body);
+ // A little wooden sign reading "Kelly", on a stick gripped in the right claw; it sways as the crab walks.
+ {const sway=walking?Math.sin(step*.5)*.07:Math.sin(k.claw*1.1)*.025;c.save();c.translate(15,-21);c.rotate(-.12+sway);line(c,0,4,0,-27,'#6b4a2b',2.2);line(c,-.5,4,-.5,-27,'rgba(255,230,190,.25)',.7);c.translate(0,-33);c.fillStyle=gradient(c,0,-7,0,7,[[0,'#e8c992'],[1,'#b98c55']]);c.beginPath();c.roundRect(-17,-7,34,14,2);c.fill();c.strokeStyle='#5a3c22';c.lineWidth=1.1;c.stroke();ellipse(c,0,5,1,1,'#4a3220');c.fillStyle='#3a2414';c.font='700 10px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Kelly',0,.5);c.restore()}
+ for(const s of [-1,1]){const open=s>0?.06:.18+.32*Math.max(0,Math.sin(k.claw*2.3+s*1.4))**3,ex=s*17,ey=-14,cx=s*15,cy=-21;limb(c,s*8,-3,ex,ey,4.4,4,body);limb(c,ex,ey,cx,cy,4,4.6,body);
   c.save();c.translate(cx,cy);c.scale(s,1);c.fillStyle=gradient(c,-6,-8,6,4,[[0,lit(body,.35)],[1,shade(body,.35)]]);c.beginPath();c.ellipse(0,0,6.2,4.4,-.5,0,TAU);c.fill();
   c.save();c.rotate(-.9-open);path(c,q=>{q.moveTo(2,-2.5);q.quadraticCurveTo(10,-4,13,-1);q.quadraticCurveTo(9,-.5,2,0)},shade(body,.1));c.restore();c.save();c.rotate(-.75+open*.6);path(c,q=>{q.moveTo(2,0);q.quadraticCurveTo(9,1.5,11.5,3);q.quadraticCurveTo(8,3.4,2,2)},shade(body,.25));c.restore();c.restore()}
  for(const s of [-1,1]){line(c,s*4,-7,s*5.5,-14,shade(body,.25),1.6);ellipse(c,s*5.5,-15,2,2,'#141414');ellipse(c,s*5.1,-15.6,.6,.6,'#fff')}
