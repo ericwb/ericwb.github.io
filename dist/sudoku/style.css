@@ -99,3 +99,10 @@ kbd{font:600 12px system-ui;border:1px solid #b9ae94;border-bottom-width:2px;bor
   #notes[aria-pressed=true]{outline:2px solid #fff3}
   .pad{grid-template-columns:repeat(9,1fr);gap:4px}.pad button{font-size:24px;aspect-ratio:auto;height:52px}.pad button small{right:3px;bottom:1px;font-size:9px}
 }
+
+/* Full screen (board-fullscreen.js): no page width limits, and the board grows
+   to fill the screen height beside the setup panel and the number pad. */
+@media(min-width:1001px){html.board-fullscreen header,html.board-fullscreen main{max-width:none;padding-left:clamp(16px,3vw,48px);padding-right:clamp(16px,3vw,48px)}
+html.board-fullscreen main{min-height:calc(100dvh - 80px);box-sizing:border-box}
+html.board-fullscreen{--board:min(calc(100dvh - 136px),calc(100vw - 680px))}
+html.board-fullscreen .table{grid-template-columns:var(--board) clamp(196px,14vw,260px)}}

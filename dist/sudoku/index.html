@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sudoku — Little Arcade</title>
 <meta name="description" content="Fill every row, column and box with 1 to 9. Four graded levels, pencil notes and step-by-step hints.">
-<link rel="icon" href="../favicon-32.png"><link rel="stylesheet" href="style.css">
+<link rel="icon" href="../favicon-32.png"><link rel="stylesheet" href="style.css?v=full-screen">
 </head>
 <body>
 <header><a href="../">← Little Arcade</a><div><button id="sound" aria-pressed="true">Sound on</button> <button id="rules">How to play</button></div></header>
@@ -50,5 +50,5 @@
 <p><kbd>←↑→↓</kbd> move · <kbd>1</kbd>–<kbd>9</kbd> fill · <kbd>Shift</kbd>+number note · <kbd>N</kbd> notes · <kbd>Backspace</kbd> erase · <kbd>U</kbd> undo · <kbd>H</kbd> hint · <kbd>P</kbd> pause</p>
 <form method="dialog"><button>Back to puzzle</button></form></dialog>
 <dialog id="won"><p class="won-kicker" id="won-kicker">Solved</p><h2 id="won-time">0:00</h2><p id="won-detail"></p><form method="dialog" class="won-actions"><button value="next" class="primary">Next puzzle</button><button type="button" id="won-share">Challenge a friend</button><button value="stay">Look at the grid</button></form><p id="won-note" role="status"></p></dialog>
-<script type="module" src="game.mjs"></script>
+<script src="../board-fullscreen.js?v=1" defer></script><script type="module" src="game.mjs?v=full-screen"></script>
 </body></html>

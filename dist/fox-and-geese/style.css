@@ -22,3 +22,9 @@ footer{display:flex;justify-content:space-between;margin:12px 3px;color:var(--mu
 dialog{max-width:min(480px,92vw);background:#f6e9ca;color:#273d32;border:0;border-radius:12px;padding:25px;max-height:88dvh}dialog::backdrop{background:#0a1914be}dialog h2{font-size:33px;margin:0}dialog h3{margin:16px 0 0}dialog p{margin:6px 0 12px}dialog a{color:#235441}.sources{font-size:13px}
 @media(max-width:1080px){body{padding:0 4vw}}
 @media(max-width:680px){header{padding:12px 0}main{display:flex;flex-direction:column;gap:15px;padding:20px 0}.panel,.table{width:100%;max-width:500px}h1{font-size:46px}h1 br{display:none}h1 i{margin-right:.18em}.intro{margin:6px 0 13px;font-size:14px}.setup{display:flex;max-width:none;gap:8px}label{display:flex;flex-direction:column;align-items:stretch;gap:2px;flex:1;font-size:13px}select{width:100%;padding:7px 2px}.panel{position:relative}.status{font-size:24px;margin-top:15px}#hint{margin:3px 0 0;max-width:68%}.actions{float:right;margin-top:-40px;flex-direction:column;gap:2px}.actions button{font-size:12px;padding:4px 8px}footer{margin:6px 0}}
+
+/* Full screen (board-fullscreen.js): no page width limits, and the board grows
+   to fill the screen height beside the setup panel. */
+@media(min-width:1081px){html.board-fullscreen header,html.board-fullscreen main{max-width:none;padding-left:clamp(16px,3vw,48px);padding-right:clamp(16px,3vw,48px)}
+html.board-fullscreen main{grid-template-columns:minmax(260px,380px) auto;justify-content:center;min-height:calc(100dvh - 90px);box-sizing:border-box;padding-top:12px;padding-bottom:12px}
+html.board-fullscreen .table{max-width:none;width:min(calc(100dvh - 160px),calc(100vw - 520px))}}
