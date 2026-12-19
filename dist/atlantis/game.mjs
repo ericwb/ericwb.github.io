@@ -1,3 +1,4 @@
+import { drawFrame, immersiveActive } from "../immersive-view.mjs?v=1";
 import { createGame, step } from "./model.mjs";
 import { render } from "./art.mjs";
 import { AtlantisAudio } from "./audio.mjs";
@@ -42,8 +43,8 @@ function resize() {
   const d = Math.min(window.devicePixelRatio || 1, 2),
     w = canvas.clientWidth || 1200;
   canvas.width = Math.round(w * d);
-  canvas.height = Math.round(((w * 800) / 1200) * d);
-  ctx.setTransform(canvas.width / 1200, 0, 0, canvas.height / 800, 0, 0);
+  // In immersive full screen the canvas fills the screen; otherwise it keeps the world's 3:2 shape.
+  canvas.height = Math.round((immersiveActive($("stage")) ? canvas.clientHeight || (w * 800) / 1200 : (w * 800) / 1200) * d);
 }
 new ResizeObserver(resize).observe(canvas);
 resize();
@@ -235,7 +236,7 @@ function frame(now) {
     }
   } else if (!started) g.time += dt;
   audio.update(g, started && !paused);
-  render(ctx, g);
+  drawFrame(ctx, canvas, $("stage"), 1200, 800, () => render(ctx, g));
   if (started && g.phase === "playing" && !paused)
     $("center-fire").disabled = g.mode !== "solo" || !g.city[0].alive;
   if (g.notice !== lastNotice) {

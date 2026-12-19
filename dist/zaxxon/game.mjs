@@ -1,3 +1,4 @@
+import { drawFrame } from "../immersive-view.mjs?v=1";
 import { createGame, step, W, H } from "./model.mjs";
 import { render } from "./art.mjs";
 import { FlightAudio } from "./audio.mjs";
@@ -212,8 +213,7 @@ function frame(now) {
             : "Match target height. Watch your shadow and find the wall opening.";
   }
   audio.update(game, started && game.state === "playing");
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-  render(ctx, game);
+  drawFrame(ctx, canvas, document.getElementById("stage"), W, H, () => render(ctx, game));
 }
 requestAnimationFrame(frame);
 window.Zaxxon = {

@@ -1,5 +1,6 @@
-import { createGame, step, W, H, MISSIONS } from "./model.mjs?v=connected-hips";
-import { render, loadAssets } from "./art.mjs?v=connected-hips";
+import { drawFrame } from "../immersive-view.mjs?v=1";
+import { createGame, step, W, H, MISSIONS } from "./model.mjs?v=immersive";
+import { render, loadAssets } from "./art.mjs?v=immersive";
 import { FightAudio } from "./audio.mjs";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),
@@ -270,8 +271,7 @@ function frame(now) {
     game,
     started && !["paused", "won", "over", "defeat"].includes(game.state),
   );
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-  render(ctx, game, record.value);
+  drawFrame(ctx, canvas, document.getElementById("stage"), W, H, () => render(ctx, game, record.value));
 }
 requestAnimationFrame(frame);
 window.DoubleDragon = {

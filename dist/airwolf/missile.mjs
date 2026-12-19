@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { toWorld } from './scene.mjs?v=campaign';
+import { toWorld } from './scene.mjs?v=immersive';
 
 export function launchMissile(scene,player,target){
   const mesh=new THREE.Group();

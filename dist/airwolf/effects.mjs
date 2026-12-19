@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { toWorld } from './scene.mjs?v=campaign';
+import { toWorld } from './scene.mjs?v=immersive';
 
 function smokeTexture(){
   const canvas=document.createElement('canvas');

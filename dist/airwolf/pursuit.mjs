@@ -1,4 +1,4 @@
-import { stages } from './stages.mjs?v=campaign';
+import { stages } from './stages.mjs?v=immersive';
 
 // Positions along the course are measured from the scrolling camera's origin.
 // Ground units stay at their map coordinates, aircraft can keep pace with it.

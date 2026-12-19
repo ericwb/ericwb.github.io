@@ -1,3 +1,4 @@
+import { view } from "../immersive-view.mjs?v=1";
 import { W, H, SEA_Y, POSTS, shieldActive, canFire } from "./model.mjs";
 const C = {
   gold: "#e9c994",
@@ -522,7 +523,7 @@ function post(c, g, name) {
     c.shadowBlur = 0;
   }
 }
-const terrace = [
+const TERRACE = [
   [0, 583],
   [90, 583],
   [90, 726],
@@ -552,6 +553,21 @@ const terrace = [
   [1200, 800],
   [0, 800],
 ];
+// The seabed terrace for this frame: its outer ledges run out to the edges of
+// the view, which is wider (or taller) than the world in immersive full screen.
+function terraceInView() {
+  const wide = view.x1 > view.x0,
+    x0 = wide ? Math.min(0, view.x0) - 4 : 0,
+    x1 = wide ? Math.max(W, view.x1) + 4 : W,
+    y1 = wide ? Math.max(H, view.y1) + 4 : H,
+    t = TERRACE.map((p) => [...p]),
+    n = t.length;
+  t[0][0] = x0;
+  t[n - 3][0] = x1;
+  t[n - 2] = [x1, y1];
+  t[n - 1] = [x0, y1];
+  return t;
+}
 function escapeCraft(c, g) {
   const t = g.phaseTime;
   if (t < 1.6) return;
@@ -679,6 +695,7 @@ export function render(c, g, { hud = true } = {}) {
     c.stroke();
   }
   c.restore();
+  const terrace = terraceInView();
   const bed = c.createLinearGradient(0, 560, 0, H);
   bed.addColorStop(0, "#426f63");
   bed.addColorStop(0.5, "#254f4c");
@@ -763,8 +780,8 @@ export function render(c, g, { hud = true } = {}) {
   path(
     c,
     [
-      [0, SEA_Y],
-      [W, SEA_Y],
+      [view.x1 > view.x0 ? Math.min(0, view.x0) : 0, SEA_Y],
+      [view.x1 > view.x0 ? Math.max(W, view.x1) : W, SEA_Y],
     ],
     null,
     "#9de4cb66",

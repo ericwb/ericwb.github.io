@@ -3,16 +3,16 @@ import {
   createScene, createAirwolf, createJet, createHelicopter, createStation, createMine, createPatrol, createTurret, createPilot,
   createSupply, createExplosion, createTracer,
   toWorld, groundHeight,
-} from './scene.mjs?v=campaign';
-import { fly, sightPoint, launchRound, stepRound, cannonSound } from './flight.mjs?v=campaign';
+} from './scene.mjs?v=immersive';
+import { fly, sightPoint, launchRound, stepRound, cannonSound } from './flight.mjs?v=immersive';
 
-import { createEffects } from './effects.mjs?v=campaign';
-import { launchMissile, stepMissile, missileAudio } from './missile.mjs?v=campaign';
-import { createRotor } from './rotor.mjs?v=campaign';
-import { PACE, flightPlan, attackRun, clamp } from './pursuit.mjs?v=campaign';
+import { createEffects } from './effects.mjs?v=immersive';
+import { launchMissile, stepMissile, missileAudio } from './missile.mjs?v=immersive';
+import { createRotor } from './rotor.mjs?v=immersive';
+import { PACE, flightPlan, attackRun, clamp } from './pursuit.mjs?v=immersive';
 
-import { stages, tile, road, canyon, groundLane, dodgeGap, guns, reload, collect, volley } from './stages.mjs?v=campaign';
-import { startWreck, updateWreck, restoreMaterials } from './wreckage.mjs?v=campaign';
+import { stages, tile, road, canyon, groundLane, dodgeGap, guns, reload, collect, volley } from './stages.mjs?v=immersive';
+import { startWreck, updateWreck, restoreMaterials } from './wreckage.mjs?v=immersive';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');

@@ -233,7 +233,7 @@
   <body>
     <header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Cosmic Ark</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="true" type="button">Sound on</button><button id="pause" type="button" disabled>Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header>
     <main>
-      <div class="stage" id="stage">
+      <div class="stage" id="stage" data-arcade-immersive>
         <canvas
           id="game"
           width="1200"
@@ -338,7 +338,7 @@
         </p>
       </details>
     </main>
-    <script type="module" src="game.mjs?v=pause-availability"></script>
+    <script type="module" src="game.mjs?v=immersive"></script>
   <script id="arcade-screen-controls">
 (() => {
   function initialize() {

@@ -1,6 +1,7 @@
-import { createGame, step, W, H } from "./model.mjs?v=hitboxes-bully";
-import { render } from "./art.mjs?v=hitboxes-bully";
-import { RoadAudio } from "./audio.mjs?v=hitboxes-bully";
+import { drawFrame } from "../immersive-view.mjs?v=1";
+import { createGame, step, W, H } from "./model.mjs?v=immersive";
+import { render } from "./art.mjs?v=immersive";
+import { RoadAudio } from "./audio.mjs?v=immersive";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -223,8 +224,7 @@ function frame(now) {
     game,
     started && !["paused", "over", "crashing"].includes(game.state),
   );
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-  render(ctx, game, record.value);
+  drawFrame(ctx, canvas, document.getElementById("stage"), W, H, () => render(ctx, game, record.value));
 }
 requestAnimationFrame(frame);
 window.SpyHunter = {

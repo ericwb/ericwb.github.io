@@ -1,3 +1,4 @@
+import { drawFrame } from "../immersive-view.mjs?v=1";
 import { createGame, step, W, H } from "./model.mjs?v=ufo-flybys";
 import { render } from "./art.mjs?v=ufo-flybys";
 import { PatrolAudio } from "./audio.mjs";
@@ -196,8 +197,7 @@ function frame(now) {
             ? game.notice
             : "Hold fire for both cannons. Accelerate for wide gaps; slow down to line up UFOs.";
   }
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-  render(ctx, game, record.value);
+  drawFrame(ctx, canvas, document.getElementById("stage"), W, H, () => render(ctx, game, record.value));
 }
 requestAnimationFrame(frame);
 window.MoonPatrol = {

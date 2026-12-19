@@ -1,3 +1,4 @@
+import { drawFrame } from "../immersive-view.mjs?v=1";
 import {
   createGame,
   step,
@@ -10,7 +11,7 @@ import {
   selectVehicle,
   beginRound,
 } from "./model.mjs?v=rounded-figure-eight";
-import { render, renderVehiclePreview } from "./art.mjs?v=realistic-cars";
+import { render, renderVehiclePreview } from "./art.mjs?v=immersive";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -397,8 +398,9 @@ function frame(now) {
     $("status").textContent =
       `TEST ROUND ${game.round}/8 · ` + $("status").textContent;
   audio.update(game, started && game.state === "playing");
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-  render(ctx, game, { shake: !reduceMotion });
+  drawFrame(ctx, canvas, document.getElementById("stage"), W, H, () =>
+    render(ctx, game, { shake: !reduceMotion }),
+  );
   if (game.state === "selecting")
     renderVehiclePreview(
       $("vehicle-preview").getContext("2d"),

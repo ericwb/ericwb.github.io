@@ -1,7 +1,8 @@
-import { drawWalkingBody } from "./gait.mjs?v=connected-hips";
+import { view } from "../immersive-view.mjs?v=1";
+import { drawWalkingBody } from "./gait.mjs?v=immersive";
 import { W, H, YMIN, YMAX, MISSIONS, clamp } from "./model.mjs";
-import { MOTION } from "./motion.mjs?v=connected-hips";
-import { ATLAS } from "./atlas.mjs?v=connected-hips";
+import { MOTION } from "./motion.mjs?v=immersive";
+import { ATLAS } from "./atlas.mjs?v=immersive";
 let assets = {},
   loading = null;
 export function setAssets(value) {
@@ -17,7 +18,7 @@ export function loadAssets() {
           img.onload = () => resolve([name, img]);
           img.onerror = () => reject(new Error("Could not load " + name));
           img.src = new URL(
-            "./assets/" + name + ".webp?v=connected-hips",
+            "./assets/" + name + ".webp?v=immersive",
             import.meta.url,
           ).href;
         }),
@@ -79,9 +80,13 @@ function background(c, g) {
       sh = source.height / 4;
     // Pavement and nearby buildings share world coordinates with the actors.
     // Mirrored adjacent panels meet without exposing an empty edge.
+    // In immersive full screen the view is wider than the world: panels cover
+    // it edge to edge (the one before the level start mirrors the first).
     const panelWidth = 2160,
-      first = Math.floor(g.camera / panelWidth);
-    for (let panel = first; panel * panelWidth - g.camera < W; panel++) {
+      vx0 = view.x1 > view.x0 ? Math.min(0, view.x0) : 0,
+      vx1 = view.x1 > view.x0 ? Math.max(W, view.x1) : W,
+      first = Math.floor((g.camera + vx0) / panelWidth);
+    for (let panel = first; panel * panelWidth - g.camera < vx1; panel++) {
       const x = panel * panelWidth - g.camera;
       c.save();
       c.translate(x + (panel % 2 ? panelWidth : 0), 80);

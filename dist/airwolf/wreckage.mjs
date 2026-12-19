@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { toWorld, groundHeight } from './scene.mjs?v=campaign';
+import { toWorld, groundHeight } from './scene.mjs?v=immersive';
 
 // A downed unit leaves the combat list immediately but keeps its original mesh
 // through the fall, breakup and ground fire. Detached pieces retain world scale.

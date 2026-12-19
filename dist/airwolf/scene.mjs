@@ -1,7 +1,7 @@
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import * as THREE from './vendor/three.module.js';
 
-import { tile, angle, river, road, canyon } from './stages.mjs?v=campaign';
+import { tile, angle, river, road, canyon } from './stages.mjs?v=immersive';
 let zone=1;
 const S = Math.SQRT1_2;
 export const toWorld = (lane, progress, height = 0) => new THREE.Vector3((lane - progress) * S, height, (-lane - progress) * S);

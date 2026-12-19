@@ -1,3 +1,4 @@
+import { drawFrame, immersiveActive } from "../immersive-view.mjs?v=1";
 import { highScore } from "../high-scores.mjs?v=browser-records";
 import { createGame, step, W, H } from "./model.mjs?v=distinct-explosion-sizes";
 import { render, loadArtAssets } from "./art.mjs?v=distinct-explosion-sizes";
@@ -51,8 +52,8 @@ function resize() {
   const d = Math.min(window.devicePixelRatio || 1, 2),
     width = canvas.clientWidth || 1200;
   canvas.width = Math.round(width * d);
-  canvas.height = Math.round(((width * H) / W) * d);
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  // In immersive full screen the canvas fills the screen; otherwise it keeps the world's shape.
+  canvas.height = Math.round((immersiveActive($("stage")) ? canvas.clientHeight || (width * H) / W : (width * H) / W) * d);
 }
 new ResizeObserver(resize).observe(canvas);
 resize();
@@ -198,7 +199,7 @@ function frame(now) {
   }
   audio.beam(started && !paused && g.phase === "rescue" && g.shuttle.beam);
   if (started) record.submit(g.score);
-  render(ctx, g);
+  drawFrame(ctx, canvas, $("stage"), W, H, () => render(ctx, g));
   if (g.phase === "over" && !overShown && !paused) {
     if (g.phaseTime > 1.8) result();
   }

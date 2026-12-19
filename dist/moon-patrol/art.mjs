@@ -1,3 +1,4 @@
+import { view } from "../immersive-view.mjs?v=1";
 import { W, H, terrain, clamp, FINISH } from "./model.mjs";
 const hash = (n) => {
   const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -28,6 +29,9 @@ function text(c, s, x, y, size = 12, color = "#e8e8ed", align = "left") {
   c.textAlign = align;
   c.fillText(s, x, y);
 }
+// Left and right edges of the visible view: wider than the world in immersive full screen.
+const VX0 = () => Math.min(0, view.x1 > view.x0 ? view.x0 : 0),
+  VX1 = () => Math.max(W, view.x1 > view.x0 ? view.x1 : W);
 function sky(c, g, cam) {
   const grad = c.createLinearGradient(0, 0, 0, 580);
   grad.addColorStop(0, "#070d22");
@@ -97,8 +101,8 @@ function sky(c, g, cam) {
     [1, 484, 96, "#494561", 0.2],
     [2, 535, 65, "#665970", 0.36],
   ]) {
-    const pts = [[0, 620]];
-    for (let sx = -30; sx <= W + 30; sx += 18) {
+    const pts = [[VX0() - 30, 620]];
+    for (let sx = Math.floor((VX0() - 30) / 18) * 18; sx <= VX1() + 30; sx += 18) {
       const x = sx + cam * rate;
       const y =
         base -
@@ -106,18 +110,19 @@ function sky(c, g, cam) {
         Math.sin(x * 0.011 + layer) * amp * 0.22;
       pts.push([sx, y]);
     }
-    pts.push([W + 30, 620]);
+    pts.push([VX1() + 30, 620]);
     path(c, pts, color);
     c.strokeStyle = layer === 2 ? "#97809b55" : "#9a8ca733";
     c.lineWidth = 1;
     c.beginPath();
-    for (let sx = -20; sx <= W + 20; sx += 18) {
+    const sx0 = Math.floor((VX0() - 20) / 18) * 18;
+    for (let sx = sx0; sx <= VX1() + 20; sx += 18) {
       const x = sx + cam * rate,
         y =
           base -
           Math.abs(Math.sin(x * 0.0043 + layer * 3)) * amp -
           Math.sin(x * 0.011 + layer) * amp * 0.22;
-      sx === -20 ? c.moveTo(sx, y) : c.lineTo(sx, y);
+      sx === sx0 ? c.moveTo(sx, y) : c.lineTo(sx, y);
     }
     c.stroke();
   }
@@ -128,15 +133,17 @@ function ground(c, g, cam) {
   grad.addColorStop(0.12, "#756d87");
   grad.addColorStop(0.55, "#46445e");
   grad.addColorStop(1, "#292f46");
-  const pts = [[0, H]];
-  for (let sx = -10; sx <= W + 10; sx += 8) pts.push([sx, terrain(cam + sx)]);
-  pts.push([W + 10, H]);
+  const gx0 = Math.floor((VX0() - 10) / 8) * 8,
+    gx1 = VX1() + 10;
+  const pts = [[gx0, H]];
+  for (let sx = gx0; sx <= gx1; sx += 8) pts.push([sx, terrain(cam + sx)]);
+  pts.push([gx1, H]);
   path(c, pts, grad);
   c.lineWidth = 3;
   c.strokeStyle = "#ccbbcb";
   c.beginPath();
   let drawing = false;
-  for (let sx = 0; sx <= W; sx += 6) {
+  for (let sx = Math.floor(VX0() / 6) * 6; sx <= VX1(); sx += 6) {
     const y = terrain(cam + sx),
       gap = g.obstacles.some(
         (o) =>
@@ -153,8 +160,9 @@ function ground(c, g, cam) {
   }
   c.stroke();
   // Stable world-space stones, fractured strata, and fine regolith grain.
-  const first = Math.floor(cam / 44) - 1;
-  for (let n = first; n < first + 31; n++)
+  const first = Math.floor((cam + VX0()) / 44) - 1,
+    last = Math.ceil((cam + VX1()) / 44) + 1;
+  for (let n = first; n < last; n++)
     for (let j = 0; j < 7; j++) {
       const id = n * 13 + j,
         x = n * 44 + hash(id) * 43 - cam,
@@ -174,7 +182,7 @@ function ground(c, g, cam) {
     }
   c.strokeStyle = "#bfb2c224";
   c.lineWidth = 1;
-  for (let n = Math.floor(cam / 170); n < Math.floor(cam / 170) + 9; n++) {
+  for (let n = Math.floor((cam + VX0()) / 170) - 1; n < Math.ceil((cam + VX1()) / 170) + 1; n++) {
     const x = n * 170 - cam,
       y = 625 + hash(n + 52) * 80;
     c.beginPath();

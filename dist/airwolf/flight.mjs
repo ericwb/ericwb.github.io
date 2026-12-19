@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.js';
-import { toWorld } from './scene.mjs?v=campaign';
+import { toWorld } from './scene.mjs?v=immersive';
 
-import { movePlayer } from './pursuit.mjs?v=campaign';
+import { movePlayer } from './pursuit.mjs?v=immersive';
 
 export function fly(p,keys,dt,clock,scroll,width){
   movePlayer(p,keys,dt,scroll,width);
