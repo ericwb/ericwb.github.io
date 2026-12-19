@@ -1805,7 +1805,7 @@ export function render(c, g, { hud = true, shake = true } = {}) {
   c.restore();
   if (hud) drawHud(c, g);
 }
-function drawHud(c, g) {
+export function drawHud(c, g) {
   const p = player(g),
     alive = g.cars.filter((o) => o.alive).length;
   rounded(c, 0, 0, W, 75, 0, "#152629");

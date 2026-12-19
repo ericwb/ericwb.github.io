@@ -1,4 +1,4 @@
-import { drawFrame } from "../immersive-view.mjs?v=1";
+import { drawFrame, drawWorld, immersiveActive } from "../immersive-view.mjs?v=2";
 import {
   createGame,
   step,
@@ -11,7 +11,7 @@ import {
   selectVehicle,
   beginRound,
 } from "./model.mjs?v=rounded-figure-eight";
-import { render, renderVehiclePreview } from "./art.mjs?v=immersive";
+import { render, renderVehiclePreview, drawHud } from "./art.mjs?v=immersive-arena";
 import { DerbyAudio } from "./audio.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -398,15 +398,69 @@ function frame(now) {
     $("status").textContent =
       `TEST ROUND ${game.round}/8 · ` + $("status").textContent;
   audio.update(game, started && game.state === "playing");
-  drawFrame(ctx, canvas, document.getElementById("stage"), W, H, () =>
-    render(ctx, game, { shake: !reduceMotion }),
-  );
+  const stage = document.getElementById("stage");
+  if (immersiveActive(stage)) drawImmersive();
+  else
+    drawFrame(ctx, canvas, stage, W, H, () =>
+      render(ctx, game, { shake: !reduceMotion }),
+    );
   if (game.state === "selecting")
     renderVehiclePreview(
       $("vehicle-preview").getContext("2d"),
       game,
       reduceMotion ? -0.3 : now * 0.0002,
     );
+}
+// Immersive full screen: the HUD's top and bottom strips are pinned to the
+// screen edges, and the arena (or the race track) is scaled up to fill the
+// space between them, instead of fitting the whole 1200 x 800 world, which
+// leaves the arena small on a wide screen. The playfield itself is unchanged.
+const HUD_TOP = 75,
+  HUD_BOTTOM = 55,
+  HUD_COLOR = "#152629";
+function drawImmersive() {
+  const cw = canvas.width,
+    ch = canvas.height,
+    s = Math.min(cw / W, ch / H) * 0.9,
+    top = HUD_TOP * s,
+    bottom = HUD_BOTTOM * s,
+    // The arena with its tire walls, or the race tracks' full width.
+    race = ["race", "figure8", "trailer"].includes(game.mode),
+    box = race
+      ? { x0: 0, x1: W, y0: 82, y1: 742 }
+      : { x0: 58, x1: 1142, y0: 112, y1: 720 },
+    avail = ch - top - bottom,
+    k = Math.min(cw / (box.x1 - box.x0), avail / (box.y1 - box.y0)),
+    ox = cw / 2 - (k * (box.x0 + box.x1)) / 2,
+    oy = top + avail / 2 - (k * (box.y0 + box.y1)) / 2;
+  drawWorld(ctx, canvas, W, H, k, ox, oy, () =>
+    render(ctx, game, { shake: !reduceMotion, hud: false }),
+  );
+  // Countdown and results boxes sit over the arena, drawn at its scale.
+  ctx.save();
+  ctx.setTransform(k, 0, 0, k, ox, oy);
+  ctx.beginPath();
+  ctx.rect(-W, HUD_TOP, 3 * W, H - HUD_TOP - HUD_BOTTOM);
+  ctx.clip();
+  drawHud(ctx, game);
+  ctx.restore();
+  // The strips, full width, each drawn from its own part of the HUD.
+  const hx = (cw - W * s) / 2;
+  for (const [y0, h, dy] of [
+    [0, HUD_TOP, 0],
+    [H - HUD_BOTTOM, HUD_BOTTOM, ch - H * s],
+  ]) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = HUD_COLOR;
+    ctx.fillRect(0, dy + y0 * s, cw, h * s);
+    ctx.setTransform(s, 0, 0, s, hx, dy);
+    ctx.beginPath();
+    ctx.rect(-W, y0, 3 * W, h);
+    ctx.clip();
+    drawHud(ctx, game);
+    ctx.restore();
+  }
 }
 requestAnimationFrame(frame);
 window.DemolitionDerby = {

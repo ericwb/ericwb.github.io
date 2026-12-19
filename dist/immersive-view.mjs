@@ -36,8 +36,16 @@ export function drawFrame(ctx, canvas, stage, W, H, draw, { bias = 0.5 } = {}) {
   const k = Math.min(canvas.width / W, canvas.height / H),
     ox = (canvas.width - W * k) / 2,
     oy = (canvas.height - H * k) * bias;
+  return drawWorld(ctx, canvas, W, H, k, ox, oy, draw);
+}
+
+// Draws a W x H world at scale k, offset (ox, oy) in canvas pixels, with the
+// visible view published in `view` and full-width / full-height background
+// fills widened to the canvas edges. drawFrame uses it; a game can call it to
+// frame part of its world (say, an arena between pinned HUD strips).
+export function drawWorld(ctx, canvas, W, H, k, ox, oy, draw) {
   ctx.setTransform(k, 0, 0, k, ox, oy);
-  Object.assign(view, { x0: -ox / k, x1: W + ox / k, y0: -oy / k, y1: H + (canvas.height - H * k - oy) / k, immersive: true });
+  Object.assign(view, { x0: -ox / k, x1: (canvas.width - ox) / k, y0: -oy / k, y1: (canvas.height - oy) / k, immersive: true });
   // Widen full-width / full-height rectangles to the view (with a little
   // slack for screen shake, which translates the world by a few pixels).
   const pad = 24;
