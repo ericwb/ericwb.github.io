@@ -1,4 +1,4 @@
-import {createGame,step,W,H,SURFACE,clamp,TROPHY_WEIGHT,TUNA_WEIGHT} from './model.mjs?v=kelly-sign';import {render,FISH_COLORS} from './art.mjs?v=kelly-sign';import {PondAudio}from'./audio.mjs?v=kelly-sign';
+import {createGame,step,W,H,SURFACE,clamp,TROPHY_WEIGHT,TUNA_WEIGHT} from './model.mjs?v=crab-claws';import {render,FISH_COLORS} from './art.mjs?v=crab-claws';import {PondAudio}from'./audio.mjs?v=crab-claws';
 const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d'),held=new Set(),touch=[new Set(),new Set()],audio=new PondAudio();let game=createGame(),effects=[],last=performance.now(),accumulator=0,seenState='title',lastResult=null;game.state='title';
 // Records against the CPU, per difficulty: wins, losses and the fastest win. Total wins feed the arcade card.
 const RECORDS='fishing-derby-records',WINS='fishing-derby-wins',LEVELS=['easy','normal','hard'];
