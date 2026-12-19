@@ -1,4 +1,4 @@
-import {W,H,SURFACE,ROWS,GOAL,WEEDS,TROPHY_WEIGHT,TUNA_WEIGHT,seabed,mouth,clamp} from './model.mjs?v=crab-claws';
+import {W,H,SURFACE,ROWS,GOAL,WEEDS,TROPHY_WEIGHT,TUNA_WEIGHT,seabed,mouth,clamp} from './model.mjs?v=crab-pincers';
 export const FISH_COLORS={2:['#7dabad','#c2d8c0','#4d7d8d'],4:['#c79745','#e9d79a','#87613b'],6:['#bc6f5d','#e1b99a','#794e4f'],8:['#2c4f7a','#c9d3dc','#13203a'],10:['#3456b8','#d3dbe8','#17246a']};
 const TAU=Math.PI*2;
 function ellipse(c,x,y,rx,ry,color){c.fillStyle=color;c.beginPath();c.ellipse(x,y,Math.abs(rx),Math.abs(ry),0,0,TAU);c.fill()}
@@ -92,17 +92,20 @@ function drawCrab(c,k,g){const x=k.x,y=seabed(x)+3,walking=k.pause<=0,step=k.wal
  // Claws: arm segments up to a wrist, then a proper chela: a swollen palm, a fixed lower finger, and a
  // hinged upper finger (dactyl) whose dark tip meets it. The left claw snaps; the right one grips the sign.
  const tipCol='#3b1c14';
- for(const s of [-1,1]){const ex=s*17,ey=-14,wx=s*15,wy=-21;limb(c,s*8,-3,ex,ey,4.4,4,body);limb(c,ex,ey,wx,wy,4,4.4,body)}
- const holdAng=-.35,gx=15+12.5*Math.cos(holdAng),gy=-21+12.5*Math.sin(holdAng);
+ // Arm joints for the right side (mirrored for the left). The pincer continues straight along the forearm;
+ // the sign-holding right arm reaches outward so its pincer closes across the upright stick.
+ const ARM={free:{ex:17,ey:-14,wx:16,wy:-21},hold:{ex:14,ey:-11,wx:21,wy:-15}},armAng=a=>Math.atan2(a.wy-a.ey,a.wx-a.ex);
+ for(const s of [-1,1]){const a=s>0?ARM.hold:ARM.free;limb(c,s*8,-3,s*a.ex,a.ey,4.4,4,body);limb(c,s*a.ex,a.ey,s*a.wx,a.wy,4,4.4,body)}
+ const holdAng=armAng(ARM.hold),gx=ARM.hold.wx+12.5*Math.cos(holdAng),gy=ARM.hold.wy+12.5*Math.sin(holdAng);
  // A little wooden sign reading "Kelly", its stick held between the right claw's fingers; it sways as the crab walks.
  {const sway=walking?Math.sin(step*.5)*.07:Math.sin(k.claw*1.1)*.025;c.save();c.translate(gx,gy);c.rotate(sway);
   line(c,0,5,0,-26,'#6b4a2b',2.2);line(c,-.5,5,-.5,-26,'rgba(255,230,190,.25)',.7);
   c.translate(0,-32);c.fillStyle=gradient(c,0,-7,0,7,[[0,'#e8c992'],[1,'#b98c55']]);c.beginPath();c.roundRect(-17,-7,34,14,2);c.fill();
   c.strokeStyle='#5a3c22';c.lineWidth=1.1;c.stroke();ellipse(c,0,5,1,1,'#4a3220');
   c.fillStyle='#3a2414';c.font='700 10px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Kelly',0,.5);c.restore()}
- for(const s of [-1,1]){const holding=s>0,ang=holding?holdAng:-1.15,open=holding?.2:.08+.42*Math.max(0,Math.sin(k.claw*2.3+s*1.4))**3,
+ for(const s of [-1,1]){const holding=s>0,arm=holding?ARM.hold:ARM.free,ang=armAng(arm),open=holding?.2:.08+.42*Math.max(0,Math.sin(k.claw*2.3+s*1.4))**3,
   edge='rgba(90,30,20,.55)',finger=(x0,x1)=>gradient(c,x0,0,x1,0,[[0,shade(body,.05)],[.65,shade(body,.2)],[1,tipCol]]);
-  c.save();c.translate(s*15,-21);c.scale(s,1);c.rotate(ang);c.strokeStyle=edge;c.lineWidth=.7;
+  c.save();c.translate(s*arm.wx,arm.wy);c.scale(s,1);c.rotate(ang);c.strokeStyle=edge;c.lineWidth=.7;
   // fixed finger (pollex), curving up to its tip
   c.fillStyle=finger(8,17.5);c.beginPath();c.moveTo(7.5,3.6);c.quadraticCurveTo(14,3.8,17.4,-.3);c.quadraticCurveTo(13.5,1.2,8,-.1);c.closePath();c.fill();c.stroke();
   // palm (propodus)
