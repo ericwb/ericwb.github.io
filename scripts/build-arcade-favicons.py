@@ -69,6 +69,13 @@ ICONS = {
       <path d="M78 87h39l7 12H71Z" fill="#ba765b"/><path d="M94 78V65h8v14" stroke="#dca37a" stroke-width="5"/>
       <path d="M35 61Q61 10 99 59" fill="none" stroke="#ffdc89" stroke-width="4" stroke-dasharray="7 6"/>
       <circle cx="97" cy="58" r="6" fill="#ffb352"/>'''),
+    'gem-burrow': ('Gem Burrow', '#5a321a', '''
+      <path d="M0 30h128v98H0Z" fill="#8f552a"/><path d="M0 22h128v10H0Z" fill="#4f8a3c"/>
+      <path d="M14 66h70a16 16 0 0 1 16 16v46H76V90H14Z" fill="#1a0e07"/>
+      <path d="m40 56 13-15h22l13 15-24 30Z" fill="#22c497" stroke="#0c5f48" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M53 41h22l-4 15H57Z" fill="#9ff7de"/>
+      <path d="M76 104a18 18 0 0 1 36 0Z" fill="#f2c230"/><path d="M72 104h44" stroke="#c9971d" stroke-width="5"/>
+      <circle cx="104" cy="92" r="5" fill="#fffbe0"/>'''),
     'seaquest': ('Seaquest', '#08243a', '''
       <path d="M0 29q31-8 62 0t66 0M0 103q31-8 62 0t66 0" fill="none" stroke="#2c718b" stroke-width="5"/>
       <path d="M19 68q16-27 72-25 29 0 34 23-8 25-34 25H42Q25 88 19 68Z" fill="#6b8493" stroke="#b7cdd0" stroke-width="4"/>

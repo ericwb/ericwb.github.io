@@ -24,6 +24,7 @@ const pages = [
     "seaquest",
     "mahjongg-1998",
     "mahjong",
+    "gem-burrow",
   ].map((g) => g + "/index.html"),
 ];
 for (const page of pages) {

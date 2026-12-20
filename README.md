@@ -7,6 +7,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/chinese-checkers/index.html`: Chinese Checkers on the six-pointed star for 2, 3, 4 or 6 players, against Easy, Medium or Hard computer players or friends on the same device, with chained hops, Hint and Undo.
 - `dist/fox-and-geese/index.html`: Play either side against the computer or share the board locally, with 15-goose Classic and 17-goose Escape rules.
 - `dist/fishing-derby/index.html`: Fishing Derby, with a race to 99 pounds, six fish depths, independent fast reeling, line tension, a rare trophy fish, weed beds, shark steals, CPU difficulty and local two-player play.
+- `dist/gem-burrow/index.html`: Gem Burrow, an original tunnelling arcade game: dig for gems as Pip the mole, drop treasure chests on worms and beetles, fire a recharging lamp spark and eat crawlers after a glowshroom. Run `node scripts/render-gem-burrow-preview.mjs` (usage in its header) to rebuild the cover and preview.
 - `dist/sopwith/index.html`: Sopwith, a modern biplane game with flight, dogfights, bombing runs, runway resupply and a sunset victory flight.
 
 - `dist/cosmic-ark/index.html`: meteor defense and planetary creature rescue.
