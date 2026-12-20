@@ -1,7 +1,7 @@
 import { drawFrame } from "../immersive-view.mjs?v=1";
-import { createGame, step, W, H } from "./model.mjs?v=ufo-flybys";
-import { render } from "./art.mjs?v=ufo-flybys";
-import { PatrolAudio } from "./audio.mjs";
+import { createGame, step, W, H } from "./model.mjs?v=lunar-2";
+import { render } from "./art.mjs?v=lunar-2";
+import { PatrolAudio } from "./audio.mjs?v=lunar-2";
 import { highScore } from "../high-scores.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
@@ -185,6 +185,7 @@ function frame(now) {
       for (const event of game.events) audio.event(event);
       accumulator -= 1 / 120;
     }
+    audio.engine(game.player.speed, game.state === "playing" || game.state === "complete");
     record.submit(game.score);
     if (game.state === "over" && seen !== "over") menu("over");
     seen = game.state;
@@ -195,7 +196,9 @@ function frame(now) {
           ? "Patrol car lost. Returning to your last lettered checkpoint."
           : game.noticeTime > 0
             ? game.notice
-            : "Hold fire for both cannons. Accelerate for wide gaps; slow down to line up UFOs.";
+            : game.overheated
+              ? "Cannons overheated. Let go of fire to cool them."
+              : "Fire in bursts to keep the cannons cool. Hold jump for height, tap it for a hop.";
   }
   drawFrame(ctx, canvas, document.getElementById("stage"), W, H, () => render(ctx, game, record.value));
 }

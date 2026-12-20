@@ -16,3 +16,10 @@ Mines must be jumped. Rocks and tanks can be shot. UFO bombs can be intercepted.
 Every letter is a retry point. E, J, O, T, Z give section bonuses; Z gives 5,000.
 Hold fire: Space/Z or gamepad B/X. Jump: Up/W/X or gamepad A. A/D or left/right
 control speed. Touch controls, pause, fullscreen and local best scores included.
+
+2026 update: realistic lunar lighting (one low sun, hard shadows, black sky,
+lit Earth with a terminator, shaded highlands, regolith and craters, ballistic
+dust). New original mechanics: hold-to-height jumps, cannon heat, combo
+multipliers, Shield / Rapid / Spread pods, twin craters, rolling boulders that
+can fill craters, buried pop-up mines, big rocks, diving UFOs, rolling hills that
+change speed, and a carrier battle in sectors I, S and X.

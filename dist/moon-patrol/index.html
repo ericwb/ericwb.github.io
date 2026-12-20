@@ -240,7 +240,7 @@
           width="1200"
           height="760"
           tabindex="0"
-          aria-label="Moon Patrol. Left and right control speed. Up or X jumps. Space or Z fires forward and upward. P pauses."
+          aria-label="Moon Patrol. Left and right control speed. Up or X jumps; hold for height. Space or Z fires forward and upward; fire in bursts to avoid overheating. P pauses."
         ></canvas>
         <div id="overlay" class="overlay">
           <div class="panel">
@@ -262,20 +262,20 @@
               >
               <div class="brief">
                 <p>
-                  <b>JUMP THE GAPS</b>Up / W / X jumps. Accelerate to clear wide
-                  craters. Release before jumping again.
+                  <b>JUMP THE GAPS</b>Up / W / X jumps: hold for full height,
+                  tap for a short hop. Twin craters need speed, or two hops.
                 </p>
                 <p>
-                  <b>FIRE BOTH CANNONS</b>Hold Space / Z to fire forward at
-                  rocks and tanks, and upward at UFOs.
+                  <b>FIRE IN BURSTS</b>Space / Z fires forward and upward.
+                  Holding the trigger overheats both cannons.
                 </p>
                 <p>
-                  <b>WATCH THE SKY</b>Orange UFOs drop crater bombs. Shoot them
-                  before they tear up your route.
+                  <b>CHAIN AND COLLECT</b>Kills and jumps in a row build a
+                  ×5 combo. Wrecks drop Shield, Rapid and Spread pods.
                 </p>
                 <p>
-                  <b>PATROL A TO Z</b>Reach lettered checkpoints. Fast section
-                  times earn bonuses. Finish Z to enter the next circuit.
+                  <b>PATROL A TO Z</b>Rolling boulders, buried mines, diving
+                  UFOs and carriers lie ahead. Fast sections earn bonuses.
                 </p>
               </div>
             </div>
@@ -299,14 +299,14 @@
         </div>
       </div>
       <p id="status" role="status">
-        Shoot rocks. Jump craters and mines. Keep the skies clear.
+        Shoot rocks. Jump craters and mines. Fire in bursts and keep the skies clear.
       </p>
       <footer>
         <span>THE LUNAR ARCADE CLASSIC, REIMAGINED</span
         ><a href="credits.txt">Game notes & credits ↗</a>
       </footer>
     </main>
-    <script type="module" src="game.mjs?v=immersive"></script>
+    <script type="module" src="game.mjs?v=lunar-2"></script>
   <script id="arcade-screen-controls">
 (() => {
   function initialize() {
