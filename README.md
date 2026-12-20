@@ -4,6 +4,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 
 - `dist/index.html`: game-selection screen.
 - `dist/frogs-and-flies.html`: Frogs and Flies, with CPU difficulty, local multiplayer and a secret classic mode (Ctrl+Shift+C).
+- `dist/chinese-checkers/index.html`: Chinese Checkers on the six-pointed star for 2, 3, 4 or 6 players, against Easy, Medium or Hard computer players or friends on the same device, with chained hops, Hint and Undo.
 - `dist/fox-and-geese/index.html`: Play either side against the computer or share the board locally, with 15-goose Classic and 17-goose Escape rules.
 - `dist/fishing-derby/index.html`: Fishing Derby, with a race to 99 pounds, six fish depths, independent fast reeling, line tension, a rare trophy fish, weed beds, shark steals, CPU difficulty and local two-player play.
 - `dist/sopwith/index.html`: Sopwith, a modern biplane game with flight, dogfights, bombing runs, runway resupply and a sunset victory flight.
@@ -20,6 +21,12 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/craps/index.html`: Craps on a full Las Vegas layout: pass and don't pass, come bets, 3-4-5x odds, place bets, the field, hardways and one-roll bets, with tumbling 3D dice and hints.
 - `dist/sudoku/index.html`: Sudoku with four technique-graded levels, pencil notes, undo and explained hints.
 - `dist/mahjongg-1998/index.html`: Mahjongg 1998, the 1998 Java applet tile-matching game, ported to the browser. (Not `/mahjongg/`: the original ericwb/mahjongg repo has its own GitHub Pages site at that address, which takes precedence.)
+
+## Chinese Checkers
+
+Open `/chinese-checkers/` or choose Chinese Checkers in the arcade. Choose 2, 3, 4 or 6 players; you play Red at the bottom against computer players or pass the device between friends. Select a marble, then a marked hole: a step goes to a neighboring hole, and hops over single marbles chain as far as they lead. Marbles may pass through other points but only stop in their own home or goal, and a rival's marbles left at home count toward your goal, so nobody can block a finish. Hint asks the Hard player for a move; Undo takes back your last move. The game in progress, setup and sound setting are saved in the browser, and wins against the computer show on the arcade card.
+
+`model.mjs` holds the rules and the computer players (Easy is noisy and greedy; Hard also looks one move of its own ahead and avoids opening long hops for the next player). `art.mjs` draws the SVG board and marbles, `audio.mjs` synthesizes the marble sounds and `game.mjs` handles input, animation and saving. Run `node tests/chinese-checkers.mjs` for the rules and computer-game checks and `node scripts/render-chinese-checkers-preview.mjs` to rebuild the cover and preview video with rsvg-convert and FFmpeg.
 
 ## Blackjack
 
