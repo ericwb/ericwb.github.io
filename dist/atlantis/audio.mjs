@@ -89,6 +89,39 @@ export class AtlantisAudio {
         );
     }
     if (e === "over") this.tone(220, 110, 0.9, "triangle", 0.05);
+    if (e === "armor") this.tone(520, 260, 0.08, "square", 0.05);
+    if (e === "motherHit") this.tone(240, 120, 0.12, "square", 0.06);
+    if (e === "drop") this.tone(300, 120, 0.3, "sine", 0.04);
+    if (e === "splash") this.noise(0.25, 0.06);
+    if (e === "depthBlast") {
+      this.noise(0.6, 0.18);
+      this.tone(70, 30, 0.6, "sine", 0.14);
+    }
+    if (e === "fieldHit") {
+      this.tone(880, 330, 0.25, "triangle", 0.05);
+      this.noise(0.2, 0.06);
+    }
+    if (e === "fieldDown") {
+      this.tone(440, 60, 0.9, "sawtooth", 0.07);
+      this.noise(0.8, 0.12);
+    }
+    if (e === "fieldUp") [330, 494, 660].forEach((f, i) => this.tone(f, f, 0.18, "sine", 0.05, i * 0.1));
+    if (e === "dive") this.tone(1400, 300, 0.7, "sine", 0.035);
+    if (e === "chainLost") this.tone(300, 200, 0.12, "triangle", 0.025);
+    if (e === "pulse") {
+      this.tone(90, 900, 0.5, "sawtooth", 0.08);
+      this.noise(0.7, 0.18);
+    }
+    if (e === "mother") [0, 0.5, 1].forEach((d) => this.tone(160, 120, 0.4, "sawtooth", 0.06, d));
+    if (e === "motherDown") {
+      this.noise(1.6, 0.3);
+      this.tone(120, 20, 1.3, "triangle", 0.18);
+      [440, 554, 660, 880].forEach((f, i) => this.tone(f, f, 0.3, "sine", 0.06, 0.6 + i * 0.12));
+    }
+    if (e === "thunder") {
+      this.noise(1.8, 0.22);
+      this.tone(60, 28, 1.4, "sine", 0.12, 0.15);
+    }
   }
   loop(freq, type, volume) {
     const o = this.ctx.createOscillator(),

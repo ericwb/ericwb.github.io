@@ -8,3 +8,11 @@ https://atariage.com/2600/screenshots/s_Atlantis_1.png
 
 All game code, Canvas artwork and synthesized Web Audio effects are newly created. No original ROM, sprites, recordings, or game code are distributed. Hard difficulty, held-fire conveniences, controls and gameplay timings are adaptations. The escape craft recalls the connection to Cosmic Ark described in the original manual.
 DM Sans and Space Grotesk are provided via Google Fonts under the SIL Open Font License; system fonts are used if unavailable.
+
+2026 update: new original artwork and rules. The sky changes hour by hour across
+waves (dusk, night, dawn and a storm with rain and lightning); the sea has a living
+surface, light shafts, caustics, kelp, fish and drifting particles; the city is
+marble and glass with lit windows, and the field is a hexagonal dome that ripples.
+New rules: a field charge that drains and can fail, mine-layers and their depth
+charges, armoured gunships, diving lancers, an accuracy chain (up to x4), the
+Trident pulse, and a mothership every third wave.

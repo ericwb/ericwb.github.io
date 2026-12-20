@@ -25,7 +25,7 @@
     if (!selected || document.hidden || motion.matches) return;
     const path = selected.getAttribute('href').split(/[?#]/)[0];
     const game = path.replace(/\/$/, '').replace(/\.html$/, '');
-    const version = { airwolf: 'campaign', 'fishing-derby': 'marlin-tuna-crab', 'frogs-and-flies': 'new-heron', 'spy-hunter': 'hitboxes-bully', 'japanese-n4': 'current-study-aid', 'moon-patrol': 'lunar-2', solitaire: 'court-faces', sopwith: 'realistic-graphics' }[game];
+    const version = { airwolf: 'campaign', atlantis: 'deep-2', 'fishing-derby': 'marlin-tuna-crab', 'frogs-and-flies': 'new-heron', 'spy-hunter': 'hitboxes-bully', 'japanese-n4': 'current-study-aid', 'moon-patrol': 'lunar-2', solitaire: 'court-faces', sopwith: 'realistic-graphics' }[game];
     video.src = `previews/${game}.mp4${version ? `?v=${version}` : ''}`;
     selected.querySelector('.art').append(video);
     video.play().catch(() => {

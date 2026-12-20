@@ -239,7 +239,7 @@
           width="1200"
           height="800"
           tabindex="0"
-          aria-label="Atlantis defense game. A, S and D fire the left, central and right cannons. Alternatively hold left or right plus Space, or Space alone for the center."
+          aria-label="Atlantis defense game. A, S and D fire the left, central and right cannons. Alternatively hold left or right plus Space, or Space alone for the center. E or Up fires the Trident pulse when charged."
         ></canvas>
         <section id="overlay" class="overlay">
           <div class="panel">
@@ -277,12 +277,12 @@
                   installations. When it falls, the city is exposed.
                 </p>
                 <p>
-                  <b>HEAR THE BANDIT</b> Hit the fast bomber to clear the ships
-                  currently in the sky. Side-cannon hits earn double.
+                  <b>HOLD THE FIELD</b> Depth charges and diving lancers drain
+                  the field. If it fails, the city is exposed until it recharges.
                 </p>
                 <p>
-                  <b>REBUILD & ENDURE</b> Every 10,000 points earns a rebuilding
-                  credit. Surviving city sites give a wave-end bonus.
+                  <b>CHAIN & PULSE</b> Hits in a row multiply points up to ×4.
+                  Kills charge the Trident pulse (E / ↑), which clears the low sky.
                 </p>
               </div>
             </div>
@@ -300,7 +300,9 @@
         ><button data-post="center" id="center-fire">
           <b>↑ ACROPOLIS</b><span>S · Space</span></button
         ><button data-post="right">
-          <b>RIGHT SENTRY ↖</b><span id="right-key">D · → + Space</span>
+          <b>RIGHT SENTRY ↖</b><span id="right-key">D · → + Space</span></button
+        ><button id="pulse" class="pulse" disabled>
+          <b>≋ TRIDENT</b><span id="pulse-key">E · ↑</span>
         </button>
       </div>
       <p id="status" class="status" aria-live="polite">
@@ -332,6 +334,21 @@
           shoot a ship during its deathray sequence.
         </p>
         <p>
+          <b>New in this remake:</b> the Acropolis's field has a charge. Mine-layers
+          (from wave 2) drop depth charges that drain it, and you can shoot a
+          charge before it reaches the water; lancers (from wave 3) dive at the
+          city; armoured gunships take two hits. If the field runs dry it
+          fails, and the city is exposed until it recharges to half. Every
+          third wave a mothership crosses the top lane launching lancers:
+          destroying it is worth 3,000 points and restores the field. Every
+          shot that hits extends your chain (×2 at 3 hits, ×3 at 6, ×4 at 10);
+          a miss resets it. Kills charge the Trident pulse: press E, W, I or ↑
+          (gamepad Y or B, or the Trident button) to clear the two lowest lanes,
+          diving lancers and falling charges. It needs the Acropolis. Each wave
+          brings a new hour, from dusk through night and dawn, and every fourth
+          wave a storm.
+        </p>
+        <p>
           <b>Score & rebuilding:</b> regular ships earn 100 points from the
           center cannon or 200 from a side sentry. Bandit Bombers earn 1,000 or
           2,000, and their destruction clears the other ships currently in the
@@ -356,7 +373,7 @@
         </p>
       </details>
     </main>
-    <script type="module" src="game.mjs?v=immersive"></script>
+    <script type="module" src="game.mjs?v=deep-2"></script>
   <script id="arcade-screen-controls">
 (() => {
   function initialize() {

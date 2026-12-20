@@ -326,7 +326,7 @@ button[hidden] {
 }
 .batteries {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr 0.8fr;
   gap: 12px;
   margin-top: 16px;
   touch-action: none;
@@ -353,6 +353,15 @@ button[hidden] {
 .batteries button.pressed {
   background: #37665f;
   border-color: #a4f6dc;
+}
+.batteries button.pulse {
+  border-color: #5fb8a8;
+  background: #133f44;
+}
+.batteries button.pulse:not(:disabled) {
+  background: #1d5a57;
+  border-color: #b6fff0;
+  box-shadow: 0 0 18px #6fe6cf55;
 }
 .batteries button:disabled {
   opacity: 0.35;

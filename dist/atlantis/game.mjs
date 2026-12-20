@@ -1,7 +1,7 @@
 import { drawFrame, immersiveActive } from "../immersive-view.mjs?v=1";
-import { createGame, step } from "./model.mjs";
-import { render } from "./art.mjs";
-import { AtlantisAudio } from "./audio.mjs";
+import { createGame, step } from "./model.mjs?v=deep-2";
+import { render } from "./art.mjs?v=deep-2";
+import { AtlantisAudio } from "./audio.mjs?v=deep-2";
 const $ = (id) => document.getElementById(id),
   canvas = $("game"),
   ctx = canvas.getContext("2d"),
@@ -27,13 +27,16 @@ const direct = {
     KeyK: "center",
     KeyL: "right",
   },
+  pulseKeys = ["KeyE", "KeyW", "KeyI", "ArrowUp"],
   controls = new Set([
     ...Object.keys(direct),
+    ...pulseKeys,
     "Space",
     "ArrowLeft",
     "ArrowRight",
     "Enter",
   ]);
+let pulseTouch = false;
 function clear() {
   keys.clear();
   touch.clear();
@@ -67,10 +70,11 @@ function updateControls() {
   const coop = mode === "coop";
   $("center-fire").disabled = mode !== "solo";
   $("left-key").textContent = coop ? "P1 · A or Space" : "A · ← + Space";
+  $("pulse-key").textContent = coop ? "E or I" : "E · ↑";
   $("right-key").textContent = coop ? "P2 · L or Enter" : "D · → + Space";
   $("controls-hint").textContent = coop
-    ? "P1: A / Space · P2: L / Enter · Shared city & score"
-    : "A / S / D: left / center / right fire · P / Esc: pause";
+    ? "P1: A / Space · P2: L / Enter · E / I: Trident pulse · Shared city & score"
+    : "A / S / D: left / center / right fire · E / ↑: Trident pulse · P / Esc: pause";
 }
 $("pause").disabled = true;
 function start() {
@@ -167,6 +171,20 @@ for (const b of buttons) {
       b.classList.remove("pressed");
     });
 }
+const pulseButton = $("pulse");
+pulseButton.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  if (!started || paused || g.phase !== "playing" || pulseButton.disabled) return;
+  pulseTouch = true;
+  pulseButton.classList.add("pressed");
+  audio.unlock();
+  canvas.focus();
+});
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+  pulseButton.addEventListener(type, () => {
+    pulseTouch = false;
+    pulseButton.classList.remove("pressed");
+  });
 function pads() {
   return globalThis.navigator?.getGamepads?.() || [];
 }
@@ -174,9 +192,14 @@ function input() {
   const gamepads = pads(),
     p0 = gamepads[0],
     p1 = gamepads[1],
-    padFire = p0?.buttons?.[0]?.pressed;
+    padFire = p0?.buttons?.[0]?.pressed,
+    pulse =
+      pulseKeys.some((k) => keys.has(k)) ||
+      pulseTouch ||
+      [p0, p1].some((p) => p?.buttons?.[1]?.pressed || p?.buttons?.[3]?.pressed);
   if (g.mode === "coop")
     return {
+      pulse,
       left:
         keys.has("KeyA") || keys.has("Space") || touch.has("left") || padFire,
       right:
@@ -205,7 +228,7 @@ function input() {
     const axis = p0.axes?.[0] || 0;
     post = axis < -0.25 ? "left" : axis > 0.25 ? "right" : "center";
   }
-  return { post, fire: firing };
+  return { post, fire: firing, pulse };
 }
 function showResult() {
   resultShown = true;
@@ -239,6 +262,7 @@ function frame(now) {
   drawFrame(ctx, canvas, $("stage"), 1200, 800, () => render(ctx, g));
   if (started && g.phase === "playing" && !paused)
     $("center-fire").disabled = g.mode !== "solo" || !g.city[0].alive;
+  pulseButton.disabled = !(started && g.phase === "playing" && g.pulse >= 1 && g.city[0].alive);
   if (g.notice !== lastNotice) {
     lastNotice = g.notice;
     $("status").textContent = g.notice;
