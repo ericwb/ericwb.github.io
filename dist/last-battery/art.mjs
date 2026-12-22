@@ -90,6 +90,41 @@ export function sunAt(u) {
 export function moonAt(u) {
   return { x: 140 + u * 920, y: 610 - Math.sin(Math.PI * Math.max(0, Math.min(1, u))) * 470 };
 }
+// The cloud bands, fixed in the sky for the current view.
+function cloudBands() {
+  return Array.from({ length: 7 + Math.round((VIEW.w - W) / 160) }, (_, i) => ({
+    x: VIEW.x0 + hash(i * 4.4) * VIEW.w - 200,
+    y: 300 + (i % 7) * 38 + hash(i) * 20,
+    w: 260 + hash(i * 2.2) * 420,
+    h: 5 + hash(i * 8.8) * 5,
+    alpha: 0.12 + hash(i * 6.6) * 0.12,
+    low: i > 3,
+  }));
+}
+function cloudShape(ctx, c) {
+  ctx.beginPath();
+  ctx.ellipse(c.x + c.w / 2, c.y, c.w / 2, c.h, 0, 0, TAU);
+  ctx.fill();
+}
+function rgba(hex, alpha) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+// Clouds are nearer than the sun and moon. The bands are so sheer that a
+// bright disc would shine straight through and seem to be in front, so where
+// one crosses the disc it is drawn again, thick enough to cover it.
+function veil(ctx, x, y, r, [high, low]) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.clip();
+  for (const c of cloudBands()) {
+    if (Math.abs(c.y - y) > r + c.h) continue;
+    ctx.fillStyle = rgba(c.low ? low : high, 0.78);
+    cloudShape(ctx, c);
+  }
+  ctx.restore();
+}
 function drawSky(ctx, g) {
   const sky = skyAt(g.sky ?? SKY.start),
     up = sky.sun > -0.12 && sky.sun < 1.12,
@@ -126,17 +161,14 @@ function drawSky(ctx, g) {
     ctx.fill();
   }
   // Thin cloud bands: pale by day, lit pink and gold from below at dusk.
-  for (let i = 0; i < 7 + Math.round((VIEW.w - W) / 160); i++) {
-    const y = 300 + (i % 7) * 38 + hash(i) * 20,
-      x = VIEW.x0 + hash(i * 4.4) * VIEW.w - 200,
-      w = 260 + hash(i * 2.2) * 420,
-      dusk = i > 3 ? "#ffbe96" : "#be8caa",
-      day = "#f4f1ea",
-      tint = hexOf(mix(dusk, day, smoothK(warm)));
-    ctx.fillStyle = `rgba(${parseInt(tint.slice(1, 3), 16)},${parseInt(tint.slice(3, 5), 16)},${parseInt(tint.slice(5, 7), 16)},${(0.12 + hash(i * 6.6) * 0.12) * (1 + warm * 0.6)})`;
-    ctx.beginPath();
-    ctx.ellipse(x + w / 2, y, w / 2, 5 + hash(i * 8.8) * 5, 0, 0, TAU);
-    ctx.fill();
+  const tints = ["#be8caa", "#ffbe96"].map((dusk) => hexOf(mix(dusk, "#f4f1ea", smoothK(warm))));
+  for (const c of cloudBands()) {
+    ctx.fillStyle = rgba(tints[c.low ? 1 : 0], c.alpha * (1 + warm * 0.6));
+    cloudShape(ctx, c);
+  }
+  if (up) {
+    const p = sunAt(sky.sun);
+    veil(ctx, p.x, p.y, 34.2 - warm * 6, tints.map((t) => hexOf(mix(t, hexOf(mix("#8c4f63", "#8d9aa6", warm)), 0.45))));
   }
   // How much daylight the land is in: full once the sun is well up.
   return sky.dark > 0 ? 0 : smoothK(warm);
@@ -2055,6 +2087,7 @@ function drawNight(ctx, g) {
       ctx.arc(moon.x + dx, moon.y + dy, r, 0, TAU);
       ctx.fill();
     }
+    veil(ctx, moon.x, moon.y, 17.2, ["#2a2d44", "#2a2d44"]);
   }
   ctx.globalAlpha = d;
   for (let i = 0; i < 70 * (VIEW.w / W); i++) {
