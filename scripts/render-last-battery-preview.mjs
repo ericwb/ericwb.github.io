@@ -9,14 +9,16 @@
 // busiest frame of the run.
 import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { createGame, step, autopilot, spawnTrooper, ROOF, GRAVITY, PIVOT, WALL, GROUND } from "../dist/last-battery/model.mjs";
 
 const require = createRequire(import.meta.url);
-const { createCanvas } = require(process.argv[2] || "@napi-rs/canvas");
+const { createCanvas, loadImage } = require(process.argv[2] || "@napi-rs/canvas");
 globalThis.OffscreenCanvas = function (w, h) {
   return createCanvas(w, h);
 };
-const { render } = await import("../dist/last-battery/art.mjs");
+const { render, loadAircraft } = await import("../dist/last-battery/art.mjs");
+await loadAircraft((url) => loadImage(fileURLToPath(url)));
 const out = process.argv[3] || "preview-frames";
 const FPS = 16,
   SECONDS = 7,

@@ -1,7 +1,8 @@
 Last Battery — Little Arcade
 
 An original game. Rules, artwork and sound were made for the Little Arcade.
-Artwork is drawn with the Canvas 2D API in art.mjs; sound is synthesized with
+Artwork is drawn with the Canvas 2D API in art.mjs; the aircraft are original
+designs rendered from our own 3D models (scripts/last-battery-aircraft/); sound is synthesized with
 Web Audio in audio.mjs. No sprites, samples, music or ROM data from any other
 game are used.
 

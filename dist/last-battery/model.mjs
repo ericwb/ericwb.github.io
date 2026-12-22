@@ -49,7 +49,7 @@ export const POINTS = {
 };
 
 // Aircraft are drawn to one scale: a light helicopter about two thirds the
-// length of a twin-engine transport, the bomber a little bigger again. Hit
+// length of a four-engine transport, the bomber a little bigger again. Hit
 // boxes (half-width w, half-height h) match the drawings at that scale.
 export const SPRITE_SCALE = { heli: 0.85, plane: 1.3, supply: 1.3, bomber: 1.35 };
 const KINDS = {

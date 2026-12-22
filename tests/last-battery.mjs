@@ -16,6 +16,7 @@ import {
   step,
   fire,
   spawnAircraft,
+  SPRITE_SCALE,
   WRECK_PITCH,
   BARREL_SPREAD,
   LASER_REACH,
@@ -977,6 +978,24 @@ for (const kind of ["plane", "supply", "bomber"]) {
     for (const t of demo.troopers) assert(Number.isFinite(t.x) && Number.isFinite(t.y));
     assert(demo.score > 0);
   }
+}
+
+// Aircraft sprites: every sheet is there, with the frames art.mjs cuts from it.
+{
+  const { AIRCRAFT, loadAircraft } = await import("../dist/last-battery/art.mjs"),
+    { readFile } = await import("node:fs/promises"),
+    frames = { heli: 8, plane: 8, supply: 8, bomber: 2 },
+    seen = [];
+  await loadAircraft(async (url) => {
+    const png = await readFile(url),
+      kind = url.pathname.match(/(\w+)\.png$/)[1],
+      size = { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+    assert.deepEqual(size, { width: 540, height: 248 * frames[kind] }, `${kind} sprite sheet`);
+    seen.push(kind);
+    return size;
+  });
+  assert.deepEqual(seen.sort(), [...AIRCRAFT].sort());
+  assert.deepEqual([...AIRCRAFT].sort(), Object.keys(SPRITE_SCALE).sort());
 }
 
 console.log("Last Battery rules: all checks passed.");
