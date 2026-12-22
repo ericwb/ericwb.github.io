@@ -980,22 +980,22 @@ for (const kind of ["plane", "supply", "bomber"]) {
   }
 }
 
-// Aircraft sprites: every sheet is there, with the frames art.mjs cuts from it.
+// Sprites: every sheet is there, with the frames art.mjs cuts from it.
 {
-  const { AIRCRAFT, loadAircraft } = await import("../dist/last-battery/art.mjs"),
+  const { loadSprites } = await import("../dist/last-battery/art.mjs"),
     { readFile } = await import("node:fs/promises"),
-    frames = { heli: 8, plane: 8, supply: 8, bomber: 2 },
+    sizes = { heli: [540, 248 * 8], plane: [540, 248 * 8], supply: [540, 248 * 8], bomber: [540, 248 * 2], loads: [160, 144 * 5], chutes: [280, 160 * 4] },
     seen = [];
-  await loadAircraft(async (url) => {
+  await loadSprites(async (url) => {
     const png = await readFile(url),
-      kind = url.pathname.match(/(\w+)\.png$/)[1],
-      size = { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
-    assert.deepEqual(size, { width: 540, height: 248 * frames[kind] }, `${kind} sprite sheet`);
-    seen.push(kind);
-    return size;
+      name = url.pathname.match(/(\w+)\.png$/)[1],
+      size = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    assert.deepEqual(size, sizes[name], `${name} sprite sheet`);
+    seen.push(name);
+    return { width: size[0], height: size[1] };
   });
-  assert.deepEqual(seen.sort(), [...AIRCRAFT].sort());
-  assert.deepEqual([...AIRCRAFT].sort(), Object.keys(SPRITE_SCALE).sort());
+  assert.deepEqual(seen.sort(), Object.keys(sizes).sort());
+  for (const kind of Object.keys(SPRITE_SCALE)) assert(seen.includes(kind), `${kind} has a sprite sheet`);
 }
 
 console.log("Last Battery rules: all checks passed.");

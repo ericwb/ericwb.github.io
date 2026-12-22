@@ -753,9 +753,16 @@ const FRAME = { w: 540, h: 248, x: -90, y: -139 / 3, scale: 1 / 3 },
   // Blade frames a second.
   SPIN_RATE = { heli: 72, plane: 110, supply: 110 },
   sheets = {};
-export const AIRCRAFT = ["heli", "plane", "supply", "bomber"];
+const SHEETS = {
+  heli: "aircraft/heli.png",
+  plane: "aircraft/plane.png",
+  supply: "aircraft/supply.png",
+  bomber: "aircraft/bomber.png",
+  loads: "cargo/loads.png",
+  chutes: "cargo/chutes.png",
+};
 // `load` turns a sheet's URL into an image: the browser's by default.
-export function loadAircraft(
+export function loadSprites(
   load = (url) =>
     new Promise((done, fail) => {
       const image = new Image();
@@ -765,12 +772,12 @@ export function loadAircraft(
     }),
 ) {
   return Promise.all(
-    AIRCRAFT.map(async (kind) => {
-      sheets[kind] = { image: await load(new URL(`./aircraft/${kind}.png`, import.meta.url)), tints: {} };
+    Object.entries(SHEETS).map(async ([name, path]) => {
+      sheets[name] = { image: await load(new URL(path, import.meta.url)), tints: {} };
     }),
   );
 }
-if (typeof Image === "function" && typeof document !== "undefined") loadAircraft().catch((error) => console.warn(error.message));
+if (typeof Image === "function" && typeof document !== "undefined") loadSprites().catch((error) => console.warn(error.message));
 
 // A sheet washed with one color: pale for the flash of a hit, dark for a
 // burned-out wreck. Made once and kept.
@@ -1640,38 +1647,67 @@ function drawGrenade(ctx, g) {
   ctx.restore();
 }
 
+// Supply drops are sprites too, from scripts/last-battery-aircraft/cargo.mjs: one
+// frame per load, standing on y = 0, and for each parachute color the open
+// canopy, centered on its hem, then the same cloth fallen in a heap.
+const LOAD = { w: 160, h: 144, x: -80 / 6, y: -132 / 6, scale: 1 / 6, order: ["repair", "flak", "cool", "laser", "wire"] },
+  CHUTE = { w: 280, h: 160, x: -140 / 6, y: -120 / 6, scale: 1 / 6 },
+  RIGGING = "rgba(226,224,206,0.75)";
+function cut(ctx, name, F, i) {
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(sheets[name].image, 0, i * F.h, F.w, F.h, F.x, F.y, F.w * F.scale, F.h * F.scale);
+}
+// The rare laser crate comes down under a red and white canopy.
+function cargoChute(ctx, kind, fallen = false) {
+  const red = kind === "laser";
+  if (sheets.chutes) return cut(ctx, "chutes", CHUTE, (red ? 2 : 0) + (fallen ? 1 : 0));
+  ctx.fillStyle = red ? "#d0564a" : "#7f9862";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 19, fallen ? 4 : 17, 0, Math.PI, 0);
+  ctx.fill();
+}
+
 function drawCrate(ctx, g, c) {
+  const swing = Math.sin(c.sway * 1.4),
+    // The canopy breathes as it spills air.
+    breath = 1 + 0.025 * Math.sin(c.sway * 5.3);
   ctx.save();
   ctx.translate(c.x, c.y);
-  ctx.rotate(Math.sin(c.sway * 1.4) * 0.12);
-  ctx.strokeStyle = "rgba(230,230,210,0.7)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-17, -30);
-  ctx.lineTo(-9, -9);
-  ctx.moveTo(17, -30);
-  ctx.lineTo(9, -9);
-  ctx.stroke();
-  // The rare laser crate comes down under a red canopy.
-  const laser = c.kind === "laser";
-  ctx.fillStyle = laser ? "#d0564a" : "#7fae6a";
-  ctx.beginPath();
-  ctx.arc(0, -30, 18, Math.PI, 0);
-  ctx.fill();
-  ctx.fillStyle = laser ? "#9e3a32" : "#5c8a4c";
-  ctx.fillRect(-6, -48, 12, 18);
+  ctx.rotate(swing * 0.12);
+  // Lines on the far side of the canopy, seen through its mouth.
+  const lines = (from, to) => {
+    ctx.beginPath();
+    for (let i = from; i <= to; i++) {
+      const a = (i / 5) * Math.PI,
+        x = Math.cos(a) * 18.6 * breath;
+      ctx.moveTo(x, -28.6);
+      ctx.lineTo(x > 0 ? 8.5 : -8.5, -9);
+    }
+    ctx.stroke();
+  };
+  ctx.strokeStyle = RIGGING;
+  ctx.lineWidth = 0.6;
+  lines(1, 4);
+  ctx.save();
+  ctx.translate(0, -30);
+  ctx.scale(breath, 2 - breath);
+  cargoChute(ctx, c.kind);
+  ctx.restore();
+  ctx.lineWidth = 0.9;
+  lines(0, 0);
+  lines(5, 5);
+  // The load hangs a little behind the swing.
   ctx.translate(0, 8);
+  ctx.rotate(-swing * 0.05);
   crateBox(ctx, c.kind);
   ctx.restore();
 }
 
-// The wooden crate itself, standing on y = 0, with its contents stenciled on.
+// The load itself, standing on y = 0, with its letter stenciled on.
 function crateBox(ctx, kind) {
+  if (sheets.loads) return cut(ctx, "loads", LOAD, LOAD.order.indexOf(kind));
   ctx.fillStyle = "#a9773e";
   ctx.fillRect(-10, -18, 20, 18);
-  ctx.strokeStyle = "#6a4a26";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(-10, -18, 20, 18);
   ctx.fillStyle = "#fff3d0";
   ctx.font = "700 12px 'DM Sans', sans-serif";
   ctx.textAlign = "center";
@@ -1684,57 +1720,60 @@ function crateBox(ctx, kind) {
 // to one side. Then the crew haul it in and it fades away.
 function drawLanding(ctx, e) {
   const t = e.t,
-    fade = t < e.life - 0.45 ? 1 : Math.max(0, (e.life - t) / 0.45),
-    canopy = e.crate === "laser" ? ["#d0564a", "#9e3a32"] : ["#7fae6a", "#5c8a4c"];
+    fade = t < e.life - 0.45 ? 1 : Math.max(0, (e.life - t) / 0.45);
   // Dust kicked up by the impact, spreading sideways and settling.
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     const side = i % 2 ? 1 : -1,
-      spread = (1 - Math.exp(-t * 5)) * (14 + i * 5),
-      r = 5 + t * 9 + i,
-      a = 0.42 * Math.max(0, 1 - t / 1.1);
+      spread = (1 - Math.exp(-t * 5)) * (12 + i * 4.5),
+      r = 8 + t * 12 + i,
+      a = 0.5 * Math.max(0, 1 - t / 1.2);
     if (a <= 0) continue;
-    ctx.globalAlpha = a;
-    ctx.fillStyle = "#8f7d62";
-    ctx.beginPath();
-    ctx.ellipse(e.x + side * spread, e.y - 3 - t * 4, r, r * 0.42, 0, 0, TAU);
-    ctx.fill();
+    ctx.save();
+    ctx.translate(e.x + side * spread, e.y - 3 - t * 5);
+    ctx.scale(1, 0.45);
+    const puff = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    puff.addColorStop(0, `rgba(158,139,110,${a})`);
+    puff.addColorStop(1, "rgba(158,139,110,0)");
+    ctx.fillStyle = puff;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
   }
   ctx.globalAlpha = fade;
-  // The canopy deflates: it sinks, leans over and settles flat on the
-  // surface beside the crate.
+  // The canopy deflates: it sinks, leans over and crumples into a heap on
+  // the surface beside the load.
   const p = Math.min(1, t / 0.75),
     ease = p * p * (3 - 2 * p),
-    cx = e.x + e.dir * 30 * ease,
-    cy = e.y - 38 + 36 * ease,
-    w = 18 + 4 * ease,
-    h = 16 * (1 - ease) + 2.5,
-    tilt = e.dir * 0.35 * Math.sin(Math.PI * ease);
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(tilt);
-  ctx.fillStyle = canopy[0];
+    cx = e.x + e.dir * 31 * ease,
+    cy = e.y - 38 + 38 * ease,
+    tilt = e.dir * 0.35 * Math.sin(Math.PI * ease),
+    heap = Math.max(0, Math.min(1, (ease - 0.6) / 0.3));
+  // Slack rigging sagging back to the load.
+  ctx.strokeStyle = RIGGING;
+  ctx.lineWidth = 0.7;
   ctx.beginPath();
-  ctx.moveTo(-w, 0);
-  ctx.quadraticCurveTo(-w * 0.5, -h * 1.3, 0, -h);
-  ctx.quadraticCurveTo(w * 0.5, -h * 1.3, w, 0);
-  // A wrinkled hem as the cloth folds.
-  for (let i = 4; i >= 0; i--) ctx.lineTo(-w + (i / 4) * 2 * w, (i % 2 ? 3 : 0) * ease);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = canopy[1];
-  ctx.fillRect(-4, -h, 8, h);
-  ctx.restore();
-  // Rigging lines from the canopy's hem back to the crate.
-  ctx.strokeStyle = "rgba(230,230,210,0.6)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (const s of [-1, 1]) {
-    ctx.moveTo(cx + Math.cos(tilt) * w * s, cy + Math.sin(tilt) * w * s);
-    ctx.lineTo(e.x + s * 6, e.y - 17);
+  for (const s of [-1, -0.4, 0.4, 1]) {
+    const x = cx + Math.cos(tilt) * 17 * s,
+      y = cy + Math.sin(tilt) * 17 * s - 2 * ease,
+      tx = e.x + Math.sign(s) * 8;
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo((x + tx) / 2, (y + e.y - 16) / 2 + 7 * ease, tx, e.y - 16);
   }
   ctx.stroke();
-  // The crate itself, squashing for an instant on impact.
-  const squash = t < 0.14 ? 1 - 0.16 * Math.sin((t / 0.14) * Math.PI) : 1;
+  for (const [fallen, alpha, sy] of [
+    [false, 1 - heap, 1 - 0.72 * ease],
+    [true, heap, 1],
+  ]) {
+    if (alpha <= 0) continue;
+    ctx.save();
+    ctx.globalAlpha = fade * alpha;
+    ctx.translate(cx, cy + (fallen ? 1 : 0));
+    ctx.rotate(tilt);
+    ctx.scale(1, sy);
+    cargoChute(ctx, e.crate, fallen);
+    ctx.restore();
+  }
+  // The load, squashing for an instant on impact.
+  const squash = t < 0.14 ? 1 - 0.1 * Math.sin((t / 0.14) * Math.PI) : 1;
   ctx.save();
   ctx.translate(e.x, e.y);
   ctx.scale(1 + (1 - squash) * 0.6, squash);

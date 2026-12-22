@@ -17,8 +17,8 @@ const { createCanvas, loadImage } = require(process.argv[2] || "@napi-rs/canvas"
 globalThis.OffscreenCanvas = function (w, h) {
   return createCanvas(w, h);
 };
-const { render, loadAircraft } = await import("../dist/last-battery/art.mjs");
-await loadAircraft((url) => loadImage(fileURLToPath(url)));
+const { render, loadSprites } = await import("../dist/last-battery/art.mjs");
+await loadSprites((url) => loadImage(fileURLToPath(url)));
 const out = process.argv[3] || "preview-frames";
 const FPS = 16,
   SECONDS = 7,
