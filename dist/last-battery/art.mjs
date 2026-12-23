@@ -760,6 +760,7 @@ const SHEETS = {
   bomber: "aircraft/bomber.png",
   loads: "cargo/loads.png",
   chutes: "cargo/chutes.png",
+  soldier: "soldier.png",
 };
 // `load` turns a sheet's URL into an image: the browser's by default.
 export function loadSprites(
@@ -934,327 +935,67 @@ function drawWreck(ctx, g, w) {
   }
 }
 
-function canopy(ctx, torn, time) {
-  const gores = 6,
-    r = 19;
-  for (let i = 0; i < gores; i++) {
-    if (torn && (i === 2 || i === 3)) continue;
-    const a0 = Math.PI + (i / gores) * Math.PI,
-      a1 = Math.PI + ((i + 1) / gores) * Math.PI;
-    ctx.fillStyle = i % 2 ? "#e9dcc0" : "#d4743d";
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, r, a0, a1);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.fillStyle = "rgba(60,30,20,0.25)";
-  ctx.beginPath();
-  ctx.ellipse(0, 0, r, 4, 0, 0, Math.PI);
-  ctx.fill();
-  if (torn) {
-    ctx.strokeStyle = "#e9dcc0";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-2, -10);
-    ctx.lineTo(4 + Math.sin(time * 30) * 6, -24);
-    ctx.stroke();
-  }
-}
-
-// Soldiers are drawn from a small skeleton: hips, knees, shoulders and elbows,
-// posed per state, with tapered limbs, boots, webbing, pack and helmet.
-// Angles: 0 points straight down, π straight up, positive leans forward (+x).
-const KIT = {
-  near: "#56633b",
-  far: "#3b4628",
-  torso: "#4f5c35",
-  skin: "#c8976f",
-  skinShade: "#9c6f4f",
-  helmet: "#38412a",
-  helmetLit: "#5d6a44",
-  boot: "#1d1b17",
-  web: "#2a2f1e",
-  pack: "#4b4731",
-  reserve: "#5f6b41",
-  steel: "#1e1f1c",
-  wood: "#5c3f26",
+// The soldier is a sheet of poses rendered from the 3D model in
+// scripts/last-battery-aircraft/soldiers.mjs, facing right with his hips near
+// the origin and his boots 11 below it. `poses` gives each pose's first frame
+// and how many it has; `muzzle` is where his rifle ends when he lies prone.
+const SOLDIER = {
+  w: 192,
+  h: 176,
+  x: -21,
+  y: -28,
+  scale: 1 / 4,
+  columns: 8,
+  poses: { walk: [0, 12], fall: [12, 8], hang: [20, 8], cut: [28, 6], throw: [34, 6], prone: [40, 1] },
+  muzzle: [22.8, 10.2],
 };
-
-function along(x, y, a, l) {
-  return [x + Math.sin(a) * l, y + Math.cos(a) * l];
-}
-
-function stroke(ctx, x0, y0, x1, y1, width, color) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  ctx.moveTo(x0, y0);
-  ctx.lineTo(x1, y1);
-  ctx.stroke();
-}
-
-function leg(ctx, hx, hy, thigh, shin, color) {
-  const [kx, ky] = along(hx, hy, thigh, 5.6),
-    [fx, fy] = along(kx, ky, shin, 5.4);
-  stroke(ctx, hx, hy, kx, ky, 3.4, color);
-  stroke(ctx, kx, ky, fx, fy, 2.7, color);
-  // Boot: a short wedge pointing forward from the ankle.
-  const toe = shin + Math.PI / 2;
-  ctx.fillStyle = KIT.boot;
-  ctx.beginPath();
-  ctx.ellipse(fx + Math.sin(toe) * 1.2, fy + Math.cos(toe) * 1.2 - 0.2, 2.3, 1.3, -(toe - Math.PI / 2) + Math.PI / 2 - Math.PI / 2, 0, TAU);
-  ctx.fill();
-}
-
-function arm(ctx, sx, sy, upper, fore, color) {
-  const [ex, ey] = along(sx, sy, upper, 4.4),
-    [hx, hy] = along(ex, ey, fore, 4.1);
-  stroke(ctx, sx, sy, ex, ey, 2.8, color);
-  stroke(ctx, ex, ey, hx, hy, 2.3, color);
-  ctx.fillStyle = KIT.skin;
-  ctx.beginPath();
-  ctx.arc(hx, hy, 1.15, 0, TAU);
-  ctx.fill();
-  return [hx, hy];
-}
-
-function rifle(ctx, x, y, angle, back = 5, front = 9) {
-  const dx = Math.cos(angle),
-    dy = Math.sin(angle);
-  stroke(ctx, x - dx * back, y - dy * back, x - dx * (back - 3.5), y - dy * (back - 3.5), 2.2, KIT.wood);
-  stroke(ctx, x - dx * (back - 3.5), y - dy * (back - 3.5), x + dx * front, y + dy * front, 1.3, KIT.steel);
-  stroke(ctx, x + dx * 1, y + dy * 1, x + dx * 1 + dy * -1.8, y + dy * 1 - dx * -1.8, 1.1, KIT.steel);
-}
-
-function pose(kind, time) {
-  if (kind === "hang")
-    return {
-      hip: [0, 0],
-      lean: -0.04,
-      legs: [
-        [0.22, 0.06],
-        [0.1, -0.08],
-      ],
-      arms: [
-        [-2.95, -3.1],
-        [2.8, 3.08],
-      ],
-      gear: "jump",
-    };
-  if (kind === "fall") {
-    const f = Math.sin(time * 11);
-    return {
-      hip: [0, 0],
-      lean: 0.12,
-      legs: [
-        [-0.35 + f * 0.2, -1.0],
-        [0.55 - f * 0.25, -0.2],
-      ],
-      arms: [
-        [-2.1 - f * 0.3, -2.6],
-        [2.2 + f * 0.35, 2.7],
-      ],
-      gear: "jump",
-    };
-  }
-  if (kind === "prone")
-    // Lying flat behind the rifle, propped on the elbows, legs out behind.
-    return {
-      hip: [0, 8.6],
-      lean: 1.47,
-      legs: [
-        [-1.52, -1.6],
-        [-1.38, -1.72],
-      ],
-      arms: [
-        [0.5, 1.5],
-        [0.25, 1.52],
-      ],
-      gear: "aim",
-    };
-  if (kind === "cut") {
-    // Kneeling at the wire, reaching forward with the cutters, working them.
-    const snip = Math.sin(time * 9) * 0.18;
-    return {
-      hip: [0, 5.2],
-      lean: 0.55,
-      legs: [
-        [0.25, -1.45],
-        [1.5, 0.05],
-      ],
-      arms: [
-        [1.35 + snip, 1.75 - snip],
-        [1.2 - snip, 1.6 + snip],
-      ],
-      gear: "sling",
-    };
-  }
-  if (kind === "throw") {
-    // Up on one knee, then standing: the throwing arm cocked back with the
-    // grenade (wind = 0..1), the other arm pointing at the bunker.
-    const w = Math.min(1, time);
-    return {
-      hip: [0, 1.5 - 1.5 * w],
-      lean: -0.12 * w,
-      legs: [
-        [-0.35, -0.2],
-        [0.45, 0.2 - 0.5 * (1 - w)],
-      ],
-      arms: [
-        [1.95, 1.75],
-        [Math.PI + 0.35 + 0.45 * w, Math.PI + 0.1 + 0.6 * w],
-      ],
-      gear: "sling",
-      grenade: true,
-    };
-  }
-  // Walking at the ready: a gait cycle with the rifle carried across the chest.
-  const p = time * 8,
-    step = (q) => {
-      const thigh = 0.42 * Math.sin(q),
-        swing = Math.cos(q) > 0 ? 0.75 * Math.cos(q) : 0.08;
-      return [thigh, thigh - swing];
-    };
-  return {
-    hip: [0, -0.4 * Math.abs(Math.cos(p))],
-    lean: 0.12,
-    legs: [step(p + Math.PI), step(p)],
-    arms: [
-      [0.85, 2.15],
-      [0.45, 2.3],
-    ],
-    gear: "carry",
-  };
-}
-
-function soldier(ctx, kind, time) {
-  const s = pose(kind, time),
-    [hx, hy] = s.hip,
-    [sx, sy] = along(hx, hy, Math.PI - s.lean, 8.6),
-    [nx, ny] = along(sx, sy, Math.PI - s.lean, 1.6),
-    [cx, cy] = along(nx, ny, Math.PI - s.lean * 0.6, 2.6);
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  // Far side: limbs in shadow.
-  leg(ctx, hx - 0.6, hy, s.legs[0][0], s.legs[0][1], KIT.far);
-  const farHand = arm(ctx, sx - 0.8, sy, s.arms[0][0], s.arms[0][1], KIT.far);
-  // Back: a slung rifle when jumping, then the pack.
-  const back = Math.PI - s.lean;
-  if (s.gear === "jump" || s.gear === "sling") rifle(ctx, sx - 3.4, sy + 4, -Math.PI / 2 - s.lean - 0.5, 6, 6);
-  const [px, py] = along(hx - 2.6, hy - 1.2, back, 4.2);
-  ctx.save();
-  ctx.translate(px, py);
-  ctx.rotate(s.lean);
-  ctx.fillStyle = KIT.pack;
-  ctx.beginPath();
-  ctx.roundRect(-2.4, -4.4, 3.6, 7.6, 1.4);
-  ctx.fill();
-  ctx.restore();
-  // Torso with a sunlit back edge, belt and harness.
-  stroke(ctx, hx, hy, sx, sy, 5.4, KIT.torso);
-  stroke(ctx, hx - 1.4, hy - 1, sx - 1.6, sy + 0.6, 1, "rgba(240,190,130,0.28)");
-  const [bx, by] = along(hx, hy, back, 1.2);
-  stroke(ctx, bx - 2.6 * Math.cos(s.lean), by - 2.6 * Math.sin(s.lean), bx + 2.6 * Math.cos(s.lean), by + 2.6 * Math.sin(s.lean), 1.3, KIT.web);
-  stroke(ctx, sx - 1.6, sy + 0.3, hx + 1.8, hy - 1.6, 0.9, KIT.web);
-  if (s.gear === "jump") {
-    // Reserve parachute on the chest.
-    const [rx, ry] = along(hx + 2.3, hy, back, 3.6);
-    ctx.fillStyle = KIT.reserve;
+// `turn` picks the frame: cycles for poses that loop, 0 to 1 for the throw.
+function soldier(ctx, kind, turn = 0) {
+  if (!sheets.soldier) {
+    // Not loaded: a plain figure, so there is still a target.
+    const low = kind === "prone";
+    ctx.fillStyle = "#707a48";
     ctx.beginPath();
-    ctx.roundRect(rx - 1, ry - 2.2, 2.6, 4.4, 1);
+    ctx.roundRect(low ? -14 : -3, low ? 6 : -10, low ? 26 : 6, low ? 5 : 21, 2);
+    ctx.arc(low ? 9 : 0, low ? 4 : -12, 3.2, 0, TAU);
     ctx.fill();
+    return;
   }
-  // Near leg, in front of the body.
-  leg(ctx, hx + 0.4, hy, s.legs[1][0], s.legs[1][1], KIT.near);
-  // Head: neck, face in profile, helmet with brim, chin strap.
-  stroke(ctx, sx, sy, nx, ny, 2, KIT.skinShade);
-  ctx.fillStyle = KIT.skin;
-  ctx.beginPath();
-  ctx.ellipse(cx + 0.3, cy + 0.3, 2.1, 2.5, s.lean * 0.6, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = KIT.skinShade;
-  ctx.beginPath();
-  ctx.ellipse(cx - 0.9, cy + 0.5, 1.1, 2, s.lean * 0.6, 0, TAU);
-  ctx.fill();
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(s.lean * 0.6);
-  ctx.fillStyle = KIT.helmet;
-  ctx.beginPath();
-  ctx.arc(0, -0.4, 3.1, Math.PI, 0);
-  ctx.lineTo(3.6, -0.1);
-  ctx.lineTo(-3.4, 0.1);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = KIT.helmetLit;
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.arc(0, -0.4, 2.5, Math.PI * 1.15, Math.PI * 1.6);
-  ctx.stroke();
-  ctx.strokeStyle = KIT.web;
-  ctx.lineWidth = 0.5;
-  ctx.beginPath();
-  ctx.moveTo(-1.4, 0);
-  ctx.lineTo(0.6, 2.6);
-  ctx.stroke();
-  ctx.fillStyle = "#1a1612";
-  ctx.fillRect(1.3, 0.6, 0.7, 0.6);
-  ctx.restore();
-  // Near arm and the rifle in the hands.
-  const nearHand = arm(ctx, sx + 0.5, sy + 0.3, s.arms[1][0], s.arms[1][1], KIT.near);
-  let muzzle = null;
-  if (s.gear === "aim") {
-    rifle(ctx, nearHand[0] - 1.5, nearHand[1] - 0.4, -0.04, 5.5, 9);
-    muzzle = [nearHand[0] + 7.5, nearHand[1] - 0.8];
-  }
-  if (s.grenade) {
-    // A stick-less pineapple grenade in the throwing hand.
-    ctx.fillStyle = "#3b4430";
-    ctx.beginPath();
-    ctx.ellipse(nearHand[0], nearHand[1] - 1.6, 1.6, 2.1, 0, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = "#8d8f84";
-    ctx.fillRect(nearHand[0] - 0.6, nearHand[1] - 4.2, 1.2, 1);
-  }
-  if (s.gear === "carry") {
-    // At the ready: muzzle forward and up, stock back by the hip.
-    rifle(ctx, (nearHand[0] + farHand[0]) / 2, (nearHand[1] + farHand[1]) / 2, -0.7, 5.5, 8);
-  }
-  ctx.restore();
-  return muzzle;
+  const S = SOLDIER,
+    [first, n] = S.poses[kind],
+    i = first + (kind === "throw" ? Math.round(Math.max(0, Math.min(1, turn)) * (n - 1)) : ((Math.floor(turn * n) % n) + n) % n);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(sheets.soldier.image, (i % S.columns) * S.w, Math.floor(i / S.columns) * S.h, S.w, S.h, S.x, S.y, S.w * S.scale, S.h * S.scale);
 }
 
 function drawTrooper(ctx, g, t) {
   ctx.save();
   if (t.state === "chute" || t.state === "plummet") {
     const torn = t.state === "plummet",
-      sway = torn ? Math.sin(g.time * 18 + t.id) * 0.3 : Math.sin(t.phase * 1.3) * 0.12;
+      sway = torn ? Math.sin(g.time * 18 + t.id) * 0.3 : Math.sin(t.phase * 1.3) * 0.12,
+      breath = torn ? 1 : 1 + 0.025 * Math.sin(t.phase * 4.7);
     ctx.translate(t.x, t.y);
     ctx.rotate(sway);
     ctx.scale(1.2, 1.2);
-    ctx.strokeStyle = "rgba(236,226,206,0.75)";
-    ctx.lineWidth = 1;
-    if (!torn) {
+    // Lines gather from the hem to the risers in his hands.
+    const lines = (list, width) => {
+      ctx.lineWidth = width;
       ctx.beginPath();
-      for (const x of [-18, -8, 8, 18]) {
-        ctx.moveTo(x, -33);
-        ctx.lineTo(x < 0 ? -1.6 : 1.4, -16.5);
+      for (const x of list) {
+        ctx.moveTo(x * breath, torn ? -30 : -31.8);
+        ctx.lineTo(x < 0 ? -2.1 : 2.1, torn ? -16.8 : -14.8);
       }
       ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(1.4, -16);
-      ctx.lineTo(Math.sin(g.time * 25) * 4, -28);
-      ctx.stroke();
-    }
+    };
+    ctx.strokeStyle = RIGGING;
+    lines(torn ? [-7, 4] : [-14.5, -6, 6, 14.5], 0.5);
     ctx.save();
-    ctx.translate(0, -33 + (torn ? -4 : 0));
-    if (torn) ctx.scale(0.55, 0.8);
-    canopy(ctx, torn, g.time);
+    ctx.translate(0, torn ? -30 : -33);
+    ctx.scale(breath, 2 - breath);
+    troopChute(ctx, torn, g.time + t.id * 0.37);
     ctx.restore();
-    soldier(ctx, torn ? "fall" : "hang", g.time);
+    lines(torn ? [-9, 9] : [-18.4, 18.4], 0.75);
+    soldier(ctx, torn ? "fall" : "hang", torn ? (g.time * 11) / TAU + t.id * 0.3 : t.phase * 0.3 + t.id * 0.4);
     ctx.restore();
     return;
   }
@@ -1269,21 +1010,21 @@ function drawTrooper(ctx, g, t) {
   ctx.scale(1.2, 1.2);
   if (t.state === "freefall") {
     ctx.rotate(Math.sin(t.phase * 6) * 0.3);
-    soldier(ctx, "fall", g.time);
+    soldier(ctx, "fall", (g.time * 11) / TAU + t.id * 0.3);
   } else {
     if (t.side === "right") ctx.scale(-1, 1);
-    if (t.state === "cutting") soldier(ctx, "cut", t.cut ?? 0);
-    else if (t.state !== "wall") soldier(ctx, "walk", t.walk);
+    if (t.state === "cutting") soldier(ctx, "cut", ((t.cut ?? 0) * 9) / TAU);
+    else if (t.state !== "wall") soldier(ctx, "walk", (t.walk * 8) / TAU);
     else if (t.throwing || t.threw > 0) {
       // Winding up for the throw, then following through for a moment.
       const b = g.breach,
         wind = t.throwing && b ? (BREACH_TIME - b.time) / (BREACH_TIME - GRENADE_FLIGHT) : 1;
       soldier(ctx, "throw", t.throwing ? wind : 0.25);
     } else {
-      const muzzle = soldier(ctx, "prone", 0);
-      if (t.flash > 0 && muzzle) {
+      soldier(ctx, "prone");
+      if (t.flash > 0) {
         // Muzzle flash toward the bunker.
-        const [mx, my] = muzzle;
+        const [mx, my] = SOLDIER.muzzle;
         ctx.fillStyle = "rgba(255,236,170,0.95)";
         ctx.beginPath();
         ctx.moveTo(mx, my - 1.4);
@@ -1656,6 +1397,14 @@ const LOAD = { w: 160, h: 144, x: -80 / 6, y: -132 / 6, scale: 1 / 6, order: ["r
 function cut(ctx, name, F, i) {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(sheets[name].image, 0, i * F.h, F.w, F.h, F.x, F.y, F.w * F.scale, F.h * F.scale);
+}
+// The soldiers' orange canopy, whole or streaming in tatters.
+function troopChute(ctx, torn, time) {
+  if (sheets.chutes) return cut(ctx, "chutes", CHUTE, torn ? 5 + (Math.floor(time * 14) & 3) : 4);
+  ctx.fillStyle = "#c8683a";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, torn ? 8 : 19, 17, 0, Math.PI, 0);
+  ctx.fill();
 }
 // The rare laser crate comes down under a red and white canopy.
 function cargoChute(ctx, kind, fallen = false) {

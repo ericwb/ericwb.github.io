@@ -275,7 +275,7 @@ function wire() {
 export const LOADS = { repair: armor, flak, cool: coolant, laser, wire };
 
 // Parachutes. Colors alternate by gore.
-const CLOTH = { green: ["#7f9862", "#617b47"], red: ["#cf4a3b", "#e8dccb"] };
+const CLOTH = { green: ["#7f9862", "#617b47"], red: ["#cf4a3b", "#e8dccb"], orange: ["#c8683a", "#e6d9bd"] };
 export const GORES = 14;
 // Open: a ribbed dome, each gore bellying out between its lines and curving up at the hem.
 export function openChute(color) {
@@ -333,5 +333,39 @@ export function fallenChute(color) {
     },
     false,
   );
+  return m;
+}
+// Shot through: the canopy has lost its air. Its gores stream up from the lines in
+// ragged strips, some of them gone; `flutter` (0..1) moves the cloth.
+export function tornChute(color, flutter) {
+  const cloth = CLOTH[color].map(lin),
+    m = new Model();
+  for (let g = 0; g < GORES; g++) {
+    if (g % 5 === 3) continue;
+    const mid = ((g + 0.5) / GORES) * 2 * Math.PI,
+      length = 34 + 30 * hash(g, 11),
+      T = 16,
+      N = 8;
+    m.grid(
+      Array.from({ length: T }, (_, i) =>
+        Array.from({ length: N }, (_, j) => {
+          const t = i / (T - 1),
+            u = j / (N - 1) - 0.5,
+            wave = Math.sin(t * 6 + g * 2.1 + flutter * 2 * Math.PI) * 7 * t,
+            wide = ((1 - 0.55 * t) * (2 * Math.PI)) / GORES,
+            r = 30 * (1 - 0.35 * t) + wave,
+            a = mid + u * wide,
+            // The loose end is torn to an uneven edge.
+            tear = t > 0.8 ? (t - 0.8) * 40 * (hash(g * 9 + j, 5) - 0.6) : 0;
+          return [r * Math.cos(a) + 5 * t * Math.sin(flutter * 2 * Math.PI + g), t * length + tear, r * Math.sin(a)];
+        }),
+      ),
+      (p) => {
+        const c = scale(cloth[g % 2], 0.65 + 0.5 * noise(p[0] * 0.12, p[1] * 0.12, g));
+        return { c, refl: 0.02, gloss: 0.1, bump: 0.12, glow: scale(c, 0.18) };
+      },
+      false,
+    );
+  }
   return m;
 }

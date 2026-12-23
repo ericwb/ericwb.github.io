@@ -984,7 +984,7 @@ for (const kind of ["plane", "supply", "bomber"]) {
 {
   const { loadSprites } = await import("../dist/last-battery/art.mjs"),
     { readFile } = await import("node:fs/promises"),
-    sizes = { heli: [540, 248 * 8], plane: [540, 248 * 8], supply: [540, 248 * 8], bomber: [540, 248 * 2], loads: [160, 144 * 5], chutes: [280, 160 * 4] },
+    sizes = { heli: [540, 248 * 8], plane: [540, 248 * 8], supply: [540, 248 * 8], bomber: [540, 248 * 2], loads: [160, 144 * 5], chutes: [280, 160 * 9], soldier: [192 * 8, 176 * 6] },
     seen = [];
   await loadSprites(async (url) => {
     const png = await readFile(url),
