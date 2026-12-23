@@ -501,7 +501,13 @@ export function destroyAircraft(g, a, by = "shell") {
     // A fixed-wing aircraft keeps its momentum and dives in burning, nose
     // down along its path. It never tumbles end over end.
     g.wrecks.push({ kind: a.kind, airframe: true, broken: false, t: 0, breakAt: between(g, 0.45, 0.85), x: a.x, y: a.y, vx: a.vx, vy: 0, rot: 0, dir: Math.sign(a.vx) });
-  } else g.wrecks.push({ kind: a.kind, x: a.x, y: a.y, vx: a.vx * 0.45, vy: -30, rot: 0, vr: (a.vx > 0 ? 1 : -1) * (1.2 + g.random() * 1.6), dir: Math.sign(a.vx) });
+  } else {
+    // A helicopter stays upright. Most lose the tail rotor and spin about the
+    // mast; the rest only lose power and sink with the rotor windmilling.
+    const r = g.random(),
+      spins = r < 0.7;
+    g.wrecks.push({ kind: a.kind, x: a.x, y: a.y, vx: a.vx * 0.8, vy: 0, rot: 0, t: 0, turn: 0, spin: 0, spinTo: spins ? 4 + r * 3 : 0, sink: spins ? 185 : 135, dir: Math.sign(a.vx) });
+  }
 }
 
 export function shootBomb(g, b) {
@@ -738,6 +744,8 @@ function stepAircraft(g, dt) {
     }
     if (a.bombAt !== null && passed(a.bombAt)) {
       a.bombAt = null;
+      // The doors stay open a moment behind it.
+      a.bayShuts = g.time + 0.8;
       g.bombs.push({ x: a.x, y: a.y + a.h, vx: a.vx, vy: 0 });
       g.events.push("bombAway");
     }
@@ -1037,15 +1045,28 @@ function stepFalling(g, dt) {
       if (g.random() < dt * 45) g.effects.push({ kind: "fire", x: w.x + (g.random() - 0.5) * 16, y: w.y + (g.random() - 0.5) * 10, r: 5 + g.random() * 5, t: 0, life: 0.35 });
       if (g.random() < dt * 30) g.effects.push({ kind: "smoke", x: w.x, y: w.y, r: 9 + g.random() * 7, t: 0, life: 1.4 });
     } else {
-      w.vy += 360 * dt;
-      w.rot += w.vr * dt;
-      if (g.random() < dt * 16) g.effects.push({ kind: "smoke", x: w.x, y: w.y, r: 7 + g.random() * 6, t: 0, life: 0.9 });
+      // The rotor still holds some air, so it settles at a steady rate, the
+      // spin winding up as it goes and rocking it a little from side to side.
+      w.t += dt;
+      w.vy += (w.sink - w.vy) * Math.min(1, dt * 0.9);
+      w.vx *= Math.exp(-(w.spinTo ? 0.7 : 0.25) * dt);
+      w.spin += (w.spinTo - w.spin) * Math.min(1, dt * 1.6);
+      w.turn += w.spin * dt;
+      w.rot = w.spinTo ? 0.1 * Math.min(1, w.t) * Math.sin(w.turn) : -w.dir * 0.07 * Math.min(1, w.t * 1.5) + 0.03 * Math.sin(w.t * 3.1);
+      if (g.random() < dt * 26) g.effects.push({ kind: "smoke", x: w.x, y: w.y - 10, r: 6 + g.random() * 6, t: 0, life: 1.3 });
     }
     w.x += w.vx * dt;
     w.y += w.vy * dt;
-    const onRoof = Math.abs(w.x - PIVOT.x) < 66;
+    let onRoof = Math.abs(w.x - PIVOT.x) < 66;
+    if (onRoof && w.y > ROOF + 10) {
+      // It flew into the bunker's side: it bursts there and drops to the foot
+      // of the wall.
+      onRoof = false;
+      w.x = PIVOT.x + (w.x < PIVOT.x ? -72 : 72);
+      w.wall = true;
+    }
     const floor = groundAt(w.x);
-    if (w.y >= (onRoof ? ROOF - 4 : floor - 6) || w.x < -80 - g.pad || w.x > W + 80 + g.pad) {
+    if (w.wall || w.y >= (onRoof ? ROOF - 4 : floor - 6) || w.x < -80 - g.pad || w.x > W + 80 + g.pad) {
       w.dead = true;
       if (w.x > -40 && w.x < W + 40) {
         effect(g, "boom", w.x, Math.min(w.y, floor - 8), w.airframe ? 72 : 48, w.airframe ? 0.95 : 0.7);
@@ -1053,7 +1074,10 @@ function stepFalling(g, dt) {
         if (w.airframe) {
           burst(g, w.x, Math.min(w.y, floor - 8), 20, ["#ffcf6b", "#f17a32", "#3f473a", "#2a2a27"], 260);
           // Wreckage keeps burning where it hits.
-          g.effects.push({ kind: "burn", x: w.x, y: onRoof ? ROOF : floor, r: 34, t: 0, life: 3.2 });
+          g.effects.push({ kind: "burn", x: w.x, y: onRoof ? ROOF : floor, roof: onRoof, r: 34, t: 0, life: 4.2 });
+        } else {
+          burst(g, w.x, Math.min(w.y, floor - 8), 12, ["#ffcf6b", "#f17a32", "#4c5634", "#2a2a27"], 210);
+          g.effects.push({ kind: "burn", x: w.x, y: onRoof ? ROOF : floor, roof: onRoof, r: 24, t: 0, life: 3.4 });
         }
         if (!onRoof) {
           const n = blast(g, w.x, floor, w.airframe ? 56 : 44, { air: false, points: POINTS.crush });

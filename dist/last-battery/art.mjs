@@ -1,6 +1,6 @@
 // Last Battery: Canvas artwork. Everything is drawn from the model each frame;
 // only the dusk landscape is cached. Alpha is always restored with save/restore.
-import { W, H, GROUND, TOP, ROOF, PIVOT, WALL, groundAt, BARREL, BARREL_SPREAD, BREACH_TIME, GRENADE_FLIGHT, WIRE_AT, WIRE_REACH, CUT_TIME, MEDALS, MEDAL_SHOW, SKY, SPRITE_SCALE, skyAt, laserBeam, muzzle, pressure } from "./model.mjs";
+import { W, H, GROUND, TOP, ROOF, PIVOT, WALL, GRAVITY, groundAt, BARREL, BARREL_SPREAD, BREACH_TIME, GRENADE_FLIGHT, WIRE_AT, WIRE_REACH, CUT_TIME, MEDALS, MEDAL_SHOW, SKY, SPRITE_SCALE, skyAt, laserBeam, muzzle, pressure } from "./model.mjs";
 
 const TAU = Math.PI * 2;
 let backdrop = null;
@@ -24,6 +24,93 @@ function layer(w, h) {
 function hash(n) {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
+}
+
+// Smoke and dust. Each puff is a ragged cloud built from noise, lit from the
+// upper left and dark beneath; a few of them, turned and overlapped, make a
+// plume that never shows an outline. They are made once, on first use.
+const PUFF = 96,
+  PUFFS = 5,
+  TONES = {
+    oil: [[20, 18, 17], [104, 97, 91]],
+    haze: [[44, 42, 41], [148, 142, 135]],
+    dust: [[112, 97, 74], [196, 178, 146]],
+    fire: [[186, 58, 12], [255, 226, 134]],
+  },
+  puffs = {};
+function cloudNoise(x, y) {
+  let sum = 0,
+    amp = 0.5;
+  for (let o = 0; o < 4; o++) {
+    const X = Math.floor(x),
+      Y = Math.floor(y),
+      u = smoothK(x - X),
+      v = smoothK(y - Y),
+      at = (i, j) => hash((X + i) * 1.37 + (Y + j) * 57.31 + o * 9.1);
+    sum += amp * ((at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v);
+    x = x * 2 + 5.2;
+    y = y * 2 + 1.3;
+    amp /= 2;
+  }
+  return sum;
+}
+function makePuff(tone, variant) {
+  const c = layer(PUFF, PUFF);
+  if (!c) return false;
+  const x = c.getContext("2d"),
+    image = x.createImageData(PUFF, PUFF),
+    [dark, light] = TONES[tone],
+    thick = (px, py) => {
+      const dx = (px / PUFF - 0.5) * 2,
+        dy = (py / PUFF - 0.5) * 2,
+        n = cloudNoise(px / 17 + variant * 31, py / 17 + variant * 17);
+      return Math.max(0, Math.min(1, (1.02 - Math.hypot(dx, dy)) * 1.25 + (n - 0.5) * 1.5 - 0.12)) * smoothK(Math.max(0, Math.min(1, (1 - Math.hypot(dx, dy)) * 4)));
+    };
+  for (let py = 0; py < PUFF; py++)
+    for (let px = 0; px < PUFF; px++) {
+      const d = thick(px, py),
+        // Thinner toward the light means this side faces it.
+        lit = Math.max(0, Math.min(1, 0.42 + (d - thick(px - 5, py - 7)) * 1.5 + (0.5 - py / PUFF) * 0.35)),
+        i = (py * PUFF + px) * 4;
+      for (let q = 0; q < 3; q++) image.data[i + q] = dark[q] + (light[q] - dark[q]) * lit;
+      image.data[i + 3] = 255 * smoothK(d) * 0.9;
+    }
+  x.putImageData(image, 0, 0);
+  return c;
+}
+// One puff of radius r; `n` picks its shape and angle.
+function smokePuff(ctx, x, y, r, alpha, n, tone = "oil", spin = 0) {
+  if (alpha <= 0.01) return;
+  const variant = Math.floor(hash(n * 3.7) * PUFFS),
+    key = tone + variant,
+    image = (puffs[key] ??= makePuff(tone, variant));
+  if (!image) return;
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, alpha);
+  ctx.translate(x, y);
+  // Turned only part of the way, so the lit side stays uppermost.
+  ctx.rotate((hash(n * 9.3) - 0.5) * 1.5 + spin);
+  if (hash(n * 5.9) < 0.5) ctx.scale(1, 0.86);
+  ctx.drawImage(image, -r, -r, r * 2, r * 2);
+  ctx.restore();
+}
+// A plume from a steady fire: thick and dark at the root, billowing wider as
+// it climbs, meandering, and carried off downwind as it thins.
+function plume(ctx, x, y, time, { height = 110, width = 20, drift = 34, count = 18, strength = 0.8, speed = 0.26, tone = "oil", seed = 0 } = {}) {
+  const order = [];
+  for (let i = 0; i < count; i++) {
+    const run = time * speed + i / count;
+    order.push([run % 1, i + Math.floor(run) * count + seed * 71]);
+  }
+  // The oldest go behind, so new smoke rolls out in front.
+  order.sort((a, b) => b[0] - a[0]);
+  for (const [k, n] of order) {
+    const rise = 1 - (1 - k) ** 1.35,
+      sway = Math.sin(time * 0.9 - k * 5 + seed) * 7 * k + (hash(n * 2.1) - 0.5) * width * 0.7 * k,
+      r = width * (0.32 + 1.05 * k ** 0.8) * (0.85 + 0.3 * hash(n * 7.7)),
+      alpha = strength * Math.min(1, k * 9) * (1 - k) ** 1.15;
+    smokePuff(ctx, x + sway + drift * k ** 1.6, y - rise * height, r, alpha, n, tone, k * (hash(n) - 0.5) * 1.6);
+  }
 }
 
 function ridge(ctx, base, amp, seed, color, step = 24) {
@@ -513,18 +600,12 @@ function casemate(ctx, damage, time) {
   ctx.fillRect(L + 9, top - 2, R - L - 18, 2);
   ctx.fillStyle = "rgba(20,20,18,0.35)";
   ctx.fillRect(L + 6, top + 6, R - L - 12, 2);
-  // Smoke curls up from a badly damaged pit.
-  if (damage >= 2)
-    for (let i = 0; i < 4; i++) {
-      const k = (time * 0.35 + i / 4) % 1;
-      ctx.save();
-      ctx.globalAlpha = 0.35 * (1 - k);
-      ctx.fillStyle = "#2c2a28";
-      ctx.beginPath();
-      ctx.arc(PIVOT.x - 24 + Math.sin(k * 5 + i) * 6 + k * 18, top - 6 - k * 70, 5 + k * 14, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-    }
+  // Smoke pours from a badly damaged pit, thicker with every plate lost.
+  if (damage >= 2) {
+    const worse = Math.min(2, damage - 2);
+    plume(ctx, PIVOT.x - 26, top - 2, time, { height: 118 + 26 * worse, width: 17 + 5 * worse, count: 18 + 3 * worse, strength: 0.66 + 0.12 * worse });
+    if (worse) plume(ctx, PIVOT.x + 30, top - 1, time + 5, { height: 80 + 20 * worse, width: 12 + 3 * worse, count: 14, strength: 0.55, tone: "haze", seed: 2 });
+  }
 }
 
 // The roof: a ring of sandbags round the gun, a radio mast, ammo boxes and netting.
@@ -747,7 +828,8 @@ function drawBattery(ctx, g) {
 // The aircraft are sprites, rendered from 3D models by
 // scripts/last-battery-aircraft/bake.mjs. Each sheet is a column of frames: the
 // airframe, then for the propeller types six frames of spinning blades and one
-// of stopped blades. The bomber has a second airframe with its bomb bay open.
+// of stopped blades. The bomber has two more airframes with its bomb bay open,
+// one with the bomb in it and one empty.
 const FRAME = { w: 540, h: 248, x: -90, y: -139 / 3, scale: 1 / 3 },
   SPIN = 6,
   // Blade frames a second.
@@ -755,12 +837,17 @@ const FRAME = { w: 540, h: 248, x: -90, y: -139 / 3, scale: 1 / 3 },
   sheets = {};
 const SHEETS = {
   heli: "aircraft/heli.png",
+  turning: "aircraft/heli-spin.webp",
+  rotor: "aircraft/heli-rotor.png",
   plane: "aircraft/plane.png",
   supply: "aircraft/supply.png",
   bomber: "aircraft/bomber.png",
+  bomb: "aircraft/bomb.webp",
   loads: "cargo/loads.png",
   chutes: "cargo/chutes.png",
   soldier: "soldier.png",
+  bed: "fire/bed.webp",
+  torch: "fire/torch.webp",
 };
 // `load` turns a sheet's URL into an image: the browser's by default.
 export function loadSprites(
@@ -798,7 +885,7 @@ function tinted(sheet, color) {
 }
 // Draws one aircraft facing right, centered on the origin. `spin` is the time
 // that turns the blades, or null when they have stopped.
-function airframe(ctx, kind, { spin = null, tint = null, bay = false } = {}) {
+function airframe(ctx, kind, { spin = null, tint = null, bay = 0 } = {}) {
   const sheet = sheets[kind];
   if (!sheet) {
     // Not loaded yet (or missing): a plain shape, so there is still a target.
@@ -813,7 +900,7 @@ function airframe(ctx, kind, { spin = null, tint = null, bay = false } = {}) {
   const image = tint ? tinted(sheet, tint) : sheet.image,
     draw = (i) => ctx.drawImage(image, 0, i * FRAME.h, FRAME.w, FRAME.h, FRAME.x, FRAME.y, FRAME.w * FRAME.scale, FRAME.h * FRAME.scale);
   ctx.imageSmoothingQuality = "high";
-  draw(bay ? 1 : 0);
+  draw(Number(bay));
   if (kind !== "bomber") draw(spin === null ? 1 + SPIN : 1 + (Math.floor(spin * SPIN_RATE[kind]) % SPIN));
 }
 
@@ -830,21 +917,15 @@ const beaconOn = (g, a) => Math.sin(g.time * 7 + a.id * 1.7) > 0.55;
 // A bomber hit once: its near engine burns and trails smoke.
 function engineFire(ctx, time) {
   ctx.save();
-  // Soft puffs stream back from the engine, thickening and drifting up.
-  for (let i = 0; i < 14; i++) {
-    const k = (time * 1.1 + i / 14) % 1,
-      x = -14 - k * 78,
-      y = -4 - k * 13 + Math.sin(k * 9 + i) * 2,
-      r = 4 + k * 12,
-      puff = ctx.createRadialGradient(x, y, 0, x, y, r);
-    puff.addColorStop(0, `rgba(34,31,29,${0.7 * (1 - k)})`);
-    puff.addColorStop(0.5, `rgba(40,37,35,${0.45 * (1 - k)})`);
-    puff.addColorStop(1, "rgba(46,43,41,0)");
-    ctx.fillStyle = puff;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  // Smoke streams back from the engine, thickening and drifting up.
+  for (let i = 15; i >= 0; i--) {
+    const run = time * 1.1 + i / 16,
+      k = run % 1,
+      n = i + Math.floor(run) * 16;
+    smokePuff(ctx, -14 - k * 82, -4 - k * 14 + Math.sin(k * 9 + i) * 2, 5 + k * 14, 0.85 * Math.min(1, k * 8) * (1 - k), n);
   }
   ctx.restore();
-  flame(ctx, -4, -3, Math.PI, 24, 9, time);
+  flame(ctx, -4, -3, Math.PI, 34, 9, time);
 }
 
 function drawAircraft(ctx, g, a) {
@@ -857,7 +938,8 @@ function drawAircraft(ctx, g, a) {
   airframe(ctx, a.kind, {
     spin: g.time + a.id,
     tint: flash ? "rgba(255,246,222,0.72)" : null,
-    bay: a.kind === "bomber" && a.bombAt !== null && Math.abs(a.x - a.bombAt) < 170,
+    // 0 shut, 1 open with the bomb showing, 2 open and empty.
+    bay: a.kind !== "bomber" ? 0 : a.bombAt !== null ? (Math.abs(a.x - a.bombAt) < 170 ? 1 : 0) : g.time < (a.bayShuts ?? 0) ? 2 : 0,
   });
   if (!flash && beaconOn(g, a)) {
     const [x, y] = LIGHTS[a.kind].beacon;
@@ -870,35 +952,156 @@ function drawAircraft(ctx, g, a) {
   ctx.restore();
 }
 
-// A fire: several tapering tongues of flame from a base point, pointing along
-// `angle`, flickering in length and licking side to side. A white-hot root
-// shades through yellow and orange to a smoky red tip.
+// Fire is a simulated one, baked to looping frames by
+// scripts/last-battery-aircraft/fire.mjs: a wide bed, and a single flame.
+const BED = { w: 192, h: 128, columns: 8, frames: 40, bed: 150, rate: 24 },
+  TORCH = { w: 64, h: 128, columns: 16, frames: 32, bed: 24, rate: 26 };
+// One flame from a base point, streaming along `angle`. `seed` sets where in
+// the loop it starts, so it must stay the same while the flame burns.
 function flame(ctx, x, y, angle, length, width, time, seed = 0) {
+  const h = length * 1.45,
+    w = (width * 1.15 * TORCH.w) / TORCH.bed;
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 4; i++) {
-    const phase = time * (13 + i * 3.7) + seed * 0.37 + i * 1.9,
-      len = length * (0.55 + 0.18 * i) * (0.82 + 0.18 * Math.sin(phase)),
-      half = width * (0.5 - i * 0.07),
-      lick = Math.sin(phase * 0.7 + i) * width * 0.35,
-      off = (i - 1.5) * width * 0.18,
-      grad = ctx.createLinearGradient(0, 0, len, 0);
-    grad.addColorStop(0, "rgba(255,190,90,0.5)");
-    grad.addColorStop(0.25, "rgba(255,160,55,0.55)");
-    grad.addColorStop(0.6, "rgba(235,95,25,0.5)");
-    grad.addColorStop(1, "rgba(150,40,20,0)");
-    ctx.fillStyle = grad;
+  const lamp = ctx.createRadialGradient(0, 0, 0, 0, 0, width * 1.9);
+  lamp.addColorStop(0, "rgba(255,160,60,0.42)");
+  lamp.addColorStop(1, "rgba(255,110,30,0)");
+  ctx.fillStyle = lamp;
+  ctx.fillRect(-width * 2, -width * 2, width * 4, width * 4);
+  ctx.rotate(angle + Math.PI / 2);
+  if (sheets.torch) {
+    const F = TORCH,
+      i = Math.floor(Math.abs(time * F.rate + hash(seed) * F.frames)) % F.frames;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(sheets.torch.image, (i % F.columns) * F.w, Math.floor(i / F.columns) * F.h, F.w, F.h, -w / 2, width * 0.45 - h, w, h);
+  } else {
+    ctx.fillStyle = "rgba(255,150,50,0.85)";
     ctx.beginPath();
-    ctx.moveTo(0, off - half);
-    ctx.quadraticCurveTo(len * 0.45, off - half * 1.1 + lick * 0.5, len, off + lick);
-    ctx.quadraticCurveTo(len * 0.45, off + half * 1.1 + lick * 0.5, 0, off + half);
-    ctx.arc(0, off, half, Math.PI / 2, Math.PI * 1.5);
-    ctx.closePath();
+    ctx.ellipse(0, -length * 0.4, width * 0.45, length * 0.5, 0, 0, TAU);
     ctx.fill();
   }
   ctx.restore();
+}
+
+// What a burning wreck lies on at x: the hillside, or the bunker's roof with
+// the gun standing on it.
+function surfaceAt(x, roof) {
+  if (!roof) return groundAt(x);
+  const d = Math.abs(x - PIVOT.x);
+  return ROOF - (d < 30 ? 17 * Math.sqrt(1 - (d / 30) ** 2) : 0);
+}
+let fireLayer = null;
+// Burning wreckage. The fire is cut into thin upright strips, each standing on
+// the surface beneath it, so it lies along a slope or over the gun.
+function burningWreck(ctx, e) {
+  const left = e.life - e.t,
+    fade = Math.min(1, left / 1.1),
+    half = e.roof ? Math.min(e.r, 30) : e.r,
+    // Keep a roof fire on the roof.
+    cx = e.roof ? Math.max(PIVOT.x - 58 + half, Math.min(PIVOT.x + 58 - half, e.x)) : e.x,
+    at = (x) => surfaceAt(x, e.roof),
+    seed = Math.floor(e.x * 3);
+  // Scorched surface, then charred scraps of the airframe strewn along it.
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, left / 0.8);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const [reach, width, color] of [
+    [1.12, 7, "rgba(18,16,14,0.35)"],
+    [0.95, 4, "rgba(14,12,11,0.8)"],
+  ]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (let i = 0; i <= 14; i++) {
+      const x = cx + (i / 7 - 1) * half * reach;
+      ctx[i ? "lineTo" : "moveTo"](x, at(x) + 1);
+    }
+    ctx.stroke();
+  }
+  for (let i = 0; i < 9; i++) {
+    const x = cx + (hash(seed + i * 1.7) * 2 - 1) * half * 0.9,
+      w = 3 + hash(seed + i * 4.1) * 7,
+      h = 2 + hash(seed + i * 2.3) * 7;
+    ctx.save();
+    ctx.translate(x, at(x) + 1);
+    ctx.rotate(Math.atan2(at(x + 3) - at(x - 3), 6) + (hash(seed + i * 6.7) - 0.5) * 0.9);
+    ctx.fillStyle = i % 3 ? "#1a1816" : "#2b2a22";
+    ctx.beginPath();
+    ctx.moveTo(-w, 0);
+    ctx.lineTo(-w * 0.6, -h);
+    ctx.lineTo(w * 0.2, -h * 0.55);
+    ctx.lineTo(w * 0.9, -h * 0.8);
+    ctx.lineTo(w, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  // It flares up fast, then burns down as the fuel goes.
+  const strength = Math.min(1, e.t * 3 + 0.15) * (0.35 + 0.65 * fade),
+    tall = half * 1.75 * strength * (e.roof ? 0.75 : 1);
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, e.t * 2);
+  plume(ctx, cx, at(cx) - tall * 0.45, e.t + 9, { height: 80 + half * 2.2, width: half * 0.8, count: 18, strength: 0.85 * fade, speed: 0.34, seed });
+  ctx.restore();
+  const flicker = 0.85 + 0.15 * Math.sin(e.t * 23 + seed) * Math.sin(e.t * 13.7),
+    glow = ctx.createRadialGradient(0, 0, 0, 0, 0, half * 2.1);
+  glow.addColorStop(0, `rgba(255,150,50,${0.34 * fade * flicker})`);
+  glow.addColorStop(1, "rgba(255,100,30,0)");
+  ctx.save();
+  // Firelight, lying along the surface.
+  ctx.translate(cx, at(cx) - 8);
+  if (!e.roof) ctx.rotate(Math.atan2(at(cx + 12) - at(cx - 12), 24));
+  ctx.scale(1, 0.55);
+  ctx.fillStyle = glow;
+  ctx.fillRect(-half * 2.1, -half * 2.1, half * 4.2, half * 4.2);
+  ctx.restore();
+  const F = BED,
+    scale = (half * 2 * 1.1) / F.bed,
+    high = tall * 1.25,
+    // Room above and below for the lie of the land.
+    pad = 56;
+  if (sheets.bed && fireLayer === null) fireLayer = layer(F.w, 256) || false;
+  if (sheets.bed && fireLayer) {
+    const f = fireLayer.getContext("2d"),
+      i = Math.floor(e.t * F.rate + hash(seed) * F.frames) % F.frames,
+      sx = (i % F.columns) * F.w,
+      sy = Math.floor(i / F.columns) * F.h,
+      x0 = cx - (F.w / 2) * scale,
+      top = at(cx) - high - pad,
+      // The layer is this many game units tall.
+      span = high + pad * 2,
+      ky = 256 / span;
+    f.clearRect(0, 0, F.w, 256);
+    for (let c = 0; c < F.w; c += 2) f.drawImage(sheets.bed.image, sx + c, sy, 2, F.h, c, (at(x0 + (c + 1) * scale) + 2 - high - top) * ky, 2, high * ky);
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, fade * 1.4);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(fireLayer, x0, top, F.w * scale, span);
+    ctx.restore();
+  }
+  // Embers carried up on the heat.
+  for (let i = 0; i < 9; i++) {
+    const run = e.t * (0.5 + 0.4 * hash(seed + i)) + hash(seed + i * 3.3),
+      k = run % 1,
+      n = i + Math.floor(run) * 9 + seed,
+      x = cx + (hash(n * 1.9) * 2 - 1) * half * 0.8 + Math.sin(run * 9 + i) * 4 + k * 12;
+    ctx.fillStyle = `rgba(255,${Math.round(210 - 110 * k)},${Math.round(110 - 80 * k)},${(1 - k) * fade})`;
+    ctx.fillRect(x, at(cx) - 6 - k * (50 + half * 1.5), 1.3, 1.3);
+  }
+}
+
+// The scorched helicopter seen all the way round, for one going down. Its
+// rotor is drawn apart, so it keeps turning smoothly whatever the body does.
+const TURN = { w: 360, h: 166, x: -90, y: -46.5, scale: 1 / 2, frames: 72, columns: 8 },
+  ROTOR = { w: 360, h: 60, x: -90, y: -36, scale: 1 / 2, frames: 12 };
+function turningHeli(ctx, turn, time) {
+  const T = TURN,
+    i = ((Math.round((turn / TAU) * T.frames) % T.frames) + T.frames) % T.frames;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(sheets.turning.image, (i % T.columns) * T.w, Math.floor(i / T.columns) * T.h, T.w, T.h, T.x, T.y, T.w * T.scale, T.h * T.scale);
+  cut(ctx, "rotor", ROTOR, Math.floor(time * 60) % ROTOR.frames);
 }
 
 function drawWreck(ctx, g, w) {
@@ -908,30 +1111,26 @@ function drawWreck(ctx, g, w) {
   if (w.dir < 0) ctx.scale(-1, 1);
   const k = SPRITE_SCALE[w.kind] ?? 1;
   ctx.scale(k, k);
-  // Scorched; the propellers of a gliding wreck windmill to a stop.
-  airframe(ctx, w.kind, { tint: w.airframe ? "rgba(14,12,10,0.38)" : "rgba(14,12,10,0.55)", spin: w.airframe && !w.broken ? g.time * 0.2 : null });
+  // Scorched; the propellers of a gliding wreck windmill to a stop, and a
+  // helicopter's rotor keeps turning, slower than in flight.
+  const tint = "rgba(14,12,10,0.38)";
+  if (!w.airframe && sheets.turning && sheets.rotor) turningHeli(ctx, w.turn, g.time);
+  else airframe(ctx, w.kind, { tint, spin: w.broken ? null : g.time * (w.airframe ? 0.2 : 0.45) });
   if (w.airframe) {
     // The hit engine burns, flames streaming back over the wing: the high
     // wing's nacelle on the transport, the wing root on the bomber.
     const [ex, ey] = w.kind === "bomber" ? [0, -3] : [14, -13];
-    flame(ctx, ex, ey, Math.PI, 34, 12, g.time, w.x);
-    if (w.broken) flame(ctx, -24, -4, Math.PI + 0.25, 30, 13, g.time + 3, w.x);
+    flame(ctx, ex, ey, Math.PI, 40, 11, g.time, w.breakAt);
+    if (w.broken) flame(ctx, -24, -4, Math.PI + 0.25, 36, 12, g.time, w.breakAt + 5);
   }
   ctx.restore();
   if (!w.airframe) {
-    // A falling helicopter burns at the engine deck. The flames are drawn in
-    // world space so they stream away from its motion and rise, instead of
-    // spinning with the wreck.
-    const c = Math.cos(w.rot),
-      sn = Math.sin(w.rot),
-      lx = -6 * k * (w.dir < 0 ? -1 : 1),
-      ly = -6 * k,
-      ex = w.x + c * lx - sn * ly,
-      ey = w.y + sn * lx + c * ly,
-      speed = Math.hypot(w.vx, w.vy) || 1,
-      dx = -w.vx / speed,
-      dy = -w.vy / speed - 0.7;
-    flame(ctx, ex, ey, Math.atan2(dy, dx), 30 * k, 11 * k, g.time, w.x);
+    // A falling helicopter burns at the engine deck, which swings round the
+    // mast as it spins. The flames are drawn in world space so they stream
+    // up and away from its motion.
+    const back = -14 * k * w.dir * Math.cos(w.turn),
+      speed = Math.hypot(w.vx, w.vy) || 1;
+    flame(ctx, w.x + back, w.y - 11 * k, Math.atan2(-w.vy / speed - 0.7, -w.vx / speed), 42 * k, 12 * k, g.time, w.spinTo);
   }
 }
 
@@ -1479,12 +1678,8 @@ function drawLanding(ctx, e) {
     if (a <= 0) continue;
     ctx.save();
     ctx.translate(e.x + side * spread, e.y - 3 - t * 5);
-    ctx.scale(1, 0.45);
-    const puff = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    puff.addColorStop(0, `rgba(158,139,110,${a})`);
-    puff.addColorStop(1, "rgba(158,139,110,0)");
-    ctx.fillStyle = puff;
-    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.scale(1, 0.55);
+    smokePuff(ctx, 0, 0, r * 1.25, a * 1.4, i + Math.floor(e.x), "dust", t * side * 0.4);
     ctx.restore();
   }
   ctx.globalAlpha = fade;
@@ -1530,17 +1725,35 @@ function drawLanding(ctx, e) {
   ctx.restore();
 }
 
+// The bomb falls nose first along its path, rolling slowly. The sheet has a
+// row for each dive angle, so the light stays above it as it tips over, and
+// along each row a quarter turn of roll, after which the four fins repeat.
+const BOMB = { size: 128, rolls: 16, dives: 8, scale: 1 / 4.5 };
 function drawBomb(ctx, b) {
+  // How long it has been falling, from its speed.
+  const age = b.vy / GRAVITY,
+    // The tail swings a little until the fins steady it.
+    dive = Math.atan2(b.vy, Math.abs(b.vx)) + 0.13 * Math.exp(-age * 2.2) * Math.sin(age * 11);
   ctx.save();
-  ctx.translate(b.x, b.y);
-  ctx.rotate(Math.atan2(b.vy, b.vx) - Math.PI / 2);
-  ctx.fillStyle = "#26292a";
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 4.5, 10, 0, 0, TAU);
-  ctx.fill();
-  ctx.fillRect(-6, -14, 12, 3);
-  ctx.fillStyle = "#c9a04a";
-  ctx.fillRect(-4.5, 2, 9, 2);
+  // It drops out of the rack, a little above where the rules start it.
+  ctx.translate(b.x, b.y - 9 * Math.exp(-age * 7));
+  if (b.vx < 0) ctx.scale(-1, 1);
+  if (sheets.bomb) {
+    const { size, rolls, dives, scale } = BOMB,
+      step = Math.PI / 2 / (dives - 1),
+      j = Math.max(0, Math.min(dives - 1, Math.round(dive / step))),
+      i = Math.floor(age * 36) % rolls;
+    ctx.rotate(dive - j * step);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(sheets.bomb.image, i * size, j * size, size, size, (-size * scale) / 2, (-size * scale) / 2, size * scale, size * scale);
+  } else {
+    ctx.rotate(dive);
+    ctx.fillStyle = "#4b5232";
+    ctx.beginPath();
+    ctx.ellipse(1, 0, 11, 3.5, 0, 0, TAU);
+    ctx.rect(-12, -4, 4, 8);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -1624,11 +1837,9 @@ function drawEffects(ctx, g) {
     const k = e.t / e.life;
     ctx.save();
     if (e.kind === "smoke") {
-      ctx.globalAlpha = 0.32 * (1 - k);
-      ctx.fillStyle = "#3a3633";
-      ctx.beginPath();
-      ctx.arc(e.x, e.y - k * 30, e.r * (1 + k), 0, TAU);
-      ctx.fill();
+      // A puff that swells, rises, turns and thins out on the wind.
+      const n = Math.floor(e.x * 7.3 + e.r * 91);
+      smokePuff(ctx, e.x + k * k * 10, e.y - k * 30, e.r * (1.3 + 1.6 * k), 0.85 * Math.min(1, k * 10 + 0.3) * (1 - k), n, "oil", k * (hash(n) - 0.5));
     } else if (e.kind === "flak") {
       drawFlak(ctx, e);
     } else if (e.kind === "spark") {
@@ -1651,38 +1862,7 @@ function drawEffects(ctx, g) {
       ctx.globalAlpha = 1 - k;
       flame(ctx, e.x, e.y - k * 12, -Math.PI / 2, e.r * 2.6 * (1 - k * 0.5), e.r * 1.1 * (1 - k * 0.4), e.t + e.x, e.y);
     } else if (e.kind === "burn") {
-      // Wreckage burning on the ground: flickering flames under rising smoke.
-      const fade = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
-      ctx.globalAlpha = fade;
-      ctx.fillStyle = "#1c1b19";
-      ctx.beginPath();
-      ctx.ellipse(e.x, e.y - 2, e.r, 5, 0, 0, TAU);
-      ctx.fill();
-      for (let i = 0; i < 6; i++) {
-        const x = e.x - e.r * 0.8 + (i / 5) * e.r * 1.6,
-          h = (10 + hash(i * 3.1 + e.x) * 14) * (0.75 + 0.25 * Math.sin(e.t * 17 + i * 2)),
-          flame = ctx.createLinearGradient(0, e.y, 0, e.y - h);
-        flame.addColorStop(0, "rgba(255,240,180,0.95)");
-        flame.addColorStop(0.5, "rgba(255,150,50,0.85)");
-        flame.addColorStop(1, "rgba(200,60,20,0)");
-        ctx.fillStyle = flame;
-        ctx.beginPath();
-        ctx.moveTo(x - 5, e.y - 2);
-        ctx.quadraticCurveTo(x - 4, e.y - h * 0.6, x + Math.sin(e.t * 9 + i) * 3, e.y - h);
-        ctx.quadraticCurveTo(x + 4, e.y - h * 0.6, x + 5, e.y - 2);
-        ctx.closePath();
-        ctx.fill();
-      }
-      for (let i = 0; i < 4; i++) {
-        const q = (e.t * 0.6 + i / 4) % 1;
-        ctx.save();
-        ctx.globalAlpha = fade * 0.4 * (1 - q);
-        ctx.fillStyle = "#2a2826";
-        ctx.beginPath();
-        ctx.arc(e.x + Math.sin(q * 4 + i) * 8 + q * 14, e.y - 18 - q * 70, 6 + q * 14, 0, TAU);
-        ctx.fill();
-        ctx.restore();
-      }
+      burningWreck(ctx, e);
     } else if (e.kind === "shred") {
       ctx.globalAlpha = 1 - k;
       ctx.fillStyle = "#e9dcc0";
@@ -1701,27 +1881,34 @@ function drawEffects(ctx, g) {
       ctx.stroke();
     } else if (e.kind === "dust") {
       // Grit kicked off the sandbags or concrete by a round.
-      ctx.globalAlpha = 0.5 * (1 - k);
-      ctx.fillStyle = "#b7a98e";
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.arc(e.x + (i - 1) * 2.5 * (1 + k * 2), e.y - k * 6 - i, e.r * (0.5 + k), 0, TAU);
-        ctx.fill();
-      }
+      for (let i = 0; i < 3; i++) smokePuff(ctx, e.x + (i - 1) * 2.5 * (1 + k * 2), e.y - k * 6 - i, e.r * (0.9 + 1.4 * k), 0.8 * (1 - k), i + Math.floor(e.x * 3), "dust");
     } else if (e.kind === "landing") {
       drawLanding(ctx, e);
+    } else if (e.kind === "puff") {
+      // A crate landing out of reach: just a cloud of dust.
+      for (let i = 0; i < 5; i++) smokePuff(ctx, e.x + (i - 2) * 6 * (0.6 + k), e.y - k * 8, e.r * (0.5 + 0.6 * k), 0.7 * (1 - k), i + Math.floor(e.x), "dust");
     } else {
-      const r = e.r * (0.35 + 0.65 * Math.min(1, k * 2.5)),
+      // An explosion: a white-hot flash, then a billowing fireball that rolls
+      // over into black smoke.
+      const n = Math.floor(e.x * 5 + e.y * 3),
+        grow = 1 - Math.exp(-k * 6),
+        ball = (count, spread, size, alpha, tone, lift) => {
+          for (let i = 0; i < count; i++) {
+            const a = hash(n + i * 2.9) * TAU,
+              d = (i ? 0.25 + 0.75 * hash(n + i * 4.3) : 0) * e.r * spread * grow;
+            smokePuff(ctx, e.x + Math.cos(a) * d, e.y + Math.sin(a) * d * 0.85 - lift, e.r * size * (0.75 + 0.5 * hash(n + i * 1.3)) * (0.45 + 0.55 * grow), alpha, n + i, tone, k * (hash(n + i) - 0.5));
+          }
+        };
+      ball(10, 0.78, 0.5, 0.75 * Math.min(1, k * 5) * (1 - k), "oil", e.r * 0.3 * k);
+      ball(11, 0.6, 0.46, Math.min(1, 1.5 * (1 - k * 1.55)), "fire", e.r * 0.16 * k);
+      const r = e.r * (0.5 + 0.75 * grow),
+        light = Math.max(0, 1 - k * 1.7),
         grad = ctx.createRadialGradient(e.x, e.y, 0, e.x, e.y, r);
-      grad.addColorStop(0, "rgba(255,246,200,1)");
-      grad.addColorStop(0.35, "rgba(255,170,70,0.95)");
-      grad.addColorStop(0.7, "rgba(160,60,30,0.6)");
-      grad.addColorStop(1, "rgba(50,30,25,0)");
-      ctx.globalAlpha = Math.max(0, 1 - k * k);
+      grad.addColorStop(0, `rgba(255,250,220,${light * light})`);
+      grad.addColorStop(0.35, `rgba(255,190,90,${0.6 * light * light})`);
+      grad.addColorStop(1, "rgba(255,110,30,0)");
       ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, r, 0, TAU);
-      ctx.fill();
+      ctx.fillRect(e.x - r, e.y - r, r * 2, r * 2);
     }
     ctx.restore();
   }

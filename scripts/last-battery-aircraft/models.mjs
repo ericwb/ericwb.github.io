@@ -1,5 +1,6 @@
 // Set B, the Cold War aircraft of Last Battery: original designs, not copies of real types.
 import { Model, lin, mix, ss, noise, fbm, hash } from "./render.mjs";
+import { bomb, placed, LENGTH } from "./bomb.mjs";
 const line = (v, step, w = 0.13, o = 0) => {
   const d = Math.abs(((((v + o) % step) + step) % step) - step / 2);
   return 1 - ss(w * 0.5, w * 1.6, Math.abs(d - 0));
@@ -93,7 +94,8 @@ function heliSkids(m, zc = 9, y = -19) {
     m.tube([13, -8, s * 3], [14, y, s * zc], 0.75, STRUT);
   });
 }
-export function helicopter() {
+// `tailDead`: the tail rotor has stopped, as when a hit sends it spinning.
+export function helicopter(tailDead = false) {
   // cold-war turbine utility
   const m = new Model(),
     S = camo("#4d5a35", "#6b6440", "#333c28", "#4a5238", -30);
@@ -209,7 +211,7 @@ export function helicopter() {
   m.tube([2, -6, 9], [2, -3.6, 11], 0.4, DARK);
   m.tube([0, -3.4, 11], [11, -4.4, 12.4], 0.5, DARK);
   m.spin([-1, 21, 0], "y", 58, 2, 2.1, { blur: 0.5, off: 0.35, tip: YEL });
-  m.spin([-73, 20, 1.5], "z", 9.5, 2, 1, { blur: 1.1 });
+  m.spin([-73, 20, 1.5], "z", 9.5, 2, 1, { blur: 1.1, still: tailDead });
   return m;
 }
 // The friendly supply plane wears white with yellow bands.
@@ -384,7 +386,8 @@ const pod = (m, x, y, z, l, r, S, o = {}) => {
   m.tube([x - 0.1, y, z], [x + 0.05, y, z], r * 0.8, DARK);
   m.tube([x - l - 0.05, y, z], [x - l + 0.2, y, z], r * 0.42, DARK);
 };
-export function bomber(bay = false) {
+// `bay`: the bomb doors are open; `loaded`: the bomb is still in its rack.
+export function bomber(bay = false, loaded = bay) {
   // swept-wing cold war jet, glazed nose
   const m = new Model(),
     S = camo("#465238", "#756846", "#2f3826", "#a4aaa6", -2.6);
@@ -468,7 +471,7 @@ export function bomber(bay = false) {
     pod(m, 26, 1.4, s * 13, 46, 5.2, S);
   });
   if (bay) {
-    // doors hanging open and the bomb in its rack
+    // doors hanging open
     mir((s) =>
       m.grid(
         [
@@ -482,16 +485,8 @@ export function bomber(bay = false) {
         false,
       ),
     );
-    m.loft(
-      [
-        [-8, -8.4, 0.05, 0.05],
-        [-6, -8.4, 1.6, 1.6],
-        [4, -8.4, 2.3, 2.3],
-        [11, -8.4, 1.5, 1.5],
-        [13, -8.4, 0.05, 0.05],
-      ],
-      flat("#34372f", { refl: 0.08, gloss: 0.4 }),
-    );
+    // As long as the falling one, 24 game units; the game draws the bomber 1.35 times up.
+    if (loaded) m.g.push(...placed(bomb(), { k: 24 / 1.35 / LENGTH, at: [2, -8.4, 0] }).g);
   }
   return m;
 }

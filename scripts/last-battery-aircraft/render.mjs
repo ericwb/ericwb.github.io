@@ -162,6 +162,8 @@ export function render(
     SS = 3,
     phase = 0,
     still = false,
+    // Turns the picture so the nose-to-tail line is level; off when the yaw goes all the way round.
+    level = true,
     sunCol = [2.9, 2.55, 2.05],
     sky = [0.42, 0.55, 0.78],
     ground = [0.3, 0.25, 0.18],
@@ -175,7 +177,7 @@ export function render(
     syw = Math.sin(yaw),
     cp = Math.cos(pitch),
     sp = Math.sin(pitch);
-  const ra = Math.atan2(syw * sp, cyw),
+  const ra = level ? Math.atan2(syw * sp, cyw) : 0,
     cr = Math.cos(ra),
     sr = Math.sin(ra);
   const V = [cp * syw, -sp, cp * cyw];
@@ -354,9 +356,10 @@ export function render(
             const rr = (i + 0.5) / nr,
               aa = ((j + 0.5) / na) * Math.PI * 2;
             let d = (((aa - ph) % ((2 * Math.PI) / D.blades)) + (2 * Math.PI) / D.blades) % ((2 * Math.PI) / D.blades);
-            const blur = still ? 0 : (D.blur ?? 0.55),
+            const stopped = still || D.still,
+              blur = stopped ? 0 : (D.blur ?? 0.55),
               half = D.chord / (D.r * Math.max(0.12, rr));
-            let al = still ? 0 : (D.base ?? 0.1) * ss(0, 0.25, rr);
+            let al = stopped ? 0 : (D.base ?? 0.1) * ss(0, 0.25, rr);
             if (d < half) al = D.solid ?? 0.8;
             else if (blur && d < half + blur) al = Math.max(al, (D.solid ?? 0.8) * 0.55 * (1 - (d - half) / blur) ** 1.6);
             const e = o * 4;

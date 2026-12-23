@@ -42,6 +42,7 @@ import {
   WALL,
   GROUND,
   ROOF,
+  groundAt,
   MAX_ANGLE,
   BREACH_TIME,
   BAGS,
@@ -543,11 +544,52 @@ for (const kind of ["plane", "supply", "bomber"]) {
   assert(g.effects.some((e) => e.kind === "burn"), `the ${kind} wreckage burns where it lands`);
   if (kind === "plane") assert(w.broken, "the transport's tank goes up on the way down");
 }
+// A wreck that flies into the bunker's side burns at the foot of the wall, on
+// the ground, not up on the roof; one that comes down on top burns up there.
+for (const [y, roof] of [[ROOF + 40, false], [ROOF - 60, true]]) {
+  const g = quiet();
+  const a = spawnAircraft(g, "plane", { drops: [] });
+  Object.assign(a, { x: roof ? PIVOT.x - 40 : PIVOT.x - 130, y, vx: roof ? 60 : 260 });
+  destroyAircraft(g, a);
+  const w = g.wrecks[0];
+  for (let t = 0; t < 4 && !w.dead; t += DT) step(g, {}, DT);
+  const fire = g.effects.find((e) => e.kind === "burn");
+  assert.equal(fire.roof, roof, `burning on the ${roof ? "roof" : "ground"}`);
+  assert.equal(fire.y, roof ? ROOF : groundAt(fire.x));
+  if (!roof) assert(Math.abs(fire.x - PIVOT.x) >= 66, "clear of the wall");
+}
+
+// Downed helicopters stay upright: most spin about the mast, the rest sink
+// level, and all of them come down slowly.
 {
-  const h = quiet();
-  const heli = spawnAircraft(h, "heli", { drops: [] });
-  destroyAircraft(h, heli);
-  assert(!h.wrecks[0].airframe, "helicopters still fall the old way");
+  let spun = 0,
+    sank = 0;
+  for (let seed = 1; seed <= 24; seed++) {
+    const h = quiet();
+    h.random = createGame({ seed }).random;
+    const heli = spawnAircraft(h, "heli", { drops: [] });
+    heli.x = 500;
+    heli.y = 166;
+    heli.vx = seed % 2 ? 90 : -90;
+    destroyAircraft(h, heli);
+    const w = h.wrecks[0];
+    let t = 0;
+    for (; t < 9 && !w.dead; t += DT) {
+      step(h, {}, DT);
+      assert(Math.abs(w.rot) < 0.2, `the helicopter never tumbles (${w.rot.toFixed(2)})`);
+      assert(w.vy < 200, "it settles instead of dropping");
+    }
+    assert(w.dead && t > 2.5 && t < 5.5, `the helicopter takes a few seconds to come down (${t.toFixed(1)})`);
+    assert(h.effects.some((e) => e.kind === "burn"), "its wreckage burns where it lands");
+    if (w.spinTo) {
+      spun++;
+      assert(w.turn > 2 * Math.PI, `it spins right round (${w.turn.toFixed(1)})`);
+    } else {
+      sank++;
+      assert.equal(w.turn, 0, "one that only lost power keeps its heading");
+    }
+  }
+  assert(spun > sank && sank > 0, `most spin, some sink level (${spun}/${sank})`);
 }
 
 // The twin barrels fire in turn, each shell leaving its own barrel's mouth.
@@ -984,12 +1026,13 @@ for (const kind of ["plane", "supply", "bomber"]) {
 {
   const { loadSprites } = await import("../dist/last-battery/art.mjs"),
     { readFile } = await import("node:fs/promises"),
-    sizes = { heli: [540, 248 * 8], plane: [540, 248 * 8], supply: [540, 248 * 8], bomber: [540, 248 * 2], loads: [160, 144 * 5], chutes: [280, 160 * 9], soldier: [192 * 8, 176 * 6] },
+    sizes = { heli: [540, 248 * 8], "heli-spin": [360 * 8, 166 * 9], "heli-rotor": [360, 60 * 12], bed: [192 * 8, 128 * 5], torch: [64 * 16, 128 * 2], plane: [540, 248 * 8], supply: [540, 248 * 8], bomber: [540, 248 * 3], bomb: [128 * 16, 128 * 8], loads: [160, 144 * 5], chutes: [280, 160 * 9], soldier: [192 * 8, 176 * 6] },
     seen = [];
   await loadSprites(async (url) => {
     const png = await readFile(url),
-      name = url.pathname.match(/(\w+)\.png$/)[1],
-      size = [png.readUInt32BE(16), png.readUInt32BE(20)];
+      name = url.pathname.match(/([\w-]+)\.(png|webp)$/)[1],
+      // A PNG holds its size in its first chunk, a WebP with transparency in its VP8X header.
+      size = png.toString("latin1", 12, 16) === "VP8X" ? [png.readUIntLE(24, 3) + 1, png.readUIntLE(27, 3) + 1] : [png.readUInt32BE(16), png.readUInt32BE(20)];
     assert.deepEqual(size, sizes[name], `${name} sprite sheet`);
     seen.push(name);
     return { width: size[0], height: size[1] };
