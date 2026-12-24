@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Understory icon"><rect width="128" height="128" fill="#1c4636"/>
+      <path d="M128 0v74L44 128H0V96Z" fill="#ffe28a" opacity=".45"/><path d="M0 108q64-10 128 0v20H0Z" fill="#4a3123"/>
+      <path d="M64 112V58M64 84 42 66M64 74l22-18" fill="none" stroke="#a9713f" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="38" cy="58" r="18" fill="#4fae38"/><circle cx="90" cy="48" r="18" fill="#62b93c"/><circle cx="64" cy="36" r="23" fill="#8fd14f"/>
+      <circle cx="70" cy="28" r="9" fill="#c9f07a"/></svg>

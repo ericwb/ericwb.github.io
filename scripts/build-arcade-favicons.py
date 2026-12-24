@@ -100,6 +100,11 @@ ICONS = {
       <path d="M44 29h40l9 20v49l-13 15H48L35 98V49Z" fill="#e5e6de" stroke="#9cb5b9" stroke-width="4"/>
       <path d="M43 58h42l-6-17H49Z" fill="#27506c"/><path d="M47 87h34" stroke="#70a6b4" stroke-width="5"/>
       <path d="M39 103h13m24 0h13" stroke="#e9535e" stroke-width="7"/>'''),
+    'understory': ('Understory', '#1c4636', '''
+      <path d="M128 0v74L44 128H0V96Z" fill="#ffe28a" opacity=".45"/><path d="M0 108q64-10 128 0v20H0Z" fill="#4a3123"/>
+      <path d="M64 112V58M64 84 42 66M64 74l22-18" fill="none" stroke="#a9713f" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="38" cy="58" r="18" fill="#4fae38"/><circle cx="90" cy="48" r="18" fill="#62b93c"/><circle cx="64" cy="36" r="23" fill="#8fd14f"/>
+      <circle cx="70" cy="28" r="9" fill="#c9f07a"/>'''),
     'zaxxon': ('Zaxxon', '#121e37', '''
       <path d="m16 75 45-27 51 28-47 28Z" fill="#536c84" stroke="#9bb5bf" stroke-width="4"/>
       <path d="M16 75v20l49 26v-17M112 76v19l-47 26" fill="#30465f" stroke="#9bb5bf" stroke-width="4"/>

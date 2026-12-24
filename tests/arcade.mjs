@@ -6,7 +6,7 @@ const html = fs.readFileSync("dist/index.html", "utf8");
 const markup = [...html.matchAll(/<a class="game-card\b[^\n]+<\/a>/g)].map(
   (m) => m[0],
 );
-assert.equal(markup.length, 24);
+assert.equal(markup.length, 25);
 assert.match(html, /arcade-preview\.js\?v=[a-z0-9-]+/);
 for (const card of markup) {
   const path = card.match(/href="([^"?]+)/)[1]
@@ -170,7 +170,7 @@ view = page(saved);
 assert.equal(view.selected().title, "Moon Patrol");
 assert.equal(view.shelf.scrollLeft, view.target(16));
 assert.equal(view.shelf.lastScroll.behavior, "instant");
-assert.equal(view.position.textContent, "17 / 24");
+assert.equal(view.position.textContent, "17 / 25");
 assert(
   view.cards.every((c) => c.focusCount === 0),
   "Restoring selection must not steal keyboard focus",
@@ -206,6 +206,11 @@ assert.equal(view.cards[3].best.textContent, "2 vs CPU");
 saved.set("craps-best-bank", "2500");
 view.events.pageshow();
 assert.equal(view.cards[5].best.textContent, "$2,500");
+view.key("ArrowRight");
+assert.equal(view.selected().title, "Understory");
+saved.set("understory-best", "9");
+view.events.pageshow();
+assert.equal(view.cards[23].best.textContent, "9 of 24 stars");
 view.key("ArrowRight");
 assert.equal(view.selected().title, "Zaxxon");
 view.next.emit("click");
