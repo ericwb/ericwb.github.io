@@ -6,24 +6,30 @@
 // are DEPTH rows of soil for roots.
 export const COLS = 19, TOP = 9, DEPTH = 3, CELLS = COLS * (TOP + 1);
 export const SEASONS = ['Spring', 'Summer', 'Autumn'];
-export const STAGES = ['Seedling', 'Sapling', 'Young tree', 'Great tree'];
+export const STAGES = ['Seedling', 'Sapling', 'Young tree', 'Great tree', 'Old-growth tree'];
+export const OLD_GROWTH = 5; // the trunk every win needs
 // Sideways drift of sunlight for each step down: spring sun stands in the east
 // (left), summer sun overhead, autumn sun in the west (right).
 export const DRIFT = [1, 0, -1];
 export const FULL = 3, DAPPLED = 1;
 const LIGHT = [FULL, DAPPLED, 0];
 export const COST = {branch: 2, root: 2, leaf: 1};
-export const TRUNK_COST = [0, 6, 10, 14];
-export const MAX_HEIGHT = [0, 3, 5, 7, 9];
-export const MAX_LEAN = [0, 3, 6, 10, 15];
-export const WATER = {'.': 2, w: 5};
+export const TRUNK_COST = [0, 6, 10, 14, 24];
+// A trunk can only thicken on a wide enough base: pieces of root needed.
+export const TRUNK_ROOTS = [0, 3, 6, 10, 14];
+export const MAX_HEIGHT = [0, 3, 5, 7, 9, 9];
+export const MAX_LEAN = [0, 3, 6, 10, 15, 22];
+export const WATER = {'.': 3, w: 6}, TAPROOT = 5; // the first root drinks more
+export const WOOD_PER_SUGAR = 5;
 export const WITHER = 2;
 
+// Neighbors: rate is the most branches bought in a season; up, light and side
+// weigh height, light and spread when choosing where; spread and top are limits.
 export const SPECIES = {
-  birch: {name: 'Birch', rate: [1, 1, 0], up: 3, light: .5, side: 1.5, spread: 1, top: 7},
+  birch: {name: 'Birch', rate: [1, 1, 1], up: 3, light: .5, side: 1.5, spread: 1, top: 7},
   pine: {name: 'Pine', rate: [1, 1, 1], up: 1.6, light: .4, side: 1.2, spread: 2, top: 8},
   oak: {name: 'Oak', rate: [1, 2, 1], up: 1, light: 1, side: .15, spread: 4, top: 6},
-  hazel: {name: 'Hazel', rate: [2, 1, 1], up: .3, light: .8, side: .2, spread: 4, top: 3},
+  hazel: {name: 'Hazel', rate: [1, 2, 1], up: .3, light: .8, side: .2, spread: 4, top: 3},
   beech: {name: 'Old beech', still: true},
 };
 
@@ -35,7 +41,7 @@ export const yearOf = s => ((s.turn / 3) | 0) + 1;
 
 export function copy(s) {
   return {...s, owner: s.owner.slice(), parent: s.parent.slice(), leaf: s.leaf.slice(), dark: s.dark.slice(),
-    root: s.root.slice(), intents: s.intents, standing: s.standing.slice()};
+    root: s.root.slice(), rootOwner: s.rootOwner.slice(), their: s.their.map(t => t && {...t}), intents: s.intents, standing: s.standing.slice()};
 }
 
 const hash = (a, b, c) => {
@@ -48,15 +54,20 @@ export function start(level) {
   const s = {
     turn: 0, sugar: level.sugar ?? 6, girth: 1, status: 'play',
     owner: Array(CELLS).fill(-1), parent: Array(CELLS).fill(-1), leaf: Array(CELLS).fill(0), dark: Array(CELLS).fill(0),
-    root: Array(COLS * DEPTH).fill(-1), intents: [], standing: [true, ...level.rivals.map(() => true)],
+    root: Array(COLS * DEPTH).fill(-1), rootOwner: Array(COLS * DEPTH).fill(-1), intents: [], standing: [true, ...level.rivals.map(() => true)],
+    // Neighbors keep sugar and a trunk of their own. Index 0 is the player, held above.
+    their: [null, ...level.rivals.map(() => ({sugar: 6, girth: 1}))],
   };
   const put = (who, c, from, leaf) => { s.owner[c] = who; s.parent[c] = from; s.leaf[c] = leaf; };
   put(0, cell(level.x, 0), -1, 0);
   put(0, cell(level.x, 1), cell(level.x, 0), 1);
   s.root[level.x] = -2;
+  s.rootOwner[level.x] = 0;
   level.rivals.forEach((r, i) => {
     const who = i + 1;
     put(who, cell(r.x, 0), -1, 0);
+    s.root[r.x] = -2;
+    s.rootOwner[r.x] = who;
     if (SPECIES[r.sp].still) {
       for (let h = 1; h <= r.top; h++) put(who, cell(r.x, h), cell(r.x, h - 1), h >= r.top - 1 ? 1 : 0);
       for (let k = 1; k <= r.spread; k++) for (const side of [-1, 1]) {
@@ -66,13 +77,16 @@ export function start(level) {
       }
     } else put(who, cell(r.x, 1), cell(r.x, 0), 1);
   });
-  // Older rivals get a head start, growing in turn as they would in play.
+  // Older neighbors have lived a few seasons already, by the same rules.
   const oldest = Math.max(0, ...level.rivals.map(r => r.age ?? 0));
-  for (let k = oldest; k > 0; k--) level.rivals.forEach((r, i) => {
-    if ((r.age ?? 0) < k) return;
-    const plan = planFor(s, level, i + 1, 1, k);
-    if (plan.length) put(i + 1, plan[0].to, plan[0].from, 1);
-  });
+  for (let k = oldest; k > 0; k--) {
+    const season = (3 - k % 3) % 3;
+    level.rivals.forEach((r, i) => {
+      if ((r.age ?? 0) >= k) for (const p of planFor(s, level, i + 1, season)) growPlan(s, p);
+    });
+    const light = lightMap(s, season);
+    level.rivals.forEach((r, i) => { if ((r.age ?? 0) >= k && !SPECIES[r.sp].still) feed(s, level, i + 1, season, light); });
+  }
   s.intents = plans(s, level);
   return s;
 }
@@ -117,38 +131,115 @@ function reach(s, who, cap) {
   return found;
 }
 
-// Where a rival grows next: each species weighs height, light and spread.
-function planFor(s, level, who, count, salt) {
-  const r = level.rivals[who - 1], sp = SPECIES[r.sp];
-  if (sp.still || !s.standing[who] || count < 1) return [];
-  const maps = [0, 1, 2].map(k => lightMap(s, k)), options = [];
-  for (const [to, {from}] of reach(s, who, sp.top)) {
-    const dx = Math.abs(xOf(to) - r.x), h = hOf(to);
-    if (dx > sp.spread || (r.sp === 'pine' && h === 1)) continue;
-    const light = maps[0][to] + maps[1][to] + maps[2][to];
-    if (!light) continue;
-    options.push({who, to, from, score: sp.up * h + sp.light * light - sp.side * dx + hash(to, who, salt)});
-  }
-  return options.sort((a, b) => b.score - a.score).slice(0, count).map(({who, to, from}) => ({who, to, from}));
+export const girthOf = (s, who) => who ? s.their[who].girth : s.girth;
+export const sugarOf = (s, who) => who ? s.their[who].sugar : s.sugar;
+export const rootCount = (s, who = 0) => { let n = 0; for (const o of s.rootOwner) if (o === who) n++; return n; };
+const setSugar = (s, who, v) => { if (who) s.their[who].sugar = v; else s.sugar = v; };
+
+// Whether a neighbor's planned growth is still possible, and doing it.
+function canGrow(s, p) {
+  if (p.type === 'trunk') return rootCount(s, p.who) >= TRUNK_ROOTS[s.their[p.who].girth];
+  if (p.type === 'root') return s.root[p.to] === -1 && s.rootOwner[p.from] === p.who;
+  if (p.type === 'leaf') return s.owner[p.to] === p.who;
+  return s.owner[p.to] < 0 && s.owner[p.from] === p.who && hOf(p.to) <= MAX_HEIGHT[s.their[p.who].girth] && !crosses(s, p.from, p.to);
 }
-function plans(s, level) {
-  const season = seasonOf(s), light = lightMap(s, season), sum = level.rivals.map(() => 0), taken = new Set(), out = [];
-  for (let c = 0; c < CELLS; c++) if (s.owner[c] > 0 && s.leaf[c]) sum[s.owner[c] - 1] += light[c];
-  level.rivals.forEach((r, i) => {
-    const sp = SPECIES[r.sp];
-    if (sp.still) return;
-    // A rival kept in the shade has less to grow with.
-    const count = Math.min(sp.rate[season], Math.ceil(sum[i] / 5));
-    for (const p of planFor(s, level, i + 1, count, s.turn)) if (!taken.has(p.to)) { taken.add(p.to); out.push(p); }
-  });
-  return out;
+export function growPlan(s, p) {
+  const t = s.their[p.who];
+  if (p.type === 'trunk') { t.sugar -= TRUNK_COST[t.girth]; t.girth++; return; }
+  t.sugar -= COST[p.type];
+  if (p.type === 'root') { s.root[p.to] = p.from; s.rootOwner[p.to] = p.who; return; }
+  if (p.type === 'branch') { s.owner[p.to] = p.who; s.parent[p.to] = p.from; }
+  s.leaf[p.to] = 1; s.dark[p.to] = 0;
 }
 
+// What a neighbor buys this season: at most level.pace things. It pays the same prices and obeys the same
+// height, root and balance limits as the player; species only differ in taste.
+function planFor(s, level, who, season) {
+  const r = level.rivals[who - 1], sp = SPECIES[r.sp], out = [];
+  if (sp.still || !s.standing[who]) return out;
+  const n = copy(s), me = n.their[who], maps = [0, 1, 2].map(k => lightMap(s, k)), now = maps[season];
+  const buy = p => { p.who = who; growPlan(n, p); out.push(p); };
+  let sun = sunlit(n, now, who).sun, branches = 0;
+  for (let k = 0; k < (level.pace ?? 2) && me.sugar > 0; k++) {
+    if (!n.leaf.some((l, c) => l && n.owner[c] === who)) {
+      let best = -1;
+      for (let c = COLS; c < CELLS; c++) if (n.owner[c] === who && (best < 0 || now[c] >= now[best])) best = c;
+      if (best < 0) break;
+      buy({type: 'leaf', to: best}); sun += now[best];
+      continue;
+    }
+    const drink = water(n, level, who, season), tall = height(n, who), stuck = me.girth < 4 && MAX_HEIGHT[me.girth] < sp.top && tall >= MAX_HEIGHT[me.girth];
+    const shortOfRoots = stuck && rootCount(n, who) < TRUNK_ROOTS[me.girth];
+    if (stuck && !shortOfRoots && me.sugar >= TRUNK_COST[me.girth]) { buy({type: 'trunk'}); continue; }
+    if (me.sugar < COST.branch) break;
+    if (sun > drink || (shortOfRoots && sun >= 6)) {
+      let best = null, wet = -1;
+      // Neighbors keep to soil nearer their trunk than the player's, so the
+      // player is never walled in.
+      if (rootCount(n, who) < 12) for (const [to, {from}] of rootTargets(n, level, who)) {
+        const x = to % COLS;
+        if (Math.abs(x - r.x) > 3 || Math.abs(x - level.x) <= Math.abs(x - r.x)) continue;
+        const value = WATER[soilAt(level, to)] - Math.abs(to % COLS - r.x) * .1 + hash(to, who, 1) * .3;
+        if (value > wet) { wet = value; best = {type: 'root', to, from}; }
+      }
+      if (best) { buy(best); continue; }
+    }
+    // Save up for the trunk once there is an income to save.
+    if ((stuck && !shortOfRoots && sun >= 9) || branches >= sp.rate[season]) break;
+    let best = null, top = -Infinity;
+    const pull = lean(n, level, who), limit = MAX_LEAN[me.girth];
+    for (const [to, {from}] of reach(n, who, Math.min(sp.top, MAX_HEIGHT[me.girth]))) {
+      const dx = xOf(to) - r.x, h = hOf(to), light = maps[0][to] + maps[1][to] + maps[2][to];
+      if (Math.abs(dx) > sp.spread || (r.sp === 'pine' && h === 1) || light < 3) continue;
+      if (Math.abs(pull + dx) > limit && Math.abs(pull + dx) > Math.abs(pull)) continue;
+      const score = sp.up * h + sp.light * light - sp.side * Math.abs(dx) + hash(to, who, s.turn + (level.seed ?? 0) * 31);
+      if (score > top) { top = score; best = {type: 'branch', to, from}; }
+    }
+    if (!best) break;
+    buy(best); branches++; sun += now[best.to];
+  }
+  return out;
+}
+const plans = (s, level) => level.rivals.flatMap((r, i) => planFor(s, level, i + 1, seasonOf(s)));
+
+// One tree's harvest: sugar in, upkeep out, leaves dropped when it runs short.
+function feed(n, level, who, season, light) {
+  const {full, sun} = sunlit(n, light, who), drink = water(n, level, who, season), made = Math.min(sun, drink), eat = upkeep(n, who), starved = [];
+  let left = sugarOf(n, who) + made - eat;
+  if (left < 0) {
+    const leaves = [];
+    for (let c = 0; c < CELLS; c++) if (n.owner[c] === who && n.leaf[c]) leaves.push(c);
+    leaves.sort((a, b) => light[a] - light[b] || a - b);
+    for (const c of leaves.slice(0, -left)) { n.leaf[c] = 0; starved.push(c); }
+    left = 0;
+  }
+  setSugar(n, who, left);
+  return {sun, full, water: drink, made, upkeep: eat, starved};
+}
+// A storm snaps the outermost branches on the heavy side of a crown.
+function storm(n, level, who) {
+  const limit = MAX_LEAN[girthOf(n, who)], base = baseOf(level, who), gone = [];
+  for (let pull = lean(n, level, who); Math.abs(pull) > limit; pull = lean(n, level, who)) {
+    let worst = -1, far = 0;
+    for (let c = 0; c < CELLS; c++) {
+      if (n.owner[c] !== who || !n.leaf[c]) continue;
+      const out = (xOf(c) - base) * Math.sign(pull) + hOf(c) / 100;
+      if (out > far) { far = out; worst = c; }
+    }
+    gone.push(...cut(n, worst));
+  }
+  return gone;
+}
+
+// Whether the trunk is what holds the player back: as tall as it allows, or as
+// tall as the glade asks, and not yet old growth.
+export const outgrown = (s, level) => s.girth < OLD_GROWTH && height(s) >= Math.min(level.goal.height, MAX_HEIGHT[s.girth]);
+
 export const branchTargets = s => reach(s, 0, MAX_HEIGHT[s.girth]);
-export function rootTargets(s, level) {
+export function rootTargets(s, level, who = 0) {
   const found = new Map();
   for (let i = 0; i < s.root.length; i++) {
-    if (s.root[i] === -1) continue;
+    if (s.rootOwner[i] !== who) continue;
     const x = i % COLS, d = (i / COLS) | 0;
     for (const [dx, dd] of [[0, 1], [-1, 1], [1, 1], [-1, 0], [1, 0]]) {
       const nx = x + dx, nd = d + dd, to = nd * COLS + nx;
@@ -158,29 +249,26 @@ export function rootTargets(s, level) {
   }
   return found;
 }
-// Rocks (#) stop roots; so does the ground right under another trunk.
-export function soilAt(level, i) {
-  if (i < COLS && level.rivals.some(r => r.x === i)) return '#';
-  return level.soil[(i / COLS) | 0][i % COLS];
-}
+export const soilAt = (level, i) => level.soil[(i / COLS) | 0][i % COLS]; // rocks (#) stop roots
+export const baseOf = (level, who) => who ? level.rivals[who - 1].x : level.x;
 
-export function water(s, level) {
+export function water(s, level, who = 0, season = seasonOf(s)) {
   let total = 0;
-  for (let i = 0; i < s.root.length; i++) if (s.root[i] !== -1) total += WATER[soilAt(level, i)] ?? 2;
-  return level.dry && seasonOf(s) === 1 ? Math.floor(total / 2) : total;
+  for (let i = 0; i < s.root.length; i++) if (s.rootOwner[i] === who) total += s.root[i] === -2 ? TAPROOT : WATER[soilAt(level, i)];
+  return level.dry && season === 1 ? Math.floor(total / 2) : total;
 }
-export const wood = s => { let n = 0; for (let c = COLS; c < CELLS; c++) if (s.owner[c] === 0) n++; return n; };
-export const upkeep = s => Math.floor(wood(s) / 3);
-export function height(s) { let top = 0; for (let c = 0; c < CELLS; c++) if (s.owner[c] === 0) top = hOf(c); return top; }
-// Sideways pull of the crown: each leaf counts its distance from the trunk.
-export function lean(s, level) {
+export const wood = (s, who = 0) => { let n = 0; for (let c = COLS; c < CELLS; c++) if (s.owner[c] === who) n++; return n; };
+export const upkeep = (s, who = 0) => Math.floor(wood(s, who) / WOOD_PER_SUGAR);
+export function height(s, who = 0) { let top = 0; for (let c = 0; c < CELLS; c++) if (s.owner[c] === who) top = hOf(c); return top; }
+// Sideways pull of a crown: each leaf counts its distance from the trunk.
+export function lean(s, level, who = 0) {
   let sum = 0;
-  for (let c = 0; c < CELLS; c++) if (s.owner[c] === 0 && s.leaf[c]) sum += xOf(c) - level.x;
+  for (let c = 0; c < CELLS; c++) if (s.owner[c] === who && s.leaf[c]) sum += xOf(c) - baseOf(level, who);
   return sum;
 }
-export function sunlit(s, light = lightMap(s, seasonOf(s))) {
+export function sunlit(s, light = lightMap(s, seasonOf(s)), who = 0) {
   let full = 0, sun = 0;
-  for (let c = 0; c < CELLS; c++) if (s.owner[c] === 0 && s.leaf[c]) { sun += light[c]; if (light[c] === FULL) full++; }
+  for (let c = 0; c < CELLS; c++) if (s.owner[c] === who && s.leaf[c]) { sun += light[c]; if (light[c] === FULL) full++; }
   return {full, sun};
 }
 
@@ -191,6 +279,14 @@ function cut(s, c) {
     for (let k = 0; k < CELLS; k++) if (s.owner[k] === who && s.parent[k] === gone[i]) gone.push(k);
   for (const g of gone) { s.owner[g] = -1; s.parent[g] = -1; s.leaf[g] = 0; s.dark[g] = 0; }
   return gone;
+}
+
+// How many pieces of root the player could have in all, given the soil that
+// rocks and neighbors leave open.
+export function rootRoom(s, level) {
+  const n = copy(s);
+  for (let more = rootTargets(n, level); more.size; more = rootTargets(n, level)) for (const [to, {from}] of more) { n.root[to] = from; n.rootOwner[to] = 0; }
+  return rootCount(n);
 }
 
 // Player actions: {type: 'branch' | 'leaf' | 'root' | 'trunk' | 'prune', at}.
@@ -208,9 +304,9 @@ export function act(s, level, action) {
   } else if (type === 'root') {
     const spot = rootTargets(s, level).get(at);
     if (!spot || s.sugar < COST.root) return null;
-    n.root[at] = spot.from; n.sugar -= COST.root;
+    n.root[at] = spot.from; n.rootOwner[at] = 0; n.sugar -= COST.root;
   } else if (type === 'trunk') {
-    if (s.girth > 3 || s.sugar < TRUNK_COST[s.girth]) return null;
+    if (s.girth >= OLD_GROWTH || s.sugar < TRUNK_COST[s.girth] || rootCount(s) < TRUNK_ROOTS[s.girth]) return null;
     n.sugar -= TRUNK_COST[s.girth]; n.girth++;
   } else if (type === 'prune') {
     if (s.owner[at] !== 0 || hOf(at) < 1 || (hOf(at) === 1 && xOf(at) === level.x)) return null;
@@ -222,24 +318,17 @@ export function act(s, level, action) {
 // Finish the season: rivals grow, the sun shines, sugar is made, neglected
 // leaves wither and, after autumn, a storm tests the balance of the crown.
 export function endSeason(s, level) {
-  const n = copy(s), season = seasonOf(s), events = {grown: [], blocked: [], withered: [], starved: [], snapped: [], fell: []};
+  const n = copy(s), season = seasonOf(s), events = {grown: [], blocked: [], withered: [], snapped: [], broken: [], fell: []};
   for (const p of s.intents) {
-    if (n.owner[p.to] >= 0 || n.owner[p.from] !== p.who || crosses(n, p.from, p.to)) { events.blocked.push(p); continue; }
-    n.owner[p.to] = p.who; n.parent[p.to] = p.from; n.leaf[p.to] = 1; n.dark[p.to] = 0;
+    // Growth that lost its place is not paid for.
+    if (!canGrow(n, p)) { events.blocked.push(p); continue; }
+    growPlan(n, p);
     events.grown.push(p);
   }
-  const light = lightMap(n, season), {full, sun} = sunlit(n, light);
-  const drink = water(n, level), made = Math.min(sun, drink), eat = upkeep(n);
-  Object.assign(events, {light, sun, water: drink, made, upkeep: eat, full});
-  n.sugar += made - eat;
-  if (n.sugar < 0) {
-    // Hungry: drop the leaves that earn least.
-    const leaves = [];
-    for (let c = 0; c < CELLS; c++) if (n.owner[c] === 0 && n.leaf[c]) leaves.push(c);
-    leaves.sort((a, b) => light[a] - light[b] || a - b);
-    for (const c of leaves.slice(0, -n.sugar)) { n.leaf[c] = 0; events.starved.push(c); }
-    n.sugar = 0;
-  }
+  const light = lightMap(n, season), alive = who => n.standing[who] && !(who && SPECIES[level.rivals[who - 1].sp].still);
+  Object.assign(events, {light}, feed(n, level, 0, season, light));
+  const {sun} = events;
+  for (let who = 1; who <= level.rivals.length; who++) if (alive(who)) feed(n, level, who, season, light);
   for (let c = 0; c < CELLS; c++) {
     const who = n.owner[c];
     if (who < 0 || !n.leaf[c] || (who && SPECIES[level.rivals[who - 1].sp].still)) continue;
@@ -248,27 +337,21 @@ export function endSeason(s, level) {
   }
   // Rivals drop dead twigs, which opens the space again.
   for (const c of events.withered) if (n.owner[c] > 0 && !n.parent.includes(c) && hOf(c) > 1) cut(n, c);
-  if (sun >= level.goal.sun && height(n) >= level.goal.height && !events.starved.length) {
+  if (sun >= level.goal.sun && height(n) >= level.goal.height && n.girth >= OLD_GROWTH && !events.starved.length) {
     n.status = 'won';
     return {state: n, events};
   }
   if (season === 2) {
-    const limit = MAX_LEAN[n.girth];
-    for (let pull = lean(n, level); Math.abs(pull) > limit; pull = lean(n, level)) {
-      let worst = -1, far = 0;
-      for (let c = 0; c < CELLS; c++) {
-        if (n.owner[c] !== 0 || !n.leaf[c]) continue;
-        const out = (xOf(c) - level.x) * Math.sign(pull) + hOf(c) / 100;
-        if (out > far) { far = out; worst = c; }
-      }
-      events.snapped.push(...cut(n, worst));
-    }
+    events.snapped = storm(n, level, 0);
+    for (let who = 1; who <= level.rivals.length; who++) if (alive(who)) events.broken.push({who, cells: storm(n, level, who)});
+    events.broken = events.broken.filter(b => b.cells.length);
   }
   level.rivals.forEach((r, i) => {
     if (r.falls !== undefined && s.turn === r.falls) {
       n.standing[i + 1] = false;
       events.fell.push(i + 1);
       cut(n, cell(r.x, 0));
+      n.rootOwner.forEach((o, k) => { if (o === i + 1) { n.rootOwner[k] = -1; n.root[k] = -1; } });
     }
   });
   n.turn++;

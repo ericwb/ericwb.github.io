@@ -1,9 +1,9 @@
-import {COLS, TOP, DEPTH, CELLS, SEASONS, STAGES, COST, TRUNK_COST, MAX_HEIGHT, MAX_LEAN, WATER, SPECIES, cell, xOf, hOf, seasonOf, yearOf, copy, start, act, endSeason,
-  lightMap, branchTargets, rootTargets, soilAt, height, lean, starsFor} from './model.mjs';
-import {LEVELS, WILD, wildGlade} from './levels.mjs';
-import {solve, suggest} from './gardener.mjs';
-import * as art from './art.mjs';
-import {enableAudio, sound, toggleSound, soundEnabled, birds} from './audio.mjs';
+import {COLS, TOP, DEPTH, CELLS, SEASONS, STAGES, COST, TRUNK_COST, TRUNK_ROOTS, rootCount, growPlan, MAX_HEIGHT, MAX_LEAN, WATER, TAPROOT, OLD_GROWTH, outgrown, SPECIES, cell, xOf, hOf, seasonOf, yearOf, copy, start, act, endSeason,
+  lightMap, branchTargets, rootTargets, soilAt, height, lean, starsFor} from './model.mjs?v=oldgrowth';
+import {LEVELS, playable, pickForest} from './levels.mjs?v=oldgrowth';
+import {solve, suggest} from './gardener.mjs?v=oldgrowth';
+import * as art from './art.mjs?v=oldgrowth';
+import {enableAudio, sound, toggleSound, soundEnabled, birds} from './audio.mjs?v=oldgrowth';
 import {immersiveActive} from '../immersive-view.mjs';
 
 const el = id => document.getElementById(id);
@@ -16,7 +16,7 @@ const store = {
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const {px, py, rx, ry, W, H, GROUND, ease} = art;
 
-let level, state, history = [], busy = false, pruning = false, hover = null, armed = null, hint = null, plan = null, message = '';
+let level, state, history = [], busy = false, pruning = false, hover = null, armed = null, hint = null, plan = null, message = '', report = '';
 let stars = store.get(STARS) || {};
 // What is on screen, which lags behind the rules while a season plays out.
 let shown, trees = [], soil, shafts = [], born = {}, rootBorn = {}, debris = [], bits = [], turnover = null, run = 0;
@@ -45,8 +45,8 @@ function light() {
   shafts[season] = art.lightShafts(shown, season);
 }
 const leafTint = [['#8fd14f', '#69ad42', '#f0902f'], ['#a9cc88', '#94c08a', '#ecd982'], ['#5f9f86', '#4f8d78', '#5c8f76'], ['#a9b96c', '#7a9d5c', '#bf9550'], ['#b9cc84', '#8eae70', '#cec472'], ['#9cc09a', '#6f9f82', '#cf9a60']];
-const kindOf = who => who ? {birch: 1, pine: 2, oak: 3, hazel: 4, beech: 5}[level.rivals[who - 1].sp] : 0;
-function scatter(c, who, count, tint = leafTint[kindOf(who)][seasonOf(shown)]) {
+const ownTint = [leafTint[0], ['#a8dc52', '#8ccc45', '#f6cf40'], ['#6cc24f', '#55b148', '#7cb84e'], ['#a6cc48', '#78b83e', '#e88a35'], ['#a8d550', '#84c044', '#e6d048'], ['#8ed35e', '#62b84e', '#f09a40']];
+function scatter(c, who, count, tint = (who ? leafTint : ownTint)[art.kindOf(level, who)][seasonOf(shown)]) {
   for (let k = 0; k < count && bits.length < 420; k++) bits.push({kind: 'leaf', x: px(xOf(c)) + (Math.random() - .5) * 50, y: py(hOf(c)) + (Math.random() - .5) * 40,
     vx: (Math.random() - .5) * 40, vy: 10 + Math.random() * 30, spin: Math.random() * 6, life: 3.2, tint});
 }
@@ -67,7 +67,7 @@ function perform(action) {
   history.push(state);
   if (action.type === 'prune') topple(state, 0, lost(state, next), 'drop');
   state = next;
-  hint = null; armed = null; message = '';
+  hint = null; armed = null; message = report = '';
   show(next);
   sound(action.type);
   save(); ui();
@@ -75,10 +75,12 @@ function perform(action) {
 }
 const lost = (a, b) => { const list = []; for (let c = 0; c < CELLS; c++) if (a.owner[c] >= 0 && b.owner[c] < 0) list.push(c); return list; };
 function refusal({type}) {
-  if (type === 'trunk') return state.girth > 3 ? 'The trunk is as thick as it gets.' : `Thickening the trunk takes ${TRUNK_COST[state.girth]} sugar.`;
+  if (type === 'trunk') return state.girth >= OLD_GROWTH ? 'The trunk is as thick as it gets.' : needs();
   if (type === 'prune') return 'Your first shoot has to stay.';
   return state.sugar < 2 ? 'Not enough sugar. End the season and let the sun shine.' : 'Nothing can grow there.';
 }
+
+const needs = () => `A thicker trunk needs ${TRUNK_COST[state.girth]} sugar and ${TRUNK_ROOTS[state.girth]} roots to stand on. You have ${rootCount(state)} roots.`;
 
 const wait = ms => new Promise(done => { const at = clock.now + (reduced.matches ? ms * .15 : ms); waits.push({at, done}); });
 let waits = [];
@@ -87,17 +89,17 @@ const hurry = () => { for (const w of waits) w.at = 0; if (turnover) turnover.le
 async function finishSeason() {
   if (busy || state.status !== 'play') return;
   const token = ++run, before = state, season = seasonOf(before), {state: after, events} = endSeason(before, level);
-  busy = true; pruning = false; hover = armed = hint = null; message = '';
+  busy = true; pruning = false; hover = armed = hint = null; message = report = '';
   history.push(before);
   state = after;
   save();
   ui();
   // First the neighbors grow and the sun is caught...
   const middle = copy(before);
-  for (const p of events.grown) { middle.owner[p.to] = p.who; middle.parent[p.to] = p.from; middle.leaf[p.to] = 1; }
+  for (const p of events.grown) growPlan(middle, p);
   middle.intents = [];
   show(middle);
-  if (events.grown.some(p => p.who)) sound('leaf');
+  if (events.grown.length) sound('leaf');
   await wait(420); if (token !== run) return;
   harvest(middle, events);
   sound('harvest', events.made);
@@ -105,7 +107,7 @@ async function finishSeason() {
   // ...then leaves wither, trees fall and the year turns.
   const winter = season === 2 && after.status !== 'won';
   if (events.withered.length || events.starved.length) sound('wither');
-  if (after.status === 'won') { show(after); sound('win'); busy = false; message = ''; ui(); el('advice').textContent = 'Your crown has reached the light.'; el('advice').style.visibility = ''; busy = true; await wait(1500); if (token !== run) return; settle(events); return; }
+  if (after.status === 'won') { show(after); sound('win'); busy = false; message = ''; ui(); el('advice').textContent = 'Your crown has reached the light.'; busy = true; await wait(1500); if (token !== run) return; settle(events); return; }
   const calm = copy(after);
   for (const c of [...events.snapped, ...lost(middle, after)]) if (!events.withered.includes(c)) { calm.owner[c] = middle.owner[c]; calm.parent[c] = middle.parent[c]; calm.leaf[c] = middle.leaf[c]; }
   calm.turn = before.turn;
@@ -123,10 +125,11 @@ async function finishSeason() {
   if (winter) el('season').textContent = 'Winter';
   if (winter) {
     await wait(1300); if (token !== run) return;
-    if (events.snapped.length) {
-      topple(calm, 0, events.snapped, 'drop');
+    const falls = [{who: 0, cells: events.snapped}, ...events.broken].filter(b => b.cells.length);
+    if (falls.length) {
       sound('snap');
-      for (const c of events.snapped) { calm.owner[c] = -1; calm.leaf[c] = 0; }
+      for (const {who, cells} of falls) topple(calm, who, cells, 'drop');
+      for (const {cells} of falls) for (const c of cells) { calm.owner[c] = -1; calm.leaf[c] = 0; }
       show(copy(calm));
     }
     await wait(1950); if (token !== run) return;
@@ -144,7 +147,7 @@ function settle(events) {
   if (mine) say.push(many(mine, 'One shaded tuft withered.', ' shaded tufts withered.'));
   if (events.fell.length) say.push('The old beech came down.');
   if (events.snapped.length) say.push(`The winter storm snapped ${many(events.snapped.length, 'one lopsided branch', ' pieces from your heavy side')}.`);
-  message = say.join(' ');
+  report = say.join(' ');
   save();
   ui();
   if (state.status !== 'play') result();
@@ -157,17 +160,19 @@ function harvest(s, events) {
     const used = glow-- > 0;
     bits.push({kind: 'mote', tint: used ? '#fff0a0' : '#a8b7ae', x: px(xOf(c)) + (Math.random() - .5) * 30, y: py(hOf(c)) + (Math.random() - .5) * 26, to: base, t: -k * .09 - Math.random() * .12, fade: used ? 1 : .45, life: 1.7});
   }
-  s.root.forEach((r, i) => { if (r !== -1) for (let k = 0; k < (WATER[soilAt(level, i)] ?? 2); k++) bits.push({kind: 'mote', tint: '#9be2ff', x: rx(i) + (Math.random() - .5) * 24, y: ry(i) + (Math.random() - .5) * 20, to: base, t: -k * .1, fade: 1, life: 1.7}); });
+  s.root.forEach((r, i) => { if (s.rootOwner[i] === 0) for (let k = 0; k < (r === -2 ? TAPROOT : WATER[soilAt(level, i)]); k++) bits.push({kind: 'mote', tint: '#9be2ff', x: rx(i) + (Math.random() - .5) * 24, y: ry(i) + (Math.random() - .5) * 20, to: base, t: -k * .1, fade: 1, life: 1.7}); });
 }
 
 // ---- Choosing and leaving glades --------------------------------------
-const levelFrom = (id, seed) => id === 'wild' ? wildGlade(seed) : LEVELS.find(l => l.id === id);
+const levelFrom = playable;
+// A forest not just played, picked at random.
+const fresh = id => playable(id, pickForest(id, level?.id === id ? level.seed : 0));
 function begin(next, saved = null) {
   run++;
   level = next; state = saved || start(level); history = [];
   busy = pruning = false; hover = armed = hint = plan = turnover = null; waits = []; lightKey = ''; shafts = [];
   soil = art.soilLayer(level);
-  message = level.note;
+  message = ''; report = `You are a young ${level.sp ?? 'maple'}. ${level.note}`;
   show(state, false);
   overlay(null);
   save(); ui();
@@ -188,7 +193,7 @@ function home() {
   if (!el('resume').hidden) el('resume').textContent = 'Keep growing in ' + level.name;
 }
 function result() {
-  const won = state.status === 'won', at = LEVELS.indexOf(level), seasons = state.turn + (won ? 1 : 0);
+  const won = state.status === 'won', at = LEVELS.findIndex(l => l.id === level.id), seasons = state.turn + (won ? 1 : 0);
   const got = won ? starsFor(level, seasons) : 0;
   if (won && level.id !== 'wild' && got > (stars[level.id] || 0)) {
     stars = {...stars, [level.id]: got};
@@ -196,26 +201,23 @@ function result() {
     store.set(BEST, LEVELS.reduce((sum, l) => sum + (stars[l.id] || 0), 0));
   }
   const count = n => n === 1 ? '1 season' : n + ' seasons';
-  el('result-title').textContent = won ? (state.girth > 3 ? 'A great tree' : 'You found the light') : state.status === 'dead' ? 'The seedling fades' : 'The canopy closed';
+  el('result-title').textContent = won ? 'An old-growth giant' : state.status === 'dead' ? 'The seedling fades' : 'The canopy closed';
   el('result-stars').innerHTML = won ? starText(got) : '';
   el('result-stars').hidden = !won;
   el('result-text').textContent = won ? `${level.name}, finished in ${count(seasons)}.` + (got < 3 ? ` ${count(level.pars[0])} or fewer earns three stars.` : ' That is as good as it gets.')
-    : state.status === 'dead' ? 'No leaves and no sugar left to grow them. Go back a season and keep something in the sun.' : `Time ran out before you reached height ${level.goal.height} with ${level.goal.sun} sun in one season. Go back a season, or start again with a new plan.`;
+    : state.status === 'dead' ? 'No leaves and no sugar left to grow them. Go back a season and keep something in the sun.' : `Time ran out before you had an old-growth trunk, height ${level.goal.height} and ${level.goal.sun} sun in one season. Go back a season, or start again with a new plan.`;
   const next = el('result-next');
   next.textContent = !won ? 'Go back a season' : level.id === 'wild' ? 'Another wild glade' : LEVELS[at + 1] ? 'Next: ' + LEVELS[at + 1].name : 'Try a wild glade';
-  next.onclick = () => { if (!won) { overlay(null); undoSeason(); } else if (level.id !== 'wild' && LEVELS[at + 1]) begin(LEVELS[at + 1]); else wild(); };
+  next.onclick = () => { if (!won) { overlay(null); undoSeason(); } else if (level.id !== 'wild' && LEVELS[at + 1]) begin(fresh(LEVELS[at + 1].id)); else wild(); };
   overlay('result');
   if (!won) sound('lose');
   next.focus({preventScroll: true});
 }
-function wild() {
-  const [seed] = WILD[Math.random() * WILD.length | 0];
-  begin(wildGlade(level?.seed === seed ? WILD[(WILD.findIndex(w => w[0] === seed) + 1) % WILD.length][0] : seed));
-}
+const wild = () => begin(fresh('wild'));
 function undo() {
   if (busy || !history.length) return;
   state = history.pop();
-  hint = armed = null; message = 'Taken back.';
+  hint = armed = null; message = report = '';
   show(state, false);
   sound('undo');
   save(); ui();
@@ -242,15 +244,24 @@ function askHint() {
 }
 
 // ---- Panels -------------------------------------------------------------
+// Which kind of growth would help most right now: 'root', 'trunk' or neither.
+function need(f) {
+  if (state.status !== 'play') return '';
+  if (f.sun > f.water) return 'root';
+  if (outgrown(state, level)) return rootCount(state) < TRUNK_ROOTS[state.girth] ? 'root' : 'trunk';
+  return '';
+}
 function advice(f) {
   if (message) return message;
   const cap = MAX_HEIGHT[state.girth], top = height(state);
   if (pruning) return 'Pruning: click a branch to remove it and everything it carries. Click Prune again to stop.';
   if (f.starved.length) return 'You are about to go hungry. Wood costs sugar: grow into better light or prune.';
-  if (state.sugar < COST.branch) return 'Out of sugar. End the season and let the sun shine.';
   if (seasonOf(state) === 2 && Math.abs(lean(state, level)) > MAX_LEAN[state.girth]) return 'Winter follows autumn. Your crown leans too far: balance it or a storm will.';
-  if (f.sun > f.water) return 'You catch more sun than you can drink. Send out a root: the blue dots underground.';
-  if (top >= cap && level.goal.height > cap) return `A ${STAGES[state.girth - 1].toLowerCase()} stops at height ${cap}. Save ${TRUNK_COST[state.girth]} sugar and thicken the trunk to go higher.`;
+  if (f.sun > f.water) return state.sugar < COST.root ? `Your leaves are thirsty: ${f.sun} sun but only ${f.water} water. End the season, then grow a root before any more branches.` : `Your leaves are thirsty: ${f.sun} sun but only ${f.water} water. Grow a root (blue dots) and you will earn more every season.`;
+  if (state.sugar < COST.branch) return 'Out of sugar. End the season and let the sun shine.';
+  if (top >= cap && level.goal.height > cap) return `A ${STAGES[state.girth - 1].toLowerCase()} stops at height ${cap}. Thicken the trunk to go higher: ${TRUNK_COST[state.girth]} sugar, on a base of ${TRUNK_ROOTS[state.girth]} roots (you have ${rootCount(state)}).`;
+  if (outgrown(state, level)) return `Tall enough. Now grow old: the next trunk takes ${TRUNK_COST[state.girth]} sugar and ${TRUNK_ROOTS[state.girth]} roots (you have ${rootCount(state)}). Only an old-growth trunk wins.`;
+  if (state.girth < OLD_GROWTH && f.water > f.sun && rootCount(state) >= TRUNK_ROOTS[state.girth] && state.sugar >= TRUNK_COST[state.girth]) return 'Your roots can carry a thicker trunk now.';
   if (f.water > f.sun + 3) return 'You have water to spare. More leaves in the light will turn it into sugar.';
   return 'Choose a dot to grow. Point at any spot to see its light through the year.';
 }
@@ -262,7 +273,7 @@ function ui() {
   for (let y = 0; y < level.years; y++) days += '<span>' + [0, 1, 2].map(k => { const t = y * 3 + k; return `<i class="${t < at.turn ? 'past' : t === at.turn ? 'now' : ''}"></i>`; }).join('') + '</span>';
   el('calendar').innerHTML = days;
   const goal = (id, value, want) => { const g = el(id); g.querySelector('b').textContent = `${value} / ${want}`; g.querySelector('.bar i').style.width = Math.min(100, value / want * 100) + '%'; g.classList.toggle('met', value >= want); };
-  if (!busy) { goal('goal-height', top, level.goal.height); if (!over) goal('goal-sun', f.sun, level.goal.sun); }
+  if (!busy) { goal('goal-height', top, level.goal.height); goal('goal-trunk', state.girth, OLD_GROWTH); if (!over) goal('goal-sun', f.sun, level.goal.sun); }
   if (!busy) {
     el('sugar').textContent = state.sugar;
   }
@@ -279,21 +290,25 @@ function ui() {
   el('balance').firstElementChild.textContent = bad ? 'Leaning too far' : 'Balance';
   el('balance').title = `Crown leans ${Math.abs(pull)} to the ${pull < 0 ? 'left' : 'right'}; this trunk holds ${limit}.`;
   el('balance').querySelector('i').style.left = 50 + Math.max(-50, Math.min(50, pull / limit * 36)) + '%';
-  el('trunk').textContent = state.girth > 3 ? 'Great tree' : `Thicken trunk (${TRUNK_COST[state.girth]})`;
-  el('trunk').disabled = busy || over || state.girth > 3 || state.sugar < TRUNK_COST[state.girth];
-  el('trunk').title = state.girth > 3 ? '' : `Become a ${STAGES[state.girth].toLowerCase()}: grow to height ${MAX_HEIGHT[state.girth + 1]} and hold a wider crown.`;
+  el('trunk').textContent = state.girth >= OLD_GROWTH ? 'Old growth' : rootCount(state) < TRUNK_ROOTS[state.girth] ? `Trunk: ${rootCount(state)}/${TRUNK_ROOTS[state.girth]} roots` : `Thicken trunk (${TRUNK_COST[state.girth]})`;
+  el('trunk').disabled = busy || over || state.girth >= OLD_GROWTH || state.sugar < TRUNK_COST[state.girth] || rootCount(state) < TRUNK_ROOTS[state.girth];
+  el('trunk').title = state.girth >= OLD_GROWTH ? '' : `Next, ${STAGES[state.girth].toLowerCase()}: grow to height ${MAX_HEIGHT[state.girth + 1]} and hold a wider crown. Costs ${TRUNK_COST[state.girth]} sugar and needs ${TRUNK_ROOTS[state.girth]} roots.`;
   el('prune').disabled = el('hint').disabled = el('end').disabled = busy || over;
   el('prune').setAttribute('aria-pressed', String(pruning));
   canvas.classList.toggle('pruning', pruning);
   el('undo').disabled = busy || !history.length;
+  wanted = busy ? '' : need(f);
+  el('trunk').classList.toggle('wanted', wanted === 'trunk' && !el('trunk').disabled);
   const words = busy ? '' : advice(f);
-  if (el('status').textContent !== words) el('status').textContent = words;
+  const spoken = (busy ? '' : report + ' ' + words).trim();
+  if (el('status').textContent !== spoken) el('status').textContent = spoken;
   el('advice').textContent = words;
-  el('advice').style.visibility = words ? '' : 'hidden';
+  el('report').textContent = busy ? '' : report;
   tip();
 }
 
 // ---- Pointing -------------------------------------------------------------
+let wanted = '';
 let view = {x0: 0, x1: W, y0: 0, y1: H, k: 1, ox: 0, oy: 0};
 // A place is {type, at}: something the player can do there, or just 'look'.
 function places() {
@@ -323,15 +338,21 @@ function tip() {
   let title = '', extra = '', rows = '';
   const now = forecast(), afterwards = p.type === 'look' || p.type === 'soil' ? null : act(state, level, p);
   if (p.type === 'root' || p.type === 'soil') {
-    const kind = soilAt(level, p.at), mine = state.root[p.at] !== -1;
-    title = mine ? 'Your root' : p.type === 'root' ? 'Grow a root · 2 sugar' : kind === '#' ? 'No way through' : kind === 'w' ? 'Water pocket' : 'Earth';
-    if (kind !== '#') rows = `<span>${kind === 'w' ? 5 : 2} water a season</span>`;
+    const kind = soilAt(level, p.at), holder = state.rootOwner[p.at], mine = holder === 0;
+    title = mine ? 'Your root' : holder > 0 ? SPECIES[level.rivals[holder - 1].sp].name + ' root' : p.type === 'root' ? 'Grow a root · 2 sugar' : kind === '#' ? 'No way through' : kind === 'w' ? 'Water pocket' : 'Earth';
+    const coming = state.intents.find(i => i.type === 'root' && i.to === p.at);
+    if (coming) extra = `<em>${SPECIES[level.rivals[coming.who - 1].sp].name} sends a root here next</em>`;
+    if (kind !== '#') rows = `<span>${state.root[p.at] === -2 ? TAPROOT : WATER[kind]} water a season</span>`;
   } else {
     const who = shown.owner[p.at], maps = [0, 1, 2].map(k => lightMap(state, k)[p.at]);
-    const coming = state.intents.find(i => i.to === p.at);
+    const coming = state.intents.find(i => i.type === 'branch' && i.to === p.at);
     title = p.type === 'branch' ? 'Grow a branch · 2 sugar' : p.type === 'leaf' ? 'Regrow leaves · 1 sugar' : p.type === 'prune' ? 'Prune from here up' : who === 0 ? 'Your leaves' : who > 0 ? SPECIES[level.rivals[who - 1].sp].name : hOf(p.at) > MAX_HEIGHT[state.girth] ? 'Too high for this trunk' : 'Out of reach';
     if (who === 0 && state.leaf[p.at] && !maps[seasonOf(state)] && p.type !== 'prune') extra = state.dark[p.at] ? '<em class="bad">In the dark: withers this season</em>' : '<em class="bad">In the dark this season</em>';
     if (who > 0 && level.rivals[who - 1].falls !== undefined) extra = `<em>Falls after autumn of year ${(level.rivals[who - 1].falls + 1) / 3}</em>`;
+    if (who > 0 && !SPECIES[level.rivals[who - 1].sp].still) {
+      const t = state.their[who];
+      extra = `<span>${STAGES[t.girth - 1]}, height ${height(state, who)}<br>${t.sugar} sugar, ${rootCount(state, who)} roots</span>` + (state.intents.some(i => i.who === who && i.type === 'trunk') ? '<br><em>Thickens its trunk next</em>' : '');
+    }
     if (coming && who < 0) extra = `<em>${SPECIES[level.rivals[coming.who - 1].sp].name} grows here next</em>`;
     rows = maps.map((n, k) => { const dots = n === 3 ? 3 : n; return `<span class="${k === seasonOf(state) ? 'now' : ''}">${SEASONS[k]}</span><span class="dots" aria-label="${n} light">${'●'.repeat(dots)}<s>${'●'.repeat(3 - dots)}</s></span>`; }).join('');
   }
@@ -375,10 +396,11 @@ el('prune').onclick = togglePrune;
 el('undo').onclick = undo;
 el('hint').onclick = askHint;
 el('menu').onclick = () => { if (busy) hurry(); if (el('overlay').hidden) overlay('home'); else if (el('result').hidden) overlay(null); else overlay('home'); tip(); };
-el('glades').onclick = e => { const id = e.target.closest('button')?.dataset.id; if (id) begin(levelFrom(id)); };
+el('glades').onclick = e => { const id = e.target.closest('button')?.dataset.id; if (id) begin(fresh(id)); };
 el('resume').onclick = () => { overlay(null); canvas.focus({preventScroll: true}); };
 el('wild').onclick = wild;
 el('result-again').onclick = () => begin(level);
+el('result-fresh').onclick = () => begin(fresh(level.id));
 el('result-menu').onclick = () => overlay('home');
 const showSound = () => { el('sound').textContent = soundEnabled() ? 'Sound on' : 'Sound off'; el('sound').setAttribute('aria-pressed', String(soundEnabled())); };
 el('sound').onclick = () => { toggleSound(); showSound(); };
@@ -416,6 +438,10 @@ function draw() {
   fitCanvas();
   const now = clock.now, time = now / 1000, still = reduced.matches ? 0 : 1;
   ctx.setTransform(view.k, 0, 0, view.k, view.ox, view.oy);
+  // Start clean, so one bad frame can never leave later ones faded out.
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.setLineDash([]);
   const from = turnover ? turnover.from : seasonOf(shown), to = turnover ? turnover.to : from;
   const t = turnover ? Math.min(1, (now - turnover.at) / turnover.length) : 0, p = ease(t);
   // Winter comes and goes inside the turn from autumn to spring.
@@ -449,8 +475,15 @@ function draw() {
 }
 function drawIntents(time, options) {
   for (const i of state.intents) {
-    const x = px(xOf(i.to)), y = py(hOf(i.to)), fx = px(xOf(i.from)), fy = py(hOf(i.from));
+    if (i.type === 'trunk' || i.type === 'leaf') continue;
+    const deep = i.type === 'root', x = deep ? rx(i.to) : px(xOf(i.to)), y = deep ? ry(i.to) : py(hOf(i.to)), fx = deep ? rx(i.from) : px(xOf(i.from)), fy = deep ? ry(i.from) : py(hOf(i.from));
     ctx.save();
+    if (deep) {
+      ctx.globalAlpha = .75; ctx.strokeStyle = '#d9c3ad'; ctx.lineWidth = 2; ctx.setLineDash([4, 5]); ctx.lineDashOffset = -time * 8;
+      ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(x, y); ctx.moveTo(x + 11, y); ctx.arc(x, y, 11, 0, 7); ctx.stroke();
+      ctx.restore();
+      continue;
+    }
     ctx.globalAlpha = .3 + Math.sin(time * 2.2 + i.to) * .06;
     art.drawLeaf(ctx, i.who, level, seasonOf(state), 3, i.to % 3, x, y, .8);
     ctx.globalAlpha = .85;
@@ -479,6 +512,10 @@ function drawMarks(time) {
       ctx.beginPath(); ctx.moveTo(x - 13, y - 13); ctx.lineTo(x + 13, y + 13); ctx.moveTo(x + 13, y - 13); ctx.lineTo(x - 13, y + 13); ctx.stroke();
     }
     if (hot && p.type === 'branch') { ctx.globalAlpha = .55; art.drawLeaf(ctx, 0, level, seasonOf(state), map[p.at], p.at % 3, x, y, .9); }
+    if (p.type === 'root' && wanted === 'root' && state.sugar >= COST.root) {
+      const t = (time * .8 + p.at * .13) % 1;
+      ctx.globalAlpha = 1 - t; ctx.strokeStyle = '#9fe4ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 9 + t * 17, 0, 7); ctx.stroke();
+    }
     if (hot) { ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, 28, 0, 7); ctx.stroke(); }
   }
   // Leaves that will wither this season.
@@ -550,8 +587,8 @@ function frame(at) {
   draw();
 }
 
-const saved = store.get(SAVE), known = saved && levelFrom(saved.id, saved.seed);
-begin(known || LEVELS[0], known && saved.state?.owner?.length === CELLS && saved.state.status === 'play' ? saved.state : null);
+const saved = store.get(SAVE), stored = saved && levelFrom(saved.id, saved.seed), known = stored?.seed === saved?.seed ? stored : null;
+begin(known || fresh(LEVELS[0].id), known && saved.state?.owner?.length === CELLS && saved.state.rootOwner && saved.state.status === 'play' ? saved.state : null);
 overlay('home');
 window.addEventListener('resize', tip);
 requestAnimationFrame(frame);

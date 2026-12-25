@@ -47,13 +47,13 @@ const grab = (w, h, top) => page.evaluate(([w, h, top]) => {
 // The cover is a posed glade: every branch is grown with the game's own rules, with sugar to spare.
 await page.evaluate(async () => {
   const u = window.__understory, m = await import('./model.mjs');
-  const level = {...u.levelFrom('pines'), id: 'clearing', x: 9, sugar: 500, rivals: [{sp: 'pine', x: 3, age: 12}, {sp: 'birch', x: 14, age: 11}, {sp: 'oak', x: 17, age: 11}, {sp: 'hazel', x: 6, age: 4}],
+  const level = {...u.levelFrom('pines'), id: 'clearing', sp: 'maple', x: 9, sugar: 500, rivals: [{sp: 'pine', x: 3, age: 12}, {sp: 'birch', x: 14, age: 11}, {sp: 'oak', x: 17, age: 11}, {sp: 'hazel', x: 6, age: 4}],
     soil: ['...................', '......w....w.......', '...................']};
   let s = m.start(level);
-  for (let k = 0; k < 3; k++) s = m.act(s, level, {type: 'trunk'});
+  while (m.rootCount(s) < 15) s = m.act(s, level, {type: 'root', at: [...m.rootTargets(s, level).keys()].sort((a, b) => Math.abs(a % 19 - 9) - Math.abs(b % 19 - 9) || a - b)[0]});
+  for (let k = 0; k < 4; k++) s = m.act(s, level, {type: 'trunk'});
   for (const [x, h] of [[9, 2], [9, 3], [8, 4], [10, 4], [7, 5], [9, 5], [11, 5], [6, 5], [8, 6], [10, 6], [12, 6], [7, 6], [9, 7], [11, 7], [8, 7], [10, 7], [12, 4]]) s = m.act(s, level, {type: 'branch', at: m.cell(x, h)}) || s;
   for (const h of [1, 2]) s.leaf[m.cell(9, h)] = 0;
-  for (const at of [8, 10, 19 + 6 + 1, 19 + 11, 19 + 9, 19 + 6, 12]) s = m.act(s, level, {type: 'root', at}) || s;
   s.intents = [];
   u.clock.manual = u.clock.clean = true;
   u.begin(level, s);
