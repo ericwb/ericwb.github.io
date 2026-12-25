@@ -1,0 +1,15 @@
+Grumpy Worm: original game, code, creatures and synthesized sound for the Little Arcade.
+
+The scenery is path-traced in Blender Cycles from public-domain (CC0) photoscans:
+
+Poly Haven (https://polyhaven.com, CC0)
+  Panoramas: Forest Slope, Autumn Forest 04, Misty Pines
+  Models: Fern 02, Grass Medium 01 and 02, Moss 01, Rock Moss Set 01 and 02, Dead Tree Trunk,
+    Dandelion 01, Celandine 01, Bark Debris 01, Dry Branches Medium 01
+  Textures: Forrest Ground 01, Leaves Forest Ground, Brown Mud Leaves 01, Excavated Soil Wall, Mud Forest
+
+ambientCG (https://ambientcg.com, CC0)
+  LeafSet 011, 012, 021, 027, 028, 030
+
+The ants, beetle, robin, toadstools, berry and acorn are modelled in code (scripts/grumpy-worm/).
+The worm is a live WebGL mesh lit by the same forest panoramas.

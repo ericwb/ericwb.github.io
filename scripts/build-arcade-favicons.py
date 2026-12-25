@@ -100,6 +100,10 @@ ICONS = {
       <path d="M44 29h40l9 20v49l-13 15H48L35 98V49Z" fill="#e5e6de" stroke="#9cb5b9" stroke-width="4"/>
       <path d="M43 58h42l-6-17H49Z" fill="#27506c"/><path d="M47 87h34" stroke="#70a6b4" stroke-width="5"/>
       <path d="M39 103h13m24 0h13" stroke="#e9535e" stroke-width="7"/>'''),
+    'grumpy-worm': ('Grumpy Worm', '#33412a', '''
+      <path d="M0 98q64-10 128 0v30H0Z" fill="#3a2417"/><path d="M-4 90C26 98 34 84 40 60 46 30 68 20 88 34" fill="none" stroke="#8d4a42" stroke-width="48" stroke-linecap="round"/>
+      <path d="M-4 77C16 82 22 70 28 52 34 30 48 18 62 16" fill="none" stroke="#c98474" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+      <circle cx="86" cy="32" r="14" fill="#f3e6cf"/><circle cx="91" cy="35" r="7" fill="#1b0f0a"/><path d="m64 13 42 15" stroke="#55231f" stroke-width="12" stroke-linecap="round"/><path d="M84 55q10-10 20-1" fill="none" stroke="#3b1512" stroke-width="5" stroke-linecap="round"/>'''),
     'understory': ('Understory', '#1c4636', '''
       <path d="M128 0v74L44 128H0V96Z" fill="#ffe28a" opacity=".45"/><path d="M0 108q64-10 128 0v20H0Z" fill="#4a3123"/>
       <path d="M64 112V58M64 84 42 66M64 74l22-18" fill="none" stroke="#a9713f" stroke-width="9" stroke-linecap="round"/>

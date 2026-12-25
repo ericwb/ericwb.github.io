@@ -21,6 +21,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/blackjack/index.html`: Blackjack from a six-deck shoe with doubles, splits, surrender, insurance and basic-strategy hints, using the Solitaire card decks.
 - `dist/craps/index.html`: Craps on a full Las Vegas layout: pass and don't pass, come bets, 3-4-5x odds, place bets, the field, hardways and one-roll bets, with tumbling 3D dice and hints.
 - `dist/sudoku/index.html`: Sudoku with four technique-graded levels, pencil notes, undo and explained hints.
+- `dist/grumpy-worm/index.html`: Grumpy Worm, an original photoreal side-scroller: crawl, jump and burrow through three forests, dodge the robin and throw a tantrum when the Grump bar is full.
 - `dist/understory/index.html`: Understory, an original light puzzle: grow a seedling into a great tree, one branch, root and season at a time, against neighbors who want the same light.
 - `dist/mahjongg-1998/index.html`: Mahjongg 1998, the 1998 Java applet tile-matching game, ported to the browser. (Not `/mahjongg/`: the original ericwb/mahjongg repo has its own GitHub Pages site at that address, which takes precedence.)
 
@@ -29,6 +30,12 @@ A collection of browser remakes hosted together on GitHub Pages.
 Open `/chinese-checkers/` or choose Chinese Checkers in the arcade. Choose 2, 3, 4 or 6 players; you play Red at the bottom against computer players or pass the device between friends. Select a marble, then a marked hole: a step goes to a neighboring hole, and hops over single marbles chain as far as they lead. Marbles may pass through other points but only stop in their own home or goal, and a rival's marbles left at home count toward your goal, so nobody can block a finish. Hint asks the Hard player for a move; Undo takes back your last move. The game in progress, setup and sound setting are saved in the browser, and wins against the computer show on the arcade card.
 
 `model.mjs` holds the rules and the computer players (Easy is noisy and greedy; Hard also looks one move of its own ahead and avoids opening long hops for the next player). `art.mjs` draws the SVG board and marbles, `audio.mjs` synthesizes the marble sounds and `game.mjs` handles input, animation and saving. Run `node tests/chinese-checkers.mjs` for the rules and computer-game checks and `node scripts/render-chinese-checkers-preview.mjs` to rebuild the cover and preview video with rsvg-convert and FFmpeg.
+
+## Grumpy Worm
+
+Open `/grumpy-worm/` or choose Grumpy Worm in the arcade. Arrows or A/D crawl, Space jumps (hold for height), holding Down burrows through soft earth for up to three seconds, and X throws a tantrum when the Grump bar is full. Everything annoys him: hits, stomps, raindrops, narrow escapes and, slightly, berries. Ants can be stomped or popped from below; beetles are armored and only turn over when he surfaces beneath them or loses his temper. A robin hunts in marked stretches: burrow, or stand under a toadstool or log. Puddles cost a heart. Worm casts are checkpoints. Touch and gamepad controls are supported, and best score, unlocked parts and sound are saved in the browser.
+
+`model.mjs` holds the rules and physics, `render.mjs` the WebGL 2 renderer (the worm is a live mesh lit by the forest panoramas), `audio.mjs` the synthesized sound and `game.mjs` input, moods and menus. `levels.json` is the level design. The scenery is built and path-traced from it in Blender, and `terrain-N.json` is the collision taken from the same geometry, so **after changing a level's ground, rocks, toadstools, logs or puddles, rerun the art**: `scripts/grumpy-worm/fetch-assets.py DIR` downloads the CC0 photoscans, then `scenery.py`, `creatures.py` and `pack.py` (usage in each header) render and pack everything. Moving berries, creatures or checkpoints needs no render. Run `node tests/grumpy-worm.mjs`: a look-ahead player proves every level can be finished unhurt and every berry and acorn reached. `scripts/render-grumpy-worm-preview.mjs` records the cover and carousel preview.
 
 ## Understory
 

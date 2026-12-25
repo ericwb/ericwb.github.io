@@ -57,6 +57,7 @@ jobs:
           node tests/demolition-derby.mjs
           node tests/demolition-derby-ui.mjs
           node tests/understory.mjs
+          node tests/grumpy-worm.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
