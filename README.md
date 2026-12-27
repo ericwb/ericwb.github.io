@@ -22,6 +22,7 @@ A collection of browser remakes hosted together on GitHub Pages.
 - `dist/craps/index.html`: Craps on a full Las Vegas layout: pass and don't pass, come bets, 3-4-5x odds, place bets, the field, hardways and one-roll bets, with tumbling 3D dice and hints.
 - `dist/sudoku/index.html`: Sudoku with four technique-graded levels, pencil notes, undo and explained hints.
 - `dist/grumpy-worm/index.html`: Grumpy Worm, an original photoreal side-scroller: crawl, jump and burrow through three forests, dodge the robin and throw a tantrum when the Grump bar is full.
+- `dist/dead-of-night/index.html`: Dead of Night, an original top-down twin-stick shooter inspired by Dead Nation: four blacked-out streets and an endless mode, torchlight, hordes, safehouse shops and local co-op.
 - `dist/understory/index.html`: Understory, an original light puzzle: grow a seedling into a great tree, one branch, root and season at a time, against neighbors who want the same light.
 - `dist/mahjongg-1998/index.html`: Mahjongg 1998, the 1998 Java applet tile-matching game, ported to the browser. (Not `/mahjongg/`: the original ericwb/mahjongg repo has its own GitHub Pages site at that address, which takes precedence.)
 
@@ -36,6 +37,14 @@ Open `/chinese-checkers/` or choose Chinese Checkers in the arcade. Choose 2, 3,
 Open `/grumpy-worm/` or choose Grumpy Worm in the arcade. Arrows or A/D crawl, Space jumps (hold for height), holding Down burrows through soft earth for up to three seconds, and X throws a tantrum when the Grump bar is full. Everything annoys him: hits, stomps, raindrops, narrow escapes and, slightly, berries. Ants can be stomped or popped from below; beetles are armored and only turn over when he surfaces beneath them or loses his temper. A robin hunts in marked stretches: burrow, or stand under a toadstool or log. Puddles cost a heart. Worm casts are checkpoints. Touch and gamepad controls are supported, and best score, unlocked parts and sound are saved in the browser.
 
 `model.mjs` holds the rules and physics, `render.mjs` the WebGL 2 renderer (the worm is a live mesh lit by the forest panoramas), `audio.mjs` the synthesized sound and `game.mjs` input, moods and menus. `levels.json` is the level design. The scenery is built and path-traced from it in Blender, and `terrain-N.json` is the collision taken from the same geometry, so **after changing a level's ground, rocks, toadstools, logs or puddles, rerun the art**: `scripts/grumpy-worm/fetch-assets.py DIR` downloads the CC0 photoscans, then `scenery.py`, `creatures.py` and `pack.py` (usage in each header) render and pack everything. Moving berries, creatures or checkpoints needs no render. Run `node tests/grumpy-worm.mjs`: a look-ahead player proves every level can be finished unhurt and every berry and acorn reached. `scripts/render-grumpy-worm-preview.mjs` records the cover and carousel preview.
+
+## Dead of Night
+
+Open `/dead-of-night/` or choose Dead of Night in the arcade. It is inspired by Housemarque's Dead Nation; the name, streets, story, art, sound and code are original. WASD walks, the mouse aims, a click fires and holding charges a rifle shot that goes through a crowd. Space rushes, right click or F is melee, E searches and starts winches, G throws, X changes the throwable, Q or the wheel changes weapon and R reloads. A gamepad (left stick, right stick, triggers) and touch also work. For two players, the second uses a gamepad, or the arrows with Enter to fire (it aims itself), / to rush and . to throw. Stand by a fallen partner to revive them.
+
+Each mission is a route with packs of the dead, shut gates whose noisy winches start a siege, and safehouses that save progress and sell weapons, gear and throwables. The dead come to noise and light: flares and car alarms pull them away, and shot cars explode. Golden orbs raise the score multiplier and being hit lowers it. The run in progress, unlocked missions, options and best score are saved in the browser.
+
+`levels.mjs` holds the mission scripts and the seeded street generator, `model.mjs` the rules, `render.mjs`, `meshes.mjs` and `shaders.mjs` the WebGL 2 renderer (everything is modelled in code, with shadow maps for the torches and the moon), `audio.mjs` the synthesized sound and `game.mjs` input, menus and saving. Run `node tests/dead-of-night.mjs`: a test player finishes every mission alone and in co-op. `scripts/render-dead-of-night-preview.mjs` records the cover and carousel preview from the real page.
 
 ## Understory
 
