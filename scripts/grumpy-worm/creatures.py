@@ -192,10 +192,61 @@ def cast(_):
 def leaf(i):
     v = [leaves(s, rng, 1) for s in ("027", "028", "030", "011")]; me = [v[0][0], v[0][3], v[1][1], v[1][4], v[2][2], v[3][1]][i]; put(me, (0, 0, .5), (math.pi / 2 - TILT, 0, .3), .85)
 
+def mole(t):
+    """A mole swimming through the soil toward +x: velvet fur, a bare snout and spades for hands."""
+    S = np.array([[-.98, .06, -.02], [-.9, .24, 0], [-.7, .40, .01], [-.35, .475, .02], [.05, .47, .01], [.35, .40, -.01], [.58, .30, -.05], [.76, .185, -.09], [.88, .10, -.12]])
+    xx = np.linspace(-.98, .88, 120); k = np.exp(-((xx[:, None] - xx[None]) / .07) ** 2); k /= k.sum(1, keepdims=True)
+    rr, cc = k @ np.interp(xx, S[:, 0], S[:, 1]), k @ np.interp(xx, S[:, 0], S[:, 2]); sq = .02 * math.sin(2 * math.pi * t)
+    def surf(x, a): r = np.interp(x, xx, rr); return np.stack([x * (1 + sq), .92 * r * np.sin(a), np.interp(x, xx, cc) + r * np.cos(a) * (1 - sq)], -1)
+    sk = Mat("under", Roughness=1); sk.set("Base_Color", (.012, .010, .010, 1))
+    a, x = np.meshgrid(np.linspace(0, 2 * np.pi, 60), xx * .96); put(mesh("under", surf(x, a).reshape(-1, 3), grid(60, 120), None, sk.m), (0, 0, 0))
+    n = 210000; x = npr.uniform(-.975, .875, n); a = npr.uniform(np.pi * .9, np.pi * 2.1, n); P = surf(x, a); e = .004     # the side we see
+    Tx = surf(x - e, a) - P; Tx /= np.linalg.norm(Tx, axis=1, keepdims=True); Ta = surf(x, a + e) - P; Ta /= np.linalg.norm(Ta, axis=1, keepdims=True)
+    N = np.cross(Tx, Ta); N *= np.sign((N * (P - np.stack([x, 0 * x, np.interp(x, xx, cc)], -1))).sum(1))[:, None]
+    ln = np.interp(x, [-.95, -.3, .5, .75, .875], [.10, .105, .08, .04, .02]) * npr.uniform(.7, 1.25, n)
+    clump = np.sin(P[:, 0] * 23 + 5 * np.sin(P[:, 2] * 9)) * .16 + npr.normal(0, .13, n); D = Tx * .8 + N * .55 + Ta * clump[:, None]; D /= np.linalg.norm(D, axis=1, keepdims=True)
+    W = np.cross(N, D) * .0042; V = np.stack([P - W, P + W, P + D * (ln * .6)[:, None] + W * .8, P + D * (ln * .6)[:, None] - W * .8, P + D * ln[:, None] - N * (ln * .22)[:, None]], 1)
+    b = np.arange(n)[:, None] * 5; L = np.concatenate([b + [0, 1, 2, 3], b + [3, 2, 4]], 1).ravel()
+    me = bpy.data.meshes.new("fur"); me.vertices.add(n * 5); me.vertices.foreach_set("co", V.astype("f").ravel()); me.loops.add(n * 7); me.loops.foreach_set("vertex_index", L.astype("i"))
+    me.polygons.add(n * 2); st = np.stack([np.arange(n) * 7, np.arange(n) * 7 + 4], 1).ravel(); me.polygons.foreach_set("loop_start", st.astype("i")); me.update(calc_edges=True)
+    tone = npr.uniform(.6, 1.35, (n, 1, 1)); col = np.array([.062, .050, .046]) * tone * np.array([.35, .35, .9, .9, 1.7])[None, :, None]
+    dust = (npr.random(n) < .05)[:, None, None]; col = np.where(dust, np.array([.17, .10, .06]), col); col = np.broadcast_to(col, (n, 5, 3))
+    ca = me.attributes.new("col", "FLOAT_COLOR", "POINT"); ca.data.foreach_set("color", np.concatenate([col, np.ones((n, 5, 1))], 2).astype("f").ravel())
+    fm = Mat("fur", Roughness=.42, Sheen_Weight=.5, Sheen_Roughness=.35); at = fm.node("ShaderNodeAttribute", attribute_name="col"); fm.to(at.outputs["Color"], "Base Color"); me.materials.append(fm.m); put(me, (0, 0, 0))
+    pk = Mat("pink", Roughness=.42, Subsurface_Weight=.5, Subsurface_Scale=.06, Coat_Weight=.25, Coat_Roughness=.3); pk.set("Subsurface_Radius", (1, .3, .2))
+    o = pk.coord("Object"); pk.to(pk.ramp(pk.noise(7, 7, .65, o), [(.3, (.33, .12, .095)), (.7, (.66, .33, .27))]), "Base Color"); pk.to(pk.bump(pk.noise(26, 6, .7, o), .5, .02), "Normal")
+    cl = Mat("claw", Roughness=.3, Subsurface_Weight=.2, Subsurface_Scale=.03); cl.set("Base_Color", (.62, .50, .36, 1))
+    nod = .02 * math.sin(4 * math.pi * t)
+    tube([(.66, 0, -.09), (.86, 0, -.117 + nod * .4), (.97, 0, -.115 + nod), (1.04, 0, -.10 + nod)], [.10, .088, .060, .048], pk.m); ball((.038, .056, .050), (1.05, 0, -.098 + nod), pk.m)
+    dk = Mat("dark", Roughness=.5); dk.set("Base_Color", (.02, .006, .006, 1))
+    for q in (-1, 1): ball((.010, .011, .013), (1.083, q * .022, -.094 + nod), dk.m)
+    tube([(.70, 0, -.235), (.82, 0, -.225), (.92, 0, -.195)], [.07, .045, .018], pk.m); tube([(.76, -.055, -.19), (.86, -.045, -.178), (.94, -.02, -.165)], [.016, .014, .008], dk.m)
+    for k in range(4): tube([(.82 + k * .03, -.05 + k * .008, -.165), (.822 + k * .03, -.053 + k * .008, -.205)], [.009, .002], cl.m)
+    wh = Mat("whisker", Roughness=.3); wh.set("Base_Color", (.5, .42, .34, 1))
+    for k in range(26):
+        b_ = Vector((rng.uniform(.80, .96), -.07, rng.uniform(-.17, -.07))); d = Vector((rng.uniform(-.1, .22), -rng.uniform(.06, .16), rng.uniform(-.13, .13))); tube([b_, b_ + d * .6, b_ + d + Vector((0, 0, -.02))], [.0022, .0018, .0006], wh.m)
+    for s, y in ((0, -.40), (.5, .34)):       # the great digging hands, one after the other
+        ph = 2 * math.pi * (t + s); sw = math.sin(ph); px_, pz = .50 + .13 * math.cos(ph), -.20 + .11 * sw; an = -.55 + .5 * math.cos(ph)
+        R = Matrix.Translation((px_, y, pz)) @ Matrix.Rotation(an, 4, "Y")
+        new_ = [ball((.165, .06, .14), (.04, .01, 0), pk.m, seg=48), ball((.12, .07, .11), (-.09, .05, .015), pk.m, seg=32)]
+        for k in range(5):
+            f = (k - 2) / 2; z = -f * .105; new_ += [tube([(.10, -.012, z), (.20 - .035 * f * f, -.022, z * 1.18), (.235 - .04 * f * f, -.02, z * 1.25)], [.036, .031, .022], pk.m), tube([(.215 - .04 * f * f, -.024, z * 1.22), (.31 - .05 * f * f, -.032, z * 1.36), (.40 - .07 * f * f, -.012, z * 1.42)], [.024, .019, .004], cl.m)]
+        for ob in new_: ob.matrix_world = R @ ob.matrix_world
+    ph = 2 * math.pi * t; kx = -.80 + .06 * math.sin(ph); ball((.13, .045, .05), (kx, -.33, -.40), pk.m, (0, -.25, 0), 32)
+    for k in range(4): tube([(kx - .09, -.35, -.375 - .02 * k), (kx - .17, -.36, -.385 - .026 * k), (kx - .22, -.355, -.40 - .032 * k)], [.018, .013, .003], pk.m if k == 9 else cl.m)
+    tube([(-.94, 0, .0), (-1.04, 0, .05 + .02 * math.sin(ph)), (-1.12, 0, .07 + .04 * math.sin(ph)), (-1.13, 0, .072 + .04 * math.sin(ph))], [.045, .032, .014, .002], pk.m)
+
+def stone(i):
+    """A scanned forest rock, squeezed to fill a two-unit circle so it matches its collision."""
+    n = ("rock_moss_set_01_rock02", "rock_moss_set_01_rock04", "rock_moss_set_02_rock09", "rock_moss_set_02_rock11")[i]; me = model(n.rsplit("_", 1)[0])[n]
+    v = np.empty(len(me.vertices) * 3, "f"); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3) @ np.array(Euler((.5 * i, .9 + i, .4 * i)).to_matrix()).T; v -= (v.min(0) + v.max(0)) / 2; v /= np.abs(v).max(0)
+    l = np.linalg.norm(v, axis=1, keepdims=True); q = v / np.maximum(l, 1e-6); v = q * (.62 + .38 * np.clip(l, 0, 1.15)); v = v / np.linalg.norm(v[:, [0, 2]], axis=1).max()
+    me.vertices.foreach_set("co", (v * .5).astype("f").ravel()); me.update(); put(me, (0, 0, 0))
+
 JOBS = {  # name: (builder, frames, width, height, anchor x, anchor y (px from left / bottom), samples)
  "ant": (lambda i: ant(i / 8), 8, 120, 64, 52, 8, 64), "beetle": (lambda i: beetle(i / 8), 8, 144, 80, 66, 12, 64), "flipped": (lambda i: beetle(i / 6, True), 6, 144, 84, 66, 10, 64),
  "robin": (robin, 2, 460, 760, 190, 14, 80), "berry": (berry, 1, 40, 44, 20, 4, 64), "acorn": (acorn, 1, 60, 72, 24, 6, 64), "bouncer": (bouncer, 1, 150, 124, 75, 14, 96),
- "mound": (mound, 1, 150, 52, 75, 14, 64), "cast": (cast, 1, 76, 56, 38, 12, 64), "leaf": (leaf, 6, 100, 100, 50, 1, 48), "clod": (lambda i: put(clod(i), (0, 0, 0), (0, 0, 0), .11), 4, 28, 28, 14, 14, 32)}
+ "mound": (mound, 1, 150, 52, 75, 14, 64), "cast": (cast, 1, 76, 56, 38, 12, 64), "leaf": (leaf, 6, 100, 100, 50, 1, 48), "mole": (lambda i: mole(i / 6), 6, 250, 130, 125, 65, 64), "stone": (stone, 4, 108, 108, 54, 54, 64), "clod": (lambda i: put(clod(i), (0, 0, 0), (0, 0, 0), .11), 4, 28, 28, 14, 14, 32)}
 for name in names.split(","):
     fn, frames, w, h, ax, ay, sp = JOBS[name]
     for i in range(frames):

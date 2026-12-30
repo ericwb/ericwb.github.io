@@ -4,9 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#1a120c" />
-    <meta name="description" content="A side-scroller about an evicted earthworm in a very bad mood. Crawl, jump and burrow through a photoreal forest, dodge the robin, and throw a tantrum when it all gets too much." />
-    <title>Grumpy Worm — Little Arcade</title><meta property="og:type" content="website"><meta property="og:site_name" content="Little Arcade"><meta property="og:title" content="Grumpy Worm — Little Arcade"><meta property="og:description" content="It rained, his burrow flooded, and he is not happy about it. A photoreal forest side-scroller."><meta property="og:url" content="https://ericwb.github.io/grumpy-worm/"><meta property="og:image" content="https://ericwb.github.io/grumpy-worm/cover.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="600"><meta property="og:image:alt" content="A scowling earthworm on a mossy forest floor between toadstools and ferns"><meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="style.css?v=launch" />
+    <meta name="description" content="A side-scroller about an evicted earthworm in a very bad mood. Crawl over a photoreal forest floor and dig your own tunnels beneath it, with a robin above and a mole below." />
+    <title>Grumpy Worm — Little Arcade</title><meta property="og:type" content="website"><meta property="og:site_name" content="Little Arcade"><meta property="og:title" content="Grumpy Worm — Little Arcade"><meta property="og:description" content="It rained, his burrow flooded, and he is not happy about it. A photoreal forest side-scroller."><meta property="og:url" content="https://ericwb.github.io/grumpy-worm/"><meta property="og:image" content="https://ericwb.github.io/grumpy-worm/cover.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="600"><meta property="og:image:alt" content="A scowling earthworm in his tunnel beneath a mossy forest floor"><meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="style.css?v=dig" />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <style id="arcade-screen-styles">
 #fullscreen {
@@ -229,12 +229,11 @@
     <header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Grumpy Worm</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="true" type="button">Sound on</button><button id="pause" type="button">Pause</button><button id="fullscreen" type="button">Full screen</button></nav></header>
     <main>
       <div class="stage" id="stage" data-arcade-immersive>
-        <canvas id="game" width="1280" height="720" tabindex="0" aria-label="Grumpy Worm: a side-scrolling game. Arrows crawl, Space jumps, Down burrows, X throws a tantrum."></canvas>
+        <canvas id="game" width="1280" height="720" tabindex="0" aria-label="Grumpy Worm: a side-scrolling game. Left and right crawl. Down digs, and all four arrows steer underground."></canvas>
         <div class="hud">
           <span id="hearts" role="img" aria-label="3 of 3 hearts"><i></i><i></i><i></i></span>
-          <span class="grump" id="grump">Grump <span class="track"><span id="grump-fill"></span></span><kbd>X</kbd></span>
-          <span class="count"><img src="art/berry.webp?v=launch" alt="Berries" /><span id="berries">0/0</span></span>
-          <span class="count"><img src="art/acorn.webp?v=launch" alt="Acorns" /><span id="acorns">0/0</span></span>
+          <span class="count"><img src="art/berry.webp?v=dig" alt="Berries" /><span id="berries">0/0</span></span>
+          <span class="count"><img src="art/acorn.webp?v=dig" alt="Acorns" /><span id="acorns">0/0</span></span>
           <span class="count score" id="score">0</span>
         </div>
         <div id="floats" aria-hidden="true"></div>
@@ -253,10 +252,10 @@
         <div id="loading">Waking him up…<span><i id="bar"></i></span></div>
         <div id="trouble" role="alert" hidden></div>
       </div>
-      <div class="touch-controls" aria-label="Touch controls"><div><button data-key="left" type="button" aria-label="Left">◀</button><button data-key="right" type="button" aria-label="Right">▶</button></div><div><button data-key="down" type="button">Burrow</button><button data-key="rage" id="rage" type="button">Grrr</button><button data-key="jump" type="button">Jump</button></div></div>
-      <div class="notes"><span class="keys"><b>← →</b> crawl &nbsp; <b>Space</b> jump &nbsp; <b>↓</b> burrow &nbsp; <b>X</b> tantrum &nbsp; <b>P</b> pause</span><span>Best score <b id="best">—</b></span><span><a href="credits.txt">Art credits</a></span></div>
+      <div class="touch-controls" aria-label="Touch controls"><div><button data-key="left" type="button" aria-label="Left">◀</button><button data-key="right" type="button" aria-label="Right">▶</button></div><div><button data-key="down" type="button">Dig ▼</button><button data-key="up" type="button">Up ▲</button></div></div>
+      <div class="notes"><span class="keys"><b>← →</b> crawl &nbsp; <b>↓</b> dig &nbsp; <b>← ↑ ↓ →</b> steer underground &nbsp; <b>P</b> pause</span><span>Best score <b id="best">—</b></span><span><a href="credits.txt">Art credits</a></span></div>
     </main>
-    <script type="module" src="game.mjs?v=launch"></script>
+    <script type="module" src="game.mjs?v=dig"></script>
   <script id="arcade-screen-controls">
 (() => {
   function initialize() {

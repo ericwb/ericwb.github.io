@@ -1,12 +1,12 @@
 // WebGL 2 renderer. The scenery and creatures are path-traced images; the worm
 // is a live mesh, lit by the same photographed forest as everything around him.
-import { R, GAP, NODES, VIEW_H, bodyRadius, groundAt, hardAt, topAt, ROBIN } from "./model.mjs";
+import { R, GAP, NODES, VIEW_H, bodyRadius, groundAt, crawlAt, topAt, ROBIN } from "./model.mjs?v=dig";
 
 const TILE = 1024, TILE_H = 1000;
 const LOOK = {
-  pine: { sun: [-0.42, 0.78, 0.46], sunColor: [3.1, 2.65, 2.0], tint: [1, 1, 1], haze: [0.72, 0.78, 0.62, 0.1], beams: 0.5, expo: 1.0 },
-  autumn: { sun: [0.74, 0.55, 0.38], sunColor: [3.4, 2.3, 1.3], tint: [1.08, 0.96, 0.84], haze: [0.95, 0.62, 0.32, 0.12], beams: 0.6, expo: 1.2 },
-  rain: { sun: [-0.15, 0.95, 0.3], sunColor: [0.35, 0.38, 0.42], tint: [0.8, 0.86, 0.92], haze: [0.75, 0.8, 0.84, 0.2], beams: 0, expo: 0.62 },
+  pine: { sun: [-0.42, 0.78, 0.46], sunColor: [3.1, 2.65, 2.0], tint: [1, 1, 1], haze: [0.72, 0.78, 0.62, 0.1], beams: 0.5, expo: 1.0, soil: [0.115, 0.07, 0.046] },
+  autumn: { sun: [0.74, 0.55, 0.38], sunColor: [3.4, 2.3, 1.3], tint: [1.08, 0.96, 0.84], haze: [0.95, 0.62, 0.32, 0.12], beams: 0.6, expo: 1.2, soil: [0.2, 0.115, 0.06] },
+  rain: { sun: [-0.15, 0.95, 0.3], sunColor: [0.35, 0.38, 0.42], tint: [0.8, 0.86, 0.92], haze: [0.75, 0.8, 0.84, 0.2], beams: 0, expo: 0.62, soil: [0.13, 0.095, 0.075] },
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -64,8 +64,7 @@ uniform vec2 uView,uCam; out vec3 N,T; out vec4 S; out vec2 W;
 void main(){ N=aN; T=aT; S=aS; W=aP; gl_Position=vec4((aP-uCam)/uView*2.-1.,0,1); }`;
 // S = distance along the body, angle round it, 0..1 along, stretch
 const WORM_FS = HEAD + LIGHT + NOISE + `
-in vec3 N,T; in vec4 S; in vec2 W; out vec4 o; uniform float uFlash,uAnger; uniform sampler2D uGround; uniform float uStep;
-float ground(float x){ float f=x/uStep; int i=int(floor(f)),m=textureSize(uGround,0).x-1; return mix(texelFetch(uGround,ivec2(clamp(i,0,m),0),0).r,texelFetch(uGround,ivec2(clamp(i+1,0,m),0),0).r,fract(f)); }
+in vec3 N,T; in vec4 S; in vec2 W; out vec4 o; uniform float uFlash,uAnger; uniform float uDim;
 float skin(vec2 p,float band){                 // height of the skin: rings, finer rings, pores
   float w=noise(vec2(p.x*.22,p.y*1.6))*.8, x=p.x+w;
   float a=abs(sin(x*.60)); float big=pow(a,.42); float fine=pow(abs(sin(x*1.8+1.)),.6)*.22;
@@ -73,7 +72,6 @@ float skin(vec2 p,float band){                 // height of the skin: rings, fin
   return rings*.92+fbm(vec2(p.x*.9,p.y*8.))*.42;
 }
 void main(){
- float alpha=smoothstep(-13.,-7.,W.y-ground(W.x)); if(alpha<=.003) discard;
  vec3 n=normalize(N),t=normalize(T),b=normalize(cross(n,t)); float th=S.y;
  float band=exp(-pow((S.z-.27)/.062,6.)); vec2 p=vec2(S.x,th*1.0);
  float e=.35, h=skin(p,band), hx=skin(p+vec2(e,0),band)-h, hy=skin(p+vec2(0,.05),band)-h;
@@ -92,11 +90,11 @@ void main(){
  float thin=mix(.34,.62,S.w)*(1.-n.z*.55);
  vec3 l=flesh(nn,nw,c,thin,occ,1.);
  l=mix(l,vec3(2.2,.5,.4),uFlash*.5);
- o=vec4(tone(l),1)*alpha;
+ o=vec4(tone(l*uDim),1);
 }`;
 // The face is sculpted in the shader, in the head's own frame: +x is the snout.
 const FACE_FS = HEAD + LIGHT + NOISE + `
-in vec2 q; out vec4 o; uniform vec4 uRot; uniform vec4 uFace; uniform vec4 uGaze; uniform float uFlip,uAnger,uFlash;
+in vec2 q; out vec4 o; uniform vec4 uRot; uniform vec4 uFace; uniform vec4 uGaze; uniform float uFlip,uAnger,uFlash,uDim;
 // uFace: lid droop, brow angle, mouth curve, mouth open. uGaze: x, y, blink
 vec3 skinCol(vec2 p){ return mix(vec3(.33,.145,.128),vec3(.165,.062,.064),smoothstep(-6.,12.,p.y))*(.8+.5*fbm(p*.5)); }
 vec3 turn(vec3 n){ vec2 a=vec2(n.x,n.y*uFlip); return vec3(a.x*uRot.x-a.y*uRot.y,a.x*uRot.y+a.y*uRot.x,n.z); }
@@ -142,14 +140,36 @@ void main(){
  vec4 f=vec4(0); eye(f,p,vec2(7.4,9.6),6.3,1.); brow(f,p,vec2(8.2,14.4),5.6,1.9); 
  float cover=smoothstep(8.5,11.,p.y-(p.x-7.)*-.10); a=mix(a,f,f.a*mix(.0,1.,cover)); a.a=max(a.a,f.a*cover);
  eye(a,p,vec2(1.6,4.6),7.6,1.); brow(a,p,vec2(2.0,12.2),9.2,2.9);
- a.rgb=mix(a.rgb,vec3(1.,.45,.38),uFlash*.35*a.a); o=vec4(a.rgb*a.a,a.a);
+ a.rgb=mix(a.rgb,vec3(1.,.45,.38),uFlash*.35*a.a); o=vec4(a.rgb*a.a*mix(1.,uDim,.55),a.a);
+}`;
+// Tunnels: every place he has dug is stamped into a mask, brightest along the middle,
+// and the mask's own slope then shapes and lights the hollow it leaves in the soil.
+const STAMP_VS = HEAD + `
+layout(location=0) in vec2 a; layout(location=1) in vec3 aAt; uniform vec2 uView,uCam; out vec2 d;
+void main(){ d=a*2.-1.; gl_Position=vec4((aAt.xy-uCam+d*aAt.z)/uView*2.-1.,0,1); }`;
+const STAMP_FS = HEAD + `in vec2 d; out vec4 o; void main(){ o=vec4(clamp(1.-length(d),0.,1.)); }`;
+const DUG_FS = HEAD + LIGHT + NOISE + `
+in vec2 q; out vec4 o; uniform sampler2D uTex,uGround; uniform vec2 uView,uCam; uniform float uStep; uniform vec3 uSoil;
+float ground(float x){ float f=x/uStep; int i=int(floor(f)),m=textureSize(uGround,0).x-1; return mix(texelFetch(uGround,ivec2(clamp(i,0,m),0),0).r,texelFetch(uGround,ivec2(clamp(i+1,0,m),0),0).r,fract(f)); }
+void main(){
+ vec2 w=q*uView+uCam, e=9./uView;
+ vec4 s4=vec4(texture(uTex,q+vec2(e.x,0)).r,texture(uTex,q-vec2(e.x,0)).r,texture(uTex,q+vec2(0,e.y)).r,texture(uTex,q-vec2(0,e.y)).r);
+ float d=texture(uTex,q).r; d=mix(d,dot(s4,vec4(.25)),.5); if(d<.004) discard; float rough=fbm(w*.075)-.47, grit=fbm(w*.31)-.47;
+ vec2 g=vec2(s4.x-s4.y,s4.z-s4.w)*.36;
+ float k=d+rough*.26+grit*.10, a=smoothstep(.12,.19,k)*smoothstep(-3.,7.,ground(w.x)-w.y);
+ vec2 b=vec2(fbm(w*.16+vec2(.8,0))-fbm(w*.16),fbm(w*.16+vec2(0,.8))-fbm(w*.16));
+ vec3 n=normalize(vec3(g*5.+b*2.6,.55)); float mid=smoothstep(.12,.8,k);
+ float open=smoothstep(150.,0.,ground(w.x)-w.y);                      // daylight reaches a little way down
+ vec3 c=uSoil*(.35+1.5*fbm(w*.13+4.))*(env(n,1.)*mix(.34,.62,open)+uSunColor*clamp(dot(n,uSun),0.,1.)*.12)*mix(1.15,.42,mid);
+ c*=mix(.35,1.,smoothstep(-.02,.06,g.y+.045));                        // the roof hangs in shadow, the floor catches the light
+ o=vec4(tone(c)*a,a);
 }`;
 
 export function createRenderer(canvas) {
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
   if (!gl) return null;
   const art = new URL("./art/", import.meta.url);
-  const V = "?v=launch";
+  const V = "?v=dig";
   function program(vs, fs) {
     const p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
@@ -171,6 +191,7 @@ export function createRenderer(canvas) {
   const P = {
     sprite: program(QUAD_VS, SPRITE_FS), soft: program(QUAD_VS, SOFT_FS), drop: program(QUAD_VS, DROP_FS),
     worm: program(WORM_VS, WORM_FS), face: program(QUAD_VS, FACE_FS),
+    stamp: program(STAMP_VS, STAMP_FS), dug: program(QUAD_VS, DUG_FS),
   };
   const quadVao = gl.createVertexArray();
   gl.bindVertexArray(quadVao);
@@ -178,6 +199,17 @@ export function createRenderer(canvas) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  // the same quad once per stamp, for the tunnels
+  const STAMPS = 4096, stampVao = gl.createVertexArray(), stampBuf = gl.createBuffer(), stamps = new Float32Array(STAMPS * 3);
+  gl.bindVertexArray(stampVao);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, stampBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, stamps.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribDivisor(1, 1);
+  const mask = { tex: gl.createTexture(), fbo: gl.createFramebuffer(), w: 0, h: 0 };
   // worm mesh: rings of points along the body, only the half facing us
   const RINGS = 150, AROUND = 15, STRIDE = 12;
   const verts = new Float32Array(RINGS * AROUND * STRIDE), index = [];
@@ -312,6 +344,58 @@ export function createRenderer(canvas) {
   }
   const shadow = (x, y, w, h, a) => soft(0, x - cam.x, y - cam.y, w, h, [0.02, 0.012, 0.008], a);
 
+  // ---------- tunnels ----------
+  /** Stamp what has been dug in view into the mask. Returns how many stamps that took. */
+  function stampTunnels(g) {
+    let n = 0;
+    const a = g.dug;
+    for (let i = 0; i < a.length && n < STAMPS; i += 3) {
+      if (a[i] < cam.x - 70 || a[i] > cam.x + W + 70 || a[i + 1] < cam.y - 70 || a[i + 1] > cam.y + VIEW_H + 70) continue;
+      stamps[n * 3] = a[i]; stamps[n * 3 + 1] = a[i + 1]; stamps[n * 3 + 2] = a[i + 2];
+      n++;
+    }
+    if (!n) return 0;
+    const w = Math.max(2, canvas.width >> 1), h = Math.max(2, canvas.height >> 1);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, mask.tex);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, mask.fbo);
+    if (mask.w !== w || mask.h !== h) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, mask.tex, 0);
+      mask.w = w; mask.h = h;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const u = use(P.stamp);
+    gl.uniform2f(u.uCam, cam.x, cam.y);
+    gl.bindVertexArray(stampVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, stampBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, stamps, 0, n * 3);
+    gl.blendEquation(gl.MAX);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindVertexArray(quadVao);
+    return n;
+  }
+  function drawTunnels(g) {
+    const u = use(P.dug);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, scene.ground);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, mask.tex);
+    gl.uniform1i(u.uTex, 0);
+    gl.uniform1i(u.uGround, 2);
+    gl.uniform1f(u.uStep, g.terrain.step);
+    gl.uniform2f(u.uCam, cam.x, cam.y);
+    gl.uniform3fv(u.uSoil, look.soil);
+    quad(u, 0, 0, W, VIEW_H, 0, 0, 0, FULL);
+  }
+
   // ---------- the worm ----------
   const px = new Float32Array(NODES + 2), py = new Float32Array(NODES + 2);
   function spline(arr, f) {
@@ -358,22 +442,20 @@ export function createRenderer(canvas) {
     gl.bindVertexArray(wormVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, wormBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts);
-    gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, scene.ground);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1i(u.uGround, 2);
-    gl.uniform1f(u.uStep, g.terrain.step);
+    const dim = mix(1, 0.62, w.burrow);
+    gl.uniform1f(u.uDim, dim);
     gl.uniform2f(u.uCam, cam.x, cam.y);
     gl.uniform1f(u.uFlash, mood.flash);
     gl.uniform1f(u.uAnger, mood.anger);
     gl.drawElements(gl.TRIANGLES, index.length, gl.UNSIGNED_SHORT, 0);
     gl.bindVertexArray(quadVao);
     // the face rides on the head's own direction
-    if (w.burrow < 0.55 && w.y > groundAt(g.terrain, w.x) - 12) {
+    {
       const s = 1.15, hx = spline(px, s), hy = spline(py, s), ang = Math.atan2(py[0] - py[2], px[0] - px[2]);
       const f = use(P.face);
       gl.uniform4f(f.uFace, mood.lid, mood.brow, mood.mouth, mood.open);
       gl.uniform4f(f.uGaze, mood.gx, mood.gy, mood.blink, 0);
+      gl.uniform1f(f.uDim, dim);
       gl.uniform1f(f.uFlip, headSide);
       gl.uniform1f(f.uAnger, mood.anger);
       gl.uniform1f(f.uFlash, mood.flash);
@@ -390,6 +472,7 @@ export function createRenderer(canvas) {
     time = view.time;
     look = LOOK[g.level.theme];
     const z = view.zoom ?? 1, cw = canvas.width, ch = canvas.height;
+    const dug = stampTunnels(g);
     gl.viewport(-cw * (z - 1) * (view.zx ?? 0.5), -ch * (z - 1) * (view.zy ?? 0.5), cw * z, ch * z);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindVertexArray(quadVao);
@@ -408,21 +491,33 @@ export function createRenderer(canvas) {
     };
     layer("main");
     const sun = look.beams > 0 ? 1 : 0.6;
-    for (const b of g.bouncers) {
-      const q = b.squash, k = 1 - 0.34 * Math.sin(Math.min(1, q * 1.25) * Math.PI * 3) * q;
-      shadow(b.x + 6, b.base, 130, 26, 0.55 * sun);
-      sprite("bouncer", 0, b.x, b.base, { sy: k, sx: 1 + (1 - k) * 0.45 });
+    for (const [x, y] of t.bouncers) {
+      shadow(x + 6, y, 130, 26, 0.55 * sun);
+      sprite("bouncer", 0, x, y);
+    }
+    if (dug) drawTunnels(g);
+    const deep = look.tint.map((v) => v * 0.6);
+    g.stones.forEach((q, i) => {
+      if (q.x < cam.x - 90 || q.x > cam.x + W + 90) return;
+      shadow(q.x, q.y - 4, q.r * 3.1, q.r * 3, 0.95);
+      sprite("stone", i, q.x, q.y, { sx: q.r / 50, sy: q.r / 50, tint: deep, centre: true });
+    });
+    for (const h of g.holes) {
+      const k = Math.min(1, (g.time - h.t) * 6);
+      sprite("mound", 0, h.x, h.y - 5, { sx: 0.62 * k, sy: 0.55 * k, rot: Math.atan2(groundAt(t, h.x + 25) - groundAt(t, h.x - 25), 50) });
     }
     for (const c of g.casts) {
       const k = Math.min(1, (g.time - c.t) * 4);
       shadow(c.x - 26, c.y, 90, 18, 0.5 * sun);
       sprite("cast", 0, c.x - 26, c.y, { sx: k, sy: k * (1 + 0.3 * Math.sin(k * Math.PI)) });
     }
-    for (const b of g.berries) if (!b.got) sprite("berry", 0, b.x, b.y - 17 + Math.sin(time * 2.2 + b.x * 0.02) * 3, { rot: Math.sin(time * 1.4 + b.x) * 0.1 });
+    for (const b of g.berries) if (!b.got && b.buried) { shadow(b.x, b.y, 64, 64, 0.75); sprite("berry", 0, b.x, b.y - 17, { rot: Math.sin(b.x) * 0.6 }); }
+    for (const b of g.berries) if (!b.got && !b.buried) sprite("berry", 0, b.x, b.y - 17 + Math.sin(time * 2.2 + b.x * 0.02) * 3, { rot: Math.sin(time * 1.4 + b.x) * 0.1 });
     for (const a of g.acorns)
       if (!a.got) {
+        shadow(a.x, a.y, 120, 120, 0.8);
         soft(0, a.x - cam.x, a.y - cam.y, 150, 150, [1, 0.8, 0.4], 0.16 + 0.06 * Math.sin(time * 3));
-        sprite("acorn", 0, a.x - 6, a.y - 30 + Math.sin(time * 1.7) * 4, { rot: Math.sin(time * 1.1) * 0.14 });
+        sprite("acorn", 0, a.x - 6, a.y - 30, { rot: 0.35 });
       }
     for (const e of g.ents) {
       if (e.state === "gone") { if (e.t < 3) sprite("ant", 2, e.x, e.y + 26, { flip: e.dir < 0, rot: e.spin * e.t, centre: true }); continue; }
@@ -434,16 +529,15 @@ export function createRenderer(canvas) {
     }
     // soft contact shadow under the body
     const w = g.worm;
-    if (w.burrow < 0.8)
-      for (let i = 0; i < NODES; i += 2) {
-        const p = w.nodes[i], y = topAt(t, p.x), under = y > p.y ? groundAt(t, p.x) : y, h = p.y - under - R;
-        shadow(p.x + 3, under + 1, 62 + h * 0.2, 20, 0.36 * clamp(1 - h / 190, 0, 1) * (1 - w.burrow) * sun);
-      }
+    for (let i = 0; i < NODES; i += 2) {
+      const p = w.nodes[i], y = crawlAt(t, p.x), h = p.y - y - R;
+      if (h > -10) shadow(p.x + 3, y + 1, 62 + h * 0.2, 20, 0.36 * clamp(1 - h / 190, 0, 1) * sun);
+    }
     if (view.mood) worm(g, view.mood);
-    if (w.burrow > 0.05 && g.status !== "home") {
-      const shake = Math.sin(time * 40) * 1.2 * (Math.abs(w.vx) > 10 ? 1 : 0.2);
-      const slope = Math.atan2(groundAt(t, w.x + 25) - groundAt(t, w.x - 25), 50);
-      sprite("mound", 0, w.x - w.face * 8, w.y - R - 4 + shake, { sx: 0.95, sy: w.burrow * (0.95 + 0.08 * Math.sin(w.crawl * 0.12)), rot: slope });
+    const m = g.mole;
+    if (m.phase === "charge") {
+      shadow(m.x + m.dir * 20, m.y - 6, 330, 190, 0.8);
+      sprite("mole", Math.floor(m.walked / 22), m.x, m.y + Math.sin(m.walked * 0.06) * 3, { flip: m.dir < 0, rot: Math.sin(m.walked * 0.05) * 0.04, tint: look.tint.map((v) => v * 0.82), centre: true });
     }
     layer("front");
     for (const d of g.drops) { const u = use(P.drop); quad(u, d.x - cam.x, d.y - cam.y, d.r * 1.7, d.r * 2.5, 0.5, 0.5, 0, FULL); }
@@ -492,5 +586,5 @@ export function createRenderer(canvas) {
       soft(0, x, y, s, s, [1, 0.93, 0.72], (0.3 + 0.35 * Math.sin(time * 1.3 + i * 2)) * 0.75);
     }
   }
-  return { gl, loadCommon, loadLevel, draw, hard: hardAt };
+  return { gl, loadCommon, loadLevel, draw };
 }

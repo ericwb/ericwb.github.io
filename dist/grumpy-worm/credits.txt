@@ -11,5 +11,5 @@ Poly Haven (https://polyhaven.com, CC0)
 ambientCG (https://ambientcg.com, CC0)
   LeafSet 011, 012, 021, 027, 028, 030
 
-The ants, beetle, robin, toadstools, berry and acorn are modelled in code (scripts/grumpy-worm/).
+The ants, beetle, robin, mole, toadstools, berry and acorn are modelled in code (scripts/grumpy-worm/).
 The worm is a live WebGL mesh lit by the same forest panoramas.

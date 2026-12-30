@@ -13,13 +13,6 @@ main { max-width: 1320px; margin: 0 auto; padding: 18px 26px 40px; }
 #hearts { display: flex; gap: .3em; }
 #hearts i { width: 1.35em; height: 1.35em; background: radial-gradient(circle at 34% 28%, #ffb49a, #d8432c 42%, #7c1710 88%); clip-path: path("M0 0"); clip-path: polygon(50% 96%, 8% 52%, 2% 30%, 12% 10%, 32% 5%, 50% 20%, 68% 5%, 88% 10%, 98% 30%, 92% 52%); transition: filter .3s, transform .3s; }
 #hearts i.lost { filter: grayscale(1) brightness(.4); transform: scale(.8); }
-.grump { display: flex; align-items: center; gap: .6em; }
-.track { width: 24cqh; height: 1.05em; padding: 2px; border-radius: 99px; background: #0c0806b0; border: 1px solid #f1e7d355; }
-#grump-fill { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #b98a3c, #e0592a 70%, #ff3a1f); transition: width .25s; }
-.grump.full .track { border-color: #ffb08c; box-shadow: 0 0 16px #ff4a22; }
-.grump kbd { display: none; padding: 0 .5em; border-radius: 5px; background: var(--paper); color: var(--ink); font: inherit; text-shadow: none; }
-.grump.full kbd { display: inline-block; animation: throb .4s infinite alternate; }
-@keyframes throb { to { transform: scale(1.18); } }
 .count { display: flex; gap: .4em; align-items: center; }
 .count img { height: 1.5em; width: auto; filter: drop-shadow(0 1px 2px #000a); }
 .count.score { margin-left: auto; font-size: 1.3em; }
@@ -61,11 +54,10 @@ main { max-width: 1320px; margin: 0 auto; padding: 18px 26px 40px; }
 @media (pointer: coarse) { .touch-controls { display: flex; } .keys { display: none; } }
 .touch-controls div { display: flex; gap: 10px; }
 .touch-controls button { min-width: 62px; height: 62px; border-radius: 16px; border: 1px solid #f1e7d340; background: #2c2219; color: var(--paper); font: 700 15px "DM Sans", system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
-#rage.ready { background: var(--rust); color: #1c0c05; }
 .arcade-is-fullscreen > .touch-controls { position: absolute; left: 14px; right: 14px; bottom: 10px; margin: 0; }
 .arcade-is-fullscreen > .touch-controls button { background: #2c2219a0; }
 .notes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 28px; margin-top: 16px; color: #cbbda4; font-size: 14px; }
 .notes b { color: var(--paper); }
 .notes a { color: inherit; }
 @media (max-width: 700px) { main { padding: 10px 10px 30px; } }
-@media (prefers-reduced-motion: reduce) { .points, .grump.full kbd { animation-duration: .01s; } }
+@media (prefers-reduced-motion: reduce) { .points { animation-duration: .01s; } }
