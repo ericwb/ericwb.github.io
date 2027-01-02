@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101c23">
-  <meta name="description" content="Airwolf is an isometric scrolling helicopter shooter. Fly three routes, collect upgrades and take on three bosses.">
+  <meta name="description" content="Airwolf is an open-map helicopter combat game. Plan your route, watch your fuel, rescue survivors and finish three multi-mission operations.">
   <title>Airwolf — Little Arcade</title>
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Little Arcade">
   <meta property="og:title" content="Airwolf — Little Arcade">
-  <meta property="og:description" content="Fly the valley, weave through a canyon and raid a moonlit airfield.">
+  <meta property="og:description" content="Plan your route, watch your fuel and bring everyone home across three open battlefields.">
   <meta property="og:url" content="https://ericwb.github.io/airwolf/">
   <meta property="og:image" content="https://ericwb.github.io/airwolf/cover.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=immersive">
+  <link rel="stylesheet" href="style.css?v=theater">
 
 
 <style id="arcade-screen-styles">
@@ -248,13 +248,12 @@
   <main>
     <div class="page-heading"><div><span class="eyebrow">A LITTLE ARCADE ORIGINAL</span><h1>Airwolf <em id="level-name">· Valley Run</em></h1></div><p>LOW FLIGHT. HIGH STAKES.</p></div>
     <section class="stage menu-open" id="stage" data-arcade-immersive aria-label="Airwolf game">
-      <canvas id="game" width="1200" height="760" tabindex="0" aria-label="Isometric scrolling helicopter battlefield"></canvas>
+      <canvas id="game" width="1200" height="760" tabindex="0" aria-label="Helicopter battlefield seen from above"></canvas>
       <div class="flight-hud">
         <canvas id="sight" aria-hidden="true"></canvas>
-        <div class="hud-top"><div class="hud-score"><small>OPERATION SCORE</small><strong id="score">000000</strong><span id="best">BEST 000000</span></div><div class="hud-stat"><small>HULL</small><strong id="health">150/150</strong><i><i id="health-bar"></i></i></div><div class="hud-stat"><small>ALT</small><strong id="altitude"></strong></div><div class="hud-stat"><small>RADARS</small><strong id="radars">0/3</strong></div><div class="hud-stat"><small>PILOTS</small><strong id="pilots">0/3</strong></div><div class="hud-stat"><small>CANNON</small><strong id="guns">SINGLE</strong></div><div class="hud-stat"><small id="missile-tier">MISSILE 1</small><strong id="missile">READY</strong></div></div>
-        <div class="route"><i id="progress"></i></div>
+        <div class="hud-top"><div class="hud-score"><small>SCORE</small><strong id="score">000000</strong><span id="best">BEST 000000</span></div><div class="hud-stat"><small>HULL</small><strong id="health"></strong><i><i id="health-bar"></i></i></div><div class="hud-stat"><small>FUEL</small><strong id="fuel"></strong><i><i id="fuel-bar"></i></i></div><div class="hud-stat"><small>CANNON</small><strong id="rounds"></strong><i><i id="rounds-bar"></i></i></div><div class="hud-stat"><small>ROCKETS</small><strong id="rockets"></strong><i><i id="rockets-bar"></i></i></div><div class="hud-stat"><small>MISSILES</small><strong id="missiles"></strong><i><i id="missiles-bar"></i></i></div><div class="hud-stat"><small>ABOARD</small><strong id="aboard">0/6</strong></div><div class="hud-stat"><small>AIRCRAFT</small><strong id="lives">3</strong></div></div>
         <div class="stage-status" id="stage-status" aria-live="polite">Ready for launch</div>
-        <div class="hud-objective" id="objective">↑ SILENCE RADAR · 30m</div>
+        <div class="hud-objective" id="objective"></div>
       </div>
       <div class="overlay" id="overlay">
         <div class="briefing">
@@ -267,22 +266,22 @@
           <h2 id="overlay-title">Valley Run</h2>
           <p id="overlay-copy">The valley scrolls beneath you. Dodge incoming fire, fly over pilots for repairs and defeat Nightfall. Take out radars to silence nearby turrets.</p>
           <div class="briefing-controls">
-            <span>W / S <b>up / down</b></span><span>A / D <b>strafe</b></span>
-            <span>SHIFT <b>boost</b></span><span>R / F <b>rise / lower</b></span>
-            <span>SPACE <b>cannon</b></span><span>K <b>missile</b></span>
+            <span>W / S <b>fly / reverse</b></span><span>A / D <b>turn</b></span><span>Q / E <b>strafe</b></span>
+            <span>SPACE <b>cannon</b></span><span>J <b>rockets</b></span><span>K <b>homing missile</b></span>
+            <span>SHIFT <b>boost</b></span><span>TAB <b>map</b></span><span>HOVER <b>winch</b></span>
           </div>
           <button id="start" class="launch" type="button">Launch operation <span>↗</span></button>
         </div>
       </div>
     </section>
     <div class="touch-controls" aria-label="Touch controls">
-      <div class="touch-pad"><button data-control="KeyA" aria-label="Strafe left">◀</button><span><button data-control="KeyW" aria-label="Move up">▲</button><button data-control="KeyS" aria-label="Move down">▼</button></span><button data-control="KeyD" aria-label="Strafe right">▶</button></div>
-      <div class="lift-pad"><button data-control="KeyR">RISE</button><button data-control="KeyF">LOWER</button></div>
-      <div class="touch-actions"><button data-control="ShiftLeft">BOOST</button><button data-control="Space" class="touch-fire">FIRE</button><button data-control="KeyK" class="touch-missile">MISSILE</button></div>
+      <div class="touch-pad"><button data-control="KeyA" aria-label="Turn left">↺</button><span><button data-control="KeyW" aria-label="Fly forward">▲</button><button data-control="KeyS" aria-label="Reverse">▼</button></span><button data-control="KeyD" aria-label="Turn right">↻</button></div>
+      <div class="lift-pad"><button data-control="Tab">MAP</button><button data-control="ShiftLeft">BOOST</button></div>
+      <div class="touch-actions"><button data-control="Space" class="touch-fire">CANNON</button><button data-control="KeyJ">ROCKET</button><button data-control="KeyK" class="touch-missile">MISSILE</button></div>
     </div>
-    <p class="instructions">WASD or arrows move · Q/E also strafe · R/F climb or descend · Shift boosts speed · Space or click fires straight ahead · K or right-click launches on a forward lock · P pauses<br>Gold crates add cannon streams. Blue crates shorten missile reloads. Upgrades carry over between missions and retries.</p>
+    <p class="instructions">W/S fly and reverse · A/D turn · Q/E strafe · Shift boosts and burns extra fuel · Space or click fires the cannon · J rockets · K or right-click homing missile · Tab opens the map · P pauses<br>Slow to a hover over crates and survivors to winch them up. Land on the H at base to deliver people. Fuel, ammunition and repairs are limited to what you find.</p>
   </main>
-  <script type="module" src="game.mjs?v=immersive"></script>
+  <script type="module" src="game.mjs?v=theater"></script>
 
 
 <script id="arcade-screen-controls">

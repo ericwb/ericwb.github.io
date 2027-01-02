@@ -1,93 +1,107 @@
 import assert from 'node:assert/strict';
-import { movePlayer, flightPlan, attackRun, PACE } from '../dist/airwolf/pursuit.mjs';
+import { ops, buildGrid, roadGap, along, HALF, WATER } from '../dist/airwolf/world.mjs';
+import * as sim from '../dist/airwolf/sim.mjs';
 
-import { stages, river, road, canyon, groundLane, tile, dodgeGap, volley, reload, collect } from '../dist/airwolf/stages.mjs';
+const dt=1/30,grids=ops.map((_,i)=>buildGrid(i));
+const run=(s,input,seconds)=>{for(let t=0;t<seconds;t+=dt){sim.step(s,input,dt);for(const v of [s.player.x,s.player.y,s.player.z])assert.ok(Number.isFinite(v));}};
+const game=(level=1)=>{const s=sim.create(level,0,grids[level-1]);s.player.safe=1e9;return s;};
+const calm=s=>{s.units=s.units.filter(u=>sim.canGrab(u));return s;};
 
-const p={offset:0,lane:0,advance:0,vLane:0,altitude:3.2};
-const dt=1/60;
-let scroll=0;
-function hold(...codes){
-  const keys=new Set(codes);
-  for(let i=0;i<180;i++){
-    scroll+=PACE*dt;
-    movePlayer(p,keys,dt,scroll,16);
-    assert.ok(Math.abs(p.lane)<=16 && p.offset>=-2 && p.offset<=22);
-    assert.equal(p.progress,scroll+p.offset);
+// Maps: each objective can be completed, and nothing stands in water or off the map.
+ops.forEach((op,i)=>{
+  for(const m of op.missions){
+    const direct=op.units.filter(u=>u.mission===m.id).length;
+    const held=m.id==='rescue'?op.units.filter(u=>u.kind==='prison').reduce((n,u)=>n+(u.hold||3),0):0;
+    assert.equal(direct+held,m.need,op.name+' '+m.id);
   }
-}
-hold();
-assert.equal(p.progress,scroll);
-hold('KeyW','KeyD','ShiftLeft');
-assert.deepEqual([p.offset,p.lane],[22,16]);
-hold('ArrowDown','KeyQ');
-assert.deepEqual([p.offset,p.lane],[-2,-16]);
-const atRear=p.progress;
-hold('KeyS');
-assert.ok(Math.abs(p.progress-atRear-3*PACE)<.001,'scroll continues against the rear boundary');
-hold('KeyR','KeyE');
-assert.deepEqual([p.altitude,p.lane],[8,16]);
-hold('KeyF');
-assert.equal(p.altitude,2);
+  for(const u of op.units){
+    if(u.kind==='heli'||u.route!==undefined)continue;
+    assert.ok(Math.max(Math.abs(u.x),Math.abs(u.z))<HALF-8,op.name+' '+u.kind+' is on the map');
+    assert.ok(grids[i].sample(u.x,u.z)>WATER+.5,op.name+' '+u.kind+' at '+u.x+','+u.z+' is dry');
+  }
+  assert.ok(op.units.filter(u=>u.kind==='crateFuel').length>=4);
+  const p=along(i,0,120);assert.ok(roadGap(i,p.x,p.z)<.01);
+});
 
-for(const [index,route] of stages.entries()){
-  const level=index+1,plan=flightPlan(level);
-  assert.deepEqual(plan.map(w=>w.at),plan.map(w=>w.at).sort((a,b)=>a-b));
-  assert.equal(plan.at(-1).kind,'boss');
-  assert.equal(plan.at(-1).at,route.duration);
-  assert.ok(route.duration>100);
-  for(const kind of ['radar','pilot','gun','rocket'])assert.equal(plan.filter(w=>w.kind===kind).length,3);
+// Flight: momentum, turning, boost, map edge, altitude over terrain.
+{
+  const s=calm(game()),p=s.player,x=p.x,z=p.z;
+  run(s,{ahead:1},2);
+  assert.ok(p.speed>17);
+  const gone={x:p.x-x,z:p.z-z},f=sim.forward(p.heading);
+  assert.ok(gone.x*f.x+gone.z*f.z>20,'flies nose first');
+  const before=p.speed;run(s,{},.3);
+  assert.ok(p.speed>before*.5,'keeps momentum');
+  const h=p.heading;run(s,{turn:1},.5);assert.notEqual(h,p.heading);
+  run(s,{ahead:1,boost:true},14);
+  assert.ok(Math.max(Math.abs(p.x),Math.abs(p.z))<=HALF);
+  assert.ok(p.y>s.grid.sample(p.x,p.z)+1.4);
 }
-assert.equal(stages[1].name,'Canyon Run');
-assert.ok(flightPlan(2).length>flightPlan(1).length);
-
-// Test every quarter unit through a terrain tile, including the seam. A
-// different viewport height shifts all spawns relative to the river.
-for(let at=0;at<tile;at+=.25){
-  assert.ok(road(at)<river(at)-6);
-  for(const radius of [1.65,2.55]){
-    const west=groundLane(1,at,20,radius);
-    for(let y=-radius;y<=radius;y+=.25)
-      assert.ok(west+radius<=river(at+y)-3.6+.001,'pad must clear the riverbank');
-    const left=groundLane(2,at,-20,radius),right=groundLane(2,at,20,radius);
-    assert.ok(left<right);
-    for(let y=-radius;y<=radius;y+=.25){
-      const walls=canyon(at+y);
-      assert.ok(left-radius>walls.left&&right+radius<walls.right);
+// Fuel burns, boost burns more, an empty tank costs an aircraft, and cargo is dropped.
+{
+  const a=calm(game()),b=calm(game());
+  run(a,{ahead:1},5);run(b,{ahead:1,boost:true},5);
+  assert.ok(b.player.fuel<a.player.fuel&&a.player.fuel<100);
+  const s=calm(game());s.units=[];
+  s.player.x=40;s.player.z=100;s.player.fuel=.05;s.player.aboard=['pilot'];
+  run(s,{},12);
+  assert.equal(s.lives,2);
+  assert.ok(s.player.fuel>95);
+  assert.equal(s.units.filter(u=>u.kind==='pilot').length,1);
+}
+// Winch needs a slow hover; crates restock; base only tops up a reserve.
+{
+  const s=calm(game()),p=s.player,crate=s.units.find(u=>u.kind==='crateFuel');
+  Object.assign(p,{x:crate.x,z:crate.z,fuel:20,speed:0});
+  p.vx=14;run(s,{across:1},.4);assert.ok(crate.hp>0,'too fast to winch');
+  Object.assign(p,{x:crate.x,z:crate.z,vx:0,vz:0});run(s,{},2);
+  assert.equal(crate.hp,0);assert.ok(p.fuel>70);
+  Object.assign(p,{x:s.home.x,z:s.home.z,vx:0,vz:0,fuel:5,rounds:0,aboard:['pilot','pilot'],hull:50});
+  run(s,{},8);
+  assert.ok(p.fuel>40&&p.fuel<=45&&p.rounds<=200);
+  assert.equal(s.missions.find(m=>m.id==='rescue').done,2);assert.equal(p.hull,80);
+}
+// Weapons run out, rockets splash, missiles home; radars feed the batteries.
+{
+  const s=game(),p=s.player;s.units=[];
+  const foe=sim.add(s,{kind:'tank',x:p.x+sim.forward(p.heading).x*25,z:p.z+sim.forward(p.heading).z*25});
+  foe.fire=99;
+  run(s,{cannon:true},3);
+  assert.equal(foe.hp,0,'cannon reaches the ground target under the nose');
+  assert.ok(p.rounds<600);p.rounds=0;assert.equal(sim.fire(s,'cannon'),false);
+  const air=sim.add(s,{kind:'heli',x:p.x+14,z:p.z+2});p.heading=Math.atan2(p.x-air.x,p.z-air.z);p.rail=0;
+  assert.ok(sim.fire(s,'missile'));run(s,{},3);assert.ok(air.hp<1);
+  const sam=sim.add(s,{kind:'sam',x:p.x+20,z:p.z}),dish=sim.add(s,{kind:'radar',x:p.x+30,z:p.z});
+  assert.ok(sim.networkUp(s,sam));p.safe=0;run(s,{},5);assert.ok(p.hull<150,'a live battery hits a hovering helicopter');
+  sim.damage(s,dish,99);assert.ok(!sim.networkUp(s,sam));
+  p.hull=150;s.shots=[];s.units=[sam];run(s,{},8);assert.equal(p.hull,150,'a blind battery holds fire');
+}
+// A simple pilot can finish every operation by flying only to marked places.
+const report=[];
+for(const level of [1,2,3]){
+  const s=game(level);let stuck=0;
+  const near=list=>list.sort((a,b)=>sim.gap(s.player,a)-sim.gap(s.player,b))[0];
+  for(;s.phase==='playing'&&s.clock<1500;){
+    const p=s.player,live=f=>s.units.filter(u=>u.hp>0&&f(u));
+    const full=p.aboard.length>=6,m=sim.current(s);
+    let goal=null,attack=false;
+    if(p.fuel<45)goal=near(live(u=>u.kind==='crateFuel'));
+    if(!goal&&p.rounds<150&&p.rockets<4)goal=near(live(u=>u.kind==='crateAmmo'))||s.home;
+    if(!goal&&s.stage==='home')goal=s.home;
+    if(!goal&&s.boss&&s.boss.hp>0){goal=s.boss;attack=true;}
+    if(!goal){
+      const people=live(u=>u.kind==='pilot');
+      if(full||(p.aboard.length&&!people.length))goal=s.home;
+      else goal=near(people)||near(live(u=>sim.canGrab(u)&&u.mission));
+      if(!goal){attack=true;goal=near(live(u=>u.mission))||near(live(u=>u.kind==='prison'));}
     }
+    if(!goal)goal=s.home;
+    const want=Math.atan2(p.x-goal.x,p.z-goal.z),off=Math.atan2(Math.sin(want-p.heading),Math.cos(want-p.heading)),d=sim.gap(p,goal);
+    const stop=attack?24:Math.max(1.5,p.speed*.62);
+    sim.step(s,{turn:Math.max(-1,Math.min(1,off*4)),ahead:Math.abs(off)<.5&&d>stop?1:attack&&d<14?-1:0,cannon:attack&&d<42&&Math.abs(off)<.15,rocket:attack&&!goal.air&&d<40&&Math.abs(off)<.1&&goal.hp>12},dt);
+    s.events.length=0;stuck=s.clock;
   }
-  for(const width of [12.8,17,22]){
-    for(const lane of [-width,0,width]){
-      const gap=dodgeGap(2,width,at,lane);
-      assert.ok(gap>canyon(at).left+1.4 && gap<canyon(at).right-1.4 && Math.abs(gap)<width);
-    }
-  }
+  assert.equal(s.phase,'won',ops[level-1].name+' stalled at '+JSON.stringify({clock:stuck,stage:s.stage,lives:s.lives,missions:s.missions.map(m=>m.id+m.done+'/'+m.need),p:[s.player.x,s.player.z,s.player.fuel,s.player.rounds]}));
+  report.push(ops[level-1].name+' '+Math.round(s.clock)+'s, '+s.lives+' aircraft');
 }
-
-const pilot={gun:0,rocket:0,hp:100};
-assert.deepEqual(volley(0,-1),[-1]);
-for(const tier of [1,2]){
-  collect(pilot,'gun');
-  collect(pilot,'rocket');
-  assert.equal(volley(pilot.gun,1).length,tier+1);
-  assert.ok(reload[pilot.rocket]<reload[tier-1]);
-}
-collect(pilot,'gun');
-assert.equal(pilot.gun,2);
-assert.equal(pilot.hp,120);
-function run(kind,slot,lane,target,seconds,hit=false){
-  const unit={kind,slot,lane,age:0,offset:41,hit};
-  for(let i=0;i<seconds*60;i++){
-    unit.age+=dt;
-    attackRun(unit,target,16,dt);
-    assert.ok(Number.isFinite(unit.lane+unit.offset));
-  }
-  return unit;
-}
-const still={lane:0,vLane:0};
-assert.ok(run('dart',1,6,still,1).lane>6,'formation opens');
-assert.ok(run('dart',1,6,still,3).lane<0,'wing crosses after opening');
-assert.ok(run('sweeper',-1,-23,still,3).lane>0,'flank attack');
-const hunter=run('hunter',1,11,{lane:-3,vLane:10},3.5);
-assert.ok(hunter.dive>-3 && hunter.vy<0,'hunter commits to predicted lane');
-assert.ok(run('hunter',1,11,still,1,true).evaded);
-console.log('PASS: fixed scroll, player bounds, controls, campaign schedules, terrain clearance, upgrades and enemy maneuvers');
+console.log('PASS: maps, flight, fuel, winch, base, weapons, radar network, and a complete run of each operation ('+report.join('; ')+')');

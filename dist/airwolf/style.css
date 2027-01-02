@@ -40,8 +40,6 @@ main{max-width:1272px;margin:auto;padding:18px 26px 28px}.page-heading{display:f
   .touch-pad { gap:3px }
 }
 
-.route { position:absolute; height:3px; inset:auto 0 0; background:#0e2630 }
-.route i { display:block; height:100%; background:#87e8cc }
 @media(max-width:700px) {
   .stage-status { max-width:55% }
 }
@@ -50,7 +48,6 @@ main{max-width:1272px;margin:auto;padding:18px 26px 28px}.page-heading{display:f
 #routes button { flex:1; padding:9px 2px; color:#c2d7d9; background:#182d36; border:1px solid #668087; border-radius:6px; font:600 12px 'DM Sans',sans-serif }
 #routes button:hover { border-color:var(--cyan) }
 #routes button[aria-pressed=true] { color:#0b2328; background:#9de1d0; border-color:#9de1d0 }
-#guns { color:#ffda80 }
 @media(max-width:700px) {
   #routes button { font-size:10px; padding:8px 1px }
   .hud-top .hud-score { flex:1.38 }
@@ -58,4 +55,19 @@ main{max-width:1272px;margin:auto;padding:18px 26px 28px}.page-heading{display:f
 }
 @media (pointer:fine) and (min-width:701px) {
   .briefing-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+
+/* Open-map display: the minimap is drawn bottom right, objective bottom left. */
+.hud-top { background:linear-gradient(#08161de6,#08161db8); backdrop-filter:blur(5px) }
+.hud-top>div { padding:8px 12px }
+.hud-top strong { font-size:20px; font-variant-numeric:tabular-nums }
+.hud-objective { left:16px; right:auto; bottom:15px; max-width:60% }
+.hud-objective:empty { display:none }
+.flight-hud .stage-status { left:50%; bottom:auto; top:104px; transform:translateX(-50%); max-width:80%; text-align:center; font-size:14px; letter-spacing:.8px; padding:8px 14px }
+.menu-open .stage-status,.menu-open .hud-objective,.map-open .stage-status,.map-open .hud-objective { visibility:hidden }
+@media(max-width:700px) {
+  .hud-top>div { padding:5px 3px }
+  .hud-top strong { font-size:11px }
+  .hud-objective { left:6px; bottom:6px; max-width:58% }
+  .flight-hud .stage-status { top:64px; font-size:10px; max-width:92%; padding:5px 8px }
 }
