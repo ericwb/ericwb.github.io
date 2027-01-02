@@ -9,7 +9,16 @@ const store = {
   set(key, value) { try { localStorage.setItem(key, value); } catch {} },
 };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let state, history = [], selected = -1, hint = null, busy = false, timer = 0, config;
+let state, history = [], selected = -1, hint = null, busy = false, timer = 0, config, round = 0;
+
+// The 3D table, or the flat drawing when the browser has no WebGL.
+let scene = null;
+try {
+  const {createScene} = await import('./scene.mjs?v=3d');
+  scene = createScene(el('view'));
+} catch (error) { console.warn('Showing the flat board:', error); }
+const board = document.querySelector('.board');
+board.classList.add(scene ? 'solid' : 'flat');
 
 // Row and position labels for screen readers: rows 1–17 from the top.
 const rowOf = i => holes[i].r + 9;
@@ -18,12 +27,40 @@ const placeInRow = holes.map((h, i) => holes.filter(o => o.r === h.r && x(holes.
 const buttons = holes.map((_, i) => {
   const button = document.createElement('button');
   button.className = 'hole';
-  button.style.left = x(i) / WIDTH * 100 + '%';
-  button.style.top = y(i) / HEIGHT * 100 + '%';
+  if (!scene) {
+    button.style.left = x(i) / WIDTH * 100 + '%';
+    button.style.top = y(i) / HEIGHT * 100 + '%';
+  }
   button.onclick = () => choose(i);
   el('spots').append(button);
   return button;
 });
+
+if (scene) {
+  // Clicks go to whichever marble or hole is under the pointer. The buttons stay for
+  // the keyboard and screen readers, laid over their holes in the picture.
+  const view = el('view');
+  const usable = event => scene.pick(event.clientX, event.clientY).find(i => !buttons[i].disabled) ?? null;
+  const fit = () => {
+    scene.resize(board.clientWidth, board.clientHeight);
+    buttons.forEach((button, i) => {
+      const spot = scene.locate(i);
+      button.style.left = spot.x * 100 + '%';
+      button.style.top = spot.y * 100 + '%';
+      button.style.width = spot.radius * 200 + '%';
+    });
+  };
+  new ResizeObserver(fit).observe(board);
+  fit();
+  view.onclick = event => { const i = usable(event); if (i !== null) choose(i); };
+  view.onpointermove = event => {
+    if (event.pointerType === 'touch') return;
+    const i = usable(event);
+    view.style.cursor = i === null ? '' : 'pointer';
+    scene.point(i);
+  };
+  view.onpointerleave = () => scene.point(null);
+}
 
 const computer = p => config.rivals === 'computer' && p !== 0;
 const name = p => config.rivals === 'computer' && p === 0 ? 'You' : COLORS[state.seats[p]];
@@ -39,8 +76,8 @@ function choose(i) {
   render();
 }
 
-const wait = ms => new Promise(done => setTimeout(done, ms));
 async function perform(move) {
+  const playing = round;
   busy = true;
   clearTimeout(timer);
   selected = -1;
@@ -49,6 +86,7 @@ async function perform(move) {
   const jumping = !isStep(move.path);
   if (reducedMotion.matches) sound(jumping ? 'hop' : 'step', {pan: pan(move.to)});
   else await fly(seat, move.path, jumping);
+  if (playing !== round) return; // a new game began while the marble was moving
   const before = state;
   state = play(state, move);
   busy = false;
@@ -59,12 +97,17 @@ async function perform(move) {
 
 // Animate one marble along its path, a short arc for each hop.
 function fly(seat, path, jumping) {
+  const playing = round;
   render({hidden: path[0]});
+  if (scene) return scene.fly(path, jumping, leg => {
+    if (playing === round) sound(jumping ? 'hop' : 'step', {hop: leg, pan: pan(path[leg + 1])});
+  });
   const layer = el('art').querySelector('#flight');
   return new Promise(done => {
     let leg = 0, start = performance.now();
     const length = jumping ? 210 : 150;
     function frame(now) {
+      if (playing !== round) { done(); return; }
       const t = Math.min(1, (now - start) / length);
       const a = path[leg], b = path[leg + 1], e = t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
       const lift = jumping ? Math.sin(Math.PI * t) : Math.sin(Math.PI * t) * .3;
@@ -97,7 +140,9 @@ function render(extra = {}) {
   const human = !computer(state.turn), over = state.winner !== -1;
   const targets = selected >= 0 ? movesFrom(state, selected).map(m => m.to) : [];
   const mine = !over && human && !busy ? new Set(moves(state).map(m => m.from)) : new Set();
-  el('art').innerHTML = boardArt(state, {selected, targets, hint, focus: over ? -1 : state.turn, ...extra}) + '<g id="flight"></g>';
+  const view = {selected, targets, hint, focus: over ? -1 : state.turn, ...extra};
+  if (scene) { scene.point(null); scene.show(state, view); }
+  else el('art').innerHTML = boardArt(state, view) + '<g id="flight"></g>';
   buttons.forEach((button, i) => {
     const p = state.board[i], target = targets.includes(i);
     button.setAttribute('aria-label', `Row ${rowOf(i)}, hole ${placeInRow[i]}: ` + (p >= 0 ? COLORS[state.seats[p]] + ' marble' : 'empty') + (target ? ', legal move' : ''));
@@ -136,6 +181,7 @@ function readSetup() {
   store.set(SETUP, JSON.stringify(config));
 }
 function reset() {
+  round++;
   clearTimeout(timer);
   readSetup();
   state = opening(config.players);
