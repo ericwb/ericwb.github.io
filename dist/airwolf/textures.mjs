@@ -1,7 +1,7 @@
 // Surface textures computed at load: seamless height fields turned into
 // colour + normal maps. No image files.
 import * as THREE from './vendor/three.module.js';
-import { seeded, clamp, mix, smooth } from './world.mjs?v=theater';
+import { seeded, clamp, mix, smooth } from './world.mjs?v=rope';
 
 const lattice=(period,seed)=>{const r=seeded(seed),v=new Float32Array(period*period);for(let i=0;i<v.length;i++)v[i]=r();return v;};
 export function tileNoise(size,period,seed,octaves=5,gain=.5){

@@ -1,6 +1,6 @@
 // Smoke, fire, sparks, dust and water spray in two batched particle systems.
 import * as THREE from './vendor/three.module.js';
-import * as tex from './textures.mjs?v=theater';
+import * as tex from './textures.mjs?v=rope';
 const R=(a,b)=>a+Math.random()*(b-a);
 function system(scene,max,additive){
   const base=new THREE.PlaneGeometry(1,1),g=new THREE.InstancedBufferGeometry();g.index=base.index;g.setAttribute('position',base.attributes.position);g.setAttribute('uv',base.attributes.uv);

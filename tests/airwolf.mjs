@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { ops, buildGrid, roadGap, along, HALF, WATER } from '../dist/airwolf/world.mjs';
 import * as sim from '../dist/airwolf/sim.mjs';
+import { edgePoint } from '../dist/airwolf/hud.mjs';
 
 const dt=1/30,grids=ops.map((_,i)=>buildGrid(i));
 const run=(s,input,seconds)=>{for(let t=0;t<seconds;t+=dt){sim.step(s,input,dt);for(const v of [s.player.x,s.player.y,s.player.z])assert.ok(Number.isFinite(v));}};
@@ -23,6 +24,22 @@ ops.forEach((op,i)=>{
   const p=along(i,0,120);assert.ok(roadGap(i,p.x,p.z)<.01);
 });
 
+// Off-screen arrows stay in the play area and off the minimap, in every direction and size.
+for(const [w,h,top,map] of [[1130,716,72,184],[372,372,50,84],[1600,900,72,184],[844,390,50,113]])for(let a=0;a<6.3;a+=.01){
+  const q=edgePoint(Math.cos(a),Math.sin(a),w,h,top,map);
+  assert.ok(q.x>=39&&q.x<=w-39&&q.y>=top+39&&q.y<=h-39,'arrow inside');
+  assert.ok(q.x<=w-map-39||q.y<=h-map-39,'arrow clear of the minimap');
+}
+// Nothing worth pointing at ever leaves the operation area.
+for(const level of [1,2,3]){
+  const s=game(level);
+  for(let t=0;t<200;t+=dt){
+    s.player.fuel=100;s.player.x=170*Math.sin(t/9);s.player.z=-170*Math.cos(t/13);
+    if(t>100&&!s.boss)for(const m of s.missions)while(m.done<m.need)sim.count(s,m.id);
+    sim.step(s,{},dt);s.events.length=0;
+    for(const u of s.units)assert.ok(Math.max(Math.abs(u.x),Math.abs(u.z))<=HALF,u.kind+' stays on the map');
+  }
+}
 // Flight: momentum, turning, boost, map edge, altitude over terrain.
 {
   const s=calm(game()),p=s.player,x=p.x,z=p.z;
@@ -54,7 +71,10 @@ ops.forEach((op,i)=>{
   const s=calm(game()),p=s.player,crate=s.units.find(u=>u.kind==='crateFuel');
   Object.assign(p,{x:crate.x,z:crate.z,fuel:20,speed:0});
   p.vx=14;run(s,{across:1},.4);assert.ok(crate.hp>0,'too fast to winch');
-  Object.assign(p,{x:crate.x,z:crate.z,vx:0,vz:0});run(s,{},2);
+  Object.assign(p,{x:crate.x,z:crate.z,vx:0,vz:0});run(s,{},1.6);
+  assert.ok(crate.hp>0&&p.winching===crate&&sim.ropeAt(p.winch).lift>0,'the load rides up on the rope');
+  Object.assign(p,{x:crate.x+8});run(s,{},.1);assert.ok(crate.hp>0&&!p.winch,'moving off drops it');
+  Object.assign(p,{x:crate.x,z:crate.z,vx:0,vz:0});run(s,{},3);
   assert.equal(crate.hp,0);assert.ok(p.fuel>70);
   Object.assign(p,{x:s.home.x,z:s.home.z,vx:0,vz:0,fuel:5,rounds:0,aboard:['pilot','pilot'],hull:50});
   run(s,{},8);

@@ -2,8 +2,8 @@
 // detailed vehicle still costs only a few draw calls.
 import * as THREE from './vendor/three.module.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
-import * as tex from './textures.mjs?v=theater';
-import { seeded } from './world.mjs?v=theater';
+import * as tex from './textures.mjs?v=rope';
+import { seeded } from './world.mjs?v=rope';
 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 // Box with softened edges that catch the light.

@@ -31,7 +31,7 @@ export const ops=[
     brief:'An occupied river valley. Blind the radar net first: their missile batteries cannot lock without it. Bring four downed pilots home.',
     missions:[
       {id:'radar',title:'Blind the radar net',hint:'Destroy the radars. Missile batteries near a dead radar go silent.',need:3},
-      {id:'rescue',title:'Bring back the pilots',hint:'Hover low and slow over a pilot to winch up. Land at base to deliver.',need:4},
+      {id:'rescue',title:'Bring back the pilots',hint:'Hover over a pilot to drop the rope and reel them up. Land at base to deliver.',need:4},
       {id:'depot',title:'Burn the fuel dump',hint:'Destroy the storage tanks. Rockets work best.',need:3},
       {id:'convoy',title:'Stop the convoy',hint:'Four trucks are running the valley road under tank escort.',need:4}
     ],

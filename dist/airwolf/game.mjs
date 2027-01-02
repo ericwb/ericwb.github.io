@@ -1,13 +1,14 @@
 import * as THREE from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
-import { ops, roads, buildGrid, clamp, mix, SIZE, HALF, WATER, smooth } from './world.mjs?v=theater';
-import * as sim from './sim.mjs?v=theater';
-import { createTerrain } from './terrain.mjs?v=theater';
-import { createModel, createBase, createBridge, createRunway, char } from './models.mjs?v=theater';
-import { createFx } from './fx.mjs?v=theater';
-import { createPost } from './post.mjs?v=theater';
+import { ops, roads, buildGrid, clamp, mix, SIZE, HALF, WATER, smooth } from './world.mjs?v=rope';
+import * as sim from './sim.mjs?v=rope';
+import { createTerrain } from './terrain.mjs?v=rope';
+import { createModel, createBase, createBridge, createRunway, char } from './models.mjs?v=rope';
+import { createFx } from './fx.mjs?v=rope';
+import { createPost } from './post.mjs?v=rope';
 import { createRotor } from './rotor.mjs?v=immersive';
-import { sounds } from './audio.mjs?v=theater';
+import { edgePoint } from './hud.mjs?v=rope';
+import { sounds } from './audio.mjs?v=rope';
 
 const $=id=>document.getElementById(id);
 const canvas=$('game'),stage=$('stage'),overlay=$('overlay');
@@ -46,8 +47,41 @@ const ship=aircraft.scene;ship.scale.setScalar(1.23);
 ship.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true;});
 const mainRotor=ship.getObjectByName('MainRotor'),tailRotor=ship.getObjectByName('TailRotor');
 scene.add(ship);
-const rope=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1,6),new THREE.MeshStandardMaterial({color:0x22211f,roughness:.8}));
-const hook=new THREE.Mesh(new THREE.TorusGeometry(.2,.06,6,14),new THREE.MeshStandardMaterial({color:0xd28a2a,roughness:.5}));scene.add(rope,hook);
+// Winch rope: short segments along a swinging curve from the side door.
+const ROPE=18,ropeUp=new THREE.Vector3(0,1,0),ropeA=new THREE.Vector3(),ropeB=new THREE.Vector3(),ropeC=new THREE.Vector3(),ropeP=new THREE.Vector3(),ropeQ=new THREE.Vector3(),ropeD=new THREE.Object3D();
+const rope=new THREE.InstancedMesh(new THREE.CylinderGeometry(.075,.075,1,7),new THREE.MeshStandardMaterial({color:0xd9bd84,roughness:.9}),ROPE);
+rope.castShadow=true;rope.frustumCulled=false;rope.visible=false;
+const hook=new THREE.Group();
+{const m=new THREE.MeshStandardMaterial({color:0xe08a24,roughness:.45,metalness:.3}),ring=new THREE.Mesh(new THREE.TorusGeometry(.27,.075,8,18),m),ball=new THREE.Mesh(new THREE.SphereGeometry(.17,12,8),m);ball.position.y=.38;hook.add(ring,ball);hook.traverse(o=>{o.castShadow=true;});}
+hook.visible=false;scene.add(rope,hook);
+let ropeOut=0;
+const loadTop=u=>u.kind==='pilot'?1.5:u.kind==='recorder'?1.1:1.55;
+function syncRope(dt){
+  const p=state.player,u=p.crash?null:p.winching,w=u?sim.ropeAt(p.winch):null;
+  ropeOut=w?w.out:Math.max(0,ropeOut-dt*2.4);
+  rope.visible=hook.visible=ropeOut>.02&&!p.crash;
+  if(!rope.visible)return;
+  // Use whichever door faces the camera, so the rope is never behind the hull.
+  const c=Math.cos(p.heading),n=-Math.sin(p.heading),side=c*eye.x+n*eye.z>0?1:-1;
+  ropeA.set(p.x+c*side*1.5,p.y-.1,p.z+n*side*1.5);
+  if(u){ropeC.set(u.x,u.y+loadTop(u),u.z);}
+  const sway=Math.sin(time*2.6)*.5*ropeOut*(w&&w.lift>0?1.3:.7);
+  ropeB.lerpVectors(ropeA,ropeC,ropeOut);ropeB.x+=sway*(w&&w.out===1?0:1);ropeB.z+=sway*.6*(w&&w.out===1?0:1);
+  const len=ropeA.distanceTo(ropeB);
+  ropeD.position.lerpVectors(ropeA,ropeB,.5);const mx=ropeD.position.x-p.vx*.06-sway*.5,my=ropeD.position.y-len*.06,mz=ropeD.position.z-p.vz*.06-sway*.3;
+  const at=(t,v)=>{const q=1-t;return v.set(q*q*ropeA.x+2*q*t*mx+t*t*ropeB.x,q*q*ropeA.y+2*q*t*my+t*t*ropeB.y,q*q*ropeA.z+2*q*t*mz+t*t*ropeB.z);};
+  at(0,ropeP);
+  for(let i=0;i<ROPE;i++){
+    at((i+1)/ROPE,ropeQ);ropeD.position.lerpVectors(ropeP,ropeQ,.5);const l=ropeP.distanceTo(ropeQ)||.001;
+    ropeD.scale.set(1,l*1.06,1);ropeD.quaternion.setFromUnitVectors(ropeUp,ropeQ.sub(ropeP).divideScalar(l));ropeD.updateMatrix();rope.setMatrixAt(i,ropeD.matrix);at((i+1)/ROPE,ropeP);
+  }
+  rope.instanceMatrix.needsUpdate=true;hook.position.copy(ropeB);hook.rotation.y=time*1.6;
+  // The load hangs from the hook, turning slowly as it is reeled in.
+  const m=u&&models.get(u.id);
+  if(m&&w.lift>0){m.up=w.lift;m.group.position.set(ropeB.x,ropeB.y-loadTop(u),ropeB.z);m.group.rotation.y=(m.turn??=m.group.rotation.y)+w.lift*2.4;m.group.rotation.z=sway*.16;if(m.head)m.head.rotation.z=.12;}
+  if(u&&p.winch>.02&&(w.out<1||w.lift>0)&&(ropeTick-=dt)<=0){ropeTick=.11;play('winch',w.lift>0?1:.6);}
+}
+let ropeTick=0;
 
 const fx=createFx(scene,(x,z)=>state?Math.max(WATER,state.grid.sample(x,z)):0);
 const lands=new Map(),models=new Map(),shotMeshes=new Map();
@@ -192,6 +226,8 @@ function syncUnits(dt){
     let m=models.get(u.id);
     if(!m){m=createModel(u.kind,state.index);models.set(u.id,m);scene.add(m.group);}
     const g=m.group;g.position.set(u.x,u.y,u.z);
+    // Let go too early and the load drops back to the ground.
+    if(m.up>0&&p.winching!==u){m.up=Math.max(0,m.up-dt*2.2);g.position.y+=m.up*6;g.rotation.z=0;if(!m.up)m.turn=undefined;}
     if(u.air){g.rotation.set(-.006*Math.hypot(u.vx,u.vz)*1.4,u.heading,-(u.vx*Math.cos(u.heading)-u.vz*Math.sin(u.heading))*.02,'YXZ');
       if(u.kind==='boss'&&u.hp<u.maxHp*.5&&Math.random()<dt*22)fx.smoke(u.x,u.y+1,u.z,1.4,1.6,.1,.5,1);}
     else if(u.route!==undefined||u.kind==='tank'||u.kind==='truck'){
@@ -206,7 +242,7 @@ function syncUnits(dt){
     }
     for(const [o,axis,rate] of m.spin)o.rotation[axis]+=dt*rate;
     if(m.lamp)m.lamp.visible=Math.sin(time*5)>0;
-    if(u.kind==='pilot'&&Math.random()<dt*7&&near(u.x,u.z)>.2)fx.puffAt({x:u.x+1.4,y:u.y+.3,z:u.z,vx:.9,vy:2,vz:.3,drag:.3,s0:.5,s1:2.4,life:2.2,c:[.95,.4,.12],a:.5,in:.1});
+    if(u.kind==='pilot'&&!(m.up>0)&&Math.random()<dt*7&&near(u.x,u.z)>.2)fx.puffAt({x:u.x+1.4,y:u.y+.3,z:u.z,vx:.9,vy:2,vz:.3,drag:.3,s0:.5,s1:2.4,life:2.2,c:[.95,.4,.12],a:.5,in:.1});
   }
   for(const [id,m] of models)if(!state.units.some(u=>u.id===id)){scene.remove(m.group);models.delete(id);}
 }
@@ -244,8 +280,7 @@ function syncShip(dt){
     const bad=1-p.hull/150;if(bad>.5&&Math.random()<dt*36*bad){const f=sim.forward(p.heading);fx.smoke(p.x-f.x*1.5,p.y+.8,p.z-f.z*1.5,.8+bad,1.5,.5-.46*bad,.45,1.2);if(bad>.78)fx.fire(p.x-f.x,p.y+.8,p.z-f.z,1,.25);}
   }else if(p.crash&&ship.visible&&Math.random()<dt*50){fx.smoke(p.x,p.y+.8,p.z,1.9,2,.06,.7,2);fx.fire(p.x,p.y+.5,p.z,2,.4);}
   land.step(time,p,wetWash(gap));
-  const w=p.winching;rope.visible=hook.visible=!!w&&!p.crash;
-  if(w){const top=p.y-.7,drop=Math.min(1,p.winch*1.7),end=mix(top,w.y+1.6,drop);rope.position.set(p.x,(top+end)/2,p.z);rope.scale.y=Math.max(.05,top-end);hook.position.set(p.x,end,p.z);hook.rotation.y=time*2;}
+  syncRope(dt);
   const f=sim.forward(p.heading);lamp.position.set(p.x+f.x*2.2,p.y-.6,p.z+f.z*2.2);lamp.target.position.set(p.x+f.x*17,floor,p.z+f.z*17);lamp.target.updateMatrixWorld();
 }
 const wetWash=gap=>state.player.crash?0:smooth(11,4,gap);
@@ -296,10 +331,12 @@ function target(){
   const m=sim.current(state);if(!m)return null;
   return near(state.units.filter(u=>u.mission===m.id))||(m.id==='rescue'?(p.aboard.length?state.home:near(state.units.filter(u=>u.kind==='prison'))):null);
 }
+let lastArrow=null;
+const ahead3=o=>v3.set(o.x,o.y||0,o.z).applyMatrix4(camera.matrixWorldInverse).z<-camera.near;
 function drawSight(){
   const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
   const s=Math.min(2,devicePixelRatio||1);if(sight.width!==Math.round(w*s)||sight.height!==Math.round(h*s)){sight.width=Math.round(w*s);sight.height=Math.round(h*s);}
-  ctx.setTransform(s,0,0,s,0,0);ctx.clearRect(0,0,w,h);ctx.textBaseline='alphabetic';
+  ctx.setTransform(s,0,0,s,0,0);ctx.clearRect(0,0,w,h);ctx.textBaseline='alphabetic';lastArrow=null;
   const p=state.player,small=w<700,top=hud.querySelector('.hud-top').offsetHeight;
   if(mapOpen){
     const size=Math.min(h-top-(small?16:36),w*(small?.52:.6)),x=small?8:24,y=top+(small?8:18);
@@ -321,19 +358,23 @@ function drawSight(){
     const d=sim.gap(p,u);if(d>62)continue;
     const [x,y]=project(u.x,u.y+u.tall*2+.8,u.z);
     if(u===lock){const [a,b]=project(u.x,u.y+u.tall,u.z),r=20+u.radius*3;ctx.strokeStyle='#ffdd74';for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ctx.beginPath();ctx.moveTo(a+i*r,b+j*(r-8));ctx.lineTo(a+i*r,b+j*r);ctx.lineTo(a+i*(r-8),b+j*r);ctx.stroke();}}
+    if(sim.canGrab(u)&&u===p.winching)continue;
     if(sim.canGrab(u)){ctx.fillStyle=markOf(u);ctx.strokeStyle='#08161bcc';ctx.lineWidth=3;const t={pilot:'SURVIVOR',recorder:'RECORDER',crateFuel:'FUEL',crateAmmo:'AMMO',crateHull:'REPAIR'}[u.kind];ctx.strokeText(t,x,y-6);ctx.fillText(t,x,y-6);ctx.lineWidth=2;}
     else if(u.hp<u.maxHp&&u.kind!=='boss'){ctx.fillStyle='#0b1a20d0';ctx.fillRect(x-18,y-4,36,5);ctx.fillStyle='#ffcf7a';ctx.fillRect(x-17,y-3,34*u.hp/u.maxHp,3);}
     if(u.kind==='sam'&&u.lock>0){ctx.strokeStyle='#ff4633';ctx.beginPath();ctx.arc(x,y-10,8,-1.57,-1.57+6.28*u.lock);ctx.stroke();}
     if(u.kind==='sam'&&!sim.networkUp(state,u)){ctx.fillStyle='#9fb8b6';ctx.fillText('BLIND',x,y-6);}
   }
-  const q=p.winching;if(q){const [x,y]=project(p.x,p.y-2,p.z);ctx.strokeStyle='#0008';ctx.lineWidth=6;ctx.beginPath();ctx.arc(x,y+34,14,0,7);ctx.stroke();ctx.strokeStyle='#7ff0c8';ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y+34,14,-1.57,-1.57+6.28*p.winch);ctx.stroke();}
+  const q=p.winching;if(q){const at=project(p.x,p.y,p.z),x=at[0]+(small?44:74),y=at[1]-34;ctx.strokeStyle='#0008';ctx.lineWidth=6;ctx.beginPath();ctx.arc(x,y+34,14,0,7);ctx.stroke();ctx.strokeStyle='#7ff0c8';ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y+34,14,-1.57,-1.57+6.28*p.winch);ctx.stroke();}
   // Off-screen arrow to the objective, and a warning for incoming missiles.
-  const goal=target(),edge=(x,y,col,text)=>{const cx=w/2,cy=(h+top)/2,a=Math.atan2(y-cy,x-cx),r=Math.min((w/2-44)/Math.abs(Math.cos(a)||1e-6),((h-top)/2-44)/Math.abs(Math.sin(a)||1e-6)),X=cx+Math.cos(a)*r,Y=cy+Math.sin(a)*r;ctx.save();ctx.translate(X,Y);ctx.fillStyle=col;ctx.strokeStyle='#08161b';ctx.lineWidth=3;if(text){ctx.strokeText(text,0,24);ctx.fillText(text,0,24);}ctx.rotate(a);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-7,-9);ctx.lineTo(-3,0);ctx.lineTo(-7,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();};
-  if(goal){const gy=(goal.y||0)+2,[x,y]=project(goal.x,gy,goal.z),col=goal===state.home?'#f4f7ee':markOf(goal)||'#ff8a5c',d=Math.round(sim.gap(p,goal)*5);if(x<20||x>w-20||y<top+10||y>h-20)edge(x,y,col,d+' m');else if(goal.kind!=='pilot'&&goal.kind!=='recorder'){ctx.fillStyle=col;ctx.beginPath();const b=Math.sin(time*5)*3-(goal===state.home?0:22);ctx.moveTo(x,y+b);ctx.lineTo(x-7,y-11+b);ctx.lineTo(x+7,y-11+b);ctx.fill();}}
-  const inbound=state.shots.filter(r=>r.kind==='sam');for(const r of inbound){const [x,y]=project(r.x,r.y,r.z);if(x<0||x>w||y<top||y>h)edge(x,y,'#ff4633');else{ctx.strokeStyle='#ff4633';ctx.lineWidth=2;ctx.strokeRect(x-10,y-10,20,20);}}
+  const goal=target(),size=small?78:Math.min(168,h*.25),edge=(o,col,text)=>{
+    // Use the ground direction: a target behind the camera would project mirrored.
+    const dx=o.x-focus.x,dz=o.z-focus.z,c=Math.cos(.5),n=Math.sin(.5);
+    const {x:X,y:Y,angle:a}=edgePoint(dx*c-dz*n,(dx*n+dz*c)*.82,w,h,top,size+(small?6:16));lastArrow={X,Y,w,h,top,size};ctx.save();ctx.translate(X,Y);ctx.fillStyle=col;ctx.strokeStyle='#08161b';ctx.lineWidth=3;if(text){ctx.strokeText(text,0,24);ctx.fillText(text,0,24);}ctx.rotate(a);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(13,0);ctx.lineTo(-7,-9);ctx.lineTo(-3,0);ctx.lineTo(-7,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();};
+  if(goal){const gy=(goal.y||0)+2,[x,y]=project(goal.x,gy,goal.z),col=goal===state.home?'#f4f7ee':markOf(goal)||'#ff8a5c',d=Math.round(sim.gap(p,goal)*5);if(!ahead3(goal)||x<20||x>w-20||y<top+44||y>h-20)edge(goal,col,d+' m');else if(goal.kind!=='pilot'&&goal.kind!=='recorder'){ctx.fillStyle=col;ctx.beginPath();const b=Math.sin(time*5)*3-(goal===state.home?0:22);ctx.moveTo(x,y+b);ctx.lineTo(x-7,y-11+b);ctx.lineTo(x+7,y-11+b);ctx.fill();}}
+  const inbound=state.shots.filter(r=>r.kind==='sam');for(const r of inbound){const [x,y]=project(r.x,r.y,r.z);if(!ahead3(r)||x<0||x>w||y<top||y>h)edge(r,'#ff4633');else{ctx.strokeStyle='#ff4633';ctx.lineWidth=2;ctx.strokeRect(x-10,y-10,20,20);}}
   if(inbound.length&&Math.sin(time*16)>0){ctx.font=`700 ${small?11:15}px Outfit,sans-serif`;ctx.fillStyle='#ff5a42';ctx.fillText('MISSILE · BREAK ACROSS IT',w/2,top+(small?26:40));}
   if(state.boss?.hp>0){const bw=Math.min(340,w*.5),x=w/2-bw/2,y=top+(small?8:14);ctx.fillStyle='#0b1a20d8';ctx.fillRect(x-2,y-2,bw+4,9);ctx.fillStyle='#ff6a48';ctx.fillRect(x,y,bw*state.boss.hp/state.boss.maxHp,5);}
-  const size=small?78:Math.min(168,h*.25),mx=w-size-(small?6:16),my=h-size-(small?6:16);drawMap(mx,my,size,false,150);ctx.strokeStyle='#a5cfc999';ctx.lineWidth=1;ctx.strokeRect(mx+.5,my+.5,size,size);
+  const mx=w-size-(small?6:16),my=h-size-(small?6:16);drawMap(mx,my,size,false,150);ctx.strokeStyle='#a5cfc999';ctx.lineWidth=1;ctx.strokeRect(mx+.5,my+.5,size,size);
 }
 const bar=(id,v,max,low)=>{$(id+'-bar').style.width=clamp(v/max*100,0,100)+'%';$(id+'-bar').style.backgroundColor=v<max*low?'#ff6649':'';};
 function updateHud(){
@@ -437,4 +478,4 @@ for(const b of document.querySelectorAll('[data-control]')){
 const watch=new ResizeObserver(resize);watch.observe(canvas);watch.observe(stage);
 new MutationObserver(resize).observe(stage,{attributes:true,attributeFilter:['class']});
 // Console and test helper.
-window.airwolf={get state(){return state;},sim,brief,start,get map(){return mapOpen;},look:()=>{snapCamera();},info:()=>({...renderer.info.render,...renderer.info.memory})};
+window.airwolf={get state(){return state;},sim,brief,start,get map(){return mapOpen;},get arrow(){return lastArrow;},look:()=>{snapCamera();},info:()=>({...renderer.info.render,...renderer.info.memory})};

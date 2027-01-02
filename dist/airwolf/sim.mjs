@@ -1,6 +1,6 @@
 // Rules of the open-world missions. Nothing here draws or plays sound: the
 // page reads the state and the event list, and the tests run it headlessly.
-import { ops, along, buildGrid, clamp, mix, HALF, WATER, seeded } from './world.mjs?v=theater';
+import { ops, along, buildGrid, clamp, mix, HALF, WATER, seeded } from './world.mjs?v=rope';
 
 export const FULL={hull:150,fuel:100,rounds:600,rockets:28,missiles:8,seats:6};
 // hp, hit radius, centre height, points
@@ -222,7 +222,7 @@ function fly(s,input,dt){
   let floor=Math.max(WATER,s.grid.sample(p.x,p.z));
   for(const t of [.35,.7])floor=Math.max(floor,s.grid.sample(p.x+p.vx*t,p.z+p.vz*t)-1);
   const landing=gap(p,s.home)<7&&speed<4&&!(input.ahead||input.across);
-  const want=dry?floor+.9:floor+(landing?1.9:p.winching?5.2:7.2);
+  const want=dry?floor+.9:floor+(landing?1.9:p.winching?8.4:7.2);
   p.vy=(want-p.y)*(dry?.9:landing?1.5:2.7);
   p.y=Math.max(p.y+p.vy*dt,Math.max(WATER,s.grid.sample(p.x,p.z))+1.5);
   const along=p.vx*f.x+p.vz*f.z,slip=p.vx*r.x+p.vz*r.z;
@@ -234,8 +234,11 @@ function fly(s,input,dt){
   if(p.fuel>=22)p.low=false;
   if(dry&&p.y<=want+.9)down(s,'OUT OF FUEL');
 }
+// The rope pays out, the load is clipped on, then both are reeled in.
+export const ropeAt=w=>({out:w<.36?w/.36:w<.48?1:1-(w-.48)/.52,lift:Math.max(0,(w-.48)/.52)});
 function winch(s,dt){
   const p=s.player;
+  const held=p.winching;
   p.winching=null;
   if(p.speed>6.5)return void(p.winch=0);
   let best=4.2;
@@ -246,8 +249,11 @@ function winch(s,dt){
     }
     best=gap(p,u);p.winching=u;
   }
-  if(!p.winching)return void(p.winch=0);
-  p.winch+=dt/1.25;
+  // Stay with the load already on the rope while it is still in reach.
+  if(held&&held.hp>0&&gap(p,held)<5)p.winching=held;
+  if(!p.winching||p.winching!==held)p.winch=0;
+  if(!p.winching)return;
+  p.winch+=dt/2.3;
   if(p.winch<1)return;
   const u=p.winching;
   p.winch=0;p.winching=null;u.hp=0;u.taken=true;
@@ -287,6 +293,22 @@ function base(s,dt){
   }
 }
 
+// The stretch of a road that lies inside the operation area.
+const spans=new Map();
+function span(i,route){
+  const key=i+':'+route;
+  if(!spans.has(key)){
+    let lo=null,hi=0,last=null;
+    for(let d=0;d<900;d+=2){
+      const q=along(i,route,d);
+      if(last&&Math.hypot(q.x-last.x,q.z-last.z)<.01)break;
+      last=q;
+      if(Math.max(Math.abs(q.x),Math.abs(q.z))<HALF-12){lo??=d;hi=d;}
+    }
+    spans.set(key,[Math.max(50,lo),hi-12]);
+  }
+  return spans.get(key);
+}
 function enemies(s,dt){
   const p=s.player,dark=blackout(s);
   for(const u of s.units){
@@ -296,11 +318,11 @@ function enemies(s,dt){
     u.alert=Math.max(0,(u.alert||0)-dt);
     const d=gap(u,p);
     if(u.route!==undefined){
-      const before=u.along,total=430;
+      const before=u.along,[first,final]=span(s.index,u.route);
       const ahead=s.units.some(o=>o!==u&&o.hp>0&&o.route===u.route&&(o.along-u.along)*(u.back?-1:1)>0&&Math.abs(o.along-u.along)<7.5&&!!o.back===!!u.back);
       u.along+=(u.back?-1:1)*(ahead?0:u.kind==='truck'?5.2:4.6)*dt;
-      if(u.along>total-70)u.back=true;
-      if(u.along<50)u.back=false;
+      if(u.along>final)u.back=true;
+      if(u.along<first)u.back=false;
       const at=along(s.index,u.route,u.along);
       const old={x:u.x,z:u.z};
       // Keep to the right-hand lane.
@@ -357,7 +379,7 @@ function fighter(s,u,d,dt){
   const top=boss?(d>60?30:15):17,dx=clamp(gx,-HALF,HALF)-u.x,dz=clamp(gz,-HALF,HALF)-u.z,l=Math.hypot(dx,dz)||1;
   const v=Math.min(top,l*1.3);
   u.vx+=(dx/l*v-u.vx)*Math.min(1,dt*1.6);u.vz+=(dz/l*v-u.vz)*Math.min(1,dt*1.6);
-  u.x+=u.vx*dt;u.z+=u.vz*dt;
+  u.x=clamp(u.x+u.vx*dt,-HALF,HALF);u.z=clamp(u.z+u.vz*dt,-HALF,HALF);
   const want=Math.max(WATER,s.grid.sample(u.x,u.z),s.grid.sample(u.x+u.vx*.8,u.z+u.vz*.8))+(boss?9:8);
   u.y+=(want-u.y)*Math.min(1,dt*2);
   const face=chase?toward(u,p):Math.atan2(-u.vx,-u.vz);

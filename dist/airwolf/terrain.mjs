@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.js';
-import { ops, roads, riverX, SIZE, CELLS, WATER, HALF, seeded, smooth, clamp, fbm, roadGap, mix } from './world.mjs?v=theater';
-import * as tex from './textures.mjs?v=theater';
+import { ops, roads, riverX, SIZE, CELLS, WATER, HALF, seeded, smooth, clamp, fbm, roadGap, mix } from './world.mjs?v=rope';
+import * as tex from './textures.mjs?v=rope';
 
 const looks=[
   {ground:tex.grass,rock:()=>tex.rock(false),gtint:[.84,1.02,.86],rtint:[1,.98,.93],road:[.15,.147,.142],scale:9},

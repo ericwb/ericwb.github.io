@@ -20,6 +20,7 @@ export const sounds={
   hit:(c,v)=>rush(c,.09*v,5200,900,.07,4),
   boom:(c,v)=>{rush(c,.62*v,3600,60,1.3);tone(c,.34*v,95,28,.65);rush(c,.16*v,800,90,2);},
   hurt:c=>{rush(c,.34,3000,200,.24,3);tone(c,.2,140,48,.2,'triangle');},
+  winch:(c,v)=>{rush(c,.05*v,1500,700,.09,5);tone(c,.018*v,v<1?150:190,v<1?140:205,.1,'sawtooth');},
   pickup:c=>{tone(c,.06,520,530,.1,'triangle');tone(c,.06,780,790,.2,'triangle',.1);},
   mission:c=>[392,523,659,784].forEach((f,i)=>tone(c,.055,f,f*1.002,.34,'triangle',i*.12)),
   empty:c=>tone(c,.05,210,190,.05,'square'),
