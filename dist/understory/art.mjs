@@ -1,6 +1,6 @@
 // Everything drawn on the canvas: sky, distant forest, light shafts, soil and
 // trees. World units are 1200 x 800; the visible view can be wider or taller.
-import {COLS, TOP, DEPTH, CELLS, DRIFT, SPECIES, cell, xOf, hOf, soilAt, lightMap, OLD_GROWTH} from './model.mjs?v=oldgrowth';
+import {COLS, TOP, DEPTH, CELLS, DRIFT, cell, xOf, hOf, soilAt, lightMap, OLD_GROWTH} from './model.mjs?v=puzzle';
 
 export const W = 1200, H = 800, UNIT = 60, GROUND = 610;
 export const px = x => 60 + x * UNIT;
@@ -33,8 +33,8 @@ const OWN = [LEAVES[0].tones,
   [['#3a8a3c', '#74c452', '#cdf080'], ['#277438', '#50a944', '#a4de62'], ['#9c4616', '#e88530', '#ffc862']],
 ];
 const KIND = {maple: 0, birch: 1, pine: 2, oak: 3, hazel: 4, beech: 5};
-export const kindOf = (level, who) => KIND[who ? level.rivals[who - 1].sp : level.sp] ?? 0;
-const SHADE = {3: 0, 1: .3, 0: .6};
+export const kindOf = (level, who) => KIND[who ? level.trees[who - 1].sp : level.sp] ?? 0;
+const SHADE = {1: 0, 0: .55}; // how far leaves out of the sun are darkened
 const sprites = new Map(), SPRITE = 104;
 
 function leafShape(g, shape, size) {
@@ -74,7 +74,7 @@ function leafSprite(kind, season, light, variant, own) {
     g.fillStyle = color;
     leafShape(g, shape, shape === 'needle' ? 9 : shape === 'maple' ? 8.4 : shape === 'lobed' ? 7.4 : 6.6);
     g.fill();
-    if (shape !== 'needle') { g.strokeStyle = mix(color, light === 3 ? '#ffffff' : '#0d2024', .22); g.lineWidth = .7; g.beginPath(); g.moveTo(-5, 0); g.lineTo(5, 0); g.stroke(); }
+    if (shape !== 'needle') { g.strokeStyle = mix(color, light ? '#ffffff' : '#0d2024', .22); g.lineWidth = .7; g.beginPath(); g.moveTo(-5, 0); g.lineTo(5, 0); g.stroke(); }
     g.restore();
   }
   sprites.set(key, c);
@@ -187,20 +187,20 @@ export function lightShafts(state, season) {
   g.fillStyle = '#fff2b0';
   d.fillStyle = '#0c2430';
   for (let h = LTOP - 1; h >= 0; h--) for (let x = -LX; x < COLS + LX; x++) {
-    let light = 3;
+    let light = 1;
     if (x >= 0 && x < COLS && h <= TOP) light = map[cell(x, h)];
     else { // beyond the grid, follow the ray back up through any leaves it crossed
       let shade = 0;
       for (let k = 1; h + k <= TOP; k++) { const rayX = x - drift * k; if (rayX >= 0 && rayX < COLS) shade += state.leaf[cell(rayX, h + k)]; }
-      light = shade > 1 ? 0 : shade ? 1 : 3;
+      light = shade ? 0 : 1;
     }
     const lane = x + drift * h, cx = px(x), y = py(h), s = drift * 30;
     const quad = (c, a, b) => { c.beginPath(); c.moveTo(cx - s + a, y - 30); c.lineTo(cx - s + b, y - 30); c.lineTo(cx + s + b, y + 30); c.lineTo(cx + s + a, y + 30); c.fill(); };
     if (light) for (let k = 0; k < 3; k++) {
-      g.globalAlpha = (light === 3 ? .3 : .11) * (.62 + noise(lane, k) * .76);
+      g.globalAlpha = .3 * (.62 + noise(lane, k) * .76);
       quad(g, -30 + k * 20, -10 + k * 20);
     }
-    if (light < 3) { d.globalAlpha = light ? .17 : .4; quad(d, -30, 30); }
+    if (!light) { d.globalAlpha = .4; quad(d, -30, 30); }
   }
   return {glow, gloom, map};
 }
@@ -297,7 +297,7 @@ export function treeShape(state, who) {
   for (let i = 0; i < cells.length; i++) for (let c = 0; c < CELLS; c++) if (state.owner[c] === who && state.parent[c] === cells[i]) cells.push(c);
   const at = new Map(cells.map((c, i) => [c, i])), load = cells.map(() => 1);
   for (let i = cells.length - 1; i > 0; i--) if (at.has(state.parent[cells[i]])) load[at.get(state.parent[cells[i]])] += load[i];
-  return {who, girth: who ? state.their[who].girth : state.girth, nodes: cells.map((c, i) => ({c, from: at.get(state.parent[c]) ?? -1, load: load[i], leaf: state.leaf[c], thirsty: state.dark[c],
+  return {who, girth: who ? 4 : state.girth, nodes: cells.map((c, i) => ({c, from: at.get(state.parent[c]) ?? -1, load: load[i], leaf: state.leaf[c], 
     x: px(xOf(c)) + (hOf(c) ? (noise(c, 1) - .5) * 15 : 0), y: py(hOf(c)) + (hOf(c) ? (noise(c, 2) - .5) * 13 : 4)}))};
 }
 
@@ -365,7 +365,7 @@ export function drawTree(ctx, tree, level, o) {
   const {who, nodes} = tree;
   if (!nodes.length) return;
   const kind = kindOf(level, who), tones = BARK[kind], old = !who && tree.girth >= OLD_GROWTH && !hOf(nodes[0].c), total = nodes[0].load;
-  let base = who ? (kind === 5 ? 44 : 6 + tree.girth * [0, 5, 6, 7, 4][kind]) : [0, 13, 21, 30, 42, 86][tree.girth];
+  let base = who ? [30, 28, 32, 40, 18, 46][kind] : [0, 14, 25, 40, 82][tree.girth];
   if (hOf(nodes[0].c)) base = Math.min(base, 5 + 3 * Math.sqrt(total));
   const width = n => Math.max(3.4, base * Math.pow(n.load / total, .55));
   const spots = [];
@@ -396,8 +396,8 @@ export function drawTree(ctx, tree, level, o) {
   ctx.lineTo(foot.x + base * 1.1, GROUND + 9); ctx.quadraticCurveTo(foot.x + base * .6, GROUND + 5, foot.x + base * .52, GROUND - 14); ctx.fill();
   }
   if (old) ancient(ctx, spots, nodes, base, tones);
-  if (who && kind === 5) { // the hollow
-    ctx.fillStyle = '#1c1d1a'; ctx.beginPath(); ctx.ellipse(foot.x + 2, py(2) + 8, 10, 20, .1, 0, 7); ctx.fill();
+  if (who && level.trees[who - 1].falls !== undefined) { // the hollow
+    ctx.fillStyle = '#1c1d1a'; ctx.beginPath(); ctx.ellipse(foot.x + 2, py(1) - 14, 10, 20, .1, 0, 7); ctx.fill();
     ctx.strokeStyle = tones[2]; ctx.lineWidth = 2.5; ctx.stroke();
   }
   for (let i = 0; i < nodes.length; i++) {
@@ -408,31 +408,30 @@ export function drawTree(ctx, tree, level, o) {
       if (!n.leaf && !who && q.w < 30 && q.g === 1 && o.leafScale > .5) { ctx.fillStyle = '#d7b98a'; ctx.beginPath(); ctx.arc(q.x, q.y, 3.6, 0, 7); ctx.fill(); }
       continue;
     }
-    const light = o.light ? o.light[n.c] : 3, turn = Math.sin(o.time * 1.3 + n.c) * .035 * o.wind;
+    const light = o.light ? o.light[n.c] : 1, turn = Math.sin(o.time * 1.3 + n.c) * .035 * o.wind;
     if (!who) { // a faint warm rim keeps the player's crown easy to find
       const rim = ctx.createRadialGradient(q.x, q.y, 22, q.x, q.y, 54);
       rim.addColorStop(0, '#fff3a05a'); rim.addColorStop(1, '#fff3a000');
       ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(q.x, q.y, 54 * size, 0, 7); ctx.fill();
     }
-    drawLeaf(ctx, who, level, o.season(n.c), light, n.c % 3, q.x, q.y, size * (n.thirsty ? .8 : 1), turn);
+    drawLeaf(ctx, who, level, o.season(n.c), light, n.c % 3, q.x, q.y, size, turn);
   }
 }
 
 export function drawRoots(ctx, state, level, grow) {
   const mine = ['#5d4029', '#b48a5c', '#e3c391'], theirs = ['#3a2c25', '#94806d', '#b5a28e'];
   const load = i => { let n = 1; for (let k = 0; k < state.root.length; k++) if (state.root[k] === i) n += load(k); return n; };
-  level.rivals.forEach((r, i) => { // the old beech has shallow, rotten roots
-    if (!SPECIES[r.sp].still || !state.standing[i + 1]) return;
-    const x = px(r.x);
-    for (const [dx, dy] of [[-22, 34], [3, 46], [24, 32]]) limb(ctx, {x, y: GROUND + 4}, {x: x + dx, y: GROUND + dy}, x + dx * .2, GROUND + dy * .6, 13, 2, theirs);
+  level.trees.forEach((t, i) => { // neighbors keep to a few shallow roots
+    if (!state.standing[i + 1]) return;
+    const x = px(t.x);
+    for (const [dx, dy] of [[-24, 34], [3, 46], [26, 32]]) limb(ctx, {x, y: GROUND + 4}, {x: x + dx, y: GROUND + dy}, x + dx * .2, GROUND + dy * .6, t.sp === 'hazel' ? 7 : 13, 2, theirs);
   });
   for (let i = 0; i < state.root.length; i++) {
-    const from = state.root[i], who = state.rootOwner[i];
-    if (from === -1 || (who && SPECIES[level.rivals[who - 1].sp].still)) continue;
-    const tones = who ? theirs : mine, girth = who ? state.their[who].girth : state.girth;
+    const from = state.root[i];
+    if (from === -1) continue;
     const g = grow(i), a = from === -2 ? {x: rx(i), y: GROUND + 2} : {x: rx(from), y: ry(from)}, b = {x: a.x + (rx(i) - a.x) * g, y: a.y + (ry(i) - a.y) * g};
-    const w = 4 + Math.sqrt(load(i)) * 3.4, start = from === -2 ? 8 + girth * 5 : w * 1.15;
-    limb(ctx, a, b, (a.x + b.x) / 2 + (noise(i, 3) - .5) * 16, (a.y + b.y) / 2 + 7, start, w * .72, tones);
-    if (g === 1) { ctx.strokeStyle = tones[1]; ctx.lineWidth = 1.6; ctx.beginPath(); for (let k = 0; k < 5; k++) { const t = noise(i, k) * 3.4 - .1; ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + Math.cos(t) * 21, b.y + Math.sin(t) * 17); } ctx.stroke(); }
+    const w = 4 + Math.sqrt(load(i)) * 3.4, start = from === -2 ? 8 + state.girth * 6 : w * 1.15;
+    limb(ctx, a, b, (a.x + b.x) / 2 + (noise(i, 3) - .5) * 16, (a.y + b.y) / 2 + 7, start, w * .72, mine);
+    if (g === 1) { ctx.strokeStyle = mine[1]; ctx.lineWidth = 1.6; ctx.beginPath(); for (let k = 0; k < 5; k++) { const t = noise(i, k) * 3.4 - .1; ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + Math.cos(t) * 21, b.y + Math.sin(t) * 17); } ctx.stroke(); }
   }
 }

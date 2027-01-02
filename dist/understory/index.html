@@ -4,9 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#1f4234" />
-    <meta name="description" content="Grow from a seedling into a great tree. A turn-based light puzzle: choose every branch and root, read the turning sun and out-reach the forest around you." />
-    <title>Understory — Little Arcade</title><meta property="og:type" content="website"><meta property="og:site_name" content="Little Arcade"><meta property="og:title" content="Understory — Little Arcade"><meta property="og:description" content="Grow from a seedling into a great tree, one branch at a time, in a forest that wants the same light."><meta property="og:url" content="https://ericwb.github.io/understory/"><meta property="og:image" content="https://ericwb.github.io/understory/cover.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="600"><meta property="og:image:alt" content="A bright green young tree reaching into slanting sunlight between birches and pines"><meta name="twitter:card" content="summary_large_image">
-    <link rel="stylesheet" href="style.css?v=oldgrowth" />
+    <meta name="description" content="A quiet light puzzle: a still forest, a turning sun and a young tree. Find the fewest branches and roots that bring your leaves into the light." />
+    <title>Understory — Little Arcade</title><meta property="og:type" content="website"><meta property="og:site_name" content="Little Arcade"><meta property="og:title" content="Understory — Little Arcade"><meta property="og:description" content="A quiet light puzzle: a still forest, a turning sun and a young tree looking for a way up."><meta property="og:url" content="https://ericwb.github.io/understory/"><meta property="og:image" content="https://ericwb.github.io/understory/cover.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="600"><meta property="og:image:alt" content="A bright green young tree reaching into slanting sunlight between birches and pines"><meta name="twitter:card" content="summary_large_image">
+    <link rel="stylesheet" href="style.css?v=puzzle" />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <style id="arcade-screen-styles">
 #fullscreen {
@@ -226,15 +226,15 @@
 }
 </style></head>
   <body>
-    <header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Understory</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="true" type="button">Sound on</button><button id="menu" type="button">Glades</button><button id="fullscreen" type="button">Full screen</button></nav></header>
+    <header class="arcade-header"><a class="arcade-home" href="../">← LITTLE ARCADE</a><span class="arcade-game-title">Understory</span><nav class="arcade-game-tools" aria-label="Game controls"><button id="sound" aria-pressed="true" type="button">Sound on</button><button id="menu" type="button">Puzzles</button><button id="fullscreen" type="button">Full screen</button></nav></header>
     <main>
       <div class="stage" id="stage" data-arcade-immersive>
         <div class="toolbar">
           <div class="when"><span id="season">Spring</span><span id="year"></span><span id="calendar" aria-hidden="true"></span></div>
           <div class="goals">
-            <span class="goal" id="goal-trunk">Trunk <b></b><span class="bar"><i></i></span></span>
-            <span class="goal" id="goal-height">Height <b></b><span class="bar"><i></i></span></span>
-            <span class="goal" id="goal-sun">Sun <b></b><span class="bar"><i></i></span></span>
+            <span class="goal" id="goal-light">Light <b></b></span>
+            <span class="goal" id="goal-trunk">Trunk <b></b></span>
+            <span class="goal" id="goal-moves">Moves <b></b><small id="par"></small></span>
           </div>
         </div>
         <canvas id="game" width="1200" height="800" tabindex="0" aria-label="The forest. Arrow keys move between places to grow, Enter grows there, E ends the season."></canvas>
@@ -243,47 +243,49 @@
           <p id="advice" aria-hidden="true"></p><p id="report" aria-hidden="true"></p>
           <div class="stores">
             <span class="sugar"><b id="sugar">0</b> sugar</span>
-            <span class="forecast"><span class="sun" id="f-sun"></span> · <span class="water" id="f-water"></span><br><span id="net"></span> <span id="detail"></span></span>
+            <span class="forecast"><span class="sun" id="f-sun"></span> · <span class="water" id="f-water"></span><br><span id="net"></span></span>
             <span class="balance" id="balance"><span>Balance</span><div><i></i></div></span>
           </div>
           <div class="actions">
-            <button id="trunk" type="button">Thicken trunk</button><button id="prune" type="button" aria-pressed="false">Prune</button><button id="undo" type="button">Undo</button><button id="hint" type="button">Hint</button><button id="end" type="button" class="primary">End season</button>
+            <button id="trunk" type="button">Thicken trunk</button><button id="prune" type="button" aria-pressed="false">Prune</button><button id="undo" type="button">Undo</button><button id="restart" type="button">Restart</button><button id="hint" type="button">Hint</button><button id="end" type="button" class="primary">End season</button>
           </div>
         </div>
         <section id="overlay" class="overlay">
           <div class="panel" id="home">
             <h1>Understory</h1>
-            <p>You are a seedling on the forest floor. Choose how you grow, find the light and become an old-growth giant before the others close the sky.</p>
+            <p>The forest is still, the sun moves, and somewhere up there is a patch of light. Find the way to it.</p>
             <div class="brief">
-              <p><b>Follow the sun</b>It slants from the left in spring, stands overhead in summer and slants from the right in autumn. Leaves shade whatever is behind them.</p>
-              <p><b>Drink as you shine</b>Leaves catch sun, roots bring water, and you make sugar from whichever is lower. A thicker trunk also needs a wider root base.</p>
-              <p><b>Get there first</b>Faint outlines show where your neighbors grow next. Take the spot and they lose it.</p>
-              <p><b>Mind the winter</b>A lopsided crown snaps in the storms. A thicker trunk holds more and lets you grow taller, and only an old-growth trunk wins.</p>
+              <p><b>Reach the glow</b>Grow a leaf at every glowing spot, and be there in a season when the sun gets in.</p>
+              <p><b>Follow the sun</b>It slants from the left in spring, stands overhead in summer and slants from the right in autumn. Any leaf in the way casts shade.</p>
+              <p><b>Grow old</b>Finish with an old-growth trunk. Each thicker trunk needs sugar and more roots, and holds a taller, wider crown.</p>
+              <p><b>Few moves</b>Nobody is racing you. Undo as much as you like; the fewer moves in your answer, the more stars.</p>
             </div>
             <div class="glades" id="glades"></div>
-            <div class="row"><button id="resume" class="primary" type="button" hidden>Keep growing</button><button id="wild" type="button">Wild glade</button></div>
+            <div class="row"><button id="resume" class="primary" type="button" hidden>Keep growing</button><button id="wild" type="button">Random puzzle</button></div>
           </div>
           <div class="panel" id="result" hidden>
             <h2 id="result-title"></h2><div class="stars" id="result-stars"></div><p id="result-text"></p>
-            <div class="row"><button id="result-next" class="primary" type="button"></button><button id="result-again" type="button">Same forest again</button><button id="result-fresh" type="button">New forest</button><button id="result-menu" type="button">All glades</button></div>
+            <div class="row"><button id="result-next" class="primary" type="button"></button><button id="result-again" type="button">Start this one over</button><button id="result-menu" type="button">All puzzles</button></div>
           </div>
         </section>
       </div>
       <p id="status" class="status" role="status"></p>
       <details>
         <summary>How to play</summary>
-        <p><b>Growing.</b> Every turn is one season. A gold dot marks each place you can reach; the bigger the dot, the more light it gets this season. Click it to grow a branch with fresh leaves (2 sugar). Blue dots underground grow roots (2 sugar): your first root gives 5 water a season, plain earth 3 and a water pocket 6. Rocks are in the way. Point at any spot to see its light in all three seasons.</p>
-        <p><b>Light.</b> Leaves in full sun catch 3. One layer of leaves in the way, yours or anyone’s, cuts that to 1, and two layers leave nothing. Leaves that stay dark for two seasons running wither. You can regrow them on the bare twig for 1 sugar.</p>
-        <p><b>Sugar.</b> At the end of a season you make as much sugar as your sun or your water, whichever is lower, and pay 1 for every five pieces of wood. If you cannot pay, leaves drop. The panel shows exactly what this season will bring, including your neighbors’ next growth.</p>
-        <p><b>Trunk.</b> A Seedling can reach height 3, a Sapling 5, a Young tree 7 and a Great tree 9. The last stage, an Old-growth tree, is what every glade asks for. Thickening the trunk costs 6, 10, 14 and then 24 sugar, and it has to stand on enough roots: 3, 6, 10 and then 14 pieces, counting your first. It also steadies you: after each autumn, if the balance marker is in the red, the outermost branches on the heavy side snap until it is not. Prune removes a branch and everything on it, for free.</p>
-        <p><b>Your species.</b> You take after the forest you sprout in, a pine among pines or an oak beside an oak, always in brighter leaf than your neighbors; your species changes your looks, not your rules.</p>
-        <p><b>Neighbors.</b> Every tree lives by your rules. Neighbors pay the same sugar for branches, roots and trunks, need the same roots to thicken, stop at the same heights and lose lopsided branches in winter. Point at one to see its stage, sugar and roots. Dashed outlines show what it plans next, above and below ground; take the spot first and it has to think again. They grow slowly in the early glades and faster later on. Birches race up to 7, pines reach 8, oaks spread wide to 6, hazel fills the ground up to 3. They need light too: a shaded neighbor grows slowly and loses its leaves. Hollow old beeches come down on the date given, and leave a hole in the sky.</p>
-        <p><b>Winning.</b> Finish a season with an old-growth trunk, the height and the sun the glade asks for, and no leaves lost to hunger. Quicker finishes earn more stars. Every time you start a glade the forest is different: where you sprout, who stands where and what lies in the soil. “Same forest again” replays the one you just had. Undo goes back as far as you like, even past the end of a season.</p>
-        <p><b>Keys.</b> Arrows move between places to grow, Enter grows, E ends the season, T thickens the trunk, P prunes, U undoes, H gives a hint, F is full screen, M is sound.</p>
+        <p><b>The puzzle.</b> Bring one of your leaves to every glowing spot, with an old-growth trunk and a balanced crown, before the seasons run out. All of it has to be true in the same season, and the leaves at the glowing spots must be in the sun when that season ends. The three small marks under a spot show when the sun reaches it: spring, summer, autumn.</p>
+        <p><b>The forest.</b> The other trees are full-grown and never move. What matters is their shade. The one exception is a hollow old beech, which carries a sign saying when it will fall.</p>
+        <p><b>Light.</b> A leaf is either in the sun or in shade. One leaf anywhere between it and the sun, yours or another tree’s, puts it in shade. Point at any spot to see its light in all three seasons.</p>
+        <p><b>Growing.</b> A gold dot is a place you can reach that is in the sun this season; a grey dot is in shade. Click it to grow a branch with leaves (2 sugar). Blue dots grow roots (2 sugar). Rocks are in the way.</p>
+        <p><b>Sugar.</b> You start with a purse of sugar. When a season ends, each leaf in the sun makes 1 more, as long as there is water for it: your first root gives 2 water, plain earth 1 and a water pocket 4. On dry puzzles plain earth gives nothing in summer.</p>
+        <p><b>Trunk.</b> A Seedling can reach height 3, a Sapling 5, a Great tree 7 and an Old-growth tree 9. Thickening costs 4, 6 and then 8 sugar, on a base of 2, 4 and then 6 roots, counting your first.</p>
+        <p><b>Balance.</b> Each leaf pulls the crown sideways by its distance from the trunk. If the marker is in the red after autumn, the winter storm snaps your outermost branches until it is not, and you cannot finish while it is in the red.</p>
+        <p><b>Moves.</b> Every branch, root, trunk and cut is one move. Ending a season is free. Match the target for three stars; two moves over earns two. Prune, Undo and Restart are there to be used, and undone moves do not count.</p>
+        <p><b>Random puzzles.</b> After the twelve, Random puzzle deals from a deck of other forests, each one checked to be solvable.</p>
+        <p><b>Keys.</b> Arrows move between places to grow, Enter grows, E ends the season, T thickens the trunk, P prunes, U undoes, R restarts, H gives a hint, F is full screen, M is sound.</p>
         <p>Understory is an original game for the Little Arcade. The forest and its sounds are made in the browser with Canvas and Web Audio.</p>
       </details>
     </main>
-    <script type="module" src="game.mjs?v=oldgrowth"></script>
+    <script type="module" src="game.mjs?v=puzzle"></script>
   <script id="arcade-screen-controls">
 (() => {
   function initialize() {

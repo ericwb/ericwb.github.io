@@ -18,21 +18,19 @@ canvas.pruning { cursor: crosshair; }
 .instruments { flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--line); }
 #advice { flex: 0 0 100%; margin: 0; min-height: 21px; text-align: center; font-size: 15px; line-height: 21px; font-weight: 600; color: #f3f8dc; }
 #report { flex: 0 0 100%; margin: -8px 0 0; min-height: 19px; text-align: center; font-size: 13px; line-height: 19px; color: var(--soft); }
-#trunk.wanted { border-color: var(--sun); box-shadow: 0 0 0 2px #ffd76655; color: var(--sun); }
+.actions .wanted { border-color: var(--sun); box-shadow: 0 0 0 2px #ffd76655; color: var(--sun); }
 .when { display: flex; align-items: center; gap: 12px; }
 #season { font: 650 20px Fraunces, Georgia, serif; min-width: 78px; }
 #year { color: var(--soft); white-space: nowrap; }
-#calendar { display: flex; gap: 7px; }
-#calendar span { display: flex; gap: 2px; }
-#calendar i { width: 7px; height: 12px; border-radius: 2px; background: #35503f; }
-#calendar i.past { background: #7d9a6c; }
-#calendar i.now { background: var(--sun); }
+#calendar { display: flex; gap: 4px; }
+#calendar i { font: 600 11px/18px "DM Sans", sans-serif; width: 24px; text-align: center; border-radius: 5px; background: #2a4335; color: #a9bfa8; }
+#calendar i.past { opacity: .45; text-decoration: line-through; }
+#calendar i.now { background: var(--sun); color: #2a2208; }
+#par { font-size: 12px; color: var(--sun); } #par.over { color: #8fa391; }
 .goals { display: flex; gap: 14px; align-items: center; }
 .goal { display: flex; align-items: center; gap: 8px; color: var(--soft); white-space: nowrap; }
 .goal b { color: var(--ink); font-size: 16px; font-variant-numeric: tabular-nums; }
 .goal.met b { color: var(--leaf); }
-.goal .bar { width: 36px; height: 7px; border-radius: 9px; background: #0c1813; overflow: hidden; }
-.goal .bar i { display: block; height: 100%; width: 0; background: var(--leaf); border-radius: 9px; transition: width .3s; }
 .stores { display: flex; align-items: center; gap: 20px; }
 .sugar { display: flex; align-items: baseline; gap: 7px; color: var(--soft); }
 .sugar b { font: 650 28px/1 Fraunces, Georgia, serif; color: var(--sun); min-width: 1.1em; text-align: right; font-variant-numeric: tabular-nums; }
@@ -55,7 +53,7 @@ canvas.pruning { cursor: crosshair; }
 #tip b { display: block; }
 #tip .rows { display: grid; grid-template-columns: auto auto; gap: 0 10px; color: var(--soft); }
 #tip .rows .now { color: var(--ink); font-weight: 600; }
-#tip .dots { color: var(--sun); letter-spacing: 2px; } #tip .dots s { color: #4d6656; text-decoration: none; }
+#tip .dots { color: var(--sun); } #tip .shade { color: #8fa391; }
 #tip em { font-style: normal; color: var(--leaf); } #tip em.bad { color: #ff9d7d; }
 
 .overlay { position: absolute; inset: 0; z-index: 6; display: flex; justify-content: center; align-items: center; padding: 20px; background: #0a1712d9; overflow-y: auto; }
@@ -84,7 +82,6 @@ summary { cursor: pointer; }
 
 @media (max-width: 1020px) {
   .instruments { justify-content: center; }
-  .goal .bar { display: none; }
 }
 @media (max-width: 700px) {
   #advice { min-height: 42px; font-size: 14px; }
@@ -92,9 +89,8 @@ summary { cursor: pointer; }
   .toolbar, .instruments { padding: 7px 9px; font-size: 13px; gap: 6px 12px; }
   .toolbar { flex-wrap: wrap; justify-content: center; }
   .stores { gap: 12px; width: 100%; justify-content: space-between; }
-  #detail { display: none; }
   #end { flex: 1 0 100%; }
-  #calendar { gap: 4px; } #calendar i { width: 4px; }
+  #calendar i { width: 20px; font-size: 10px; }
   .when { gap: 8px; } #season { font-size: 17px; min-width: 62px; }
   .balance div { width: 70px; }
   .actions { justify-content: center; } .actions button { padding: 9px 10px; font-size: 13px; }
@@ -102,4 +98,3 @@ summary { cursor: pointer; }
   .brief, .glades { grid-template-columns: 1fr 1fr; gap: 9px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-@media (max-width: 880px) { .goal .bar { display: none; } #calendar { zoom: .8; } }

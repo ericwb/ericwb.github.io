@@ -210,7 +210,7 @@ view.key("ArrowRight");
 assert.equal(view.selected().title, "Understory");
 saved.set("understory-best", "9");
 view.events.pageshow();
-assert.equal(view.cards[25].best.textContent, "9 of 24 stars");
+assert.equal(view.cards[25].best.textContent, "9 of 36 stars");
 view.key("ArrowRight");
 assert.equal(view.selected().title, "Zaxxon");
 view.next.emit("click");
