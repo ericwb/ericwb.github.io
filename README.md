@@ -241,7 +241,7 @@ Play `/airwolf/`. An open-map helicopter combat game with original maps, mission
 
 W/S fly and reverse, A/D turn, Q/E strafe, Shift boosts (burning extra fuel), Space or click fires the cannon, J rockets, K or right-click a homing missile, Tab the tactical map, P pauses, M mutes. Touch and a gamepad also work. Hover slowly over people and crates to winch them up; land on the H to deliver people. Fuel, ammunition and hull repairs come from crates; the base gives only a small reserve. Missile batteries need a live radar nearby. You have three aircraft per operation; the best score is kept in `airwolf-best`.
 
-`world.mjs` holds the maps and missions, `sim.mjs` the rules (no drawing), `terrain.mjs`, `models.mjs`, `textures.mjs`, `fx.mjs` and `post.mjs` the rendering. Surfaces, vehicles and effects are generated in code; the player helicopter is `airwolf.glb`. Check with `node tests/airwolf.mjs`, which also flies each operation from start to finish.
+`world.mjs` holds the maps and missions, `sim.mjs` the rules (no drawing), `terrain.mjs`, `models.mjs`, `textures.mjs`, `fx.mjs` and `post.mjs` the rendering. Surfaces, vehicles and effects are generated in code; the player helicopter is `airwolf.glb`. Check with `node tests/airwolf.mjs`, which also flies each operation from start to finish. The arcade cover and carousel clip are recorded from the game by `scripts/render-airwolf-preview.mjs` (usage in its header).
 
 ## Spy Hunter
 
